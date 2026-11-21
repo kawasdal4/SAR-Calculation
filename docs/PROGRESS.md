@@ -40,7 +40,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | Tahap | Nama | Status |
 | --- | --- | --- |
 | 0 | Persiapan (PROGRESS.md, verifikasi panduan, konfirmasi stack) | ✅ selesai 2026-11-21 |
-| 1 | Audit kode & inventaris metode/generik + usulan struktur profil | ⏳ menunggu persetujuan mulai |
+| 1 | Audit kode & inventaris metode/generik + usulan struktur profil | ✅ selesai 2026-11-21 (docs/AUDIT_TAHAP1.md; menunggu persetujuan struktur) |
 | 2 | Baseline pengujian AusSAR | ⬜ |
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ⬜ |
 | 4 | Toggle & pemisahan state | ⬜ |
@@ -65,12 +65,17 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 
 ## Keputusan pengguna (tercatat)
 
-- (belum ada — akan diisi setelah jawaban pengguna per tahap)
+- 2026-11-21 (Tahap 0, jawaban "lanjut" = rekomendasi diterima): (1a) stack
+  sesuai audit repo; (2a) `/docs/` dalam repo, `/docs/iamsar/` gitignored;
+  (3a) state profil = React state + localStorage, tanpa tabel Prisma baru
+  di Tahap 3-4.
 
 ## Pertanyaan terbuka
 
-- Tahap 0 (3 pertanyaan terlampir di akhir respons): konfirmasi stack/uji;
-  lokasi /docs; kebijakan state IAMSAR (ikuti pola AusSAR vs tabel Prisma baru).
+- Tahap 1 (3 pertanyaan terlampir di akhir respons): persetujuan struktur
+  `src/methods/` + antarmuka SarProfile; pola tab Referensi IAMSAR (tab baru
+  meniru pola dialog AusSAR); penanganan UNCORRECTED_SWEEP_WIDTHS
+  (provenance MISSING) pada refactor.
 
 ## Catatan teknis penting (berlaku sejak Tahap 3+)
 
