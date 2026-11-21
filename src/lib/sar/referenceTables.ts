@@ -173,6 +173,22 @@ export const REFERENCE_TABLES: ReferenceTableInfo[] = [
     note: 'Kurva terbaca graf (26 anchor, 2.5–19.5 °C; kalibrasi label sumbu residu ≤2 px); interpolasi linear; di luar rentang → null. Catatan wajib graf: BUKAN recommended search time (lihat Vol II §3.8.8) — di-echo pada hasil lookup.',
   },
   {
+    id: 'N-11 (graf cumulative POS)',
+    label: 'Cumulative POS utk pencarian optimal pada point datums (ideal & normal) — terdigitasi 6G',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-18 — src/methods/iamsar/posGraphsN.ts (lookupCumulativePosPoint); uji tests/methods/iamsarPatterns.test.ts; provenance scripts/figN11N12_curves.json',
+    status: 'APPROX',
+    note: 'Judul & label kurva = VERIFIED ("for optimal searches of point datums"; ideal/normal conditions). Kurva = analisis piksel 200 dpi, anchor dasar terverifikasi manual + pengisian 0.25-effort berpandu; ideal terukur s.d. effort 55.25 (≥98.8, menyatu bingkai), normal s.d. 99.75. Berlaku utk PENCARIAN OPTIMAL (Bab 4), bukan pencarian tunggal.',
+  },
+  {
+    id: 'N-12 (graf cumulative POS garis)',
+    label: 'Cumulative POS utk pencarian optimal pada line datums (ideal & normal) — terdigitasi 6G',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-18 — src/methods/iamsar/posGraphsN.ts (lookupCumulativePosLine); uji tests/methods/iamsarPatterns.test.ts; provenance scripts/figN11N12_curves.json',
+    status: 'APPROX',
+    note: 'Sumbu effort 0-25; ideal terukur s.d. effort 8.75 (≥97.8, menyatu bingkai), normal s.d. 19.5 (≥97.8). Konvensi saturasi: di luar jangkauan terukur → nilai anchor terakhir + flag saturated; di luar sumbu → null.',
+  },
+  {
     id: 'FS-TABLE',
     label: 'Safety factor fs pencarian 1–5 (1.1/1.6/2.0/2.3/2.5; darat 1.1/1.8/2.0/2.3/2.6)',
     source: 'National SAR Manual Tabel 4.2 / Panduan WS1 — src/lib/sar/datumWs1.ts (WS1_FS_TABLE)',

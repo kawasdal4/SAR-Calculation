@@ -112,10 +112,12 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
       'updatePocAfterUnsuccessfulSearch',
       'lookupIamsarLeewaySpeedKts', 'computeIamsarLeewayVector', 'getIamsarLeewayEntry',
       'lookupWindChillZone', 'lookupSurvivalTimeHours',
+      'lookupCumulativePosPoint', 'lookupCumulativePosLine', 'buildIamsarSearchPattern',
+      'computeCscVesselSpeedKts', 'buildIamsarPlotScene',
     ]) {
       expect(calcKeys).toContain(key);
     }
-    expect(calcKeys).toHaveLength(46);
+    expect(calcKeys).toHaveLength(51);
     // UI kerangka belum diisi (worksheets []), referensi belum aktif.
     expect(iamsarProfile.worksheets).toEqual([]);
     expect(iamsarProfile.reference.docs).toEqual([]);
@@ -169,18 +171,19 @@ describe('Toggle profil & persistensi (TAHAP 4)', () => {
     expect(listProfiles().map((profile) => profile.id)).toEqual(['aussar', 'iamsar']);
   });
 
-  test('Pemisahan state §5b: profil kerangka tanpa builder/ekspor & tanpa fungsi AusSAR', () => {
+  test('Pemisahan state §5b: profil kerangka tanpa fungsi AusSAR; builder 6G milik IAMSAR', () => {
     // Kerangka (notPopulated) dirender sebagai halaman kerangka — tidak boleh
     // punya jalur apa pun ke logika/state AusSAR (uji jaring pengaman).
     // Sejak 6C registry berisi engine datum IAMSAR — fungsi AusSAR tidak
-    // boleh muncul di sini.
+    // boleh muncul di sini. Sejak 6G builder PlotScene/UPS IAMSAR terisi
+    // (antarmuka Tahap 4) — tetapi exports tetap kosong.
     expect(iamsarProfile.notPopulated).toBe(true);
     const calcKeys = Object.keys(iamsarProfile.calculations as Record<string, unknown>);
     expect(calcKeys).not.toContain('computeWs1SearchArea');
     expect(calcKeys).not.toContain('computeW2Row');
     expect(calcKeys).not.toContain('computePOD');
-    expect(iamsarProfile.buildPlotScene).toBeUndefined();
-    expect(iamsarProfile.buildUpsScene).toBeUndefined();
+    expect(typeof iamsarProfile.buildPlotScene).toBe('function');
+    expect(typeof iamsarProfile.buildUpsScene).toBe('function');
     expect(iamsarProfile.exports).toBeUndefined();
   });
 });

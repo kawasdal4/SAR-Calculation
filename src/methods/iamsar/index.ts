@@ -83,11 +83,21 @@ import {
   lookupIamsarLeewaySpeedKts,
 } from './leewayN';
 import { lookupSurvivalTimeHours, lookupWindChillZone } from './survivalN';
+import {
+  buildIamsarSearchPattern,
+  computeCscVesselSpeedKts,
+} from './patternsN';
+import { buildIamsarPlotScene, buildIamsarUpsScene } from './plotSceneN';
+import {
+  lookupCumulativePosLine,
+  lookupCumulativePosPoint,
+} from './posGraphsN';
 
 /**
  * Registry hitung profil IAMSAR — 6C (Datum marine + Tabel N-1/N-2/N-3), 6D
- * (sweep width Tabel N-4…N-9), 6E (POD, effort & alokasi App. L) dan 6F
- * (leeway N-2/N-3 + kurva lingkungan N-13/N-14).
+ * (sweep width Tabel N-4…N-9), 6E (POD, effort & alokasi App. L), 6F
+ * (leeway N-2/N-3 + kurva lingkungan N-13/N-14) dan 6G (pola pencarian
+ * §5.5/§5.6 + graf cumulative POS N-11/N-12 + PlotScene).
  * worksheets tetap [] (UI wiring sub-tahap berikutnya); fungsi generik
  * (computeE, addVectors, upsGeodesic) tetap hidup di src/lib/sar/.
  */
@@ -152,6 +162,14 @@ const calculations = {
   // survival time (APPROX; bukan recommended search time — catatan di-echo).
   lookupWindChillZone,
   lookupSurvivalTimeHours,
+  // 6G — Pola pencarian §5.5/§5.6 (katalog VERIFIED; geometri PS/CS/SS/VS via
+  // engine bersama; TSR/TSN geometri Fig 5-4/5-5; CSC formula §5.5.13) dan
+  // graf cumulative POS N-11/N-12 (APPROX, pencarian optimal) + PlotScene.
+  lookupCumulativePosPoint,
+  lookupCumulativePosLine,
+  buildIamsarSearchPattern,
+  computeCscVesselSpeedKts,
+  buildIamsarPlotScene,
 } as const;
 
 export const iamsarProfile: SarProfile = {
@@ -173,4 +191,7 @@ export const iamsarProfile: SarProfile = {
   // Sisa pengisian bertahap 6B, 6G-6J — lihat docs/IAMSAR_INVENTORY.md §9.
   calculations,
   worksheets: [],
+  // 6G: antarmuka PlotScene/UPS — layer `iamsar:…` berlabel edisi.
+  buildPlotScene: buildIamsarPlotScene,
+  buildUpsScene: buildIamsarUpsScene,
 };

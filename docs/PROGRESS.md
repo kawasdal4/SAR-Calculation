@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6B/6G–6J ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6B/6H–6J ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,49 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6G — pola pencarian §5.5/§5.6, graf cumulative POS N-11/N-12 & PlotScene (2026-11-21)
+
+- **Baru**: `src/methods/iamsar/patternsN.ts` — katalog 8 pola individual Vol II
+  §5.5 (VS, SS, TSR, TSN, PS, CS, CSC, OS) dengan nama/referensi/usage dari teks
+  tercetak (VERIFIED). CATATAN EDISI: kode "parallel sweep NS/SS" edisi lama
+  TIDAK ada di 2022 — satu-satunya "SS" di §5.5 adalah expanding square.
+  - TSR/TSN digambar sesuai Fig 5-4/5-5: kaki pada ±½S (TSR, keluar-kembali)
+    dan ±S (TSN, sekali tiap sisi tanpa kembali); sisi terhadap jalur =
+    keputusan planner (right/left). PS/CS/SS/VS/CSC memakai engine bersama
+    Basarnas (searchPatterns.ts — baseline beku).
+  - Formula CSC tercetak (§5.5.13): Vs=(S×Va)/(L+S) + invers L; aturan
+    pencarian kedua: VS diputar ½ sektor (120°→60°), SS 45°, elektronik
+    (§5.6.3): kedua tegak lurus, ketiga offset ½S; sweep width elektronik ≈ ½
+    horizon range (Table N-12).
+- **Baru**: `src/methods/iamsar/posGraphsN.ts` — Figure N-11 (point datums,
+  effort 0-100) & N-12 (line datums, 0-25), masing-masing kurva Ideal & Normal
+  (judul & label = VERIFIED). Kurva = **analisis piksel 200 dpi** dengan metode
+  *guided digitisation*: ~50 anchor dasar diverifikasi manual (probe kolom
+  per kolom), lalu pengisian anchor 0.25-effort berpandu jendela ±4%
+  (`scripts/measure_figN11N12.py`; provenance `scripts/figN11N12_curves.json`;
+  generator tabel `scripts/gen_posGraphs_tables.py`; tabel engine 0.5-effort).
+  Monotonik dijamin; ideal ≥ normal diuji pada seluruh anchor bersama.
+  Saturasi (konvensi dilabeli): N-11 ideal terukur s.d. effort 55.25 (≥98.8 —
+  menyatu bingkai 100%), N-12 ideal s.d. 8.75, N-12 normal s.d. 19.5; di luar
+  jangkauan → nilai anchor terakhir + flag `saturated`; di luar sumbu → null.
+  Catatan wajib ter-echo: graf berlaku untuk PENCARIAN OPTIMAL (Bab 4), bukan
+  pencarian tunggal arbitrer.
+- **Baru**: `src/methods/iamsar/plotSceneN.ts` — implementasi pertama
+  antarmuka `buildPlotScene`/`buildUpsScene` SarProfile (dideklarasikan Tahap 4
+  tanpa isi): scene berlapis `iamsar:datum`, `iamsar:area`,
+  `iamsar:pattern:<kode>`, `iamsar:pattern-waypoints`, `iamsar:csp-exit`,
+  `iamsar:trackline:<TSR|TSN>`, `iamsar:ups-sheet` — tiap layer & scene membawa
+  label edisi; kaki penyambung PS/CS/CSC ditandai dashed (legIndex genap,
+  konsisten page.tsx). Profil AusSAR tidak disentuh.
+- Registry `iamsarProfile.calculations` kini **51 fungsi** (+5:
+  lookupCumulativePosPoint, lookupCumulativePosLine, buildIamsarSearchPattern,
+  computeCscVesselSpeedKts, buildIamsarPlotScene). Registry referensi +2 butir
+  (N-11, N-12 — APPROX).
+- Verifikasi: methods **132** pass (24 baru: iamsarPatterns.test.ts), scan 26,
+  registry 15, case 122, eval 12, baseline 7, adw/ws1/node/ups/dtg/n13/ws4/
+  landmap/graticule/mef tetap — **0 fail**; `bunx tsc --noEmit` **29** error
+  pra-eksisting (0 dari 6G); `bun run build` sukses.
 
 ## Catatan 6F — leeway N-2/N-3, kurva lingkungan N-13/N-14 & validasi ADW (2026-11-21)
 
