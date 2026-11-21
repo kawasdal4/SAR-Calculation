@@ -166,7 +166,7 @@ Sisa prasyarat tab Referensi aktif:
 - **6A** Inventory lock: PDF Vol II/III terinspeksi → isi §3–§4 (tanda 📋 habis),
   keputusan AMBIGU #3, netralisasi default.
 - **6B** Dasar generik bersama: provenance label edisi pada keluaran/ekspor +
-  badge stale UI (hanya IAMSAR).
+  badge stale UI (hanya IAMSAR) — ✅ **selesai 2026-11-21**: `src/lib/sar/iamsarProvenance.ts` (meta VERIFIED/APPROX/DERIVED + stale/snapshot + gerbang profil) + `src/components/sar/ProvenanceBadges.tsx` (ProvenanceBadge/StaleBadge/IamsarEditionLine) + terpasang di ProfileSkeletonPage; uji `test:prov` (8). **TAHAP 6 SELESAI PENUH (6A–6J).**
 - **6C** Datum IAMSAR (WS 1 versi IAMSAR, WGS-84) + uji — ✅ **selesai
   2026-11-21**: `src/methods/iamsar/tablesN.ts` (N-1/N-2/N-3 VERIFIED) +
   `datum.ts` (worksheet Datum marine App. K-13 + E App. K-31, WGS-84

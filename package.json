@@ -26,6 +26,7 @@
     "test:registry": "bun test tests/capabilityRegistry.test.ts",
     "test:voliii": "bun test tests/iamsarVolIIIExport.test.ts",
     "test:integration": "bun test tests/iamsarIntegration.test.ts",
+    "test:prov": "bun test tests/iamsarProvenance.test.ts",
     "test:case": "bun test tests/caseSchema.test.ts tests/caseAdapter.test.ts tests/casePipeline.test.ts tests/regressionBaseline.test.ts tests/scenarioBank.test.ts tests/caseGenerator.test.ts tests/caseNaskah.test.ts tests/evalGolden.test.ts",
     "test:generator": "bun test tests/scenarioBank.test.ts tests/caseGenerator.test.ts tests/caseNaskah.test.ts",
     "test:eval": "bun test tests/evalGolden.test.ts",

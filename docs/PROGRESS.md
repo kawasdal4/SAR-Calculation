@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6I ✅ (ekspor lembar cetak form Vol III + label edisi) · 6J ✅ (matriks ENV-01…ENV-12 + uji integrasi rantai penuh) — **TAHAP 6 SELESAI (6A–6J)** · 6B ⬜ (sisa kosmetik UI provenance) |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6I ✅ (ekspor lembar cetak form Vol III + label edisi) · 6J ✅ (matriks ENV-01…ENV-12 + uji integrasi rantai penuh) · 6B ✅ (dasar provenance & badge stale UI, hanya IAMSAR) — **TAHAP 6 SELESAI PENUH (6A–6J, tanpa sisa)** |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,32 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6B — dasar generik bersama: provenance & badge stale (hanya IAMSAR) (2026-11-21)
+
+- **Baru**: `src/lib/sar/iamsarProvenance.ts` — meta murni teruji:
+  `provenanceBadgeMeta` (VERIFIED emerald / APPROX amber / DERIVED sky —
+  idiom warna ScenarioGeneratorPanel), `staleBadgeMeta` (fresh → tanpa
+  badge; stale → merah "STALE — hitung ulang"; snapshot → emerald
+  "Snapshot disahkan"), gerbang `showIamsarProvenance` (hanya iamsar;
+  aussar dibekukan tests/baseline), `IAMSAR_EDITION_LABEL` +
+  `iamsarProvenanceLine`.
+- **Baru**: `src/components/sar/ProvenanceBadges.tsx` — `ProvenanceBadge`,
+  `StaleBadge` (dengan gerbang profileId, fresh → null) dan
+  `IamsarEditionLine` (edisi + sumber) — dipakai panel worksheet IAMSAR
+  pada wiring UI berikutnya.
+- **Terpasang**: ProfileSkeletonPage — catatan penyusunan kini menampilkan
+  status pengisian nyata (mesin 6C–6J terisi & diuji; UI worksheet
+  menyusul) + legenda badge provenance/stale. Tanpa state AusSAR (pemisahan
+  §5b tetap terjaga).
+- **Uji baru**: tests/iamsarProvenance.test.ts (`bun run test:prov`,
+  8 uji: meta tiga status, fresh→null, stale/snapshot, gerbang profil,
+  label edisi).
+- **Gerbang penuh**: prov 8, integration 16, methods 150, scan 26, registry
+  15, case 122, eval 12, baseline 7, voliii 10 = **366 uji, 0 fail**;
+  tsc 29 pra-eksisting (0 baru); build exit 0.
+- **TAHAP 6 (6A–6J) — SELESAI PENUH.** Semua sub-tahap terisi; sisa kerja
+  profil IAMSAR kini hanya wiring UI worksheet (di luar sub-tahap 6).
 
 ## Catatan 6J — matriks ENV-01…ENV-12 + uji integrasi rantai penuh; TAHAP 6 DITUTUP (2026-11-21)
 

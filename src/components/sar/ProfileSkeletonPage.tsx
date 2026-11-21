@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { TabsContent } from '@/components/ui/tabs';
 import type { SarProfile } from '@/methods/profile';
+import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from '@/components/sar/ProvenanceBadges';
 
 interface SkeletonGroup {
   id: string;
@@ -185,13 +186,30 @@ export default function ProfileSkeletonPage({
             })}
           </div>
 
-          {/* Catatan penyusunan */}
+          {/* Catatan penyusunan + dasar provenance (6B) */}
           <div className="mx-auto mt-5 max-w-3xl rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-[11px] leading-relaxed text-slate-700">
-            <b className="text-slate-900">Rencana pengisian:</b> inventaris IAMSAR Vol I–III
-            (daftar tabel N-4…N-10, prosedur datum, sweep width, alokasi, dan ekspor) disusun
-            terlebih dahulu, lalu konten diisi per sub-tahap dengan provenance per tabel/figure
-            dan label edisi pada keluaran — sesuai kesepakatan struktur dua profil
-            (docs/AUDIT_TAHAP1.md §5b–§5c).
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="text-slate-900">Status pengisian:</b>
+              <IamsarEditionLine source="Vol I–III" />
+            </div>
+            <p className="mt-1.5">
+              Mesin hitung IAMSAR telah terisi dan diuji (sub-tahap 6C–6J: datum marine WGS-84,
+              sweep width N-4…N-9, POD/effort/alokasi, leeway &amp; ADW B.1–B.13, pola §5.5/§5.6,
+              form Vol III, ekspor berlabel edisi, matriks ENV-01…ENV-12). Penyusunan UI lembar
+              kerja menyusul; setiap panel akan memakai dasar provenance generik berikut:
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <ProvenanceBadge status="VERIFIED" source="teks tercetak" />
+              <ProvenanceBadge status="APPROX" source="baca graf" />
+              <ProvenanceBadge status="DERIVED" source="engine" />
+              <StaleBadge state="stale" />
+              <StaleBadge state="snapshot" />
+            </div>
+            <p className="mt-2 text-[10px] text-slate-500">
+              Aturan: perubahan input hulu menandai hasil hilir STALE (wajib hitung ulang); hasil
+              yang disahkan tersimpan sebagai snapshot yang tidak dimutasi. Badge hanya aktif pada
+              profil IAMSAR — profil AusSAR dibekukan (tests/baseline).
+            </p>
           </div>
         </div>
       </div>
