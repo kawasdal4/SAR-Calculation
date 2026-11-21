@@ -177,6 +177,36 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan W1 — wiring UI worksheet IAMSAR dimulai: WS 1 Datum marine (2026-11-21)
+
+- Sisa kerja profil IAMSAR setelah tahap 0–7 ditutup adalah **wiring UI
+  worksheet**; sub-wiring dibuka dengan **W1 — panel Worksheet Datum marine
+  App. K-13** pada tab `ws1` (engine 6C `computeMarineDatum`, WGS-84
+  Vincenty).
+- **Baru**:
+  - `src/lib/sar/iamsarWs1State.ts` — logika murni panel (teruji): parser
+    koordinat `parseDegText` (desimal / derajat-menit "37-10" / suffix
+    "065-45W"), builder `buildMarineDatumInput` (null bila ada field tak
+    valid — tanpa nilai karangan), `formatDm`, aturan staleness
+    `ws1Staleness` (fresh/stale/snapshot) + default golden App. Q.
+  - `src/components/sar/IamsarDatumWorksheet.tsx` — panel A–H: input
+    terkelompok (posisi/interval, ASW/TWC, leeway kiri/kanan eksplisit,
+    fix error X/Y), hasil live F–H (DVe, drift kiri/kanan, X/De/Y/E, datum
+    kiri/kanan DD° MM.M, DD, SR) + badge provenance per kelompok
+    (VERIFIED/APPROX/DERIVED) + tombol "Sahkan snapshot"/"Hitung ulang"
+    dengan badge StaleBadge (6B) + persist localStorage
+    `sar.iamsar.ws1.v1` (pemisahan §5b — tanpa state AusSAR).
+  - `src/components/sar/IamsarTabPanel.tsx` — dispatcher per-tab profil
+    IAMSAR (PANELS map; tab lain tetap kerangka); page.tsx kini memakai
+    dispatcher ini sebagai fallback profil iamsar.
+- **Uji baru**: tests/methods/iamsarWs1.test.ts (11) — parser, golden
+  penuh via builder (E 31.646, datum kiri 37-48.7N 065-26.3W, DD ≈ 37.5
+  ±0.5 toleransi plot kertas, SR 1.18), input tak valid → null, format,
+  staleness. Gerbang penuh **486 uji, 0 fail** (methods kini 163); tsc 29
+  pra-eksisting; build exit 0.
+- Sub-wiring berikutnya (W2+): sweep width & POS/effort, pola & plotting,
+  form Vol III panel, integrasi gate applicability per-kasus.
+
 ## Catatan pasca-penutupan — Vol I diterima (2026-11-21)
 
 - Pengguna mengunggah `iamsar 2022 vol 1.pdf` (164 hlm.; halaman judul

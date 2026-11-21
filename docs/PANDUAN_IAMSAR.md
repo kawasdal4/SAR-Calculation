@@ -96,9 +96,15 @@ import { ProvenanceBadge, StaleBadge, IamsarEditionLine } from '@/components/sar
 
 ## 6. Wiring UI worksheet (sisa kerja utama)
 
-- Panel IAMSAR dirender lewat ProfileSkeletonPage sampai worksheet dipasang.
+- Panel terpasang dimulai W1: `IamsarTabPanel.tsx` memetakan tab → panel
+  (PANELS map); tab tanpa panel tetap menampilkan ProfileSkeletonPage.
+- Menambah panel baru (W2+): tulis komponen + helper murni
+  (src/lib/sar/iamsarWs*.ts, teruji) → daftarkan di PANELS → uji golden
+  via builder (pola tests/methods/iamsarWs1.test.ts).
 - Pasang engine ke panel dengan struktur state pemisahan §5b (state IAMSAR
-  tidak boleh membaca/mengubah state AusSAR).
+  mandiri, localStorage `sar.iamsar.*`; tidak boleh membaca/mengubah
+  state AusSAR). Badge provenance + StaleBadge wajib pada setiap panel
+  (pola IamsarDatumWorksheet).
 - Setiap panel minimal memuat: badge provenance per kelompok input (§3),
   StaleBadge pada keluaran (§4), dan label edisi pada area hasil.
 - Worksheet applicability: mulai dari `assessMarineWorksheetApplicability`

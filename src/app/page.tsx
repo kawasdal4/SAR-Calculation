@@ -48,7 +48,7 @@ import {
   setActiveProfileId,
 } from '@/methods/activeProfile';
 import type { ProfileId } from '@/methods/profile';
-import ProfileSkeletonPage from '@/components/sar/ProfileSkeletonPage';
+import IamsarTabPanel from '@/components/sar/IamsarTabPanel';
 import AWAWorksheet, {
   type AWAData,
   type AWAInitialState,
@@ -4166,7 +4166,7 @@ export default function Home() {
             </TabsContent>
               </>
             ) : (
-              <ProfileSkeletonPage profile={activeProfile} activeTab={activeTab} />
+              <IamsarTabPanel activeTab={activeTab} />
             )}
           </Tabs>
         </section>

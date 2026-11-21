@@ -110,9 +110,10 @@ docs/IAMSAR_INVENTORY.md (inventaris + status pengisian).
 
 ## 5. Sisa kerja (di luar tahap 0–7; tidak menghalangi penutupan)
 
-1. **Wiring UI worksheet IAMSAR** — memasang engine 6C–6J ke panel nyata
-   (WS 1 Datum, sweep width, alokasi, pola & plotting, form) dengan badge
-   provenance 6B. Saat ini profil IAMSAR masih menampilkan halaman kerangka.
+1. **Wiring UI worksheet IAMSAR** — **dimulai**: W1 ✅ 2026-11-21 (panel
+   WS 1 Datum marine App. K-13 pada tab `ws1`, engine 6C + badge 6B +
+   snapshot/stale; dispatcher `IamsarTabPanel`). Sisa W2+ (sweep width,
+   alokasi, pola & plotting, form Vol III) menyusul per sub-wiring.
 2. ~~Prasyarat R2 tab Referensi IAMSAR~~ — **selesai 2026-11-21** (pasca
    penutupan): 3 PDF diunggah pengguna ke R2, env di-set via CLI Vercel
    (Production + Preview + Development), DOCS_TEMPLATE → docs aktif +
