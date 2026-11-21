@@ -10,8 +10,10 @@
  *    effort allocation App. L-9, coverage/POD/POS §4.6.13–4.6.16, graf fs
  *    N-5/N-6/N-7 & POD N-10) — uji golden App. Q-9…Q-12
  *    (tests/methods/iamsarPodEffort.test.ts).
- *  - Sisa (6B, 6F-6J): ADW penyempurnaan, pola & rute, form Vol III, ekspor
- *    berlabel edisi.
+ *  - 6F ✅: leeway Figure N-2/N-3 (App. N hal. N-2…N-3) + kurva lingkungan
+ *    N-13/N-14 (hal. N-19) + validasi penuh ADW B.1–B.13 (App. K) — uji
+ *    tests/methods/iamsarLeeway.test.ts, iamsarSurvival.test.ts, iamsarAdw.test.ts.
+ *  - Sisa (6B, 6G-6J): pola & rute, form Vol III, ekspor berlabel edisi.
  *
  * Aturan yang terikat keputusan pengguna:
  *  - Satu implementasi bersama untuk bagian generik (src/lib/sar/, termasuk
@@ -75,10 +77,17 @@ import {
   lookupPodIdeal,
   updatePocAfterUnsuccessfulSearch,
 } from './podEffort';
+import {
+  computeIamsarLeewayVector,
+  getIamsarLeewayEntry,
+  lookupIamsarLeewaySpeedKts,
+} from './leewayN';
+import { lookupSurvivalTimeHours, lookupWindChillZone } from './survivalN';
 
 /**
  * Registry hitung profil IAMSAR — 6C (Datum marine + Tabel N-1/N-2/N-3), 6D
- * (sweep width Tabel N-4…N-9) dan 6E (POD, effort & alokasi App. L).
+ * (sweep width Tabel N-4…N-9), 6E (POD, effort & alokasi App. L) dan 6F
+ * (leeway N-2/N-3 + kurva lingkungan N-13/N-14).
  * worksheets tetap [] (UI wiring sub-tahap berikutnya); fungsi generik
  * (computeE, addVectors, upsGeodesic) tetap hidup di src/lib/sar/.
  */
@@ -133,6 +142,16 @@ const calculations = {
   lookupPodIdeal,
   computePos,
   updatePocAfterUnsuccessfulSearch,
+  // Leeway IAMSAR (App. N hal. N-2…N-3, Figure N-2/N-3): entri legenda dengan
+  // sudut divergensi & leeway error tercetak (VERIFIED); kecepatan leeway dari
+  // garis graf terukur (APPROX). Vektor = downwind ± divergensi (sisi operator).
+  lookupIamsarLeewaySpeedKts,
+  computeIamsarLeewayVector,
+  getIamsarLeewayEntry,
+  // Kurva lingkungan (App. N hal. N-19): zona wind chill (VERIFIED) & kurva
+  // survival time (APPROX; bukan recommended search time — catatan di-echo).
+  lookupWindChillZone,
+  lookupSurvivalTimeHours,
 } as const;
 
 export const iamsarProfile: SarProfile = {
@@ -149,8 +168,9 @@ export const iamsarProfile: SarProfile = {
     docs: [],
     worksheetRefs: [],
   },
-  // 6C+6D+6E: datum marine, sweep width N-4…N-9, POD/effort/alokasi App. L.
-  // Sisa pengisian bertahap 6B, 6F-6J — lihat docs/IAMSAR_INVENTORY.md §9.
+  // 6C+6D+6E+6F: datum marine, sweep width N-4…N-9, POD/effort/alokasi App. L,
+  // leeway N-2/N-3 & kurva lingkungan N-13/N-14.
+  // Sisa pengisian bertahap 6B, 6G-6J — lihat docs/IAMSAR_INVENTORY.md §9.
   calculations,
   worksheets: [],
 };

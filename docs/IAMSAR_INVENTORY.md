@@ -56,7 +56,7 @@ UNVERIFIED/MISSING adalah kebenaran repo):
 | N-9 | Sweep widths for visual land search (km (NM)) ✅ | ✅ **VERIFIED** (digitisasi 6D; sel "—" = null tanpa interpolasi) | **dipakai lookupWuN9 6D** |
 | N-10 | **Correction factors — vegetation and high terrain** ✅ — KOREKSI: bukan POD (label lama registry salah, sudah dibetulkan) | ✅ **VERIFIED** (digitisasi 6E: `lookupFtN10`, 4 objek × 3 band) | **dipakai ft darat pada worksheet Zta 6E** |
 | N-11/N-12 | Recommended altitudes (objek & terrain) · Horizon range table ✅ | ❌ MISSING | 6D/6G |
-| Graf App. N | Figure N-5/N-6/N-7 (optimal search factor: titik/leeway/garis) ✅ & Figure N-10 (POD vs C) ✅ — **terdigitasi 6E**; Figure N-2/N-3 (leeway) ✅ sumber leeway IAMSAR beda dari AusSAR I-1/I-2; nomograf N-4/N-8/N-9 tercakup formula (Z=V·T·W; A=V·T·S; So=W/Co) | 📋 graf fs & POD = **APPROX (baca graf, anchor App. Q)** — status di registry; N-2/N-3 → 6F; N-13…N-15 (survival) → luar 6E | 6E |
+| Graf App. N | Figure N-5/N-6/N-7 (optimal search factor) ✅ & Figure N-10 (POD vs C) ✅ — **terdigitasi 6E**; Figure N-2/N-3 (leeway, 16+19 entri) ✅ **terdigitasi 6F** (sumber leeway IAMSAR beda dari AusSAR I-1/I-2); Figure N-13 (wind chill zona) ✅ & N-14 (survival time) ✅ **terdigitasi 6F**; nomograf N-4/N-8/N-9 tercakup formula (Z=V·T·W; A=V·T·S; So=W/Co) | graf fs & POD & **N-2/N-3 & N-14 = APPROX (baca graf)**; N-13 zona = VERIFIED — status di registry; N-15/N-16 (parasut) = luar 6F (Table N-13/N-14 sudah VERIFIED) | 6E/6F |
 
 Aturan yang mengikat pengisian (dari §5b audit + catatan teknis PROGRESS):
 penamaan asli N-x dipertahankan; provenance tiap tabel dicatat di registry
@@ -193,7 +193,7 @@ Sisa prasyarat tab Referensi aktif:
   penuh App. Q (Zta 5193.5 → Zr 5.18 → fs 1.1 → Ro 34.83 → Ao 7464 →
   Co 0.70 → So 6.47/6.5). Catatan pembulatan worksheet: manual membulatkan
   W (4.59→4.6) & E (31.6659→31.66) antar-langkah — engine presisi penuh.
-- **6F** ADW penyempurnaan (validasi B.1–B.13 penuh; N-13/N-14 sudah ada).
+- **6F** ADW penyempurnaan — ✅ **selesai 2026-11-21**: `src/methods/iamsar/leewayN.ts` (Figure N-2/N-3 leeway: 16+19 entri legenda dengan sudut divergensi & leeway error tercetak VERIFIED; persamaan garis hasil analisis piksel APPROX; entri berbagi garis via grup brace+panah; vektor downwind ± divergensi dengan sisi operator wajib eksplisit) + `src/methods/iamsar/survivalN.ts` (Figure N-13 zona wind chill VERIFIED + Figure N-14 kurva survival time APPROX, catatan "bukan recommended search time" di-echo) + validasi penuh ADW B.1–B.13 terhadap instruksi App. K (tests/methods/iamsarAdw.test.ts). Uji: iamsarLeeway.test.ts (21), iamsarSurvival.test.ts (11), iamsarAdw.test.ts (26).
 - **6G** Pola & rute + plotting PlotScene/UPS adapter.
 - **6H** Form/checklist Vol III (briefing, SITREP, action plan netral).
 - **6I** Ekspor IAMSAR (label edisi, snapshot hasil disahkan).

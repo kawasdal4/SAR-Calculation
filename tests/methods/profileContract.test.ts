@@ -110,10 +110,12 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
       'computeOptimalCoverageFactor', 'computeOptimalTrackSpacingNm',
       'computePodNormal', 'lookupPodIdeal', 'computePos',
       'updatePocAfterUnsuccessfulSearch',
+      'lookupIamsarLeewaySpeedKts', 'computeIamsarLeewayVector', 'getIamsarLeewayEntry',
+      'lookupWindChillZone', 'lookupSurvivalTimeHours',
     ]) {
       expect(calcKeys).toContain(key);
     }
-    expect(calcKeys).toHaveLength(41);
+    expect(calcKeys).toHaveLength(46);
     // UI kerangka belum diisi (worksheets []), referensi belum aktif.
     expect(iamsarProfile.worksheets).toEqual([]);
     expect(iamsarProfile.reference.docs).toEqual([]);

@@ -149,6 +149,30 @@ export const REFERENCE_TABLES: ReferenceTableInfo[] = [
     note: 'Kurva normal terverifikasi 3 titik (§4.6.15b 0.63@C=1; App. Q 50.2%@C≈0.696; piksel C=0.1…2.0 cocok 1−e^(−C)). Kurva ideal terbaca graf (±0.02), anchor §4.6.15b 0.79@C=1 (terukur 0.789).',
   },
   {
+    id: 'N-2/N-3 (graf leeway)',
+    label: 'Leeway rates — liferafts/survival craft/PIW (N-2, 16 entri) & power/sailing/person-powered craft (N-3, 19 entri) — terdigitasi 6F',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-2…N-3 — src/methods/iamsar/leewayN.ts (IAMSAR_LEEWAY_ENTRIES/IAMSAR_LEEWAY_LINES); uji tests/methods/iamsarLeeway.test.ts; provenance scripts/figN23_lines.json',
+    status: 'APPROX',
+    note: 'Sudut divergensi (±X°) & leeway error [X kts] = VERIFIED (teks cetak legenda). Persamaan garis = APPROX (analisis piksel 200 dpi; kalibrasi label sumbu residu ≤2.4 px, cross-check Beaufort ≤5.4 px; rms fit ≤2.8 px). Graf menggambar lebih sedikit garis daripada entri legenda — entri berbagi garis (brace "{" + panah, graph-read, konsistensi fisika diuji). N2-L10 (PIW vertical) hanya ~5 dash → uncertain ±0.0015. Di luar 0–34 kts → null.',
+  },
+  {
+    id: 'N-13 (graf wind chill)',
+    label: 'Wind chill and frostbite — zona 5 band angin × 6 kolom suhu udara — terdigitasi 6F',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-19 — src/methods/iamsar/survivalN.ts (lookupWindChillZone); uji tests/methods/iamsarSurvival.test.ts',
+    status: 'VERIFIED',
+    note: 'Zona & batas tangga tercetak pada graf: little danger (properly dressed) / increased danger / great danger of freezing of exposed flesh. Pemetaan suhu antar-label → kolom terdekat (konvensi aplikasi, dilabeli).',
+  },
+  {
+    id: 'N-14 (graf survival)',
+    label: 'Realistic upper limit of survival time (normal clothing) vs suhu air — terdigitasi 6F',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-19 — src/methods/iamsar/survivalN.ts (lookupSurvivalTimeHours); uji tests/methods/iamsarSurvival.test.ts; provenance scripts/figN14_curve.json',
+    status: 'APPROX',
+    note: 'Kurva terbaca graf (26 anchor, 2.5–19.5 °C; kalibrasi label sumbu residu ≤2 px); interpolasi linear; di luar rentang → null. Catatan wajib graf: BUKAN recommended search time (lihat Vol II §3.8.8) — di-echo pada hasil lookup.',
+  },
+  {
     id: 'FS-TABLE',
     label: 'Safety factor fs pencarian 1–5 (1.1/1.6/2.0/2.3/2.5; darat 1.1/1.8/2.0/2.3/2.6)',
     source: 'National SAR Manual Tabel 4.2 / Panduan WS1 — src/lib/sar/datumWs1.ts (WS1_FS_TABLE)',

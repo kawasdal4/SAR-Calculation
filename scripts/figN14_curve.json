@@ -1,0 +1,39 @@
+{
+  "N14": {
+    "cal": {
+      "px_per_degC": 44.95,
+      "x0_px": 558.1,
+      "px_per_hour": -11.38,
+      "y0_px": 1726.8
+    },
+    "curve": [
+      [2.5, 6.98],
+      [3.0, 7.3],
+      [3.5, 7.65],
+      [4.5, 8.48],
+      [5.0, 8.95],
+      [5.5, 9.43],
+      [6.5, 10.49],
+      [7.0, 11.08],
+      [7.5, 11.67],
+      [8.5, 12.99],
+      [9.0, 13.68],
+      [9.5, 14.42],
+      [10.5, 15.99],
+      [11.0, 16.8],
+      [11.5, 17.71],
+      [12.5, 19.53],
+      [13.0, 20.57],
+      [13.5, 21.59],
+      [14.5, 23.84],
+      [15.5, 26.3],
+      [16.5, 29.02],
+      [17.0, 30.54],
+      [17.5, 32.06],
+      [18.5, 35.46],
+      [19.0, 37.33],
+      [19.5, 39.27]
+    ],
+    "note": "Figure N-14 - IAMSAR Vol II 2022 hal. N-19 (PDF p.461); anchor terukur analisis piksel 200 dpi; kolom gridline (tiap 2 degC/5 jam) dieksklusi sehingga anchor bolong di titik silang; kurva graf mulai ~2 degC. Anchor lengkap juga tersimpan inline di src/methods/iamsar/survivalN.ts (SURVIVAL_TIME_CURVE)."
+  }
+}

@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6B/6F–6J ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6B/6G–6J ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,58 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6F — leeway N-2/N-3, kurva lingkungan N-13/N-14 & validasi ADW (2026-11-21)
+
+- **Baru**: `src/methods/iamsar/leewayN.ts` — Figure N-2 (16 entri legenda:
+  liferafts, survival craft & PIWs) & Figure N-3 (19 entri: power vessels,
+  sailing vessels & person-powered craft). VERIFIED: sudut divergensi (±X°) &
+  probable leeway error ([X kts]) tercetak pada legenda, termasuk 4 entri
+  ber-sub-kasus (shallow ballast no/unknown drogue 0.1/0.35; PIW survival
+  suit/deceased 0.1/0.25; surfboard/sea kayak 0.25/0.1; bait-wharf full/
+  unknown loading 0.1/0.15). APPROX: persamaan garis (leeway = gradien × wind
+  + intersep) hasil **analisis piksel 200 dpi** (scripts/measure_figN23.py;
+  kalibrasi dari label sumbu via pdftotext -bbox, residu ≤2.4 px; cross-check
+  independen posisi band Beaufort ≤5.4 px; fit rms ≤2.8 px; provenance
+  scripts/figN23_lines.json).
+- **Temuan struktur penting**: kedua graf menggambar LEBIH SEDIKIT garis
+  daripada entri legenda (N-2: 10 garis untuk 16 entri; N-3: 9 garis untuk 19
+  entri) — entri berbagi garis, dikelompokkan kurung kurawal "{" + panah
+  legenda (pemetaan graph-read, didokumentasikan per entri; uji konsistensi
+  fisika: drogue < no-drogue, ballast menahan, capsized paling lambat, layar
+  menambah). Artefak blend Hough dihapus via uji kolom-eksklusif
+  (0.0300/+0.075 N-3 = blend 1/72 kolom; 0.0145 & 0.0113 N-2 garis nyata
+  25–26/73 kolom). N2-L10 (PIW vertical) hanya ~5 dash (menumpuk gridline
+  0.2 kts) → slope 0.0064 ±0.0015, berlabel `uncertain`. Di luar 0–34 kts →
+  null. `computeIamsarLeewayVector` = downwind ± divergensi, **sisi
+  port/starboard wajib eksplisit** (tanpa default).
+- **Baru**: `src/methods/iamsar/survivalN.ts` — Figure N-13 (wind chill &
+  frostbite: matriks zona 5 band angin × 6 kolom suhu, VERIFIED; kolom suhu
+  antar-label → terdekat, konvensi aplikasi dilabeli) & Figure N-14 (kurva
+  survival time, APPROX: 26 anchor 2.5–19.5 °C via analisis piksel
+  scripts/figN14_curve.json; interpolasi linear; di luar rentang → null;
+  catatan wajib graf "BUKAN recommended search time — lihat §3.8.8" di-echo
+  pada hasil).
+- **Validasi penuh ADW B.1–B.13** (`tests/methods/iamsarAdw.test.ts`, 17 uji):
+  setiap langkah diverifikasi terhadap instruksi resmi App. K (hal. K-8–K-9,
+  diekstrak dari PDF 2022): B.3 = B.1−B.2; B.6 aircraft = (TASg×101)/gr
+  (101 = konversi knots→ft/min, tercetak); B.6 parachute = ROD Table N-13
+  tanpa interpolasi (1176 ft/min C-9 escape — identik hal. N-20); B.7 = B.3/B.6;
+  B.8 = TASg×B.7/60; B.9 M→T East +/West − (compass: deviation dulu);
+  B.11 arah = AWA+180° & jarak = B.7×kecepatan/60; B.12 vector sum
+  head-to-tail (bukan aritmetika jarak); B.13 = A.1 + pembulatan
+  setengah-ke-atas B.7 (formatUtcEnd: rollover 2400 → tanggal berikutnya,
+  suffix Z dipertahankan); B.14 = project geodesik; gerbang validasi B.1/B.4/
+  B.5/B.6/B.9/AWA (tanpa nilai default).
+- Registry `iamsarProfile.calculations` kini **46 fungsi** (+5: leeway lookup/
+  vector/entry, wind chill zone, survival time) — uji kontrak diperbarui
+  (worksheets tetap [], notPopulated tetap true). Registry referensi +
+  FIG-N-2/N-3 (APPROX), N-13 graf (VERIFIED), N-14 graf (APPROX).
+- Verifikasi: methods **108** (13 kontrak + 14 datum + 10 sweep + 13
+  pod/effort + 58 baru 6F), scan 26, registry 15, case 122, eval 12,
+  baseline 7, adw/ws1 83+13 node/ups, dtg 18, n13 9, ws4 16, landmap 22,
+  graticule 5, mef 5 — **0 fail**; `bun run build` sukses; tsc kembali
+  29 error pra-eksisting (0 dari 6F). `bun install` dijalankan (clone baru).
 
 ## Catatan 6E — POD, effort & alokasi IAMSAR (2026-11-21)
 
