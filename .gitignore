@@ -103,3 +103,6 @@ server.log
 
 # Peta scan sementara (fallback lokal bila R2 belum dikonfigurasi)
 /.uploads/
+
+# Dokumen IAMSAR berhak cipta (Vol I-III, workbook, panduan) — JANGAN commit
+/docs/iamsar/
