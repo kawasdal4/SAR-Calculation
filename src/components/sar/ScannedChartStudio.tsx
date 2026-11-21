@@ -20,7 +20,7 @@
  * hilang saat refresh; tidak ada penyimpanan permanen.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import jsPDF from 'jspdf';
 import {
@@ -139,6 +139,13 @@ export default function ScannedChartStudio({
   printData,
   height = '480px',
 }: ScannedChartStudioProps) {
+  // Mode "isi" (height persentase, mis. '100%' saat layar penuh): root menjadi
+  // kolom flex dengan tinggi definit dan kontainer peta mengisi sisa ruang.
+  // Tanpa ini, height:100% pada kontainer dihitung terhadap root yang tingginya
+  // auto → dianggap auto → kontainer tumbuh mengikuti isi → overflow-auto tidak
+  // pernah scroll → zoom/drag mati saat layar penuh (diagnosis bugfix 2026-11-21;
+  // selaras dengan catatan Chromium pada pemakaian Worksheet4).
+  const fillHeight = typeof height === 'string' && height.trim().endsWith('%');
   // --- State peta terunggah (sementara, di-hydrate dari sesi modul) -------
   const initialSession = useMemo(() => readScanSession(instanceKey), [instanceKey]);
   const [mapInfo, setMapInfo] = useState<TempMapInfo | null>(initialSession?.mapInfo ?? null);
@@ -249,7 +256,10 @@ export default function ScannedChartStudio({
   }, [mapInfo, imageNatural, displayedScale, zoom]);
 
   // Terapkan poros zoom roda mouse setelah ukuran tampil diperbarui.
-  useEffect(() => {
+  // useLayoutEffect (bukan useEffect): scroll harus terpasang SEBELUM paint —
+  // bila sesudah paint, satu frame terlihat pada posisi scroll lama sehingga
+  // peta tampak "bergeser" lalu melompat balik di setiap langkah zoom roda.
+  useLayoutEffect(() => {
     const el = containerRef.current;
     const anchor = wheelAnchorRef.current;
     if (!el || !anchor || displayedScale <= 0) return;
@@ -427,7 +437,12 @@ export default function ScannedChartStudio({
   // Gambar overlay layar
   // ---------------------------------------------------------------------
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
+  // useLayoutEffect (bukan useEffect): ukuran bitmap + penggambaran harus
+  // sinkron dengan commit yang juga mengubah ukuran <img>. Bila sesudah paint,
+  // satu frame menggambar bitmap LAMA di kotak CSS BARU → overlay tampak
+  // bergeser/melar dibanding peta selama zoom roda mouse beruntun
+  // (diagnosis bugfix "overlay bergeser" 2026-11-21).
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !transform || displayedWidth <= 0 || displayedHeight <= 0) return;
     canvas.width = Math.max(Math.round(displayedWidth), 1);
@@ -583,7 +598,10 @@ export default function ScannedChartStudio({
     };
 
   return (
-    <div className="rounded-md border border-slate-300 bg-white" data-studio={instanceKey}>
+    <div
+      className={`rounded-md border border-slate-300 bg-white ${fillHeight ? 'flex flex-col h-full min-h-0' : ''}`}
+      data-studio={instanceKey}
+    >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
         <div className="flex items-center gap-2">
@@ -743,10 +761,10 @@ export default function ScannedChartStudio({
 
           <div
             ref={containerRef}
-            className={`relative w-full overflow-auto select-none bg-slate-100 ${
+            className={`relative w-full overflow-auto select-none bg-slate-100 ${fillHeight ? 'flex-1 min-h-0' : ''} ${
               calibMode ? 'cursor-crosshair' : panning ? 'cursor-grabbing' : imageLoaded ? 'cursor-grab' : ''
             }`}
-            style={{ height }}
+            style={fillHeight ? undefined : { height }}
             onDragOver={(event) => event.preventDefault()}
             onDrop={onDrop}
             onClick={handleMapClickForCalibration}
