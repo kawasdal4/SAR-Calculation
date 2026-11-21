@@ -220,13 +220,13 @@ describe('Lembar kerja workbook pengguna (provenance XLS; hitung = 6E/6G)', () =
 });
 
 describe('Registry & profil (6H)', () => {
-  test('registry bertambah 5 fungsi form (51 → 56)', () => {
+  test('registry berisi fungsi form (total profil kini 58 dengan gerbang 6J)', () => {
     const keys = Object.keys(iamsarProfile.calculations as Record<string, unknown>);
     expect(keys).toContain('buildSitrepShort');
     expect(keys).toContain('buildSitrepFull');
     expect(keys).toContain('buildBriefingForm');
     expect(keys).toContain('buildDebriefingForm');
     expect(keys).toContain('buildSearchActionPlanMessage');
-    expect(keys).toHaveLength(56);
+    expect(keys).toHaveLength(58);
   });
 });

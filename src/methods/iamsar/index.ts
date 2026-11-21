@@ -93,6 +93,10 @@ import {
   lookupCumulativePosPoint,
 } from './posGraphsN';
 import {
+  assessMarineWorksheetApplicability,
+  assertMarineChainAllowed,
+} from './applicability';
+import {
   buildBriefingForm,
   buildDebriefingForm,
   buildSearchActionPlanMessage,
@@ -178,6 +182,10 @@ const calculations = {
   buildIamsarSearchPattern,
   computeCscVesselSpeedKts,
   buildIamsarPlotScene,
+  // 6J — gerbang anti-salah-pakai (matriks applicability worksheet,
+  // skenario ENV-01…ENV-12 = tests/iamsarIntegration.test.ts).
+  assessMarineWorksheetApplicability,
+  assertMarineChainAllowed,
   // 6H — form & checklist Vol III (SITREP App. D, briefing/debriefing App. E,
   // search action plan message §12) — builder form berlabel edisi.
   buildSitrepShort,

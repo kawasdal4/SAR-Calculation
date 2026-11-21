@@ -116,10 +116,11 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
       'computeCscVesselSpeedKts', 'buildIamsarPlotScene',
       'buildSitrepShort', 'buildSitrepFull', 'buildBriefingForm',
       'buildDebriefingForm', 'buildSearchActionPlanMessage',
+      'assessMarineWorksheetApplicability', 'assertMarineChainAllowed',
     ]) {
       expect(calcKeys).toContain(key);
     }
-    expect(calcKeys).toHaveLength(56);
+    expect(calcKeys).toHaveLength(58);
     // UI kerangka belum diisi (worksheets []), referensi belum aktif.
     expect(iamsarProfile.worksheets).toEqual([]);
     expect(iamsarProfile.reference.docs).toEqual([]);

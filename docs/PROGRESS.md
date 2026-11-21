@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6I ✅ (ekspor lembar cetak form Vol III + label edisi) · 6B/6J ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6I ✅ (ekspor lembar cetak form Vol III + label edisi) · 6J ✅ (matriks ENV-01…ENV-12 + uji integrasi rantai penuh) — **TAHAP 6 SELESAI (6A–6J)** · 6B ⬜ (sisa kosmetik UI provenance) |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,34 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6J — matriks ENV-01…ENV-12 + uji integrasi rantai penuh; TAHAP 6 DITUTUP (2026-11-21)
+
+- **Definisi ENV (baru; sebelumnya hanya dirujuk di dokumen)**: 12 skenario
+  matriks environment/asset pada dimensi anti-salah-pakai
+  (targetEnvironment × platform × sensor × movementPhase × tipe datum):
+  ENV-01 liferaft/leeway divergence, ENV-02 kapal DR single point, ENV-03 PIW
+  heli, ENV-04 radar N-9, ENV-05 target darat (DITOLAK), ENV-06 parasut
+  (conditional → splash ADW), ENV-07 CFV div 50° SR>4 (widely diverging),
+  ENV-08 line datum L=30, ENV-09 malam IR (conditional, POD N-10 ditolak),
+  ENV-10 gerbang daylight T=85%, ENV-11 dua fasilitas Zta=Σ, ENV-12 pencarian
+  ke-2 (Zrc kumulatif + POC diperbarui).
+- **Baru**: `src/methods/iamsar/applicability.ts` — gerbang
+  `assessMarineWorksheetApplicability` (verdict yes/conditional/no untuk
+  marine worksheet, tabel sweep width visual, graf POD N-10 + alasan) dan
+  `assertMarineChainAllowed`. Registry profil kini **58 fungsi**.
+- **Baru**: `tests/iamsarIntegration.test.ts` (`bun run test:integration`) —
+  rantai penuh leeway → arus → datum → TPE → T=85% → sweep width (N-4/N-9 +
+  fw/fs) → effort → alokasi (fz/Zr/Zrc/fs/Ro/Ao/C0/S0) → pola PS → POD/POS;
+  gerbang applicability diuji keras (ENV-05 throw, ENV-04/09 pod null,
+  ENV-06 conditional, invarian hilir semua skenario).
+- Penemuan rantai (didokumentasikan di uji): `lookupIamsarLeewaySpeedKts`
+  menolak angin di luar rentang terukur (null — tanpa ekstrapolasi);
+  `computePos` = POC × POD (§4.6.15a); N-9 butuh band visibilitas sebagai
+  argumen ke-3; fs graf point-normal terdigitasi sampai Zrc 54.2.
+- **Gerbang akhir TAHAP 6**: integration 16, methods 150, scan 26, registry
+  15, case 122, eval 12, baseline 7, voliii 10 = **358 uji, 0 fail**;
+  `tsc --noEmit` 29 pra-eksisting (0 baru); `bun run build` exit 0.
 
 ## Catatan 6I — ekspor form & checklist Vol III + label edisi (2026-11-21)
 
