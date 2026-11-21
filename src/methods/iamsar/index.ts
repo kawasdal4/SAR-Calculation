@@ -92,12 +92,20 @@ import {
   lookupCumulativePosLine,
   lookupCumulativePosPoint,
 } from './posGraphsN';
+import {
+  buildBriefingForm,
+  buildDebriefingForm,
+  buildSearchActionPlanMessage,
+  buildSitrepFull,
+  buildSitrepShort,
+} from './volIIIFormsN';
 
 /**
  * Registry hitung profil IAMSAR — 6C (Datum marine + Tabel N-1/N-2/N-3), 6D
  * (sweep width Tabel N-4…N-9), 6E (POD, effort & alokasi App. L), 6F
- * (leeway N-2/N-3 + kurva lingkungan N-13/N-14) dan 6G (pola pencarian
- * §5.5/§5.6 + graf cumulative POS N-11/N-12 + PlotScene).
+ * (leeway N-2/N-3 + kurva lingkungan N-13/N-14), 6G (pola pencarian
+ * §5.5/§5.6 + graf cumulative POS N-11/N-12 + PlotScene) dan 6H (form &
+ * checklist Vol III: SITREP, briefing/debriefing, search action plan).
  * worksheets tetap [] (UI wiring sub-tahap berikutnya); fungsi generik
  * (computeE, addVectors, upsGeodesic) tetap hidup di src/lib/sar/.
  */
@@ -170,6 +178,13 @@ const calculations = {
   buildIamsarSearchPattern,
   computeCscVesselSpeedKts,
   buildIamsarPlotScene,
+  // 6H — form & checklist Vol III (SITREP App. D, briefing/debriefing App. E,
+  // search action plan message §12) — builder form berlabel edisi.
+  buildSitrepShort,
+  buildSitrepFull,
+  buildBriefingForm,
+  buildDebriefingForm,
+  buildSearchActionPlanMessage,
 } as const;
 
 export const iamsarProfile: SarProfile = {

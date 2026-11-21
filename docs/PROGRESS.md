@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6B/6H–6J ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6B/6I–6J ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,43 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6H — form & checklist Vol III + lembar kerja workbook pengguna (2026-11-21)
+
+- **Baru**: `src/methods/iamsar/volIIIFormsN.ts` — form & checklist Vol III 2022
+  (semua field/label diekstrak dari teks tercetak — VERIFIED):
+  - **SITREP App. D**: short form (11 kolom, semua wajib) & full form (7 bagian
+    tambahan) + 6 catatan resmi; builder `buildSitrepShort`/`buildSitrepFull`
+    dengan deteksi field wajib kosong; `checkSitrepSequence` (note 1: nomor
+    berurutan); interval "no change" ±3 jam (note 5); final SITREP (note 6);
+    struktur SITREP on-scene §9 (Identification / Situation / Action taken /
+    Future plans / Status of case).
+  - **Briefing & debriefing App. E**: bagian Briefing (header, nature of
+    distress, description of search object, assigned search areas, progress
+    reports, special instructions) & Debriefing (header+waktu, area actually
+    searched, type of search, terrain/sea state, observers, weather, object
+    located, survivors, sightings, telecommunications, remarks) — builder
+    `buildBriefingForm`/`buildDebriefingForm`.
+  - **Search action plan message §12**: tujuh bagian (Situation, Action,
+    Search area(s), Execution, Coordination required, Communications, Reports)
+    dengan sub-field tercetak — builder `buildSearchActionPlanMessage`.
+  - **Checklist Appendix F**: 17 tugas × peran (ACO/SMC/ATS/SRU) — matriks "X"
+    resmi tercetak.
+- **Cross-check workbook pengguna** `upload/Optimal Search Planning New
+  (1).xls` (26 sheet, xlrd dump = scripts/dump_osp_xls.py / dump_osp_sheets.py):
+  sheet graf (POS/POD/fs/Sweep Width) hanya berisi objek chart (data numerik
+  sudah kami digitisasi langsung dari IAMSAR pada 6D/6E/6G); nilai port =
+  struktur lembar kerja — Total Available Search Effort (baris 1-16; rule
+  **T = 85% dari baris 4 ATAU 5 yang lebih kecil** identik dengan
+  `computeSearchEnduranceH` 6E), Effort Allocation (baris 1-16 + dimensi per
+  tipe datum: single 2R; leeway divergence 2R+DD; line Lb / R+Lb / 2R+Lb),
+  Search Action Plan (baris 1-12 + P1-P4 + ringkasan POC/Coverage/POD/POS) —
+  di-ship sebagai definisi lembar cetak (TOTAL_AVAILABLE_EFFORT_WORKSHEET_LINES
+  dsb.) dengan mesin hitung tetap di 6E/6G.
+- Registry `iamsarProfile.calculations` kini **56 fungsi** (+5 form builder).
+- Verifikasi: methods **150** pass (18 baru: iamsarVolIIIForms.test.ts), scan
+  26, registry 15, case 122, eval 12, baseline 7 — **0 fail**; `tsc --noEmit`
+  **29** pra-eksisting (0 dari 6H); `bun run build` sukses.
 
 ## Catatan 6G — pola pencarian §5.5/§5.6, graf cumulative POS N-11/N-12 & PlotScene (2026-11-21)
 
