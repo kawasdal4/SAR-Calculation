@@ -181,6 +181,10 @@ TUNTAS.** Checklist terakhir:
   keputusan AMBIGU #3, netralisasi default.
 - **6B** Dasar generik bersama: provenance label edisi pada keluaran/ekspor +
   badge stale UI (hanya IAMSAR) — ✅ **selesai 2026-11-21**: `src/lib/sar/iamsarProvenance.ts` (meta VERIFIED/APPROX/DERIVED + stale/snapshot + gerbang profil) + `src/components/sar/ProvenanceBadges.tsx` (ProvenanceBadge/StaleBadge/IamsarEditionLine) + terpasang di ProfileSkeletonPage; uji `test:prov` (8). **TAHAP 6 SELESAI PENUH (6A–6J).**
+- **Wiring UI (pasca-tahap 7)**: W1 ✅ 2026-11-21 — panel WS 1 Datum marine
+  App. K-13 (`IamsarDatumWorksheet` + `iamsarWs1State` + dispatcher
+  `IamsarTabPanel`) pada tab `ws1` profil IAMSAR; uji +11 (methods 163);
+  gerbang 486 uji 0 fail. W2+ menyusul (sweep width/POS, pola, form).
 - **6C** Datum IAMSAR (WS 1 versi IAMSAR, WGS-84) + uji — ✅ **selesai
   2026-11-21**: `src/methods/iamsar/tablesN.ts` (N-1/N-2/N-3 VERIFIED) +
   `datum.ts` (worksheet Datum marine App. K-13 + E App. K-31, WGS-84
