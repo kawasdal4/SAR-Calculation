@@ -102,16 +102,21 @@ export const REFERENCE_TABLES: ReferenceTableInfo[] = [
   },
   {
     id: 'N-4..N-8',
-    label: 'Uncorrected sweep width (IAMSAR Appendix N)',
-    source: 'Tidak terdigitisasi — SearchPlanWorksheet memakai matrix ad-hoc 5×8 (sarCalculations.ts UNCORRECTED_SWEEP_WIDTHS) tanpa provenance appendix',
+    label:
+      'Sweep width & koreksi IAMSAR App. N (judul terverifikasi 2026-11-21): N-4 merchant vessels · N-5 helicopters · N-6 fixed-wing · N-7 weather correction (semua fasilitas) · N-8 speed correction (pesawat, visibilitas rendah)',
+    source:
+      'Tidak terdigitisasi — SearchPlanWorksheet memakai matrix ad-hoc 5×8 (sarCalculations.ts UNCORRECTED_SWEEP_WIDTHS) tanpa provenance appendix',
     status: 'MISSING',
-    note: 'Matrix ad-hoc hanya untuk worksheet Panduan Pencarian; jangan dipakai sebagai nilai resmi di luar itu.',
+    note: 'Matrix ad-hoc hanya untuk worksheet Panduan Pencarian; jangan dipakai sebagai nilai resmi di luar itu. PDF Vol II 2022 tersedia lokal (docs/iamsar/) — judul tabel dikonfirmasi; digitisasi nilai = sub-tahap 6D.',
   },
   {
     id: 'N-10',
-    label: 'POD kurva fixed pattern',
-    source: 'Tidak tersedia — Worksheet5 (orphan) memakai rumus random search POD=1−e^(−C)',
+    label:
+      'Correction factors — vegetation and high terrain (koreksi darat; judul terverifikasi 2026-11-21 dari Vol II 2022 — sebelumnya salah berlabel "POD kurva")',
+    source:
+      'Tidak tersedia — Worksheet5 (orphan) memakai rumus random search POD=1−e^(−C)',
     status: 'MISSING',
+    note: 'Kurva POD IAMSAR adalah graf terpisah di Appendix N (Figure N-x belum terpetakan satu per satu); sweeping width darat = Table N-9 (visual land search).',
   },
   {
     id: 'FATIGUE',

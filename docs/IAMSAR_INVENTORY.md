@@ -11,14 +11,17 @@
   ada (`tableN13.mjs`: Vol II 2022, Appendix N, hal. N-20). Amandemen lebih
   baru (efektif 1 Jan 2026 — MSC.1/Circ.1686) dicatat sebagai catatan
   pemeliharaan, **tidak** dipakai untuk nilai.
-- **PDF Vol I–III BELUM tersedia** — tidak ada di `docs/iamsar/` (gitignored,
-  kosong) dan belum diunggah ke R2. Konsekuensinya:
+- **PDF Vol II & III DITERIMA (2026-11-21)** — salinan lokal
+  `docs/iamsar/IAMSAR_2022_Vol_II.pdf` & `…_Vol_III.pdf` (gitignored);
+  edisi 2022 dipastikan (Vol III Foreword: MSC.1/Circ.1640, berlaku
+  1 Juni 2022). **Vol I belum diunggah** — tetap 📋. Hasil inspeksi:
+  `VERIFIKASI_IAMSAR_2022.md` (9 rumus COCOK, 2 catatan). Konsekuensi:
   - `iamsarProfile.reference.baseUrl` membaca env `NEXT_PUBLIC_R2_IAMSAR_BASE`
     (null = belum dikonfigurasi — tidak ada silent default).
   - `reference.docs` resmi tetap `[]`; metadata Vol I/II/III hanya
     **DOCS_TEMPLATE** (rencana nama file) di `src/methods/iamsar/reference.ts`.
-  - Setiap butir inventaris di bawah diberi tanda: ✅ **terverifikasi** (sumber
-    repo/web di §10), 📋 **perlu konfirmasi di PDF** (judul persis/halaman/isi).
+  - Butir inventaris: ✅ **terverifikasi** (PDF lokal / repo / web di §10),
+    📋 **menunggu** (Vol I / halaman tertentu).
 - Item terbuka dari TAHAP 1 yang masuk daftar verifikasi: kesamaan fs 1.1/1.6/
   2.0/2.3/2.5 dan rumus De/E antar manual (AMBIGU → cek Vol II); netralisasi
   default Search Action Plan buatan app (frekuensi 123.1/3023 dst.).
@@ -29,7 +32,7 @@
 | --- | --- | --- | --- |
 | I | Organization and Management | Pengelola layanan SAR nasional/regional | Konsep sistem SAR global, pendirian & penyempurnaan layanan, kerja sama antarnegara 📋 |
 | II | Mission Coordination | Perencana & koordinator misi (SMC) | Bab 4 *Search Planning and Evaluation Concepts* ✅, Lampiran N *Tables and Graphs* ✅ (tabel sweep width/POD/parasut), Lampiran O *Ship Reporting Systems* ✅ |
-| III | Mobile Facilities | Unit SAR, pesawat, kapal (OSC/nakhoda) | 4 seksi — Overview · Rendering assistance · On-scene co-ordination · On-board procedures ✅, + lampiran form/checklist 📋 |
+| III | Mobile Facilities | Unit SAR, pesawat, kapal (OSC/nakhoda) | **23 seksi** (1 Overview … 9 On-scene coordinator, 12 Searching, 13 Rescue action plan … 23 Training) ✅ + **Lampiran A–F** ✅ (B search action message · C observer effectiveness · D SITREP · E briefing/debriefing · F multi-aircraft/action cards) — koreksi: klaim awal "4 seksi" dari snippet web ternyata salah |
 
 Per IMO: ketiga volume dipakai sendiri-sendiri atau bersamaan "sebagai sarana
 memperoleh pandangan penuh atas sistem SAR". Prioritas app = **Vol II**
@@ -42,13 +45,18 @@ glosarium).
 Status digitisasi (mirror `src/lib/sar/referenceTables.ts` — status VERIFIED/
 UNVERIFIED/MISSING adalah kebenaran repo):
 
-| Tabel | Isi (menurut audit TAHAP 1 / digitisasi) | Status | Pemakaian rencana |
+| Tabel | Isi — **judul terverifikasi dari PDF Vol II 2022** (VERIFIKASI §3) | Status | Pemakaian rencana |
 | --- | --- | --- | --- |
 | N-13 | Parachute descent data (ROD sea level & 7.000 ft, glide ratio) | ✅ VERIFIED (`tableN13.mjs`, Vol II 2022 App. N hal. N-20) | ADW fisika parasut — **sudah dipakai app** |
-| N-14 | Data pendamping N-13 (parasut) | ✅ VERIFIED (`tableN13.mjs`) | ADW fisika parasut — sudah dipakai app |
-| N-4 … N-8 | Tabel uncorrected sweep width & faktor koreksi cuaca (kapal/pesawat/visual) — **judul persis & halaman perlu konfirmasi di PDF** | ❌ MISSING | Sub-tahap sweep width IAMSAR (6D) |
-| N-10 | Tabel POD IAMSAR (visual parallel sweep — sensor lain wajib model/label estimasi, aturan Appendix L) | ❌ MISSING | Sub-tahap POD & effort (6E) |
-| Graf/lain di App. N | Prosedur menghitung corrected sweep width dari tabel App. N ✅ (disebut Circ.1686); graf lain 📋 | 📋 | 6D/6E |
+| N-14 | Parachute drift distance | ✅ VERIFIED (`tableN13.mjs`) | ADW fisika parasut — sudah dipakai app |
+| N-1/N-2/N-3 | Navigation errors · Fix errors by craft type · Dead reckoning error rates ✅ | ❌ MISSING | 6C (komponen X & Y dari E) |
+| N-4 | Sweep widths for merchant vessels (km (NM)) ✅ | ❌ MISSING | 6D |
+| N-5/N-6 | Sweep widths for helicopters / fixed-wing aircraft (km (NM)) ✅ | ❌ MISSING | 6D |
+| N-7/N-8 | Weather correction factors (semua fasilitas) / Speed (velocity) correction (pesawat, vis. rendah) ✅ | ❌ MISSING | 6D |
+| N-9 | Sweep widths for visual land search (km (NM)) ✅ | ❌ MISSING | 6D (darat) |
+| N-10 | **Correction factors — vegetation and high terrain** ✅ — KOREKSI: bukan POD (label lama registry salah, sudah dibetulkan) | ❌ MISSING | 6D (darat) |
+| N-11/N-12 | Recommended altitudes (objek & terrain) · Horizon range table ✅ | ❌ MISSING | 6D/6G |
+| Graf App. N | Figure N-2 (leeway liferafts/PIW) & N-3 (leeway rates) ✅ — **sumber leeway IAMSAR, beda dari AusSAR I-1/I-2**; kurva POD & graf fs ideal/normal = graf terpisah (Figure N-1/N-4…N-8, judul per figure di 6E) | 📋 → 6E | 6C/6E |
 
 Aturan yang mengikat pengisian (dari §5b audit + catatan teknis PROGRESS):
 penamaan asli N-x dipertahankan; provenance tiap tabel dicatat di registry
@@ -58,18 +66,26 @@ hasil final; RSS hanya untuk kombinasi yang eksplisit ditetapkan IAMSAR.
 ## 4. Form, checklist & prosedur
 
 - Vol II: lampiran memuat *forms, checklists, step-by-step procedures,
-  worksheets, and tables and graphs* ✅ (deskripsi DOC 9731). Daftar kode form
-  persis (mis. SITREP, SAR Action Plan, SAR Situation Diagram) 📋 — diisi
-  saat PDF Vol II tersedia; **tidak dikarang**.
-- Vol III: 7 lampiran berisi form/checklist lapangan 📋 (jumlah & judul saat
-  PDF tersedia).
+  worksheets, and tables and graphs* ✅; worksheet resmi terverifikasi:
+  "Determining datum" (App. K, hal. K-31–K-32), effort allocation &
+  widely diverging datums (App. P), contoh masalah lengkap (App. Q,
+  hal. Q-9–Q-10) ✅.
+- Vol III: **Lampiran A–F** ✅ — A SOLAS V/33 · B Search action message ·
+  C Factors affecting observer effectiveness · **D Standard format SITREP** ·
+  **E SAR briefing and debriefing form** · F Multiple aircraft SAR/Action
+  cards. Prioritas 6H: D & E (template asli hal. D-1/E-1 — jangan tiruan
+  buatan).
 - **Kewajiban netralisasi** (temuan audit #4): default isi Search Action Plan
   app (frekuensi 123.1, 3023 kHz, dst.) buatan app — saat dipakai profil
   IAMSAR harus dinetralkan/diganti data operator, bukan default diam-diam
   (aturan "tidak ada silent default").
-- **Kewajiban verifikasi** (temuan audit #3): fs 1.1/1.6/2.0/2.3/2.5 & rumus
-  De/E identik kedua manual (AMBIGU) — konfirmasi di Vol II sebelum rumus
-  generik dipakai lintas profil tanpa label sumber.
+- **AMBIGU #3 SELESAI (2026-11-21)**: fs IAMSAR berasal dari **graf App. N**
+  per kondisi ideal/normal (bukan daftar tetap; contoh Q-10: fs = 1.1 pada
+  Zrc = 5.18); rumus **E = √(X²+De²+Y²)** (App. K-31) sudah diimplementasi
+  persis di `geo.ts computeE`. Catatan: kurva fs app (digitisasi graf
+  AusSAR) memberi 1.2 pada Zrc 5.18 — beda 1 kelas bin dari graf IAMSAR;
+  dipertahankan (AusSAR beku), graf fs IAMSAR didigitasi di 6E. Detail:
+  `VERIFIKASI_IAMSAR_2022.md` §2.
 
 ## 5. Rencana tab profil IAMSAR (struktur navigasi)
 
@@ -88,7 +104,7 @@ Rencana pengisian per tab (komponen dihubungkan lewat registry
 | Udara | Aero Drift (ADW) | **Sudah IAMSAR-ready**: Table N-13/N-14 dipakai app ✅; sisanya validasi B.1–B.13 📋 | Vol II App. N |
 | Udara/Laut/Darat | Intercept · Alokasi Aset · Hitung Dasar · Renops | Kerangka; alokasi mengikuti effort IAMSAR (6E) | Vol II |
 | Laut | ASW + MoBo | Drift laut: leeway IAMSAR (karakteristik objek Vol II 📋) + current | Vol II |
-| Laut | WS 1 (Datum) | Datum IAMSAR: total probable error, D = 1.1 × (De+E) 📋 (rumus De/E — AMBIGU #3) | Vol II bab 4 |
+| Laut | WS 1 (Datum) | Datum IAMSAR: **E = √(X²+De²+Y²)** ✅ (App. K-31; sudah ada di `geo.ts computeE`) — X dari N-1/N-2, De dari drift, Y = C.1+C.4; SR = DD/E ✅ | Vol II App. K/Q |
 | Laut | WS 2 / WS 8 | Sweep width IAMSAR N-4…N-8 (❌ MISSING → 6D) + faktor cuaca | Vol II App. N |
 | Darat | WS 3 / WS 4 | Pencarian darat IAMSAR: apakah dicakup Vol II/III atau diserah national supplement 📋 (IAMSAR inti = laut/udara) | Vol II 📋 |
 
@@ -128,18 +144,22 @@ viewer — tanpa full-text search sampai Vol I–III terinspeksi) mengikuti pola
 
 ## 8. Checklist unggah R2 (prasyarat aktif referensi)
 
-1. Unggah 3 PDF (edisi 2022) ke bucket R2 public, mis. `SAR-Calc/IAMSAR/`:
-   `IAMSAR_Vol_I_2022.pdf`, `IAMSAR_Vol_II_2022.pdf`, `IAMSAR_Vol_III_2022.pdf`
-   (nama = DOCS_TEMPLATE; boleh berbeda — sesuaikan template).
-2. Set env `NEXT_PUBLIC_R2_IAMSAR_BASE` (mis. `https://pub-….r2.dev/SAR-Calc/IAMSAR`)
+Progress 2026-11-21: **PDF Vol II & III diterima & diinspeksi** (salinan
+lokal `docs/iamsar/`); langkah 3 & 5 selesai (judul tabel ✅, AMBIGU #3 ✅).
+Sisa prasyarat tab Referensi aktif:
+
+1. ⬜ Unggah 3 PDF (edisi 2022; **Vol I belum ada**) ke bucket R2 public,
+   mis. `SAR-Calc/IAMSAR/`: `IAMSAR_Vol_I_2022.pdf`, `IAMSAR_Vol_II_2022.pdf`,
+   `IAMSAR_Vol_III_2022.pdf` (nama = DOCS_TEMPLATE; boleh berbeda —
+   sesuaikan template).
+2. ⬜ Set env `NEXT_PUBLIC_R2_IAMSAR_BASE` (mis. `https://pub-….r2.dev/SAR-Calc/IAMSAR`)
    di `.env` + platform deployment → restart/build.
-3. Verifikasi: hal. N-20 Vol II menampilkan Table N-13 (patokan digitisasi);
-   catat judul persis & nomor halaman N-4…N-8, N-10 ke §3 dan
-   `referenceTables.ts` (status MISSING → VERIFIED saat terdigitasi).
-4. Promosikan DOCS_TEMPLATE → `reference.docs` (dengan uji kontrak diperbarui)
-   + aktifkan tab Referensi IAMSAR (pola AusSarManualDialog).
-5. Selesaikan verifikasi AMBIGU #3 (fs & De/E di Vol II) → catat hasil di §4
-   dan PROGRESS.md.
+3. ✅ Verifikasi patokan: Table N-13 hal. N-20 Vol II (digitisasi cocok);
+   judul N-1…N-14 terkunci (VERIFIKASI §3).
+4. ⬜ Promosikan DOCS_TEMPLATE → `reference.docs` (dengan uji kontrak
+   diperbarui) + aktifkan tab Referensi IAMSAR (pola AusSarManualDialog).
+5. ✅ AMBIGU #3 (fs & De/E di Vol II) selesai → `VERIFIKASI_IAMSAR_2022.md`
+   §2 + PROGRESS.md.
 
 ## 9. Usulan urutan sub-tahap 6A–6J (disesuaikan dari usulan TAHAP 1)
 
@@ -162,6 +182,12 @@ bukan komitmen sampai disetujui.
 
 ## 10. Sumber verifikasi TAHAP 5
 
+- **PDF resmi (diunggah pengguna 2026-11-21, dibaca via pdftotext + halaman
+  terpilih):** `docs/iamsar/IAMSAR_2022_Vol_II.pdf` (App. K-31–K-32,
+  Q-9–Q-10, N-2–N-12, §4.5–4.6, §5.3.3, glossary) &
+  `docs/iamsar/IAMSAR_2022_Vol_III.pdf` (daftar isi iii–iv, Foreword, §9,
+  §12) — detail halaman di `VERIFIKASI_IAMSAR_2022.md` §6.
+- Laporan verifikasi repo: `docs/VERIFIKASI_IAMSAR_2022.md` (2026-11-21).
 - IMO — IAMSAR Manual (deskripsi 3 volume & audiens; adopsi 1999, amandemen
   tiga tahunan): https://www.imo.org/en/ourwork/safety/pages/iamsarmanual.aspx
   (dibuka 2026-11-21).
@@ -170,11 +196,6 @@ bukan komitmen sampai disetujui.
   register-iri.com): https://www.register-iri.com/wp-content/uploads/MSC.1-Circ.1686.pdf
 - Lloyd's Register 24/2025 — amandemen IAMSAR efektif 1 Jan 2026 (snippet
   pencarian): https://www.lr.org/en/knowledge/class-news/24-25
-- Deskripsi Vol II (Bab 4; Lampiran N/O; lampiran berisi forms/checklists/
-  worksheets) & Vol III (4 seksi, 7 lampiran): snippet pencarian web
-  ("DOC 9731 IAMSAR Manual Volume 2, Mission Co-ordination"; overview
-  structure) — halaman sumber lengkap 📋 dikutip ulang saat PDF/e-doc resmi
-  tersedia.
 - Repo: `docs/AUDIT_TAHAP1.md` (§1–§6), `src/lib/sar/referenceTables.ts`,
   `src/lib/sar/tableN13.mjs`, `src/methods/iamsar/reference.ts`,
   `docs/PROGRESS.md` (catatan teknis & keputusan).

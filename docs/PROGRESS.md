@@ -177,6 +177,26 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan verifikasi IAMSAR 2022 (6A parsial — PDF Vol II/III)
+
+- **PDF Vol II & III diterima** dari pengguna (2026-11-21); salinan lokal
+  `docs/iamsar/` (gitignored); edisi 2022 dipastikan (Vol III Foreword:
+  MSC.1/Circ.1640, berlaku 1 Juni 2022). Vol I belum diunggah.
+- **Laporan verifikasi: `docs/VERIFIKASI_IAMSAR_2022.md`** — 9 rumus COCOK
+  (E = √(X²+De²+Y²) App. K-31 ↔ `geo.ts computeE`; fZp=E² / fZl=E×L;
+  Zr, Zrc; Ro=fs×E; SR=DD/E; C=W/S; Z=V×T×W; T=A/(V×S);
+  W=Wu×fw×fv×ff ↔ struktur AusSAR Wu×Fw×Fs×Ff), 2 CATATAN (kurva fs app vs
+  graf IAMSAR beda 1 bin di Zrc 5.18 — dibekukan, digitisasi graf fs di 6E;
+  leeway IAMSAR = Figure N-2/N-3, bukan tabel AusSAR — kerja 6C), 1 KOREKSI
+  (N-10 = "Correction factors — vegetation and high terrain", BUKAN POD —
+  label di `referenceTables.ts` dibetulkan; kurva POD = graf terpisah).
+- AMBIGU #3 (audit TAHAP 1) **selesai**: fs dari graf App. N per kondisi
+  ideal/normal (contoh Q-10: fs = 1.1 @ Zrc 5.18); rumus De/E app identik
+  IAMSAR K-31.
+- `IAMSAR_INVENTORY.md` diperbarui: judul resmi N-1…N-14 terkunci, Vol III =
+  23 seksi + Lampiran A–F (D SITREP, E briefing form — prioritas 6H),
+  checklist §8 langkah 3 & 5 ✅.
+
 ## Catatan baseline TAHAP 2
 
 - Golden perilaku: `tests/baseline/golden/` (6 file) dihasilkan oleh
