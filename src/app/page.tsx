@@ -74,6 +74,7 @@ import SearchPlanWorksheet, {
 import type { Ws1Derived, Ws1Measured } from '@/components/sar/worksheets/Worksheet1';
 import CaseManager from '@/components/sar/CaseManager';
 import AusSarManualDialog from '@/components/sar/AusSarManualDialog';
+import IamsarManualDialog from '@/components/sar/IamsarManualDialog';
 import { TableRefContext, type TableRefRequest } from '@/components/sar/TableRefContext';
 import ExportButtons from '@/components/sar/ExportButtons';
 import CopyrightFooter from '@/components/sar/CopyrightFooter';
@@ -517,6 +518,9 @@ export default function Home() {
   const [tabClearVersions, setTabClearVersions] = useState<Record<string, number>>({});
   const [isPrintA3Open, setIsPrintA3Open] = useState<boolean>(false);
   const [isAusSarManualOpen, setIsAusSarManualOpen] = useState<boolean>(false);
+  /** Dialog Referensi IAMSAR (Vol I–III R2) — dibuka dari tombol Manual saat
+   *  profil IAMSAR aktif (langkah 4 checklist §8). */
+  const [isIamsarManualOpen, setIsIamsarManualOpen] = useState<boolean>(false);
   /** Dokumen yang ditampilkan saat dialog Manual SAR AUS dibuka dari rujukan
    *  worksheet (mis. Table I-1/I-2 leeway di Worksheet 1 → 'appendix-i'). */
   const [ausSarManualInitialDoc, setAusSarManualInitialDoc] = useState<string | undefined>(undefined);
@@ -3035,15 +3039,27 @@ export default function Home() {
               >
                 <Sparkles className="h-3.5 w-3.5 text-emerald-200" /> AI Assistant
               </button>
-              {/* Tombol Manual SAR Australia (Combined + Appendix I/J/K — referensi tabel worksheet) */}
-              <button
-                type="button"
-                onClick={() => setIsAusSarManualOpen(true)}
-                title="Buka Australian SAR Manual (Combined + Appendix I Tables & Graphs, Appendix J Errors of Position, Appendix K Worksheets) — referensi nilai tabel untuk worksheet"
-                className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-blue-400/40"
-              >
-                <BookOpen className="h-3.5 w-3.5" /> Manual SAR AUS
-              </button>
+              {/* Tombol Manual referensi (per profil): AusSAR → Manual SAR AUS
+                  (Combined + Appendix I/J/K); IAMSAR → Referensi IAMSAR Vol I–III (R2). */}
+              {activeProfile.id === 'iamsar' ? (
+                <button
+                  type="button"
+                  onClick={() => setIsIamsarManualOpen(true)}
+                  title="Buka referensi IAMSAR Manual 2022 (Vol I Organisasi, Vol II Mission Coordination + App. N/L, Vol III Mobile Facilities + App. D/E/F)"
+                  className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-blue-400/40"
+                >
+                  <BookOpen className="h-3.5 w-3.5" /> Manual IAMSAR
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsAusSarManualOpen(true)}
+                  title="Buka Australian SAR Manual (Combined + Appendix I Tables & Graphs, Appendix J Errors of Position, Appendix K Worksheets) — referensi nilai tabel untuk worksheet"
+                  className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-blue-400/40"
+                >
+                  <BookOpen className="h-3.5 w-3.5" /> Manual SAR AUS
+                </button>
+              )}
               {/* Tombol Cetak Peta A3 */}
               <button
                 type="button"
@@ -4466,6 +4482,9 @@ export default function Home() {
 
       {/* Manual SAR Australia (Combined + Appendix I/J/K) — referensi tabel worksheet */}
       <AusSarManualDialog open={isAusSarManualOpen} onOpenChange={handleAusSarManualOpenChange} initialDocId={ausSarManualInitialDoc} initialRef={tableRefRequest} />
+
+      {/* Referensi IAMSAR (Vol I–III, R2 profil) — tombol Manual saat profil IAMSAR */}
+      <IamsarManualDialog open={isIamsarManualOpen} onOpenChange={setIsIamsarManualOpen} />
 
       {/* Dialog Konfirmasi Bersihkan Semua Lembar Kerja */}
       {isClearConfirmOpen && (

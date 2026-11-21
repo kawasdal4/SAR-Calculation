@@ -148,19 +148,30 @@ Progress 2026-11-21: **PDF Vol II & III diterima & diinspeksi** (salinan
 lokal `docs/iamsar/`); langkah 3 & 5 selesai (judul tabel ✅, AMBIGU #3 ✅).
 **Vol I diterima 2026-11-21** (164 hlm., "2022 EDITION — Volume I
 Organization and Management"; set 3 volume lengkap di sisi pengguna —
-lihat VERIFIKASI_IAMSAR_2022.md §7). Sisa prasyarat tab Referensi aktif:
+lihat VERIFIKASI_IAMSAR_2022.md §7).
+**SELESAI PENUH 2026-11-21**: langkah 1 ✅ (3 PDF diunggah pengguna ke R2,
+URL 200 OK), 2 ✅ (`NEXT_PUBLIC_R2_IAMSAR_BASE` di Vercel: Production +
+Preview + Development via CLI), 4 ✅ (DOCS_TEMPLATE → docs aktif
+`iamsarReferenceDocs()` + dialog `IamsarManualDialog` + tombol Manual
+per-profil; uji kontrak diperbarui). **Prasyarat tab Referensi aktif —
+TUNTAS.** Checklist terakhir:
 
-1. ⬜ Unggah 3 PDF (edisi 2022; **set lengkap sudah ada di sisi pengguna** —
-   Vol I diterima 2026-11-21) ke bucket R2 public, mis. `SAR-Calc/IAMSAR/`:
-   `IAMSAR_Vol_I_2022.pdf`, `IAMSAR_Vol_II_2022.pdf`,
-   `IAMSAR_Vol_III_2022.pdf` (nama = DOCS_TEMPLATE; boleh berbeda —
-   sesuaikan template).
-2. ⬜ Set env `NEXT_PUBLIC_R2_IAMSAR_BASE` (mis. `https://pub-….r2.dev/SAR-Calc/IAMSAR`)
-   di `.env` + platform deployment → restart/build.
+1. ✅ Unggah 3 PDF ke bucket R2 public `SAR-Calc/` — **selesai 2026-11-21
+   (pengguna)**: nama file aktual `iamsar 2022 vol 1.pdf`,
+   `iamsar 2022 vol 2.pdf`, `iamsar 2022 vol 3.pdf` (beda dari DOCS_TEMPLATE
+   awal → template disesuaikan; URL dibangun `iamsarDocUrl()` dengan
+   encodeURIComponent). Semua URL 200 OK.
+2. ✅ Set env `NEXT_PUBLIC_R2_IAMSAR_BASE` = `https://pub-d8c83cfa4b484c65bc116392ce0fc1a0.r2.dev/SAR-Calc`
+   — **selesai 2026-11-21** di Vercel (Production + Preview + Development,
+   via CLI `vercel env add`) → build berikutnya memakainya.
 3. ✅ Verifikasi patokan: Table N-13 hal. N-20 Vol II (digitisasi cocok);
    judul N-1…N-14 terkunci (VERIFIKASI §3).
-4. ⬜ Promosikan DOCS_TEMPLATE → `reference.docs` (dengan uji kontrak
-   diperbarui) + aktifkan tab Referensi IAMSAR (pola AusSarManualDialog).
+4. ✅ Promosikan DOCS_TEMPLATE → `reference.docs` (`iamsarReferenceDocs()`,
+   getter — [] bila env kosong) + aktifkan Referensi IAMSAR:
+   `src/components/sar/IamsarManualDialog.tsx` (pola AusSarManualDialog,
+   state "belum dikonfigurasi" bila env kosong) + tombol Manual per-profil
+   di header ("Manual IAMSAR" saat profil iamsar) — uji kontrak diperbarui
+   (test:methods 152).
 5. ✅ AMBIGU #3 (fs & De/E di Vol II) selesai → `VERIFIKASI_IAMSAR_2022.md`
    §2 + PROGRESS.md.
 

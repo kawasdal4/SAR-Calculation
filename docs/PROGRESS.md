@@ -188,8 +188,17 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   (Glossary + App. A–L) tanpa materi perhitungan; istilah kunci engine
   (wind chill, coverage factor) tidak ada di Vol I — pemetaan volume
   provenance engine 6C–6J terkonfirmasi tanpa koreksi.
-- Tidak ada perubahan kode/engine. Prasyarat R2 §8 langkah 1 tetap ⬜
-  (unggah ke bucket = aksi pengguna); langkah 2 & 4 juga masih menunggu.
+- Tindak lanjut (2026-11-21, sesudah catatan di atas): pengguna mengunggah
+  3 PDF ke R2 dan memberi token Vercel — **checklist §8 TUNTAS**: env
+  `NEXT_PUBLIC_R2_IAMSAR_BASE` di-set via CLI (Production + Preview +
+  Development), DOCS_TEMPLATE dipromosikan → docs aktif
+  (`iamsarReferenceDocs()`, nama file aktual `iamsar 2022 vol N.pdf` +
+  `iamsarDocUrl()` dengan encodeURIComponent), dialog
+  `IamsarManualDialog.tsx` + tombol Manual per-profil ("Manual IAMSAR").
+  Uji kontrak diperbarui & diperkuat (getter baseUrl/docs deterministik
+  terhadap env) — test:methods kini 152 uji (dari 150), total gerbang
+  **475 uji, 0 fail**; tsc 29 pra-eksisting; build exit 0. Redeploy
+  produksi dilakukan agar env terbaca (NEXT_PUBLIC_* diinline saat build).
 
 ## Catatan TAHAP 7 — penutupan & dokumentasi (2026-11-21)
 

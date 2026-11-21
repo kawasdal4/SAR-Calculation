@@ -105,17 +105,18 @@ import { ProvenanceBadge, StaleBadge, IamsarEditionLine } from '@/components/sar
   (yes/conditional/no + alasan) — jangan tampilkan worksheet marine untuk
   target darat/pesawat di udara (matriks ENV-05/ENV-06 adalah contoh ujinya).
 
-## 7. Referensi aktif (R2) — checklist tersisa
+## 7. Referensi aktif (R2) — AKTIF (selesai 2026-11-21)
 
-1. Unggah 3 PDF ke bucket R2 public, mis. `SAR-Calc/IAMSAR/` dengan nama
-   DOCS_TEMPLATE (`IAMSAR_Vol_I_2022.pdf`, `IAMSAR_Vol_II_2022.pdf`,
-   `IAMSAR_Vol_III_2022.pdf`). **Vol I belum tersedia.**
-2. Set env `NEXT_PUBLIC_R2_IAMSAR_BASE` di `.env` + platform deployment,
-   lalu restart/build.
-3. Promosikan DOCS_TEMPLATE → `reference.docs` (perbarui uji kontrak) dan
-   aktifkan tab Referensi IAMSAR (pola AusSarManualDialog).
-- Detail: docs/IAMSAR_INVENTORY.md §8. Viewer PDF memakai find bawaan
-  (full-text search ditunda — keputusan TAHAP 5).
+1. ✅ 3 PDF edisi 2022 diunggah pengguna ke R2 `SAR-Calc/` (nama aktual
+   `iamsar 2022 vol N.pdf`; salinan lokal `docs/iamsar/`, gitignored).
+2. ✅ Env `NEXT_PUBLIC_R2_IAMSAR_BASE` di Vercel (Production + Preview +
+   Development) = `https://pub-d8c83cfa4b484c65bc116392ce0fc1a0.r2.dev/SAR-Calc`.
+3. ✅ DOCS_TEMPLATE → docs aktif (`iamsarReferenceDocs()` — [] bila env
+   kosong); dialog `IamsarManualDialog.tsx` + tombol "Manual IAMSAR"
+   di header saat profil iamsar aktif.
+- Pencarian = find bawaan viewer PDF (full-text ditunda — keputusan TAHAP 5).
+- Mengganti/mentransfer bucket: cukup ubah env di Vercel + redeploy; untuk
+  lokal, `npx vercel env pull .env.local` lalu jalankan dev server.
 
 ## 8. Jebakan yang sudah ditemukan (jangan diulang)
 

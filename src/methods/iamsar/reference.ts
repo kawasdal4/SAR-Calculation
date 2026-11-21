@@ -9,15 +9,20 @@
  *   berlabel "belum dikonfigurasi" — tidak ada silent default.
  * - Akses dokumen memakai mekanisme login portal yang sudah ada (tanpa
  *   sistem hak akses baru).
- * - File PDF Vol I/II/III BELUM tersedia di R2 (cek dokumen/IAMSAR_INVENTORY.md
- *   §checklist-upload). Nama file di daftar DOCS_TEMPLATE adalah RENCANA —
- *   tidak dipakai sampai file benar-benar terunggah dan terverifikasi; docs
- *   resmi tetap [] agar tidak ada rujukan ke file yang tidak ada.
+ * - UPDATE 2026-11-21 (langkah 1–4 checklist unggah, docs/IAMSAR_INVENTORY.md
+ *   §8): PDF Vol I–III (edisi 2022) diterima, diverifikasi, dan TELAH
+ *   DIUNGGAH pengguna ke R2 — nama file aktual `iamsar 2022 vol N.pdf`
+ *   (ada spasi; URL wajib lewat iamsarDocUrl() yang meng-encodeURIComponent
+ *   nama file). DOCS_TEMPLATE kini terverifikasi dan dipromosikan menjadi
+ *   docs aktif via iamsarReferenceDocs() — tetap [] bila baseUrl belum
+ *   dikonfigurasi (tanpa silent default).
  * - Pencarian di tab referensi cukup find bawaan viewer PDF (iframe);
- *   full-text search ditunda sampai Vol I–III terinspeksi.
+ *   full-text search ditunda (keputusan TAHAP 5).
  * - worksheetRefs diisi di Tahap 6, mengikuti mapping di
  *   docs/IAMSAR_INVENTORY.md (inventaris form/tabel → worksheet app).
  */
+
+import type { ProfileDoc } from '@/methods/profile';
 
 /** Kunci env baseUrl R2 dokumen IAMSAR (per profil — keputusan TAHAP 5). */
 export const R2_IAMSAR_BASE_ENV_KEY = 'NEXT_PUBLIC_R2_IAMSAR_BASE';
@@ -33,9 +38,10 @@ export function iamsarReferenceBaseUrl(): string | null {
 }
 
 /**
- * RENCANA dokumen Vol I/II/III (metadata untuk checklist unggah — LEBEL only,
- * bukan dokumen aktif). `file` adalah nama file rencana saat unggah; wajib
- * diverifikasi terhadap file nyata di R2 sebelum dipromosikan ke DOCS aktif.
+ * Metadata dokumen Vol I/II/III — TERVERIFIKASI terhadap PDF yang diterima
+ * (VERIFIKASI_IAMSAR_2022.md §1/§4/§7) dan terunggah di R2 (cek URL 200 OK
+ * 2026-11-21). `file` = nama file aktual di bucket (sesuai unggahan pengguna;
+ * checklist §8 menyebut "boleh berbeda — sesuaikan template").
  */
 export const DOCS_TEMPLATE: Array<{
   id: string;
@@ -47,7 +53,7 @@ export const DOCS_TEMPLATE: Array<{
   {
     id: 'iamsar-vol-i',
     label: 'IAMSAR Vol I',
-    file: 'IAMSAR_Vol_I_2022.pdf',
+    file: 'iamsar 2022 vol 1.pdf',
     title: 'IAMSAR Manual Volume I — Organization and Management (IMO/ICAO, 2022)',
     detail:
       'Konsep sistem SAR global, pendirian & penyempurnaan layanan SAR nasional/regional, kerja sama antarnegara — audiens: pengelola layanan SAR nasional.',
@@ -55,7 +61,7 @@ export const DOCS_TEMPLATE: Array<{
   {
     id: 'iamsar-vol-ii',
     label: 'IAMSAR Vol II',
-    file: 'IAMSAR_Vol_II_2022.pdf',
+    file: 'iamsar 2022 vol 2.pdf',
     title: 'IAMSAR Manual Volume II — Mission Coordination (IMO/ICAO, 2022)',
     detail:
       'Perencanaan & koordinasi misi SAR: bab 4 Search Planning and Evaluation Concepts, Lampiran N Tables and Graphs (tabel sweep width/POD N-4…N-13), Lampiran O Ship Reporting Systems — audiens: perencana/SMC.',
@@ -63,9 +69,35 @@ export const DOCS_TEMPLATE: Array<{
   {
     id: 'iamsar-vol-iii',
     label: 'IAMSAR Vol III',
-    file: 'IAMSAR_Vol_III_2022.pdf',
+    file: 'iamsar 2022 vol 3.pdf',
     title: 'IAMSAR Manual Volume III — Mobile Facilities (IMO/ICAO, 2022)',
     detail:
       'Dibawa di atas unit SAR/pesawat/kapal: 4 seksi (Overview, Rendering assistance, On-scene co-ordination, On-board procedures) + lampiran form/checklist — audiens: OSC/koordinator lapangan & nakhoda.',
   },
 ];
+
+/**
+ * Bangun URL dokumen di R2. Nama file mengandung spasi ("iamsar 2022 vol
+ * 1.pdf") → di-encodeURIComponent per segmen; baseUrl sudah dibersihkan
+ * oleh iamsarReferenceBaseUrl().
+ */
+export function iamsarDocUrl(baseUrl: string, file: string): string {
+  const base = baseUrl.replace(/\/+$/, '');
+  return `${base}/${encodeURIComponent(file)}`;
+}
+
+/**
+ * PROMOSI DOCS_TEMPLATE → docs aktif (langkah 4 checklist §8): kembalikan
+ * 3 dokumen HANYA bila baseUrl env terkonfigurasi; tanpa env → [] (kerangka,
+ * tanpa silent default — perilaku TAHAP 5 tetap terjaga).
+ */
+export function iamsarReferenceDocs(): ProfileDoc[] {
+  if (iamsarReferenceBaseUrl() === null) return [];
+  return DOCS_TEMPLATE.map(({ id, label, file, title, detail }) => ({
+    id,
+    label,
+    file,
+    title,
+    detail,
+  }));
+}

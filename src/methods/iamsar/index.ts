@@ -27,7 +27,7 @@
  *    (pola referenceTables.ts) dan wajib berlabel edisi pada output/ekspor.
  */
 import type { SarProfile } from '../profile';
-import { iamsarReferenceBaseUrl } from './reference';
+import { iamsarReferenceBaseUrl, iamsarReferenceDocs } from './reference';
 import {
   computeDVe,
   computeDe,
@@ -201,12 +201,21 @@ export const iamsarProfile: SarProfile = {
   edition: 'IAMSAR Manual Vol I-III (2022)',
   notPopulated: true,
   reference: {
-    // TAHAP 5: baseUrl dari env NEXT_PUBLIC_R2_IAMSAR_BASE (null = belum
-    // dikonfigurasi — kerangka; lihat iamsar/reference.ts & checklist unggah
-    // di docs/IAMSAR_INVENTORY.md). DOCS aktif tetap [] sampai PDF Vol I-III
-    // terunggah & terverifikasi; worksheetRefs diisi di Tahap 6.
-    baseUrl: iamsarReferenceBaseUrl(),
-    docs: [],
+    // TAHAP 5 + langkah 1–4 checklist §8 (2026-11-21): baseUrl dari env
+    // NEXT_PUBLIC_R2_IAMSAR_BASE (null = belum dikonfigurasi). PDF Vol I–III
+    // 2022 telah diterima, terverifikasi, dan diunggah pengguna ke R2 →
+    // DOCS_TEMPLATE dipromosikan menjadi docs aktif via
+    // iamsarReferenceDocs() ([] bila env kosong — tanpa silent default).
+    // worksheetRefs diisi di Tahap 6.
+    // Getter (bukan nilai beku saat import): baseUrl/docs dievaluasi ulang
+    // setiap akses — lingkungan dengan .env.local produksi (NEXT_PUBLIC_*)
+    // dan CI tanpa env sama-sama deterministik di uji kontrak.
+    get baseUrl() {
+      return iamsarReferenceBaseUrl();
+    },
+    get docs() {
+      return iamsarReferenceDocs();
+    },
     worksheetRefs: [],
   },
   // 6C+6D+6E+6F: datum marine, sweep width N-4…N-9, POD/effort/alokasi App. L,

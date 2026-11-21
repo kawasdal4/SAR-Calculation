@@ -113,10 +113,11 @@ docs/IAMSAR_INVENTORY.md (inventaris + status pengisian).
 1. **Wiring UI worksheet IAMSAR** — memasang engine 6C–6J ke panel nyata
    (WS 1 Datum, sweep width, alokasi, pola & plotting, form) dengan badge
    provenance 6B. Saat ini profil IAMSAR masih menampilkan halaman kerangka.
-2. **Prasyarat R2 tab Referensi IAMSAR** (docs/IAMSAR_INVENTORY.md §8):
-   unggah 3 PDF ke bucket (Vol I belum tersedia), set env
-   `NEXT_PUBLIC_R2_IAMSAR_BASE`, promosikan DOCS_TEMPLATE → `reference.docs`
-   + aktifkan tab Referensi (langkah 4).
+2. ~~Prasyarat R2 tab Referensi IAMSAR~~ — **selesai 2026-11-21** (pasca
+   penutupan): 3 PDF diunggah pengguna ke R2, env di-set via CLI Vercel
+   (Production + Preview + Development), DOCS_TEMPLATE → docs aktif +
+   `IamsarManualDialog` + tombol Manual per-profil; detail
+   IAMSAR_INVENTORY §8 & PROGRESS (catatan pasca-penutupan).
 3. Salinan PDF lokal (docs/iamsar/) yang dipakai saat inspeksi 6A tidak
    tersimpan permanen di repo — hasil verifikasinya tetap tercatat di
    docs/VERIFIKASI_IAMSAR_2022.md dan IAMSAR_INVENTORY.md §3–§4.
