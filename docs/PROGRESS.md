@@ -41,8 +41,8 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | --- | --- | --- |
 | 0 | Persiapan (PROGRESS.md, verifikasi panduan, konfirmasi stack) | ✅ selesai 2026-11-21 |
 | 1 | Audit kode & inventaris metode/generik + usulan struktur profil | ✅ selesai 2026-11-21 (docs/AUDIT_TAHAP1.md; struktur disetujui 1a/2a/3a) |
-| 2 | Baseline pengujian AusSAR | ✅ selesai 2026-11-21 (tests/baseline/ — 7 uji, 6 golden; menunggu jawaban kelengkapan kasus) |
-| 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ⬜ |
+| 2 | Baseline pengujian AusSAR | ✅ selesai 2026-11-21 (tests/baseline/ — 7 uji, 6 golden; kasus dianggap cukup) |
+| 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ⬜ |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ⬜ |
 | 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | ⬜ |
@@ -75,6 +75,39 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   AusSarManualDialog (iframe PDF R2 `#page=`, selector Vol I/II/III); (3a)
   UNCORRECTED_SWEEP_WIDTHS pindah utuh ke profil ausSAR berlabel
   `Application rule`.
+- 2026-11-21 (Tahap 2, jawaban "lanjut" = rekomendasi diterima): (1a) kasus
+  baseline dianggap cukup, sisanya ditambah seiring tahap berikutnya; (2a)
+  sinkronisasi UI lintas-tab ditangani uji manual + screenshot (tanpa
+  Playwright); (3a) baseline AI/case tidak diduplikasi (suite test:case 122
+  uji sudah mencakup).
+
+## Catatan refactor TAHAP 3
+
+- Struktur baru: `src/methods/` — `profile.ts` (kontrak SarProfile),
+  `activeProfile.ts` (getActiveProfile → tetap aussar sampai toggle Tahap 4),
+  `aussar/` (calculations, tables, landTables, datumWs1, aswTime,
+  interceptCalculations, dataBank, manualTables, reference, index) dan
+  `iamsar/index.ts` (kerangka `notPopulated: true`, komentar BELUM DIISI +
+  aturan Tahap 6).
+- `src/lib/sar/sarCalculations.ts` dipecah: utilitas generik → `geo.ts`
+  (vektor/geodesi bola/E/format), inti generik tetap (AWA/ASW/TWC/Datum K-13/
+  effort+alokasi), blok spesifik → `methods/aussar/calculations.ts` (WC
+  Fig I-1, leeway I-1/I-2, WS1+Table J, sweep width "Application rule").
+- 7 file utuh pindah ke `methods/aussar/` (wscPodTables→tables,
+  landSearchTables→landTables, datumWs1, aswTime, interceptCalculations,
+  dataBank, manualTables) dengan **shim `export *`** di jalur lama — 64
+  peng-impor tak tersentuh. Konfigurasi MANUAL_DOCS/WORKSHEET_REFS/R2_BASE
+  pindah ke `aussar/reference.ts` (dialog hanya mengimpor).
+- UI: `page.tsx` memanggil `getActiveProfile()` dan menempel
+  `data-sar-profile` pada root div (tak mengubah tampilan/perilaku).
+- Identitas terbukti: baseline golden 7/7 hijau TANPA perubahan golden; uji
+  kontrak baru `tests/methods/profileContract.test.ts` (5 uji: profil aktif,
+  reference 4 dokumen+6 rujukan, identitas instance shim `toBe`, hasil via
+  profil = golden drift.json, iamsar masih kosong).
+- Hasil jalankan 2026-11-21: scan 26, registry 15, case 122, eval 12,
+  baseline 7, methods 5 (bun) + dtg 18, n13 9, ws4 16, landmap 22, ws1/adw/
+  n13 node 17 — semua 0 fail; `bun run build` sukses; tsc tetap 30 error
+  pra-eksisting (0 dari refactor). Skrip mekanis: scripts/refactor_tahap3.py.
 
 ## Catatan baseline TAHAP 2
 
@@ -96,10 +129,10 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 
 ## Pertanyaan terbuka
 
-- Tahap 2 (3 pertanyaan terlampir di akhir respons): apakah ada kasus penting
-  yang belum masuk baseline; apakah golden boleh berisi marker __NaN__/
-  __undefined__; apakah baseline AI/case (scenarioBank, evalGolden, 122 uji)
-  dianggap cukup sehingga Tahap 3 tidak menambah baseline kasus AI.
+- Tahap 3 (3 pertanyaan terlampir di akhir respons): cakupan toggle Tahap 4
+  (semua tab vs tab terkait peta dulu); lokasi penyimpanan profil aktif
+  (localStorage saja vs DB); apakah title/subtitle header boleh disesuaikan
+  per profil di Tahap 4 (mengubah teks yang terlihat).
 
 ## Catatan teknis penting (berlaku sejak Tahap 3+)
 

@@ -40,6 +40,7 @@ import {
   Radar,
   Flag,
 } from 'lucide-react';
+import { getActiveProfile } from '@/methods/activeProfile';
 import AWAWorksheet, {
   type AWAData,
   type AWAInitialState,
@@ -251,6 +252,8 @@ const SEARCH_PATTERN_COLORS: Record<SearchPatternType, string> = {
 const SEARCH_CONNECTOR_COLOR = '#a16207';
 
 export default function Home() {
+  // Profil metode aktif (TAHAP 3: selalu AusSAR — toggle datang di TAHAP 4).
+  const activeProfile = getActiveProfile();
   // Layar penuh kartu Peta Laut & Alokasi Vektor (kolom kanan).
   const { ref: petaLautFsRef, isFullscreen: petaLautFullscreen, toggle: togglePetaLautFullscreen } = useFullscreen<HTMLDivElement>();
 
@@ -2919,7 +2922,7 @@ export default function Home() {
 
   return (
     <TableRefContext.Provider value={openTableRef}>
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900" data-sar-profile={activeProfile.id}>
       {/* Top Header */}
       <header className="bg-slate-900 text-white shadow-md border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 py-3">
