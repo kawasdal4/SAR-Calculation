@@ -82,10 +82,24 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
     expect(ws1).toEqual(goldenDrift.ws1);
   });
 
-  test('iamsarProfile = kerangka BELUM DIISI (tidak boleh terisi di TAHAP 3+5)', () => {
+  test('iamsarProfile = kerangka (UI belum diisi; 6C mengisi engine datum)', () => {
     expect(iamsarProfile.id).toBe('iamsar');
+    // notPopulated tetap true — halaman kerangka TAHAP 4 tidak berubah.
     expect(iamsarProfile.notPopulated).toBe(true);
-    expect(iamsarProfile.calculations).toEqual({});
+    // 6C: registry berisi engine datum marine + tabel N-1/N-2/N-3
+    // (uji golden: tests/methods/iamsarDatum.test.ts) — TIDAK ada fungsi
+    // AusSAR yang bocor ke sini.
+    const calcKeys = Object.keys(iamsarProfile.calculations as Record<string, unknown>);
+    for (const key of [
+      'lookupFixErrorN1', 'lookupFixErrorN2', 'lookupDrErrorRateN3',
+      'computeInitialPositionError', 'computeSearchFacilityError',
+      'computeDVe', 'computeDe', 'computeSurfaceDrift',
+      'computeDatumPositions', 'computeDivergenceDistanceNm', 'computeMarineDatum',
+    ]) {
+      expect(calcKeys).toContain(key);
+    }
+    expect(calcKeys).toHaveLength(11);
+    // UI kerangka belum diisi (worksheets []), referensi belum aktif.
     expect(iamsarProfile.worksheets).toEqual([]);
     expect(iamsarProfile.reference.docs).toEqual([]);
     expect(iamsarProfile.reference.worksheetRefs).toEqual([]);
@@ -138,11 +152,16 @@ describe('Toggle profil & persistensi (TAHAP 4)', () => {
     expect(listProfiles().map((profile) => profile.id)).toEqual(['aussar', 'iamsar']);
   });
 
-  test('Pemisahan state §5b: profil kerangka tanpa hitung/builder/ekspor', () => {
+  test('Pemisahan state §5b: profil kerangka tanpa builder/ekspor & tanpa fungsi AusSAR', () => {
     // Kerangka (notPopulated) dirender sebagai halaman kerangka — tidak boleh
     // punya jalur apa pun ke logika/state AusSAR (uji jaring pengaman).
+    // Sejak 6C registry berisi engine datum IAMSAR — fungsi AusSAR tidak
+    // boleh muncul di sini.
     expect(iamsarProfile.notPopulated).toBe(true);
-    expect(iamsarProfile.calculations).toEqual({});
+    const calcKeys = Object.keys(iamsarProfile.calculations as Record<string, unknown>);
+    expect(calcKeys).not.toContain('computeWs1SearchArea');
+    expect(calcKeys).not.toContain('computeW2Row');
+    expect(calcKeys).not.toContain('computePOD');
     expect(iamsarProfile.buildPlotScene).toBeUndefined();
     expect(iamsarProfile.buildUpsScene).toBeUndefined();
     expect(iamsarProfile.exports).toBeUndefined();

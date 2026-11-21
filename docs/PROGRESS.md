@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6B/6D–6J ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,33 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6C — engine Datum marine IAMSAR (2026-11-21)
+
+- **Baru**: `src/methods/iamsar/tablesN.ts` — digitisasi Table N-1 (fix error
+  sarana navigasi; INS & VOR/TACAN kondisional via `lookupFixErrorN1`),
+  N-2 (fix error per tipe unit), N-3 (laju DR % jarak) — App. N hal. N-4,
+  status VERIFIED di `referenceTables.ts` (id `N-1/N-2/N-3`).
+- **Baru**: `src/methods/iamsar/datum.ts` — worksheet Datum marine
+  (App. K-13–K-15) + worksheet E (App. K-31): `computeDVe`
+  (√(ASWDVe²+TWCe²+LWe²)), `computeDe` (interval×DVe),
+  `computeInitialPositionError` (X=A.1+A.4+A.5), `computeSearchFacilityError`
+  (Y=C.1+C.4), `computeSurfaceDrift` (TWC⊕LW vektor via addVectors generik),
+  `computeDatumPositions` & `computeDivergenceDistanceNm` (WGS-84 Vincenty
+  `upsDirect`/`upsInverse`), dan `computeMarineDatum` (A→H penuh + SR=DD/E;
+  E via `computeE` generik).
+- **Uji golden**: `tests/methods/iamsarDatum.test.ts` — 14 uji dari contoh
+  resmi Appendix Q (F/V SAMPLE): drift kiri 021°T @ 2.21 → 41.49 NM, kanan
+  060°T @ 3.15 → 59.14 NM; datum kiri 37-48.7N 065-26.3W & kanan 37-39.6N
+  064-40.5W dari LKP 37-10N 065-45W (WGS-84) ✓; DD 37.5 NM; X 29.6, De
+  11.25 (rantai kertas), E 31.67 (E² 1002.7), SR 1.18. Engine tanpa
+  pembulatan antara: De 11.19 / E 31.646 (beda ~0.5% dari kertas —
+  didokumentasikan di uji).
+- Registry `iamsarProfile.calculations` kini berisi 11 fungsi 6C
+  (uji kontrak diperbarui: worksheets tetap [], notPopulated tetap true —
+  halaman kerangka tidak berubah; fungsi AusSAR tidak bocor).
+- Verifikasi: methods 27 (13 kontrak + 14 golden), scan 26, registry 15,
+  case 122, eval 12, baseline 7 — 0 fail; tsc 29 pra-eksisting; build sukses.
 
 ## Catatan verifikasi IAMSAR 2022 (6A parsial — PDF Vol II/III)
 

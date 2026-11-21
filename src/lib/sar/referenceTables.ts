@@ -88,6 +88,15 @@ export const REFERENCE_TABLES: ReferenceTableInfo[] = [
     status: 'VERIFIED',
   },
   {
+    id: 'N-1/N-2/N-3',
+    label:
+      'Fix errors (sarana navigasi) · Fix errors by craft type · DR errors (% jarak DR) — terdigitasi 6C',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-4 — src/methods/iamsar/tablesN.ts (TABLE_N1_FIX_ERRORS/TABLE_N2/TABLE_N3); uji golden tests/methods/iamsarDatum.test.ts',
+    status: 'VERIFIED',
+    note: 'Komponen X & Y worksheet E (App. K-31); butir kondisional INS & VOR/TACAN ditangani lookupFixErrorN1.',
+  },
+  {
     id: 'FS-TABLE',
     label: 'Safety factor fs pencarian 1–5 (1.1/1.6/2.0/2.3/2.5; darat 1.1/1.8/2.0/2.3/2.6)',
     source: 'National SAR Manual Tabel 4.2 / Panduan WS1 — src/lib/sar/datumWs1.ts (WS1_FS_TABLE)',

@@ -49,7 +49,7 @@ UNVERIFIED/MISSING adalah kebenaran repo):
 | --- | --- | --- | --- |
 | N-13 | Parachute descent data (ROD sea level & 7.000 ft, glide ratio) | ✅ VERIFIED (`tableN13.mjs`, Vol II 2022 App. N hal. N-20) | ADW fisika parasut — **sudah dipakai app** |
 | N-14 | Parachute drift distance | ✅ VERIFIED (`tableN13.mjs`) | ADW fisika parasut — sudah dipakai app |
-| N-1/N-2/N-3 | Navigation errors · Fix errors by craft type · Dead reckoning error rates ✅ | ❌ MISSING | 6C (komponen X & Y dari E) |
+| N-1/N-2/N-3 | Navigation errors · Fix errors by craft type · Dead reckoning error rates ✅ | ✅ **VERIFIED** (digitisasi 6C: `tablesN.ts`, uji golden) — dipakai worksheet E | Komponen X & Y E — **dipakai engine datum 6C** |
 | N-4 | Sweep widths for merchant vessels (km (NM)) ✅ | ❌ MISSING | 6D |
 | N-5/N-6 | Sweep widths for helicopters / fixed-wing aircraft (km (NM)) ✅ | ❌ MISSING | 6D |
 | N-7/N-8 | Weather correction factors (semua fasilitas) / Speed (velocity) correction (pesawat, vis. rendah) ✅ | ❌ MISSING | 6D |
@@ -167,7 +167,12 @@ Sisa prasyarat tab Referensi aktif:
   keputusan AMBIGU #3, netralisasi default.
 - **6B** Dasar generik bersama: provenance label edisi pada keluaran/ekspor +
   badge stale UI (hanya IAMSAR).
-- **6C** Datum IAMSAR (WS 1 versi IAMSAR, WGS-84) + uji.
+- **6C** Datum IAMSAR (WS 1 versi IAMSAR, WGS-84) + uji — ✅ **selesai
+  2026-11-21**: `src/methods/iamsar/tablesN.ts` (N-1/N-2/N-3 VERIFIED) +
+  `datum.ts` (worksheet Datum marine App. K-13 + E App. K-31, WGS-84
+  Vincenty) — 14 uji golden dari Appendix Q (datum 37-48.7N/065-26.3W ✓,
+  DD 37.5, E 31.67, SR 1.18). ASW/WC/TWC/LW worksheet engines menyusul
+  (input engine datum 6C menerima hasilnya).
 - **6D** Sweep width IAMSAR: digitisasi N-4…N-8 + prosedur corrected sweep
   width + uji registry.
 - **6E** POD/effort/alokasi (N-10 + pola & track spacing).
