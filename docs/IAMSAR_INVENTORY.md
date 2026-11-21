@@ -54,9 +54,9 @@ UNVERIFIED/MISSING adalah kebenaran repo):
 | N-5/N-6 | Sweep widths for helicopters / fixed-wing aircraft (km (NM)) ✅ | ✅ **VERIFIED** (digitisasi 6D: 23 objek × 3 altitud × 6 vis; footnote PIW ×4 @500 ft via `piwPfdKnown`) | **dipakai lookupWuN5/N6 6D** |
 | N-7/N-8 | Weather correction factors (semua fasilitas) / Speed (velocity) correction (pesawat, vis. rendah) ✅ | ✅ **VERIFIED** (digitisasi 6D: `lookupFwN7` 3 band × 2 kelompok; `lookupFsN8` fw 3 / heli 4 band) | **dipakai rantai W = Wu × fw × fs (§4.6.7)** |
 | N-9 | Sweep widths for visual land search (km (NM)) ✅ | ✅ **VERIFIED** (digitisasi 6D; sel "—" = null tanpa interpolasi) | **dipakai lookupWuN9 6D** |
-| N-10 | **Correction factors — vegetation and high terrain** ✅ — KOREKSI: bukan POD (label lama registry salah, sudah dibetulkan) | ❌ MISSING | 6D (darat) |
+| N-10 | **Correction factors — vegetation and high terrain** ✅ — KOREKSI: bukan POD (label lama registry salah, sudah dibetulkan) | ✅ **VERIFIED** (digitisasi 6E: `lookupFtN10`, 4 objek × 3 band) | **dipakai ft darat pada worksheet Zta 6E** |
 | N-11/N-12 | Recommended altitudes (objek & terrain) · Horizon range table ✅ | ❌ MISSING | 6D/6G |
-| Graf App. N | Figure N-2 (leeway liferafts/PIW) & N-3 (leeway rates) ✅ — **sumber leeway IAMSAR, beda dari AusSAR I-1/I-2**; kurva POD & graf fs ideal/normal = graf terpisah (Figure N-1/N-4…N-8, judul per figure di 6E) | 📋 → 6E | 6C/6E |
+| Graf App. N | Figure N-5/N-6/N-7 (optimal search factor: titik/leeway/garis) ✅ & Figure N-10 (POD vs C) ✅ — **terdigitasi 6E**; Figure N-2/N-3 (leeway) ✅ sumber leeway IAMSAR beda dari AusSAR I-1/I-2; nomograf N-4/N-8/N-9 tercakup formula (Z=V·T·W; A=V·T·S; So=W/Co) | 📋 graf fs & POD = **APPROX (baca graf, anchor App. Q)** — status di registry; N-2/N-3 → 6F; N-13…N-15 (survival) → luar 6E | 6E |
 
 Aturan yang mengikat pengisian (dari §5b audit + catatan teknis PROGRESS):
 penamaan asli N-x dipertahankan; provenance tiap tabel dicatat di registry
@@ -182,7 +182,17 @@ Sisa prasyarat tab Referensi aktif:
   fs). Transkripsi 314 pasangan (km,NM) diverifikasi silang km×0.53996
   (scripts/verify_sweepwidth_n.py); uji sampel + golden rantai §4.6.7
   (6.2 × 0.9 = 5.58 ≈ 5.6 NM).
-- **6E** POD/effort/alokasi (N-10 + pola & track spacing).
+- **6E** POD/effort/alokasi (N-10 + pola & track spacing) — ✅ **selesai
+  2026-11-21**: `src/methods/iamsar/podEffort.ts` — Tabel N-10 (ft darat),
+  worksheet Zta App. L-2 (T = 85% × min; W = Wu×fw×fv×ff; Z = V·T·W;
+  Zta = ΣZ), coverage C = Z/A & C = W/S (§4.6.13), rantai alokasi App. L-9
+  (fZ = E²/E·L → Zr → Zrc → fs → Ro → Ao titik/leeway/garis → Co → So),
+  POD normal = 1−e^(−C) (VERIFIED, 3 validasi), POD ideal & graf fs
+  N-5/N-6/N-7 (APPROX baca graf via analisis piksel; anchor §4.6.15b &
+  App. Q-11 ✓), POS = POC×POD, POCnew = (1−POD)·POCold. Uji golden rantai
+  penuh App. Q (Zta 5193.5 → Zr 5.18 → fs 1.1 → Ro 34.83 → Ao 7464 →
+  Co 0.70 → So 6.47/6.5). Catatan pembulatan worksheet: manual membulatkan
+  W (4.59→4.6) & E (31.6659→31.66) antar-langkah — engine presisi penuh.
 - **6F** ADW penyempurnaan (validasi B.1–B.13 penuh; N-13/N-14 sudah ada).
 - **6G** Pola & rute + plotting PlotScene/UPS adapter.
 - **6H** Form/checklist Vol III (briefing, SITREP, action plan netral).

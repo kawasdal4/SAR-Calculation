@@ -6,7 +6,11 @@
  *    (App. N hal. N-4) — uji golden Appendix Q (tests/methods/iamsarDatum.test.ts).
  *  - 6D ✅: sweep width Tabel N-4/N-5/N-6/N-9 + faktor N-7/N-8 (App. N
  *    hal. N-5…N-8) — uji sampel + golden §4.6.7 (tests/methods/iamsarSweepWidth.test.ts).
- *  - Sisa (6B, 6E-6J): POD/effort/alokasi, pola & rute, form Vol III, ekspor
+ *  - 6E ✅: POD, effort & alokasi (Tabel N-10, worksheet Zta App. L-2,
+ *    effort allocation App. L-9, coverage/POD/POS §4.6.13–4.6.16, graf fs
+ *    N-5/N-6/N-7 & POD N-10) — uji golden App. Q-9…Q-12
+ *    (tests/methods/iamsarPodEffort.test.ts).
+ *  - Sisa (6B, 6F-6J): ADW penyempurnaan, pola & rute, form Vol III, ekspor
  *    berlabel edisi.
  *
  * Aturan yang terikat keputusan pengguna:
@@ -48,12 +52,35 @@ import {
   selectAirVisibilityBandNm,
   selectMarineVisibilityBandNm,
 } from './sweepWidthN';
+import {
+  computeAreaSearchedNm2,
+  computeCorrectedSweepWidthZta,
+  computeCoverageFactor,
+  computeCoverageFactorParallelSweep,
+  computeCumulativeRelativeEffort,
+  computeEffortFactor,
+  computeOptimalCoverageFactor,
+  computeOptimalSearchAreaNm2,
+  computeOptimalSearchRadiusNm,
+  computeOptimalTrackSpacingNm,
+  computePodNormal,
+  computePos,
+  computeRelativeEffort,
+  computeSearchEffortNm2,
+  computeSearchEnduranceH,
+  computeTotalAvailableEffortNm2,
+  lookupFtN10,
+  lookupOptimalSearchFactorLine,
+  lookupOptimalSearchFactorPoint,
+  lookupPodIdeal,
+  updatePocAfterUnsuccessfulSearch,
+} from './podEffort';
 
 /**
- * Registry hitung profil IAMSAR — 6C (Datum marine + Tabel N-1/N-2/N-3) dan
- * 6D (sweep width Tabel N-4…N-9). worksheets tetap [] (UI wiring sub-tahap
- * berikutnya); fungsi generik (computeE, addVectors, upsGeodesic) tetap
- * hidup di src/lib/sar/.
+ * Registry hitung profil IAMSAR — 6C (Datum marine + Tabel N-1/N-2/N-3), 6D
+ * (sweep width Tabel N-4…N-9) dan 6E (POD, effort & alokasi App. L).
+ * worksheets tetap [] (UI wiring sub-tahap berikutnya); fungsi generik
+ * (computeE, addVectors, upsGeodesic) tetap hidup di src/lib/sar/.
  */
 const calculations = {
   // Tabel N-1/N-2/N-3 (App. N hal. N-4 — komponen X & Y worksheet E).
@@ -82,6 +109,30 @@ const calculations = {
   computeCorrectedSweepWidthNm,
   selectMarineVisibilityBandNm,
   selectAirVisibilityBandNm,
+  // Effort & alokasi (App. L-1…L-9; Tabel N-10; §4.6.12–4.6.16): worksheet
+  // Zta, coverage, rantai alokasi fs/Ro/Ao/Co/So, POD & POS. Kurva graf
+  // (fs N-5/N-6/N-7, POD ideal N-10) = APPROX baca graf — lihat podEffort.ts.
+  lookupFtN10,
+  computeSearchEnduranceH,
+  computeCorrectedSweepWidthZta,
+  computeSearchEffortNm2,
+  computeAreaSearchedNm2,
+  computeTotalAvailableEffortNm2,
+  computeCoverageFactor,
+  computeCoverageFactorParallelSweep,
+  computeEffortFactor,
+  computeRelativeEffort,
+  computeCumulativeRelativeEffort,
+  lookupOptimalSearchFactorPoint,
+  lookupOptimalSearchFactorLine,
+  computeOptimalSearchRadiusNm,
+  computeOptimalSearchAreaNm2,
+  computeOptimalCoverageFactor,
+  computeOptimalTrackSpacingNm,
+  computePodNormal,
+  lookupPodIdeal,
+  computePos,
+  updatePocAfterUnsuccessfulSearch,
 } as const;
 
 export const iamsarProfile: SarProfile = {
@@ -98,8 +149,8 @@ export const iamsarProfile: SarProfile = {
     docs: [],
     worksheetRefs: [],
   },
-  // 6C+6D: engine datum marine, tabel N-1/N-2/N-3, sweep width N-4…N-9.
-  // Sisa pengisian bertahap 6B, 6E-6J — lihat docs/IAMSAR_INVENTORY.md §9.
+  // 6C+6D+6E: datum marine, sweep width N-4…N-9, POD/effort/alokasi App. L.
+  // Sisa pengisian bertahap 6B, 6F-6J — lihat docs/IAMSAR_INVENTORY.md §9.
   calculations,
   worksheets: [],
 };

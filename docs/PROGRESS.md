@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6B/6E–6J ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6B/6F–6J ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,49 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6E — POD, effort & alokasi IAMSAR (2026-11-21)
+
+- **Baru**: `src/methods/iamsar/podEffort.ts` — Tabel N-10 (ft vegetasi/
+  terrain darat), worksheet Zta App. L-2 (T = 85% × min(on-scene, daylight)
+  dengan kelonggaran 15%; W = Wu × fw/ft × fv × ff; Z = V·T·W; Zta = ΣZ),
+  coverage C = Z/A dan C = W/S (§4.6.13), rantai effort allocation App. L-9
+  (fZ = E² | E·L → Zr → Zrc → fs → Ro → Ao titik/4Ro², leeway/4Ro²+2Ro·DD,
+  garis/2Ro·L → Co → So), POD & POS (§4.6.14–4.6.16).
+- **VERIFIED**: POD normal = 1−e^(−C) (kurva pencarian acak) — tiga
+  validasi independen: footnote §4.6.14, contoh §4.6.15(b) (C=1 → 0.63),
+  contoh App. Q (C≈0.696 → POD 50.2%); plus identitas nomograf caption
+  Figure N-4/N-9 (8.5 h × 120 kts × 2 NM = 2040 NM²) dan contoh C=W/S
+  (3/5 = 0.6, §4.6.13(d)).
+- **APPROX (baca graf, dilabeli eksplisit di registry)**: kurva POD ideal
+  Figure N-10 (hukum kubik invers Koopman — anchor §4.6.15(b) 0.79@C=1,
+  terukur 0.789) dan kurva optimal search factor Figure N-5/N-6/N-7 —
+  diukur via **analisis piksel render 130 dpi** (kalibrasi gridline,
+  pelacakan kurva dengan penolakan blob teks/panah; skrip
+  scripts/measure_figN10.py, measure_figN5.py, measure_figN67.py).
+  Temuan tafsir penting: kedua kurva fs **bersilang sekali** (N-5 ≈ Zrc
+  4.7/fs 1.10; N-7 ≈ Zrc 2.4/fs 1.13) — keempat panah label tiap gambar
+  konsisten dengan pembacaan "ideal = fs-kecil di bawah silang, fs-besar
+  di atasnya"; anchor App. Q-11 (Zrc 5.18, normal → fs 1.1) terpenuhi.
+  Di luar graf → null (tanpa mengarang).
+- **Golden rantai penuh App. Q** (F/V SAMPLE, uji
+  tests/methods/iamsarPodEffort.test.ts): Wu 5.0/5.1 (N-6, reproduksi 6D)
+  × fw 0.9 → W 4.5/4.6; Z = 2065.5/3128 → Zta 5193.5 → fZp = E²
+  (E² dari komponen = 1002.7325, dicetak 1002.7) → Zr 5.18 → fs 1.1
+  (normal) → Ro 34.83 → Ao 7464 (leeway: 4Ro²+2Ro·DD, DD 37.5) → Co 0.70
+  → So 6.47 (assigned 6.5) → A 2983.5/4420; Monte Carlo Q: POD 50.2% =
+  1−e^(−0.696) ✓, POS = 0.708×0.502 = 35.6% ✓.
+- **Catatan pembulatan worksheet**: manual membulatkan nilai antar-langkah
+  (W 4.59→4.6 sebelum menghitung Z; E 31.6659→31.66) — engine memakai
+  presisi penuh; kebijakan pembulatan tampilan menjadi tanggung jawab
+  lapisan UI (dicatat di uji).
+- Registry kini **41 fungsi** (uji kontrak diperbarui; worksheets tetap
+  [], notPopulated tetap true). Status 'APPROX' ditambahkan ke
+  TableVerificationStatus untuk entri baca graf. Matrix ad-hoc AusSAR
+  tidak disentuh — baseline tetap hijau.
+- Verifikasi: methods 50 (13 kontrak + 14 datum + 10 sweep width + 13
+  pod/effort), scan 26, registry 15, case 122, eval 12, baseline 7 —
+  0 fail; tsc hanya error pra-eksisting di scripts/; build sukses.
 
 ## Catatan 6D — sweep width IAMSAR N-4…N-9 (2026-11-21)
 

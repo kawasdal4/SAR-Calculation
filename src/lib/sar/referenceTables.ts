@@ -13,7 +13,7 @@
  * worksheet. Provenance tiap tabel merujuk file sumber di repo.
  */
 
-export type TableVerificationStatus = 'VERIFIED' | 'UNVERIFIED' | 'MISSING' | 'SIMULATION';
+export type TableVerificationStatus = 'VERIFIED' | 'APPROX' | 'UNVERIFIED' | 'MISSING' | 'SIMULATION';
 
 export interface ReferenceTableInfo {
   /** Id singkat (mis. 'I-5/I-6'). */
@@ -125,6 +125,28 @@ export const REFERENCE_TABLES: ReferenceTableInfo[] = [
     source: 'IAMSAR Vol II 2022 App. N hal. N-8 — src/methods/iamsar/sweepWidthN.ts (TABLE_N9_WU_NM)',
     status: 'VERIFIED',
     note: 'Satu pembulatan milik manual (aircraft >5700 kg, 2000 ft, vis 5 NM: 2.9 NM untuk 5.2 km) dipakai apa adanya (nilai cetakan).',
+  },
+  {
+    id: 'N-10 (tabel)',
+    label: 'Correction factors — vegetation and high terrain (ft; 4 objek × 3 band terrain) — terdigitasi 6E',
+    source: 'IAMSAR Vol II 2022 App. N hal. N-9 — src/methods/iamsar/podEffort.ts (lookupFtN10)',
+    status: 'VERIFIED',
+  },
+  {
+    id: 'N-5/N-6/N-7 (graf fs)',
+    label: 'Optimal search factor untuk datum titik/leeway (N-5, lanjut N-6 Zrc≤83) & garis (N-7) — terdigitasi 6E',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-12…N-14 — src/methods/iamsar/podEffort.ts (lookupOptimalSearchFactorPoint/Line)',
+    status: 'APPROX',
+    note: 'Terbaca dari graf via analisis piksel (±0.02), bukan nilai cetak. Kedua kurva bersilang sekali (N-5 ≈ Zrc 4.7; N-7 ≈ 2.4) — tafsir panah label didokumentasikan di podEffort.ts. Anchor manual: App. Q-11 Zrc 5.18 normal → fs 1.1 ✓. Di luar graf → null.',
+  },
+  {
+    id: 'N-10 (graf POD)',
+    label: 'POD vs coverage factor — normal = 1−e^(−C) (VERIFIED); ideal = kurva kubik invers Koopman (APPROX)',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-17 + §4.6.14 footnote — src/methods/iamsar/podEffort.ts (computePodNormal/lookupPodIdeal)',
+    status: 'APPROX',
+    note: 'Kurva normal terverifikasi 3 titik (§4.6.15b 0.63@C=1; App. Q 50.2%@C≈0.696; piksel C=0.1…2.0 cocok 1−e^(−C)). Kurva ideal terbaca graf (±0.02), anchor §4.6.15b 0.79@C=1 (terukur 0.789).',
   },
   {
     id: 'FS-TABLE',
