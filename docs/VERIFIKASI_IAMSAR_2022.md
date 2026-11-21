@@ -110,3 +110,31 @@ judul figure per figure belum terpetakan). Graf fs ideal/normal juga di App. N.
   (computeEffortAllocation: fZ/Zr/Zrc/fs/Ro/Ao/C/SR),
   `capabilityRegistry.ts` (W/S/C/POD, T = A/(TAS×S)), `searchPatterns.ts`
   (PS/SS/VS), `referenceTables.ts` (registry), `tableN13.mjs` (N-13/N-14).
+
+## 7. Vol I (2022) — penerimaan & pemeriksaan (2026-11-21)
+
+- **PDF diterima**: `iamsar 2022 vol 1.pdf` → salinan lokal
+  `docs/iamsar/IAMSAR_Vol_I_2022.pdf` (praktik sama dengan Vol II/III:
+  salinan lokal TIDAK di-commit ke git; unggahan R2 tetap ⬜ di
+  IAMSAR_INVENTORY §8). Metadata: Adobe InDesign 17.1, dibuat 2022-02-17,
+  dimodifikasi 2022-09-20, **164 halaman**.
+- **Identitas edisi (dipastikan)**: halaman judul "IAMSAR MANUAL — 2022
+  EDITION — International Aeronautical and Maritime Search and Rescue
+  Manual — VOLUME I — ORGANIZATION AND MANAGEMENT" → set 3 volume edisi
+  2022 kini lengkap di sisi pengguna.
+- **Struktur**: Glossary + Appendix A–L (A sample legislation, B supply
+  pictograms, C sources for SAR assistance, D information sources,
+  E false alerts, F alerting/locating preference satellite, G mobile
+  communication services, H national self-assessment, I SAR agreements,
+  J sample national SAR committee agreement, K–L lanjutan) — volume
+  organisasi/manajemen, TIDAK memuat materi perhitungan.
+- **Pemetaan lintas volume (validasi label provenance)**: istilah kunci
+  engine TIDAK ada di Vol I — "wind chill" 0, "coverage factor" 0;
+  "sweep width" hanya 2 kemunculan (konteks umum/glossary), "leeway" 1,
+  "SITREP" 2, "Search Action Plan" 1 (butir kuesioner pelatihan SMC, bukan
+  format pesan). Konsisten dengan sitasi engine kita: graf/tabel hitung =
+  Vol II App. N; form SITREP/briefing/action plan = Vol III (App. D/E/F,
+  §9/§12). **Tidak ada koreksi label edisi yang diperlukan.**
+- **Tindak lanjut**: Vol I relevan untuk tab Referensi (R2) dan konteks
+  organisasi (peran SMC/OSC/RSC, pelatihan, perjanjian) — tidak menambah
+  angka baru ke engine 6C–6J.

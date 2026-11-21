@@ -177,6 +177,20 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan pasca-penutupan — Vol I diterima (2026-11-21)
+
+- Pengguna mengunggah `iamsar 2022 vol 1.pdf` (164 hlm.; halaman judul
+  "IAMSAR MANUAL 2022 EDITION — VOLUME I — ORGANIZATION AND MANAGEMENT")
+  → set 3 volume edisi 2022 lengkap di sisi pengguna; salinan lokal
+  dipulihkan di `docs/iamsar/IAMSAR_Vol_I_2022.pdf` (tidak di-commit ke
+  git, praktik sama dengan Vol II/III).
+- Pemeriksaan (VERIFIKASI_IAMSAR_2022.md §7): Vol I = volume organisasi
+  (Glossary + App. A–L) tanpa materi perhitungan; istilah kunci engine
+  (wind chill, coverage factor) tidak ada di Vol I — pemetaan volume
+  provenance engine 6C–6J terkonfirmasi tanpa koreksi.
+- Tidak ada perubahan kode/engine. Prasyarat R2 §8 langkah 1 tetap ⬜
+  (unggah ke bucket = aksi pengguna); langkah 2 & 4 juga masih menunggu.
+
 ## Catatan TAHAP 7 — penutupan & dokumentasi (2026-11-21)
 
 - **Baru**: docs/TAHAP7_REPORT.md — laporan penutupan dua-profil: ringkasan

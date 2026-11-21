@@ -146,10 +146,13 @@ viewer — tanpa full-text search sampai Vol I–III terinspeksi) mengikuti pola
 
 Progress 2026-11-21: **PDF Vol II & III diterima & diinspeksi** (salinan
 lokal `docs/iamsar/`); langkah 3 & 5 selesai (judul tabel ✅, AMBIGU #3 ✅).
-Sisa prasyarat tab Referensi aktif:
+**Vol I diterima 2026-11-21** (164 hlm., "2022 EDITION — Volume I
+Organization and Management"; set 3 volume lengkap di sisi pengguna —
+lihat VERIFIKASI_IAMSAR_2022.md §7). Sisa prasyarat tab Referensi aktif:
 
-1. ⬜ Unggah 3 PDF (edisi 2022; **Vol I belum ada**) ke bucket R2 public,
-   mis. `SAR-Calc/IAMSAR/`: `IAMSAR_Vol_I_2022.pdf`, `IAMSAR_Vol_II_2022.pdf`,
+1. ⬜ Unggah 3 PDF (edisi 2022; **set lengkap sudah ada di sisi pengguna** —
+   Vol I diterima 2026-11-21) ke bucket R2 public, mis. `SAR-Calc/IAMSAR/`:
+   `IAMSAR_Vol_I_2022.pdf`, `IAMSAR_Vol_II_2022.pdf`,
    `IAMSAR_Vol_III_2022.pdf` (nama = DOCS_TEMPLATE; boleh berbeda —
    sesuaikan template).
 2. ⬜ Set env `NEXT_PUBLIC_R2_IAMSAR_BASE` (mis. `https://pub-….r2.dev/SAR-Calc/IAMSAR`)
