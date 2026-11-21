@@ -40,8 +40,8 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | Tahap | Nama | Status |
 | --- | --- | --- |
 | 0 | Persiapan (PROGRESS.md, verifikasi panduan, konfirmasi stack) | ✅ selesai 2026-11-21 |
-| 1 | Audit kode & inventaris metode/generik + usulan struktur profil | ✅ selesai 2026-11-21 (docs/AUDIT_TAHAP1.md; menunggu persetujuan struktur) |
-| 2 | Baseline pengujian AusSAR | ⬜ |
+| 1 | Audit kode & inventaris metode/generik + usulan struktur profil | ✅ selesai 2026-11-21 (docs/AUDIT_TAHAP1.md; struktur disetujui 1a/2a/3a) |
+| 2 | Baseline pengujian AusSAR | ✅ selesai 2026-11-21 (tests/baseline/ — 7 uji, 6 golden; menunggu jawaban kelengkapan kasus) |
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ⬜ |
 | 4 | Toggle & pemisahan state | ⬜ |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ⬜ |
@@ -69,13 +69,37 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   sesuai audit repo; (2a) `/docs/` dalam repo, `/docs/iamsar/` gitignored;
   (3a) state profil = React state + localStorage, tanpa tabel Prisma baru
   di Tahap 3-4.
+- 2026-11-21 (Tahap 1, jawaban "lanjut" = rekomendasi diterima): (1a) struktur
+  `src/methods/{aussar,iamsar}` + kontrak SarProfile + adapter PlotScene→UPS,
+  shared tetap di `src/lib/sar/`; (2a) tab Referensi IAMSAR meniru pola
+  AusSarManualDialog (iframe PDF R2 `#page=`, selector Vol I/II/III); (3a)
+  UNCORRECTED_SWEEP_WIDTHS pindah utuh ke profil ausSAR berlabel
+  `Application rule`.
+
+## Catatan baseline TAHAP 2
+
+- Golden perilaku: `tests/baseline/golden/` (6 file) dihasilkan oleh
+  `bun run baseline:capture` (scripts/baselineCapture.ts) dari skenario
+  `tests/baseline/scenarios.ts`. Uji: `bun run test:baseline` (7 uji).
+- Golden = perilaku SEKARANG (sebelum refactor), bukan kebenaran manual;
+  NaN/undefined/Infinity dibekukan sebagai penanda eksplisit
+  (`__NaN__`, `__undefined__`, `__Infinity__`) lewat `canonical()` helpers.
+- Kategori: vektor/geodesi bola; drift penuh (ASW/AWA/WC/LW/TWC/E/Datum
+  K-13/Datum WS1 ×2); sweep width & effort (W ad-hoc, W2/W8, lookup I-3..I-8,
+  alokasi point/divergence/line, POD); aero + pola PS/CS/SS/VS/TS + clip +
+  intercept ×3; geometri UPS (Vincenty, grid UPS, rantai ADW, kalibrasi
+  scan 2&3 titik); sinkronisasi (stateSync, graf dependency, stateToCase).
+- Hasil jalankan 2026-11-21: baseline 7/7 hijau; suite existing tetap hijau
+  (scan 26, registry 15, case 122, eval 12, dtg 18, n13 9, ws4 16, landmap 22,
+  ws1/adw/n13 node 17 — semua 0 fail); tsc tetap 30 error pra-eksisting,
+  0 dari file baru.
 
 ## Pertanyaan terbuka
 
-- Tahap 1 (3 pertanyaan terlampir di akhir respons): persetujuan struktur
-  `src/methods/` + antarmuka SarProfile; pola tab Referensi IAMSAR (tab baru
-  meniru pola dialog AusSAR); penanganan UNCORRECTED_SWEEP_WIDTHS
-  (provenance MISSING) pada refactor.
+- Tahap 2 (3 pertanyaan terlampir di akhir respons): apakah ada kasus penting
+  yang belum masuk baseline; apakah golden boleh berisi marker __NaN__/
+  __undefined__; apakah baseline AI/case (scenarioBank, evalGolden, 122 uji)
+  dianggap cukup sehingga Tahap 3 tidak menambah baseline kasus AI.
 
 ## Catatan teknis penting (berlaku sejak Tahap 3+)
 

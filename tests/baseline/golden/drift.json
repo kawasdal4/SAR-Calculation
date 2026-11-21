@@ -1,0 +1,309 @@
+{
+  "asw": {
+    "totalHours": 9,
+    "totalWindVector": {
+      "dir": 243.99755606289722,
+      "mag": 149.4520783814392
+    },
+    "aswDirFrom": 63.99755606289722,
+    "aswSpeed": 16.605786486826577,
+    "rows": [
+      {
+        "hours": 6,
+        "windDirFrom": 60,
+        "windSpeed": 15,
+        "contribution": {
+          "dir": 240,
+          "mag": 90
+        }
+      },
+      {
+        "hours": 3,
+        "windDirFrom": 70,
+        "windSpeed": 20,
+        "contribution": {
+          "dir": 250,
+          "mag": 60
+        }
+      }
+    ]
+  },
+  "awa": {
+    "totalAltLossKft": 0,
+    "totalWindVector": {
+      "dir": 0,
+      "mag": 0
+    },
+    "awaDirFrom": 0,
+    "awaSpeed": 0,
+    "vectorSumKts": 0,
+    "directionDefined": false,
+    "isValid": false,
+    "errors": [
+      "Data harus mencakup pengamatan Surface / 0 ft."
+    ],
+    "rows": []
+  },
+  "wcSouth": {
+    "aswDirFrom": 75,
+    "aswSpeed": 15,
+    "downwindDir": 255,
+    "windCurrentDrift": 0.5399999999999999,
+    "divergence": 0,
+    "hemisphere": -1,
+    "wcSet": 255,
+    "wcDrift": 0.5399999999999999,
+    "wcErr": 0.3
+  },
+  "wcNorth": {
+    "aswDirFrom": 75,
+    "aswSpeed": 15,
+    "downwindDir": 255,
+    "windCurrentDrift": 0.5399999999999999,
+    "divergence": 0,
+    "hemisphere": 1,
+    "wcSet": 255,
+    "wcDrift": 0.5399999999999999,
+    "wcErr": 0.3
+  },
+  "leewayRaft": {
+    "objectType": {
+      "id": "raft-46-person",
+      "leewayRate": 0.057,
+      "divergenceAngle": 24,
+      "probableError": 0.18
+    },
+    "result": {
+      "aswDirFrom": 75,
+      "aswSpeed": 15,
+      "downwindDir": 255,
+      "objectType": {
+        "id": "raft-46-person",
+        "label": "Liferaft no ballast systems, no canopy, no drogue",
+        "leewayRate": 0.057,
+        "leewayModifier": 0.21,
+        "divergenceAngle": 24,
+        "probableError": 0.18
+      },
+      "leewaySpeed": 1.065,
+      "divergenceAngle": 24,
+      "lwLeftDir": 231,
+      "lwRightDir": 279,
+      "lwError": 0.18
+    }
+  },
+  "leewayFisher": {
+    "id": "piw-novice",
+    "result": {
+      "aswDirFrom": 75,
+      "aswSpeed": 15,
+      "downwindDir": 255,
+      "objectType": {
+        "id": "piw-novice",
+        "label": "PIW – Umum / general (Table I-1)",
+        "leewayRate": 0.011,
+        "leewayModifier": 0.07,
+        "divergenceAngle": 30,
+        "probableError": 0.07
+      },
+      "leewaySpeed": 0.235,
+      "divergenceAngle": 30,
+      "lwLeftDir": 225,
+      "lwRightDir": 285,
+      "lwError": 0.07
+    }
+  },
+  "twc": {
+    "twc": {
+      "dir": 54.58784737179194,
+      "mag": 1.564595895431096
+    },
+    "twcErr": 0.469041575982343
+  },
+  "e": {
+    "X": 0.1,
+    "De": 2.5,
+    "Y": 0.5,
+    "E2": 6.51,
+    "E": 2.5514701644346145
+  },
+  "ws1Area": {
+    "E": 2.5514701644346145,
+    "E2": 6.51,
+    "R": 5,
+    "Ao": 100
+  },
+  "datum": {
+    "driftInterval": 6,
+    "driftLeftDir": 62.15503681460161,
+    "driftRightDir": 11.751862333171173,
+    "driftSpeed": 0.5060907561836977,
+    "driftDistance": 3.036544537102186,
+    "dve": 1.3009227494359532,
+    "datumLeft": {
+      "lat": -4.97637588414975,
+      "lng": 110.54488833577011
+    },
+    "datumRight": {
+      "lat": -4.95048505805254,
+      "lng": 110.51033935317423
+    },
+    "divergenceDistance": 2.5859475160064953,
+    "De": 7.805536496615719
+  },
+  "ws1": {
+    "A": {
+      "lat": -5,
+      "lng": 110.5
+    },
+    "P1": {
+      "lat": -4.930763533566208,
+      "lng": 110.54012145970614
+    },
+    "P2": {
+      "lat": -4.9577436555109635,
+      "lng": 110.4932121646392
+    },
+    "L": {
+      "lat": -5.000719412502441,
+      "lng": 110.46300475566522
+    },
+    "R": {
+      "lat": -4.962314173975316,
+      "lng": 110.44075062080958
+    },
+    "datumB": {
+      "lat": -4.981516886705587,
+      "lng": 110.45187736318474
+    },
+    "bearingAB": 291.08181402537787,
+    "distanceAB": 3.084873028142559,
+    "hours": 6,
+    "seaVector": {
+      "dir": 30,
+      "dist": 4.800000000000001
+    },
+    "wcSpeed": 0.5399999999999999,
+    "wcVector": {
+      "dir": 240,
+      "dist": 3.2399999999999993
+    },
+    "wcDownwindDir": 240,
+    "wcDivergence": 0,
+    "lwSpeed": 0.525,
+    "lwDist": 3.1500000000000004,
+    "lwDirLeft": 215,
+    "lwDirRight": 265,
+    "lwClampedToZero": false,
+    "dL": 2.21318238353981,
+    "dR": 4.204657618758276,
+    "deL": 0.27664779794247624,
+    "deR": 0.5255822023447845,
+    "LR": 2.6624947433498782,
+    "De": 1.7323623718185694,
+    "dePercent": 12.5,
+    "x": 0.1,
+    "y": 0.5,
+    "E": 1.8058458924539655,
+    "E2": 3.261079387292859,
+    "fs": 1.1,
+    "RExact": 1.9864304816993623,
+    "RUp": 2,
+    "areaCircleNM2": 12.566370614359172,
+    "areaSquareNM2": 16,
+    "warnings": [
+      "Jika lingkaran radius pencarian memuat daratan, SMC wajib meninjau area (§4.7.74)."
+    ],
+    "assumptions": [
+      "Koefisien arus angin Fig. I-1 memakai 0.036 × kecepatan angin (grafik manual ≈ 0,036; perlu konfirmasi — bagian 10 no. 1).",
+      "Divergensi arus angin: lintang LKP S5.00° → 0° (dalam pita 10°N–10°S).",
+      "Persen de default 12.5% (§4.7.61 memakai 12,5%; Worksheet 1 menyebut rentang 12,5–33%).",
+      "Luas search area dianggap lingkaran π × R² dengan R sudah dibulatkan ke atas (asumsi bagian 10 no. 4); nilai persegi (2R)² tetap ditampilkan untuk Worksheet 2/8/Alokasi Aset.",
+      "Safety factor maritim Worksheet 1: pencarian ke-1..5 → 1,1 / 1,6 / 2,0 / 2,3 / 2,5 (Tabel 4.2)."
+    ]
+  },
+  "ws1NoWc": {
+    "A": {
+      "lat": -5,
+      "lng": 110.5
+    },
+    "P1": {
+      "lat": -4.930763533566208,
+      "lng": 110.54012145970614
+    },
+    "P2": {
+      "lat": -4.930763533566207,
+      "lng": 110.54012145970614
+    },
+    "L": {
+      "lat": -4.973739294307223,
+      "lng": 110.50991529198791
+    },
+    "R": {
+      "lat": -4.9353340633397895,
+      "lng": 110.48766205489574
+    },
+    "datumB": {
+      "lat": -4.954536771781566,
+      "lng": 110.4987883501716
+    },
+    "bearingAB": 358.4790611477197,
+    "distanceAB": 2.730598721864423,
+    "hours": 6,
+    "seaVector": {
+      "dir": 30,
+      "dist": 4.800000000000001
+    },
+    "wcSpeed": 0,
+    "wcVector": {
+      "dir": 240,
+      "dist": 0
+    },
+    "wcDownwindDir": 240,
+    "wcDivergence": 0,
+    "lwSpeed": 0.525,
+    "lwDist": 3.1500000000000004,
+    "lwDirLeft": 215,
+    "lwDirRight": 265,
+    "lwClampedToZero": false,
+    "dL": 1.6845569381095802,
+    "dR": 3.952093830101653,
+    "deL": 0.3369113876219161,
+    "deR": 0.7904187660203306,
+    "LR": 2.662494743350619,
+    "De": 1.8949124484964328,
+    "dePercent": 20,
+    "x": 0.1,
+    "y": 0.5,
+    "E": 1.9623183196073837,
+    "E2": 3.850693187466746,
+    "fs": 2,
+    "RExact": 3.9246366392147674,
+    "RUp": 4,
+    "areaCircleNM2": 50.26548245743669,
+    "areaSquareNM2": 64,
+    "warnings": [
+      "Arus angin diabaikan (sakelar §4.7.44) — cocok untuk area dekat pantai / angin konsisten.",
+      "Jika lingkaran radius pencarian memuat daratan, SMC wajib meninjau area (§4.7.74)."
+    ],
+    "assumptions": [
+      "Koefisien arus angin Fig. I-1 memakai 0.036 × kecepatan angin (grafik manual ≈ 0,036; perlu konfirmasi — bagian 10 no. 1).",
+      "Divergensi arus angin: lintang LKP S5.00° → 0° (dalam pita 10°N–10°S).",
+      "Persen de default 20% (§4.7.61 memakai 12,5%; Worksheet 1 menyebut rentang 12,5–33%).",
+      "Luas search area dianggap lingkaran π × R² dengan R sudah dibulatkan ke atas (asumsi bagian 10 no. 4); nilai persegi (2R)² tetap ditampilkan untuk Worksheet 2/8/Alokasi Aset.",
+      "Safety factor maritim Worksheet 1: pencarian ke-1..5 → 1,1 / 1,6 / 2,0 / 2,3 / 2,5 (Tabel 4.2)."
+    ]
+  },
+  "ws1Helpers": {
+    "dest": {
+      "lat": -4.64659231483665,
+      "lng": 110.8544774925839
+    },
+    "dist": 21.58862028892999,
+    "bear": 123.80830625740532,
+    "mid": {
+      "lat": -5.100017385302483,
+      "lng": 110.64997663495001
+    }
+  }
+}

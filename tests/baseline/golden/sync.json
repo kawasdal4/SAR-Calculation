@@ -1,0 +1,322 @@
+{
+  "deepEqualValue": {
+    "same": true,
+    "diff": false
+  },
+  "hasFilledValue": {
+    "empty": false,
+    "zero": false,
+    "filled": true,
+    "obj": true
+  },
+  "firstFilledSnapshot": {
+    "observations": [
+      {
+        "timeStart": "06:00",
+        "timeEnd": "12:00",
+        "hours": 6,
+        "windDirFrom": 60,
+        "windSpeed": 15
+      }
+    ],
+    "aswErr": 0.2,
+    "distressTime": "06:30",
+    "caseTitle": "Latihan SAR Selat Sunda"
+  },
+  "mergeAswSnapshot": {
+    "observations": [
+      {
+        "timeStart": "06:00",
+        "timeEnd": "12:00",
+        "hours": 6,
+        "windDirFrom": 60,
+        "windSpeed": 15
+      }
+    ],
+    "aswErr": 0.2,
+    "distressTime": "06:30",
+    "datumTime": "12:30",
+    "obsIntervalMode": "3h",
+    "caseTitle": "Latihan SAR Selat Sunda"
+  },
+  "executionOrder": {
+    "list": [
+      "env-asw",
+      "env-awa",
+      "env-adw",
+      "ws1-datum",
+      "ws1-search-area",
+      "ws2-maritime-wsc-pod",
+      "ws8-vessel-wsc-pod",
+      "ws3-land-wsc-pod",
+      "ws4-land-radius",
+      "ws-search-plan",
+      "asset-allocation",
+      "pattern",
+      "documents"
+    ],
+    "resolved": [
+      "env-awa",
+      "env-asw",
+      "env-adw",
+      "ws1-datum",
+      "env-mobo",
+      "ws1-search-area",
+      "ws2-maritime-wsc-pod",
+      "ws4-land-radius",
+      "ws8-vessel-wsc-pod",
+      "ws-search-plan",
+      "ws3-land-wsc-pod"
+    ]
+  },
+  "outputFields": {
+    "env-asw": [
+      "aswDirFrom",
+      "aswSpeed",
+      "totalHours",
+      "aswdve"
+    ],
+    "env-awa": [
+      "awaDirFrom",
+      "awaSpeed",
+      "awaGlideDirFrom",
+      "awaGlideSpeedKts"
+    ],
+    "env-adw": [
+      "landingPos",
+      "glideDistanceNm",
+      "glideTimeMin",
+      "driftErrorDeNm",
+      "searchRadiusRNm"
+    ],
+    "ws1-datum": [
+      "datumA",
+      "datumB",
+      "datumLeft",
+      "datumRight",
+      "driftDistance",
+      "De",
+      "E",
+      "R"
+    ],
+    "ws1-search-area": [
+      "E",
+      "R",
+      "Ao"
+    ],
+    "ws2-maritime-wsc-pod": [
+      "Wu",
+      "fw",
+      "fs",
+      "ff",
+      "W(S)",
+      "C",
+      "POD",
+      "T"
+    ],
+    "ws3-land-wsc-pod": [
+      "Wu",
+      "Fv",
+      "W(S)",
+      "C",
+      "POD",
+      "T"
+    ],
+    "ws4-land-radius": [
+      "radiusPerPoint",
+      "trapesiumArea",
+      "totalArea"
+    ],
+    "ws8-vessel-wsc-pod": [
+      "Wu",
+      "fw",
+      "ff",
+      "W(S)",
+      "C",
+      "POD",
+      "T"
+    ],
+    "ws-search-plan": [
+      "effort",
+      "Zta",
+      "fs",
+      "Ro",
+      "Ao",
+      "C",
+      "POD"
+    ],
+    "asset-allocation": [
+      "EST",
+      "A",
+      "coverage",
+      "deficit"
+    ]
+  },
+  "edges": [
+    {
+      "consumer": "env-adw",
+      "producer": "env-awa",
+      "fields": [
+        "awaGlideDirFrom",
+        "awaGlideSpeedKts",
+        "awaIsValid"
+      ],
+      "note": "Angin glide (arah/kecepatan) hasil AWA dipakai ADW untuk drift angin."
+    },
+    {
+      "consumer": "env-adw",
+      "producer": "env-adw",
+      "fields": [
+        "lkp (adw-landing)"
+      ],
+      "note": "landingPos ADW menjadi LKP baru (lkpSource adw-landing) — worksheet hilir memakai posisi ditching."
+    },
+    {
+      "consumer": "ws1-datum",
+      "producer": "env-asw",
+      "fields": [
+        "driftInterval (hours of drift = totalHours ASW)"
+      ],
+      "note": "Interval drift Datum = total hours ASW (aturan resmi)."
+    },
+    {
+      "consumer": "ws1-datum",
+      "producer": "ws1-datum",
+      "fields": [
+        "leewayRate",
+        "leewayModifier",
+        "leewayDivergenceDeg"
+      ],
+      "note": "Parameter leeway dari kategori Tabel I-1/I-2 yang dipilih planner (referenceId)."
+    },
+    {
+      "consumer": "ws1-search-area",
+      "producer": "ws1-datum",
+      "fields": [
+        "De",
+        "E (dari De,X,Y)"
+      ],
+      "note": "Search area memakai De hasil Datum WS 1."
+    },
+    {
+      "consumer": "ws2-maritime-wsc-pod",
+      "producer": "ws1-search-area",
+      "fields": [
+        "Ao (sisi persegi √Ao, T=Ao/V×S)"
+      ],
+      "note": "Luas area Ao dari WS 1 dipakai WS 2 (T dan sisi pola)."
+    },
+    {
+      "consumer": "ws8-vessel-wsc-pod",
+      "producer": "ws1-search-area",
+      "fields": [
+        "Ao"
+      ],
+      "note": "Luas area Ao dari WS 1 dipakai WS 8."
+    },
+    {
+      "consumer": "ws3-land-wsc-pod",
+      "producer": "ws1-search-area",
+      "fields": [
+        "Ao"
+      ],
+      "note": "Luas area darat (WS 4 trapesium) dipakai WS 3."
+    },
+    {
+      "consumer": "ws-search-plan",
+      "producer": "ws1-datum",
+      "fields": [
+        "datumPos"
+      ],
+      "note": "Search plan memakai titik Datum."
+    },
+    {
+      "consumer": "ws2-maritime-wsc-pod",
+      "producer": "ws2-maritime-wsc-pod",
+      "fields": [
+        "S (sweep width) → pola & alokasi"
+      ],
+      "note": "S hasil WS 2 dipakai track spacing pola dan sweepWidth alokasi aset."
+    },
+    {
+      "consumer": "ws8-vessel-wsc-pod",
+      "producer": "ws8-vessel-wsc-pod",
+      "fields": [
+        "S (sweep width) → pola & alokasi"
+      ],
+      "note": "S hasil WS 8 dipakai track spacing pola dan sweepWidth alokasi aset."
+    },
+    {
+      "consumer": "asset-allocation",
+      "producer": "ws2/ws8",
+      "fields": [
+        "sweepWidthNm"
+      ],
+      "note": "S per lembar dipakai sebagai sweep width aset (casePipeline)."
+    },
+    {
+      "consumer": "pattern",
+      "producer": "ws1-datum",
+      "fields": [
+        "orientationDeg = bearing LKP→Datum"
+      ],
+      "note": "Orientasi pola dihitung pipeline setelah Datum."
+    },
+    {
+      "consumer": "documents",
+      "producer": "*",
+      "fields": [
+        "seluruh hasil worksheet"
+      ],
+      "note": "RENOPS/Briefing/De-briefing dirakit dari hasil worksheet (DocumentSnapshot)."
+    }
+  ],
+  "producerOf": {
+    "aswDirFrom": null,
+    "worksheet1Ao": null,
+    "unknown": null
+  },
+  "stateToCase": {
+    "ok": true,
+    "sarCase": {
+      "schemaVersion": 1,
+      "caseTitle": "Latihan SAR Selat Sunda",
+      "incident": {
+        "type": "aircraft-ditching",
+        "lastContactTime": "06:30",
+        "altitudeFt": 8000,
+        "headingDeg": 270,
+        "headingReference": "true"
+      },
+      "lkp": {
+        "coord": {
+          "lat": -5,
+          "lng": 110.5
+        },
+        "source": "adw-landing"
+      },
+      "aeroDrift": {
+        "glideSpeedKts": 110,
+        "glideRatio": 9
+      },
+      "search": {
+        "datumTime": "12:30"
+      },
+      "meta": {
+        "assumptions": [
+          {
+            "field": "stateToCase",
+            "reason": "Jenis insiden disimpulkan dari blok worksheet yang terisi: \"aircraft-ditching\" (heuristik snapshot)."
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    "planner": {
+      "fs": 1.6
+    },
+    "warnings": [
+      "Jenis insiden disimpulkan dari blok worksheet yang terisi: \"aircraft-ditching\" (heuristik snapshot)."
+    ]
+  }
+}

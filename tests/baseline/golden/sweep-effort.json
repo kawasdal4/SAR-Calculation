@@ -1,0 +1,154 @@
+{
+  "wVessel": {
+    "Wu": 2.5,
+    "fw": 0.765,
+    "fv": 1,
+    "ff": 1,
+    "W": 1.9125
+  },
+  "wAircraft": {
+    "Wu": 0.8,
+    "fw": 1,
+    "fv": 0.9,
+    "ff": 1,
+    "W": 0.7200000000000001
+  },
+  "w2": {
+    "ready": true,
+    "Wu": 1.3,
+    "fw": 0.5,
+    "fs": 1,
+    "ff": 1,
+    "W": 0.65,
+    "S": 0.5,
+    "C": 1.3,
+    "POD": 89.97677148199999,
+    "T": 3.3333333333333335,
+    "windUsed": 22,
+    "windSource": "Kasus",
+    "waveUsedM": 1.5,
+    "fwRow": 2,
+    "fwBasis": "wind-case+wave-case"
+  },
+  "w2Piw": {
+    "ready": true,
+    "Wu": 0.4,
+    "fw": 0.5,
+    "fs": 1,
+    "ff": 0.9,
+    "W": 0.18000000000000002,
+    "S": 0.25,
+    "C": 0.7200000000000001,
+    "POD": 86.66407817330688,
+    "T": 6.666666666666667,
+    "windUsed": 15,
+    "windSource": "ASW",
+    "waveUsedM": 0,
+    "fwRow": 2,
+    "fwBasis": "wind-asw"
+  },
+  "w8": {
+    "ready": true,
+    "Wu": 1.5,
+    "fw": 0.5,
+    "fs": 0,
+    "ff": 1,
+    "W": 0.75,
+    "S": 0.75,
+    "C": 1,
+    "POD": 78.9479,
+    "T": 33.3,
+    "windUsed": 22,
+    "windSource": "Kasus",
+    "waveUsedM": 1.5,
+    "fwRow": 2,
+    "fwBasis": "wind-case+wave-case"
+  },
+  "lookups": {
+    "w2Wu": 1.3,
+    "fwFactor": 0.5,
+    "fwRow": 0.8,
+    "fs": 1,
+    "w8Wu": 1.5,
+    "w8Group": "small"
+  },
+  "effort1": {
+    "T": 8.5,
+    "Z": 326.40000000000003,
+    "facility": {
+      "id": "f1",
+      "name": "KN Alugoro",
+      "speed": 12,
+      "endurance": 10,
+      "daylightHours": 11,
+      "W": 3.2
+    }
+  },
+  "total": {
+    "perFacility": [
+      {
+        "T": 8.5,
+        "Z": 326.40000000000003,
+        "facility": {
+          "id": "f1",
+          "name": "KN Alugoro",
+          "speed": 12,
+          "endurance": 10,
+          "daylightHours": 11,
+          "W": 3.2
+        }
+      },
+      {
+        "T": 2.975,
+        "Z": 3540.25,
+        "facility": {
+          "id": "f2",
+          "name": "BASARNAS PA-2",
+          "speed": 140,
+          "endurance": 3.5,
+          "daylightHours": 4,
+          "W": 8.5
+        }
+      }
+    ],
+    "Zta": 3866.65
+  },
+  "allocPoint": {
+    "type": "point",
+    "fZ": 6.760000000000001,
+    "Zr": 17.751479289940825,
+    "Zrc": 17.751479289940825,
+    "fs": 1.5,
+    "Ro": 3.9000000000000004,
+    "Ao": 60.84000000000001,
+    "C": 1.9723865877712028,
+    "SR": null
+  },
+  "allocDiv": {
+    "type": "leeway-divergence",
+    "fZ": 6.760000000000001,
+    "Zr": 17.751479289940825,
+    "Zrc": 17.751479289940825,
+    "fs": 1.5,
+    "Ro": 3.9000000000000004,
+    "Ao": 101.4,
+    "C": 1.1834319526627217,
+    "SR": 2
+  },
+  "allocLine": {
+    "type": "line",
+    "fZ": 78,
+    "Zr": 1.5384615384615385,
+    "Zrc": 2.3384615384615386,
+    "fs": 0.85,
+    "Ro": 2.21,
+    "Ao": 132.6,
+    "C": 0.9049773755656109,
+    "SR": null
+  },
+  "pod": {
+    "c08s1": 0.6818998963199999,
+    "c15s3": 1,
+    "clampAbove2": 98.9088
+  }
+}
