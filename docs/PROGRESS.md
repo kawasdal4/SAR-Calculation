@@ -46,7 +46,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
 | 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6I ✅ (ekspor lembar cetak form Vol III + label edisi) · 6J ✅ (matriks ENV-01…ENV-12 + uji integrasi rantai penuh) · 6B ✅ (dasar provenance & badge stale UI, hanya IAMSAR) — **TAHAP 6 SELESAI PENUH (6A–6J, tanpa sisa)** |
-| 7 | Penutupan & dokumentasi | ⬜ |
+| 7 | Penutupan & dokumentasi | ✅ selesai 2026-11-21 (docs/TAHAP7_REPORT.md — laporan penutupan + docs/PANDUAN_IAMSAR.md — panduan penggunaan/pemeliharaan; verifikasi akhir 473 uji 0 fail, build exit 0) |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
 
@@ -176,6 +176,31 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan TAHAP 7 — penutupan & dokumentasi (2026-11-21)
+
+- **Baru**: docs/TAHAP7_REPORT.md — laporan penutupan dua-profil: ringkasan
+  tahap 0–7, kapabilitas kedua profil (AusSAR dibekukan; IAMSAR 58 fungsi
+  registry, 13 modul engine, cakupan hitung per domain), keputusan desain
+  yang mengikat, verifikasi akhir, sisa kerja (wiring UI + R2 §8).
+- **Baru**: docs/PANDUAN_IAMSAR.md — panduan penggunaan & pemeliharaan:
+  peta folder & aturan pembagian, perintah uji/build + gerbang minimum,
+  semantik badge provenance (VERIFIED/APPROX/DERIVED) & pemakaiannya,
+  aturan STALE/snapshot, pola menambah tabel baru (transkripsi → golden →
+  registry + kontrak 58 → N → label edisi), wiring UI worksheet, checklist
+  R2 tersisa, dan daftar jebakan (null di luar graf, sisi divergensi
+  eksplisit, lookupWuN9 3 argumen, POS = POC × POD, dst.).
+- **Verifikasi akhir lintas-tahap**: bun (prov 8, integration 16, methods
+  150, scan 26, registry 15, case 122, eval 12, baseline 7, voliii 10 =
+  366) + node:test (graticule 5, mef 5, landmap 22, dtg 18 = 50) +
+  generator 57 = **473 uji, 0 fail**; tsc 29 pra-eksisting (0 baru);
+  build exit 0.
+- **Status akhir proyek**: seluruh tahap terjadwal (0–7) selesai. Sisa
+  kerja di luar tahap: wiring UI worksheet IAMSAR dan prasyarat R2 §8
+  (unggah PDF — Vol I belum tersedia; env; langkah 4 DOCS_TEMPLATE).
+- Catatan: salinan PDF lokal docs/iamsar/ yang dipakai saat inspeksi 6A
+  tidak bertahan di sandbox/repo — hasil verifikasinya tetap tercatat di
+  docs/VERIFIKASI_IAMSAR_2022.md + IAMSAR_INVENTORY.md §3–§4.
 
 ## Catatan 6B — dasar generik bersama: provenance & badge stale (hanya IAMSAR) (2026-11-21)
 
