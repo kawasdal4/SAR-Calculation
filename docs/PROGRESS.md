@@ -177,6 +177,34 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan W5 — panel Ringkasan Rantai + gate applicability di UI; SUB-WIRING SELESAI (2026-11-21)
+
+- **Sub-wiring W5** (tab `all-worksheets` "Semua Worksheet"):
+  - `src/lib/sar/iamsarChainState.ts` — logika murni teruji:
+    `readPanelSnapshot` (bentuk persist W1–W4), ekstraksi nilai kunci per
+    panel (`extractWs1Values` E/DD, `extractWs2Values` W/So,
+    `extractPatternValues` kode/jalur), `summarizePanel`,
+    `checkChainConsistency` (WS 2 membawa E WS 1? S pola = So WS 2? —
+    toleran pembulatan; null bila tak bisa dicek), `evaluateChainGate`
+    (verdict 3 aspek + assertMarineChainAllowed tanpa throw ke UI).
+  - `src/components/sar/IamsarChainSummary.tsx` — panel READ-ONLY:
+    gate applicability per-kasus (dropdown lingkungan/platform/sensor/fase
+    gerak target → verdict yes/conditional/no + alasan + status rantai)
+    dan rantai hulu→hilir WS 1 → WS 2 → Pola dari snapshot (waktu sahkan +
+    nilai kunci + badge konsistensi); guard SSR localStorage.
+  - `PANELS` dispatcher kini ws1, ws2, search-pattern, briefing-debrief,
+    all-worksheets — **5 tab aktif**.
+- **Sub-wiring UI IAMSAR SELESAI PENUH (W1–W5)**: Datum (App. K-13) →
+  Sweep Width & Upaya (App. L) → Pola & Plotting (§5.5/§5.6 + scene SVG)
+  → Form Vol III (App. D/E/F + cetak) → Ringkasan Rantai & Gate.
+  Semua panel: state mandiri §5b, badge provenance, snapshot/stale 6B,
+  rantai antar-panel via snapshot read-only.
+- **Uji baru**: tests/methods/iamsarChainState.test.ts (10). Perbaikan
+  selama proses: re-export tipe scenario dari helper, signature
+  `summarizePanel` (callback → string|null), guard SSR. Gerbang penuh
+  **528 uji, 0 fail** (methods kini 205); tsc 30 baseline (0 dari file
+  baru); build exit 0.
+
 ## Catatan W4 — panel Form Vol III di UI (2026-11-21)
 
 - **Sub-wiring W4** (tab `briefing-debrief` "Briefing & De-briefing"):
