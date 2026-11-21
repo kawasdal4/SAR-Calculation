@@ -177,6 +177,35 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan W4 — panel Form Vol III di UI (2026-11-21)
+
+- **Sub-wiring W4** (tab `briefing-debrief` "Briefing & De-briefing"):
+  - `src/lib/sar/iamsarFormsState.ts` — logika murni teruji:
+    `fieldsForMode` (11 SITREP pendek, 18 penuh, 25 briefing, 21
+    de-briefing, 14 action plan — id unik; perbaikan bug flatMap
+    `SEARCH_ACTION_PLAN_PARTS` berbentuk {part, items}), komposit
+    `computeIamsarForms` (BuiltForm engine; kelengkapan wajib dilaporkan,
+    form tetap terbangun), `parseSitrepNumbers` + cek urutan SITREP.
+  - `src/components/sar/IamsarFormsWorksheet.tsx` — panel: dropdown 5 form
+    (App. D/E/F), input per field berlabel resmi (wajib bertanda *), tombol
+    isi contoh/kosongkan; lembar hasil = BuiltForm per section + badge
+    kelengkapan ("form sah untuk dikirim" / wajib belum lengkap) + cek
+    urutan SITREP; **cetak A4 via printSheet (idiom 6I)**; checklist
+    multiple aircraft 17 tugas (App. F, peran ACO/SMC/ATS/SRU) sebagai
+    referensi; badge provenance + snapshot/stale (6B) + persist
+    `sar.iamsar.forms.v1`.
+  - `PANELS` dispatcher kini ws1 + ws2 + search-pattern + briefing-debrief.
+- **Klarifikasi rencana**: daftar tugas awal giliran ini (Fase 6F: unduh
+  Vol II, digitasi N-2/N-3, validasi B.1–B.13, env Vercel) adalah duplikat
+  pekerjaan yang SUDAH tuntas — diverifikasi langsung di repo (leewayN/
+  survivalN + iamsarAdw B.1–B.13 pass; TAHAP 6 6A–6J selesai; env Vercel
+  fase R2). Tidak diulang; lanjut ke sub-wiring W4 yang memang tersisa.
+- **Uji baru**: tests/methods/iamsarFormsState.test.ts (8). Gerbang penuh
+  **518 uji, 0 fail** (methods kini 195); tsc 30 baseline (0 dari file
+  baru); build exit 0.
+- Sisa sub-wiring: **W5** — gate applicability per-kasus + integrasi
+  lintas-panel penuh (angin → … → POS) di UI.
+
 ## Catatan W3 — panel Pola & Plotting + renderer scene SVG (2026-11-21)
 
 - **Sub-wiring W3** (tab `search-pattern` "Pola & Rute"):

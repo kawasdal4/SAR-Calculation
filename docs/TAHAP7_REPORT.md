@@ -112,10 +112,10 @@ docs/IAMSAR_INVENTORY.md (inventaris + status pengisian).
 
 1. **Wiring UI worksheet IAMSAR** — **berjalan**: W1 ✅ (WS 1 Datum
    App. K-13), W2 ✅ (WS 2 Sweep Width & Upaya/alokasi App. L + rantai
-   WS 1 → WS 2), W3 ✅ (Pola & Plotting §5.5/§5.6 + renderer scene SVG,
-   konsumen UI pertama buildIamsarPlotScene) — 2026-11-21. Sisa W4+
-   (form Vol III di UI, gate applicability per-kasus) menyusul per
-   sub-wiring.
+   WS 1 → WS 2), W3 ✅ (Pola & Plotting §5.5/§5.6 + renderer scene SVG),
+   W4 ✅ (Form Vol III di UI: SITREP/briefing/action plan + checklist
+   App. F + cetak A4) — 2026-11-21. Sisa W5 (gate applicability
+   per-kasus + integrasi lintas-panel penuh) menyusul per sub-wiring.
 2. ~~Prasyarat R2 tab Referensi IAMSAR~~ — **selesai 2026-11-21** (pasca
    penutupan): 3 PDF diunggah pengguna ke R2, env di-set via CLI Vercel
    (Production + Preview + Development), DOCS_TEMPLATE → docs aktif +

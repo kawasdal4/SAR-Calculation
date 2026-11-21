@@ -14,6 +14,7 @@ import ProfileSkeletonPage from './ProfileSkeletonPage';
 import IamsarDatumWorksheet from './IamsarDatumWorksheet';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
+import IamsarFormsWorksheet from './IamsarFormsWorksheet';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 
@@ -21,6 +22,7 @@ const PANELS: Record<string, () => JSX.Element> = {
   ws1: IamsarDatumWorksheet,
   ws2: IamsarSweepWidthWorksheet,
   'search-pattern': IamsarPatternWorksheet,
+  'briefing-debrief': IamsarFormsWorksheet,
 };
 
 export default function IamsarTabPanel({ activeTab }: { activeTab: string }) {

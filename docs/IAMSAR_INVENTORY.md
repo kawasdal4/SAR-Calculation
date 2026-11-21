@@ -195,6 +195,10 @@ TUNTAS.** Checklist terakhir:
   `buildIamsarPlotScene`): pola §5.5 (VS/SS/PS/CS/CSC) + track line §5.6
   (TSR/TSN), plot north-up. Uji +7 (methods 187); gerbang 510 uji 0 fail.
   Sisa W4+.
+- **Wiring W4** ✅ 2026-11-21 — panel Form Vol III (`IamsarFormsWorksheet` +
+  `iamsarFormsState`): SITREP pendek/penuh, briefing/de-briefing, search
+  action plan message di UI + cek urutan SITREP + cetak A4 (idiom 6I) +
+  checklist App. F. Uji +8 (methods 195); gerbang 518 uji 0 fail. Sisa W5.
 - **6C** Datum IAMSAR (WS 1 versi IAMSAR, WGS-84) + uji — ✅ **selesai
   2026-11-21**: `src/methods/iamsar/tablesN.ts` (N-1/N-2/N-3 VERIFIED) +
   `datum.ts` (worksheet Datum marine App. K-13 + E App. K-31, WGS-84
