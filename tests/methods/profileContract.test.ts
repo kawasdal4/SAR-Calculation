@@ -9,6 +9,9 @@
  * 5. TAHAP 4: toggle profil (set/get), persistensi localStorage
  *    `sar.activeProfile`, validasi nilai asing → fallback, dan pemisahan
  *    state (kerangka tidak punya akses hitung/builder/ekspor).
+ * 6. TAHAP 5: baseUrl referensi IAMSAR dari env `NEXT_PUBLIC_R2_IAMSAR_BASE`
+ *    (null = belum dikonfigurasi), dokumen aktif tetap kosong, template Vol
+ *    I/II/III hanya metadata rencana.
  */
 import { afterEach, describe, test, expect } from 'bun:test';
 import {
@@ -21,6 +24,7 @@ import {
 } from '../../src/methods/activeProfile';
 import { ausSarProfile } from '../../src/methods/aussar';
 import { iamsarProfile } from '../../src/methods/iamsar';
+import { DOCS_TEMPLATE, iamsarReferenceBaseUrl, R2_IAMSAR_BASE_ENV_KEY } from '../../src/methods/iamsar/reference';
 import { canonical, loadGolden } from '../baseline/helpers';
 import {
   computeW2Row as shimComputeW2Row,
@@ -78,13 +82,16 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
     expect(ws1).toEqual(goldenDrift.ws1);
   });
 
-  test('iamsarProfile = kerangka BELUM DIISI (tidak boleh terisi di TAHAP 3)', () => {
+  test('iamsarProfile = kerangka BELUM DIISI (tidak boleh terisi di TAHAP 3+5)', () => {
     expect(iamsarProfile.id).toBe('iamsar');
     expect(iamsarProfile.notPopulated).toBe(true);
     expect(iamsarProfile.calculations).toEqual({});
     expect(iamsarProfile.worksheets).toEqual([]);
     expect(iamsarProfile.reference.docs).toEqual([]);
-    expect(iamsarProfile.reference.baseUrl).toBeNull();
+    expect(iamsarProfile.reference.worksheetRefs).toEqual([]);
+    // TAHAP 5: baseUrl dari env (null pada lingkungan tanpa env) — konsisten
+    // dengan helper iamsarReferenceBaseUrl().
+    expect(iamsarProfile.reference.baseUrl).toBe(iamsarReferenceBaseUrl());
   });
 });
 
@@ -139,5 +146,34 @@ describe('Toggle profil & persistensi (TAHAP 4)', () => {
     expect(iamsarProfile.buildPlotScene).toBeUndefined();
     expect(iamsarProfile.buildUpsScene).toBeUndefined();
     expect(iamsarProfile.exports).toBeUndefined();
+  });
+});
+
+describe('Referensi IAMSAR — env & template (TAHAP 5)', () => {
+  test('baseUrl env: trim + buang trailing slash; kosong/tak ada → null', () => {
+    // Simpan-restore env agar uji tidak bocor ke proses/uji lain.
+    const prev = process.env[R2_IAMSAR_BASE_ENV_KEY];
+    try {
+      process.env[R2_IAMSAR_BASE_ENV_KEY] = '  https://pub-contoh.r2.dev/IAMSAR/  ';
+      expect(iamsarReferenceBaseUrl()).toBe('https://pub-contoh.r2.dev/IAMSAR');
+      process.env[R2_IAMSAR_BASE_ENV_KEY] = '';
+      expect(iamsarReferenceBaseUrl()).toBeNull();
+      delete process.env[R2_IAMSAR_BASE_ENV_KEY];
+      expect(iamsarReferenceBaseUrl()).toBeNull();
+    } finally {
+      if (prev === undefined) delete process.env[R2_IAMSAR_BASE_ENV_KEY];
+      else process.env[R2_IAMSAR_BASE_ENV_KEY] = prev;
+    }
+  });
+
+  test('DOCS_TEMPLATE = 3 volume IAMSAR (metadata rencana, bukan dokumen aktif)', () => {
+    expect(DOCS_TEMPLATE.map((doc) => doc.id)).toEqual([
+      'iamsar-vol-i', 'iamsar-vol-ii', 'iamsar-vol-iii',
+    ]);
+    // Tidak boleh dipromosikan ke DOCS aktif sebelum PDF terunggah & terverifikasi.
+    expect(iamsarProfile.reference.docs).toHaveLength(0);
+    // Metadata mengunci edisi 2022 (N-13/N-14 yang terdigitasi = Vol II 2022).
+    expect(DOCS_TEMPLATE[1].title).toContain('2022');
+    expect(DOCS_TEMPLATE[1].detail).toContain('Lampiran N');
   });
 });

@@ -14,6 +14,7 @@
  *    (pola referenceTables.ts) dan wajib berlabel edisi pada output/ekspor.
  */
 import type { SarProfile } from '../profile';
+import { iamsarReferenceBaseUrl } from './reference';
 
 export const iamsarProfile: SarProfile = {
   id: 'iamsar',
@@ -21,9 +22,11 @@ export const iamsarProfile: SarProfile = {
   edition: 'IAMSAR Manual Vol I-III (2022)',
   notPopulated: true,
   reference: {
-    // Dikonfigurasi di TAHAP 5 (pola tab Referensi = docs list + baseUrl R2,
-    // meniru pola aussar/reference.ts untuk Vol I/II/III).
-    baseUrl: null,
+    // TAHAP 5: baseUrl dari env NEXT_PUBLIC_R2_IAMSAR_BASE (null = belum
+    // dikonfigurasi — kerangka; lihat iamsar/reference.ts & checklist unggah
+    // di docs/IAMSAR_INVENTORY.md). DOCS aktif tetap [] sampai PDF Vol I-III
+    // terunggah & terverifikasi; worksheetRefs diisi di Tahap 6.
+    baseUrl: iamsarReferenceBaseUrl(),
     docs: [],
     worksheetRefs: [],
   },

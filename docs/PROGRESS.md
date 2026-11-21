@@ -44,7 +44,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 2 | Baseline pengujian AusSAR | ✅ selesai 2026-11-21 (tests/baseline/ — 7 uji, 6 golden; kasus dianggap cukup) |
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
-| 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ⬜ |
+| 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
 | 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
@@ -84,6 +84,12 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   (1a) pilihan profil dipersist di localStorage `sar.activeProfile` (tanpa
   DB); (2a) grup tab IAMSAR berhalaman kerangka (skeleton per tab); (3a)
   title/subtitle header boleh menyesuaikan profil aktif.
+- 2026-11-21 (Tahap 4 → Tahap 5, jawaban "lanjut" = rekomendasi diterima):
+  (1a) baseUrl R2 Vol I–III dari env baru per profil
+  (`NEXT_PUBLIC_R2_IAMSAR_BASE`), akses lewat login portal yang ada (tanpa
+  sistem hak akses baru); (2a) pencarian referensi cukup find bawaan viewer
+  PDF, full-text search ditunda sampai Vol I–III terinspeksi; (3a) keluaran
+  TAHAP 5 = `docs/IAMSAR_INVENTORY.md`.
 
 ## Catatan refactor TAHAP 3
 
@@ -147,6 +153,30 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   — semua 0 fail; `bunx tsc --noEmit` tetap 29 error pra-eksisting (0 dari
   TAHAP 4); `bun run build` sukses.
 
+## Catatan TAHAP 5 — referensi & inventaris IAMSAR
+
+- Keluaran utama: `docs/IAMSAR_INVENTORY.md` — peta 3 volume (Vol I/II/III,
+  audiens per IMO), inventaris Appendix N (N-13/N-14 ✅ terdigitasi;
+  N-4…N-8, N-10 ❌ MISSING), rencana tab per grup, rencana plotting/geodesi
+  (WGS-84 Vincenty, layer namespace per profil), graf dependency worksheet,
+  usulan urutan 6A–6J, dan checklist unggah R2 §8. Butir tak dapat
+  diverifikasi (PDF belum ada) diberi tanda 📋 — tidak ada yang dikarang.
+- `src/methods/iamsar/reference.ts` (baru): baseUrl dari env
+  `NEXT_PUBLIC_R2_IAMSAR_BASE` (`iamsarReferenceBaseUrl()` — trim + tanpa
+  trailing slash; kosong/tak ada → null = belum dikonfigurasi, tidak ada
+  silent default) + `DOCS_TEMPLATE` metadata rencana Vol I/II/III (edisi
+  2022; TIDAK dipromosikan ke docs aktif sebelum PDF terunggah & terverifikasi).
+- `src/methods/iamsar/index.ts`: `reference.baseUrl` kini membaca helper env
+  (dokumen aktif & worksheetRefs tetap kosong — diisi Tahap 6).
+- `.env.example`: blok env baru dengan penjelasan + rujukan checklist.
+- Uji kontrak diperluas 11 → 13: baseUrl profil = helper (konsistensi),
+  env trim/fallback null, DOCS_TEMPLATE 3 volume (metadata, bukan aktif).
+- Verifikasi web 2026-11-21: IMO (deskripsi & audiens 3 volume), Vol II =
+  Mission Coordination (Bab 4 Search Planning; Lampiran N Tables and Graphs;
+  Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
+  lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
+  pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
 ## Catatan baseline TAHAP 2
 
 - Golden perilaku: `tests/baseline/golden/` (6 file) dihasilkan oleh
@@ -172,9 +202,14 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   berlaku untuk seluruh grup tab dengan halaman kerangka per tab; pilihan
   profil disimpan di localStorage `sar.activeProfile` (tanpa DB);
   title/subtitle header menyesuaikan profil aktif.
-- TAHAP 5 (akan ditanya di akhir respons TAHAP 5): konfigurasi baseUrl R2
-  Vol I–III & keputusan penyimpanan/pembatasan akses dokumen IAMSAR;
-  cakupan pencarian teks penuh di tab Referensi; prioritas sub-tahap 6A–6J.
+- ~~TAHAP 5: konfigurasi baseUrl R2 Vol I–III; cakupan pencarian teks
+  penuh; keluaran~~ **terjawab** (keputusan "lanjut" 2026-11-21,
+  diimplementasi pada TAHAP 5): env `NEXT_PUBLIC_R2_IAMSAR_BASE` + login
+  portal yang ada; find bawaan viewer PDF (full-text ditunda);
+  keluaran = docs/IAMSAR_INVENTORY.md.
+- TAHAP 6 (akan ditanya per sub-tahap, dasar: IAMSAR_INVENTORY.md §9):
+  persetujuan urutan 6A–6J; sumber PDF Vol II/III untuk mengunci butir 📋
+  (judul persis tabel N-4…N-8/N-10, form Vol III, AMBIGU fs & De/E).
 
 ## Catatan teknis penting (berlaku sejak Tahap 3+)
 
