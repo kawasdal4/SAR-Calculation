@@ -1,14 +1,24 @@
 /**
- * TAHAP 3 — Uji kontrak dua profil.
- * 1. Profil aktif = aussar (sampai toggle TAHAP 4).
+ * TAHAP 3+4 — Uji kontrak dua profil.
+ * 1. Profil default = aussar (fallback server/SSR & storage kosong/invalid).
  * 2. Kontrak ausSarProfile: reference (4 dokumen R2 + 6 rujukan worksheet)
  *    dan registry calculations memakai FUNGSI YANG SAMA PERSIS dengan modul
  *    yang dipindah (identitas instance via shim jalur lama).
  * 3. Hasil hitung via profil = nilai golden baseline (drift.json).
  * 4. iamsarProfile = kerangka BELUM DIISI (notPopulated, registry kosong).
+ * 5. TAHAP 4: toggle profil (set/get), persistensi localStorage
+ *    `sar.activeProfile`, validasi nilai asing → fallback, dan pemisahan
+ *    state (kerangka tidak punya akses hitung/builder/ekspor).
  */
-import { describe, test, expect } from 'bun:test';
-import { getActiveProfile } from '../../src/methods/activeProfile';
+import { afterEach, describe, test, expect } from 'bun:test';
+import {
+  getActiveProfile,
+  getActiveProfileId,
+  initializeActiveProfile,
+  listProfiles,
+  readStoredProfileId,
+  setActiveProfileId,
+} from '../../src/methods/activeProfile';
 import { ausSarProfile } from '../../src/methods/aussar';
 import { iamsarProfile } from '../../src/methods/iamsar';
 import { canonical, loadGolden } from '../baseline/helpers';
@@ -22,7 +32,9 @@ import {
 import { LEEWAY_OBJECT_TYPES as movedLeeway } from '../../src/methods/aussar/calculations';
 
 describe('Kontrak dua profil (TAHAP 3)', () => {
-  test('Profil aktif = ausSarProfile (aussar) sampai toggle TAHAP 4', () => {
+  test('Profil default = ausSarProfile (aussar) — tanpa pilihan tersimpan', () => {
+    // initializeActiveProfile(null) meniru kondisi server/SSR & storage kosong.
+    expect(initializeActiveProfile(null)).toBe('aussar');
     const active = getActiveProfile();
     expect(active.id).toBe('aussar');
     expect(active).toBe(ausSarProfile);
@@ -73,5 +85,59 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
     expect(iamsarProfile.worksheets).toEqual([]);
     expect(iamsarProfile.reference.docs).toEqual([]);
     expect(iamsarProfile.reference.baseUrl).toBeNull();
+  });
+});
+
+describe('Toggle profil & persistensi (TAHAP 4)', () => {
+  afterEach(() => {
+    // Kembalikan state modul — urutan uji tidak boleh saling memengaruhi.
+    setActiveProfileId('aussar', null);
+  });
+
+  test('setActiveProfileId mengganti profil aktif (iamsar ↔ aussar)', () => {
+    setActiveProfileId('iamsar', null);
+    expect(getActiveProfileId()).toBe('iamsar');
+    expect(getActiveProfile()).toBe(iamsarProfile);
+    setActiveProfileId('aussar', null);
+    expect(getActiveProfileId()).toBe('aussar');
+    expect(getActiveProfile()).toBe(ausSarProfile);
+  });
+
+  test('Pilihan dipersist ke storage dengan kunci `sar.activeProfile`', () => {
+    const store = new Map<string, string>();
+    const fake = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    };
+    setActiveProfileId('iamsar', fake);
+    expect(store.get('sar.activeProfile')).toBe('iamsar');
+    expect(readStoredProfileId(fake)).toBe('iamsar');
+  });
+
+  test('readStoredProfileId: nilai asing / storage kosong → fallback aussar', () => {
+    expect(readStoredProfileId({ getItem: () => 'nilai-tak-dikenal' })).toBe('aussar');
+    expect(readStoredProfileId({ getItem: () => null })).toBe('aussar');
+    expect(readStoredProfileId(null)).toBe('aussar');
+  });
+
+  test('initializeActiveProfile menerapkan pilihan tersimpan (pola mount klien)', () => {
+    expect(initializeActiveProfile({ getItem: () => 'iamsar' })).toBe('iamsar');
+    expect(getActiveProfile()).toBe(iamsarProfile);
+    expect(initializeActiveProfile(null)).toBe('aussar');
+    expect(getActiveProfile()).toBe(ausSarProfile);
+  });
+
+  test('listProfiles = [aussar, iamsar] (urutan toggle header)', () => {
+    expect(listProfiles().map((profile) => profile.id)).toEqual(['aussar', 'iamsar']);
+  });
+
+  test('Pemisahan state §5b: profil kerangka tanpa hitung/builder/ekspor', () => {
+    // Kerangka (notPopulated) dirender sebagai halaman kerangka — tidak boleh
+    // punya jalur apa pun ke logika/state AusSAR (uji jaring pengaman).
+    expect(iamsarProfile.notPopulated).toBe(true);
+    expect(iamsarProfile.calculations).toEqual({});
+    expect(iamsarProfile.buildPlotScene).toBeUndefined();
+    expect(iamsarProfile.buildUpsScene).toBeUndefined();
+    expect(iamsarProfile.exports).toBeUndefined();
   });
 });

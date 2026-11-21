@@ -40,7 +40,15 @@ import {
   Radar,
   Flag,
 } from 'lucide-react';
-import { getActiveProfile } from '@/methods/activeProfile';
+import {
+  getActiveProfile,
+  getActiveProfileId,
+  initializeActiveProfile,
+  listProfiles,
+  setActiveProfileId,
+} from '@/methods/activeProfile';
+import type { ProfileId } from '@/methods/profile';
+import ProfileSkeletonPage from '@/components/sar/ProfileSkeletonPage';
 import AWAWorksheet, {
   type AWAData,
   type AWAInitialState,
@@ -252,8 +260,23 @@ const SEARCH_PATTERN_COLORS: Record<SearchPatternType, string> = {
 const SEARCH_CONNECTOR_COLOR = '#a16207';
 
 export default function Home() {
-  // Profil metode aktif (TAHAP 3: selalu AusSAR — toggle datang di TAHAP 4).
+  // Profil metode aktif (TAHAP 4: toggle AusSAR/IAMSAR di header; pilihan
+  // dipersist di localStorage `sar.activeProfile` dan divalidasi di modul).
+  // Render pertama (server & klien) SELALU membaca profil default 'aussar'
+  // agar deterministik — pilihan tersimpan diterapkan setelah mount lewat
+  // initializeActiveProfile(); `profileVersion` memicu render ulang setelah
+  // profil di variabel modul berganti (profil dihitung ulang tiap render).
   const activeProfile = getActiveProfile();
+  const [profileVersion, setProfileVersion] = useState(0);
+  useEffect(() => {
+    initializeActiveProfile();
+    setProfileVersion((v) => v + 1);
+  }, []);
+  const handleProfileSwitch = useCallback((id: ProfileId) => {
+    if (id === getActiveProfileId()) return;
+    setActiveProfileId(id);
+    setProfileVersion((v) => v + 1);
+  }, []);
   // Layar penuh kartu Peta Laut & Alokasi Vektor (kolom kanan).
   const { ref: petaLautFsRef, isFullscreen: petaLautFullscreen, toggle: togglePetaLautFullscreen } = useFullscreen<HTMLDivElement>();
 
@@ -2922,7 +2945,7 @@ export default function Home() {
 
   return (
     <TableRefContext.Provider value={openTableRef}>
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900" data-sar-profile={activeProfile.id}>
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900" data-sar-profile={activeProfile.id} data-profile-version={profileVersion}>
       {/* Top Header */}
       <header className="bg-slate-900 text-white shadow-md border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 py-3">
@@ -2940,11 +2963,41 @@ export default function Home() {
                   Sistem Kalkulasi Search Area - SAR Planning
                 </h1>
                 <p className="text-xs text-slate-300">
-                  Alur: AWA → ADW (LKP) → ASW → WS 1 (Ao) → WS 2 & 8 → Alokasi Aset SRU & Pola Pencarian
+                  {activeProfile.id === 'aussar'
+                    ? 'Alur: AWA → ADW (LKP) → ASW → WS 1 (Ao) → WS 2 & 8 → Alokasi Aset SRU & Pola Pencarian'
+                    : `Profil ${activeProfile.label} — ${activeProfile.edition}: kerangka navigasi, konten metode diisi bertahap`}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {/* Toggle profil metode (TAHAP 4): AusSAR penuh / IAMSAR kerangka.
+                  Pilihan dipersist di localStorage `sar.activeProfile`; profil
+                  kerangka merender halaman kerangka per tab (lihat konten Tabs). */}
+              <div
+                role="group"
+                aria-label="Pilih profil metode SAR"
+                title={`Profil aktif: ${activeProfile.label} · ${activeProfile.edition}${activeProfile.notPopulated ? ' (kerangka, belum diisi)' : ''}`}
+                className="inline-flex items-center rounded-lg border border-slate-600/60 bg-slate-800/70 p-0.5"
+              >
+                {listProfiles().map((profile) => (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    onClick={() => handleProfileSwitch(profile.id)}
+                    aria-pressed={activeProfile.id === profile.id}
+                    className={`px-2.5 py-1 text-xs font-bold rounded-md transition ${
+                      activeProfile.id === profile.id
+                        ? 'bg-emerald-600 text-white shadow'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+                    }`}
+                  >
+                    {profile.label}
+                    {profile.notPopulated && (
+                      <span className="ml-1 text-[9px] font-semibold uppercase tracking-wide text-amber-300">kerangka</span>
+                    )}
+                  </button>
+                ))}
+              </div>
               {/* Tombol Kelola Akun (khusus role developer) */}
               {userRole === 'developer' && (
                 <a
@@ -3230,6 +3283,11 @@ export default function Home() {
               <WorksheetMindMap hostId="worksheet-tabs-host" flows={WORKSHEET_DATA_FLOWS} activeTab={activeTab} />
             </div>
 
+            {/* TAHAP 4: profil kerangka (notPopulated, mis. IAMSAR) merender
+                halaman kerangka saja — seluruh konten worksheet profil sumber
+                (AusSAR) tidak dirender dan state-nya tidak tersentuh. */}
+            {!activeProfile.notPopulated ? (
+              <>
             {/* TAB: SEMUA WORKSHEET (SUMMARY VIEW) */}
             <TabsContent value="all-worksheets" key={`all-tab-${caseVersion}-${tabClearVersions['all-worksheets'] ?? 0}`} className="mt-0">
               <AllWorksheetsView
@@ -4090,6 +4148,10 @@ export default function Home() {
             <TabsContent value="generator" className="mt-0 space-y-4" key="generator-tab">
               <ScenarioGeneratorPanel onApplyCaseSteps={handleApplyCaseSteps} />
             </TabsContent>
+              </>
+            ) : (
+              <ProfileSkeletonPage profile={activeProfile} activeTab={activeTab} />
+            )}
           </Tabs>
         </section>
 

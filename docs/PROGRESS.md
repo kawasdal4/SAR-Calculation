@@ -43,7 +43,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 1 | Audit kode & inventaris metode/generik + usulan struktur profil | ✅ selesai 2026-11-21 (docs/AUDIT_TAHAP1.md; struktur disetujui 1a/2a/3a) |
 | 2 | Baseline pengujian AusSAR | ✅ selesai 2026-11-21 (tests/baseline/ — 7 uji, 6 golden; kasus dianggap cukup) |
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
-| 4 | Toggle & pemisahan state | ⬜ |
+| 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ⬜ |
 | 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
@@ -80,6 +80,10 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   sinkronisasi UI lintas-tab ditangani uji manual + screenshot (tanpa
   Playwright); (3a) baseline AI/case tidak diduplikasi (suite test:case 122
   uji sudah mencakup).
+- 2026-11-21 (Tahap 3 → Tahap 4, jawaban "lanjut" = rekomendasi diterima):
+  (1a) pilihan profil dipersist di localStorage `sar.activeProfile` (tanpa
+  DB); (2a) grup tab IAMSAR berhalaman kerangka (skeleton per tab); (3a)
+  title/subtitle header boleh menyesuaikan profil aktif.
 
 ## Catatan refactor TAHAP 3
 
@@ -109,6 +113,40 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   n13 node 17 — semua 0 fail; `bun run build` sukses; tsc tetap 30 error
   pra-eksisting (0 dari refactor). Skrip mekanis: scripts/refactor_tahap3.py.
 
+## Catatan TAHAP 4 — toggle & pemisahan state
+
+- `src/methods/activeProfile.ts` diisi toggle: variabel modul `activeId` +
+  `getActiveProfileId()`, `setActiveProfileId(id)` (menulis storage),
+  `initializeActiveProfile()` (menerapkan pilihan tersimpan saat mount),
+  `readStoredProfileId()` (validasi; nilai asing/tak tersimpan → 'aussar'),
+  `listProfiles()`. Kunci localStorage: `sar.activeProfile`. Server/SSR dan
+  lingkungan tanpa localStorage selalu mulai 'aussar' → render pertama
+  deterministik (bebas hydration mismatch); storage dapat di-inject untuk uji.
+- `src/app/page.tsx`: `profileVersion` (state) + effect mount
+  `initializeActiveProfile()` + `handleProfileSwitch()` (set profil + bump
+  versi). Toggle segmented AusSAR/IAMSAR di header kanan (badge "kerangka"
+  untuk profil `notPopulated`); subtitle header per profil (AusSAR: alur
+  AWA→…; IAMSAR: label + edisi + catatan diisi bertahap). Root div kini juga
+  membawa `data-profile-version` untuk observabilitas uji.
+- Halaman kerangka: `src/components/sar/ProfileSkeletonPage.tsx` — dirender
+  sebagai satu-satunya TabsContent saat profil `notPopulated` (pembungkus
+  ternary di JSX konten `<Tabs>`): struktur grup tab (Komando/Udara/Laut/
+  Darat) tetap tampil, tiap tab membuka halaman kerangka berisi identitas
+  profil, tab/grup aktif, cermin daftar tab per grup, dan rencana pengisian.
+  Komponen sengaja TIDAK menerima state AusSAR (pemisahan §5b).
+- Pemisahan state: state halaman AusSAR tetap terpasang & tak tersentuh
+  toggle (kembali ke AusSAR = semuanya utuh); konten kerangka tanpa akses
+  state; preferensi basemap/layer peta tetap BERSAMA (kesepakatan §5b).
+  Registry `WorksheetTabDef.componentId` → komponen ditunda ke Tahap 6
+  (saat lembar kerja IAMSAR mulai diisi).
+- Uji: `tests/methods/profileContract.test.ts` diperluas 5 → 11 uji (default
+  fallback, set/get iamsar↔aussar, persist kunci `sar.activeProfile`,
+  validasi nilai asing, initialize dari storage, urutan listProfiles,
+  jaring pengaman tanpa hitung/builder/ekspor di kerangka). Hasil jalankan
+  2026-11-21: methods 11, scan 26, registry 15, case 122, eval 12, baseline 7
+  — semua 0 fail; `bunx tsc --noEmit` tetap 29 error pra-eksisting (0 dari
+  TAHAP 4); `bun run build` sukses.
+
 ## Catatan baseline TAHAP 2
 
 - Golden perilaku: `tests/baseline/golden/` (6 file) dihasilkan oleh
@@ -129,10 +167,14 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 
 ## Pertanyaan terbuka
 
-- Tahap 3 (3 pertanyaan terlampir di akhir respons): cakupan toggle Tahap 4
-  (semua tab vs tab terkait peta dulu); lokasi penyimpanan profil aktif
-  (localStorage saja vs DB); apakah title/subtitle header boleh disesuaikan
-  per profil di Tahap 4 (mengubah teks yang terlihat).
+- ~~Tahap 3 (3 pertanyaan terlampir di akhir respons)~~ **terjawab**
+  (keputusan "lanjut" 2026-11-21, diimplementasi pada TAHAP 4): toggle
+  berlaku untuk seluruh grup tab dengan halaman kerangka per tab; pilihan
+  profil disimpan di localStorage `sar.activeProfile` (tanpa DB);
+  title/subtitle header menyesuaikan profil aktif.
+- TAHAP 5 (akan ditanya di akhir respons TAHAP 5): konfigurasi baseUrl R2
+  Vol I–III & keputusan penyimpanan/pembatasan akses dokumen IAMSAR;
+  cakupan pencarian teks penuh di tab Referensi; prioritas sub-tahap 6A–6J.
 
 ## Catatan teknis penting (berlaku sejak Tahap 3+)
 
