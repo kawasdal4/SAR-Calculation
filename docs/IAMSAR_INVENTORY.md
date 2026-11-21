@@ -190,6 +190,11 @@ TUNTAS.** Checklist terakhir:
   (aturan T 85%), alokasi & optimal App. L 9–16 (Fs graf → Ro/Ao/Co/So);
   rantai WS 1 → WS 2 via snapshot read-only. Uji +17 (methods 180);
   gerbang 503 uji 0 fail. Sisa W3+.
+- **Wiring W3** ✅ 2026-11-21 — panel Pola & Plotting (`IamsarPatternWorksheet` +
+  `iamsarPatternState` + renderer `IamsarSceneSvg` — konsumen UI pertama
+  `buildIamsarPlotScene`): pola §5.5 (VS/SS/PS/CS/CSC) + track line §5.6
+  (TSR/TSN), plot north-up. Uji +7 (methods 187); gerbang 510 uji 0 fail.
+  Sisa W4+.
 - **6C** Datum IAMSAR (WS 1 versi IAMSAR, WGS-84) + uji — ✅ **selesai
   2026-11-21**: `src/methods/iamsar/tablesN.ts` (N-1/N-2/N-3 VERIFIED) +
   `datum.ts` (worksheet Datum marine App. K-13 + E App. K-31, WGS-84

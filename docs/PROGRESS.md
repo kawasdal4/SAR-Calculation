@@ -177,6 +177,37 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan W3 — panel Pola & Plotting + renderer scene SVG (2026-11-21)
+
+- **Sub-wiring W3** (tab `search-pattern` "Pola & Rute"):
+  - `src/lib/sar/iamsarPatternState.ts` — logika murni teruji:
+    `buildSceneInput` (validasi datum/S/laju/dimensi per kode — tanpa nilai
+    karangan; VS wajib sektor ≥3 kaki; trackline wajib jalur valid) +
+    `computeIamsarPattern` (pola geometrik VS/SS/PS/CS/CSC §5.5 via engine;
+    TSR/TSN §5.6 via buildTrackLineReturn/NonReturn; input buruk → pesan,
+    bukan throw).
+  - `src/components/sar/IamsarSceneSvg.tsx` — **konsumen UI pertama
+    buildIamsarPlotScene**: renderer SVG layer points/tracks/area
+    (proyeksi equirectangular lokal north-up, area rect rotasi/circle,
+    kaki penyambung dashed, label waypoint + panah utara + edisi).
+  - `src/components/sar/IamsarPatternWorksheet.tsx` — panel: dropdown
+    sumber (pola terencana / track line) + kode pola + parameter geometrik
+    kondisional per kode; hasil (CSP/exit, waypoints, total NM, estimasi
+    jam, deskripsi + referensi); plot scene SVG; badge provenance
+    (VERIFIED §5.5/§5.6, DERIVED) + snapshot/stale (6B) + persist
+    `sar.iamsar.pattern.v1`.
+  - `PANELS` dispatcher kini ws1 + ws2 + search-pattern.
+- **Uji baru**: tests/methods/iamsarPatternState.test.ts (7) — validasi
+  builder per kode (PS/VS/SS/trackline + 5 kasus tak valid), golden
+  PS 30×12/45°/S 3 → 117.00 NM / 7.80 jam / 8 wp / 7 kaki + scene 4 layer
+  (ids persis), TSR → 172.61 NM / 4 wp, CSC geometrik, pesan error.
+  Dua perbaikan tipe selama proses (param builder ternyata `unknown` →
+  pakai `IamsarSceneInput`; perbandingan VS redundan di cabang else).
+  Gerbang penuh **510 uji, 0 fail** (methods kini 187); tsc 30 baseline
+  (0 dari file baru); build exit 0.
+- Sisa sub-wiring: W4 (form Vol III di UI + ekspor), W5 (gate
+  applicability per-kasus + integrasi lintas-panel penuh).
+
 ## Catatan W2 — panel WS 2 Maritime: sweep width + upaya/alokasi (2026-11-21)
 
 - **Pemulihan lingkungan**: sandbox direcycle — salinan repo lokal

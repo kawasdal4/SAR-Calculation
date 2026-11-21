@@ -1,0 +1,297 @@
+'use client';
+
+/**
+ * W3 — PANEL POLA & PLOTTING IAMSAR (tab `search-pattern`): pola geometrik
+ * VS/SS/PS/CS/CSC (Vol II §5.5) + track line TSR/TSN (§5.6) + scene SVG
+ * (points/tracks/area). Pola W1/W2: state mandiri
+ * (localStorage `sar.iamsar.pattern.v1`), badge provenance, snapshot/stale.
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { ClipboardCheck, RotateCcw } from 'lucide-react';
+import {
+  computeIamsarPattern,
+  IAMSAR_PATTERN_DEFAULTS,
+  PATTERN_EDITION,
+  type GeometricCode,
+  type IamsarPatternInputs,
+} from '@/lib/sar/iamsarPatternState';
+import { ws1Staleness, type Ws1Snapshot } from '@/lib/sar/iamsarWs1State';
+import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from './ProvenanceBadges';
+import IamsarSceneSvg from './IamsarSceneSvg';
+import { cn } from '@/lib/utils';
+
+const STORAGE_KEY = 'sar.iamsar.pattern.v1';
+
+const CODE_LABELS: Record<GeometricCode, string> = {
+  VS: 'VS — Sector search (sektor)',
+  SS: 'SS — Expanded square (persegi diperluas)',
+  PS: 'PS — Parallel sweep (sweep paralel)',
+  CS: 'CS — Creeping line (garis merayap)',
+  CSC: 'CSC — Coordinated creep (kombinasi)',
+};
+
+interface PersistedState {
+  inputs: IamsarPatternInputs;
+  snapshot: Ws1Snapshot | null;
+}
+
+function loadPersisted(): PersistedState {
+  if (typeof window === 'undefined') return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.inputs) {
+      return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+    }
+    return { inputs: parsed.inputs, snapshot: parsed.snapshot ?? null };
+  } catch {
+    return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+  }
+}
+
+export default function IamsarPatternWorksheet() {
+  const [{ inputs, snapshot }, setState] = useState<PersistedState>(loadPersisted);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ inputs, snapshot }));
+    } catch {
+      /* storage penuh / diblokir — panel tetap berjalan tanpa persist */
+    }
+  }, [inputs, snapshot]);
+
+  const inputsKey = useMemo(() => JSON.stringify(inputs), [inputs]);
+  const computed = useMemo(() => computeIamsarPattern(inputs), [inputs]);
+  const staleness = ws1Staleness(snapshot, inputsKey);
+
+  const set = <K extends keyof IamsarPatternInputs>(field: K, value: IamsarPatternInputs[K]) =>
+    setState((prev) => ({ ...prev, inputs: { ...prev.inputs, [field]: value } }));
+
+  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-mono focus:border-emerald-500 focus:outline-none';
+  const selectCls = cn(inputCls, 'font-sans');
+
+  const field = (label: string, key: keyof IamsarPatternInputs) => (
+    <label className="block">
+      <span className="text-[10px] font-semibold text-slate-500">{label}</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={inputs[key] as string}
+        onChange={(e) => set(key, e.target.value as IamsarPatternInputs[typeof key])}
+        className={inputCls}
+      />
+    </label>
+  );
+
+  return (
+    <div className="rounded-xl border border-slate-300 bg-white shadow-sm overflow-hidden" key="iamsar-pattern">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+            IAMSAR · POLA
+          </span>
+          <span className="text-xs font-bold text-slate-800">
+            Pola Pencarian &amp; Plotting — §5.5/§5.6 (VS/SS/PS/CS/CSC + TSR/TSN)
+          </span>
+        </div>
+        <IamsarEditionLine source={PATTERN_EDITION} />
+      </div>
+
+      <div className="grid gap-3 p-4 lg:grid-cols-2">
+        {/* INPUT */}
+        <div className="space-y-3">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                Datum &amp; sumber geometri
+              </h3>
+              <ProvenanceBadge status="VERIFIED" source="§5.5/§5.6" />
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {field('Datum lat', 'lat')}
+              {field('Datum lng', 'lng')}
+              <label className="block">
+                <span className="text-[10px] font-semibold text-slate-500">Sumber</span>
+                <select
+                  value={inputs.mode}
+                  onChange={(e) => set('mode', e.target.value as 'pattern' | 'trackline')}
+                  className={selectCls}
+                >
+                  <option value="pattern">Pola terencana (geometrik)</option>
+                  <option value="trackline">Track line (TSR/TSN)</option>
+                </select>
+              </label>
+              {inputs.mode === 'pattern' ? (
+                <label className="block">
+                  <span className="text-[10px] font-semibold text-slate-500">Kode pola</span>
+                  <select
+                    value={inputs.code}
+                    onChange={(e) => set('code', e.target.value as GeometricCode)}
+                    className={selectCls}
+                  >
+                    {(Object.keys(CODE_LABELS) as GeometricCode[]).map((k) => (
+                      <option key={k} value={k}>
+                        {CODE_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <label className="block">
+                  <span className="text-[10px] font-semibold text-slate-500">Varian track line</span>
+                  <select
+                    value={inputs.variant}
+                    onChange={(e) => set('variant', e.target.value as 'TSR' | 'TSN')}
+                    className={selectCls}
+                  >
+                    <option value="TSR">TSR — kembali ke jalur (½S)</option>
+                    <option value="TSN">TSN — tidak kembali (S)</option>
+                  </select>
+                </label>
+              )}
+              {field('Track spacing S (NM)', 'trackSpacingNm')}
+              {field('Laju pencarian (kts)', 'speedKts')}
+            </div>
+          </div>
+
+          {inputs.mode === 'pattern' ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                  Parameter geometrik ({inputs.code})
+                </h3>
+                <ProvenanceBadge status="VERIFIED" source={PATTERN_EDITION} />
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {field('Orientasi utama (°)', 'orientationDeg')}
+                {inputs.code !== 'VS' && field(inputs.code === 'SS' ? 'Sisi persegi (NM)' : 'Panjang L (NM)', 'lengthNm')}
+                {(inputs.code === 'PS' || inputs.code === 'CS' || inputs.code === 'CSC') &&
+                  field('Lebar W (NM)', 'widthNm')}
+                {inputs.code === 'VS' && field('Sudut sektor (°)', 'sectorAngleDeg')}
+                {inputs.code === 'VS' && field('Panjang kaki (NM)', 'sectorLegLengthNm')}
+                {inputs.code === 'VS' && field('Jumlah kaki (≥3)', 'sectorLegCount')}
+                {(inputs.code === 'SS' || inputs.code === 'VS') && (
+                  <label className="block">
+                    <span className="text-[10px] font-semibold text-slate-500">Arah putar</span>
+                    <select
+                      value={inputs.turnDirection}
+                      onChange={(e) => set('turnDirection', e.target.value as 'right' | 'left')}
+                      className={selectCls}
+                    >
+                      <option value="right">Kanan</option>
+                      <option value="left">Kiri</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                  Jalur pesawat/kapal hilang
+                </h3>
+                <ProvenanceBadge status="VERIFIED" source="§5.6 TSR/TSN" />
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {field('Awal jalur lat', 'tlLatStart')}
+                {field('Awal jalur lng', 'tlLngStart')}
+                {field('Akhir jalur lat', 'tlLatEnd')}
+                {field('Akhir jalur lng', 'tlLngEnd')}
+                <label className="block">
+                  <span className="text-[10px] font-semibold text-slate-500">Sisi offset</span>
+                  <select
+                    value={inputs.side}
+                    onChange={(e) => set('side', e.target.value as 'right' | 'left')}
+                    className={selectCls}
+                  >
+                    <option value="right">Kanan jalur</option>
+                    <option value="left">Kiri jalur</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* HASIL */}
+        <div className="space-y-3">
+          <div
+            className={cn(
+              'rounded-lg border px-3 py-2.5',
+              staleness === 'stale' ? 'border-red-300 bg-red-50/60' : 'border-emerald-300 bg-emerald-50/60',
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                  Hasil pola
+                </h3>
+                <ProvenanceBadge status="DERIVED" source="engine §5.5/§5.6" />
+                <StaleBadge state={staleness} />
+              </div>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={!computed.result}
+                  onClick={() =>
+                    computed.result &&
+                    setState((prev) => ({
+                      ...prev,
+                      snapshot: { inputsKey, result: JSON.stringify(computed.result), at: Date.now() },
+                    }))
+                  }
+                  className="flex items-center gap-1 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white px-2 py-1 rounded transition-colors"
+                >
+                  <ClipboardCheck className="h-3 w-3" /> Sahkan snapshot
+                </button>
+                {snapshot && (
+                  <button
+                    type="button"
+                    onClick={() => setState((prev) => ({ ...prev, snapshot: null }))}
+                    className="flex items-center gap-1 text-[10px] font-bold bg-slate-600 hover:bg-slate-500 text-white px-2 py-1 rounded transition-colors"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Hitung ulang
+                  </button>
+                )}
+              </div>
+            </div>
+            {computed.error ? (
+              <p className="mt-2 text-xs text-red-700">{computed.error}</p>
+            ) : computed.result ? (
+              <div className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
+                <span>Pola</span><span className="text-right">{computed.result.code} — {computed.result.name}</span>
+                <span>CSP</span>
+                <span className="text-right">{computed.result.csp.lat.toFixed(4)}, {computed.result.csp.lng.toFixed(4)}</span>
+                <span>Exit</span>
+                <span className="text-right">{computed.result.exitPoint.lat.toFixed(4)}, {computed.result.exitPoint.lng.toFixed(4)}</span>
+                <span>Waypoints</span><span className="text-right">{computed.result.waypoints.length}</span>
+                <span className="font-bold">Total jalur</span>
+                <span className="text-right font-bold">{computed.result.totalDistanceNm.toFixed(2)} NM</span>
+                <span>Estimasi durasi</span>
+                <span className="text-right">{computed.result.estimatedHours.toFixed(2)} jam</span>
+                <span className="col-span-2 mt-1 font-sans text-[10px] text-slate-500">
+                  {computed.result.description}
+                </span>
+              </div>
+            ) : null}
+          </div>
+
+          {computed.scene ? (
+            <IamsarSceneSvg scene={computed.scene} />
+          ) : null}
+
+          <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-[10px] leading-relaxed text-slate-600">
+            <b className="text-slate-800">Catatan penggunaan:</b> pola geometrik mengikuti
+            engine §5.5 (waypoint/CSP/exit persis); track line TSR/TSN offset ½S/S terhadap
+            jalur. Plot = scene engine (datum, area, waypoints, CSP–exit), north-up
+            equirectangular lokal. State panel mandiri
+            (<code className="font-mono">sar.iamsar.pattern.v1</code>) — pemisahan §5b.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
