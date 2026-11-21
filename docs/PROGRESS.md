@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6B/6I–6J ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6E ✅ (POD/effort/alokasi App. L, golden App. Q-9…Q-12) · 6F ✅ (leeway N-2/N-3 + kurva N-13/N-14 + validasi ADW B.1–B.13) · 6G ✅ (pola §5.5/§5.6 + graf N-11/N-12 + PlotScene/UPS) · 6H ✅ (form & checklist Vol III + struktur lembar kerja workbook pengguna) · 6I ✅ (ekspor lembar cetak form Vol III + label edisi) · 6B/6J ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,36 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6I — ekspor form & checklist Vol III + label edisi (2026-11-21)
+
+- **Baru**: `src/lib/sar/iamsarVolIIIExport.ts` — renderer teks lembar cetak
+  dari BuiltForm engine 6H (tanpa logika baru, hanya format):
+  `renderSitrepText` (short/full; `final` → full + Status of case §9;
+  `onScene` melampirkan 5 bagian SITREP on-scene), `renderBriefingText`,
+  `renderDebriefingText`, `renderActionPlanMessageText`,
+  `renderMultipleAircraftChecklistText` (matriks 17×4),
+  `renderWorksheetAttachmentsText` (lembar kerja workbook pengguna) dan
+  `renderVolIIIFormsPack` (paket gabungan). Setiap lembar berlabel edisi
+  `[judul] — Sumber: IAMSAR Vol III (2022 ed.), App. D/E/F, §9/§12 — IAMSAR
+  Manual 2022 (Vol I–III)`; field wajib kosong = `*** BELUM DIISI ***` +
+  daftar "WAJIB BELUM DIISI (n)" (lembar kosong = form resmi siap isi).
+- **Label edisi pada keluaran yang disahkan**: `renderSearchActionPlanText`
+  (App. L-23) kini mencetak `EDISI: IAMSAR Manual 2022 (Vol I–III) — format
+  App. L-23` sebagai baris pertama.
+- **Baru**: `src/components/sar/VolIIIFormsExport.tsx` — 5 tombol PDF
+  (SITREP, Briefing, Debriefing, Action Plan Msg, Checklist App. F) mengulang
+  pola ExportButtons (jsPDF + autoTable, helper addHeading/addLine sama);
+  tanpa input = lembar kosong resmi; checklist App. F sebagai autoTable.
+- **Registry kapabilitas**: entri baru `doc-iamsar-voliii-forms`
+  (OPERATIONAL_DOCUMENT, status available, executionMode lib).
+- **Script uji baru**: `bun run test:voliii` (tests/iamsarVolIIIExport.test.ts,
+  10 uji: label edisi, L-23 berlabel, SITREP terisi/kosong/final, briefing &
+  debriefing, urutan 7 bagian action plan, matriks App. F, lampiran lembar
+  kerja, paket gabungan).
+- Verifikasi: voliii **10** pass, methods **150**, registry **15**, case
+  **122**, eval **12**, baseline **7** — **0 fail**; `tsc --noEmit` **29**
+  pra-eksisting (0 dari 6I); `bun run build` sukses.
 
 ## Catatan 6H — form & checklist Vol III + lembar kerja workbook pengguna (2026-11-21)
 

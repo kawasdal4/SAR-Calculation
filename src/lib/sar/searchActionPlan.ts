@@ -6,6 +6,7 @@
 
 import type { LatLng } from './sarCalculations';
 import { formatLatLng, rectangleCorners } from './sarCalculations';
+import { IAMSAR_OUTPUT_EDITION } from './iamsarVolIIIExport';
 
 export interface SearchActionPlanData {
   /** Date/time group of the message (ISO string). */
@@ -108,6 +109,8 @@ export function renderSearchActionPlanText(d: SearchActionPlanData): string {
   const lines: string[] = [];
   const fmtLatLng = formatLatLng;
 
+  // 6I: label edisi resmi pada keluaran yang disahkan.
+  lines.push(`EDISI: ${IAMSAR_OUTPUT_EDITION} — format App. L-23`);
   lines.push('(Precedence and date/time group of the message)');
   lines.push(`MSG DTG: ${d.messageDateTime}`);
   lines.push('');
