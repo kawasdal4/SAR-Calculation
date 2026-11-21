@@ -97,6 +97,36 @@ export const REFERENCE_TABLES: ReferenceTableInfo[] = [
     note: 'Komponen X & Y worksheet E (App. K-31); butir kondisional INS & VOR/TACAN ditangani lookupFixErrorN1.',
   },
   {
+    id: 'N-4/N-5/N-6',
+    label:
+      'Sweep widths merchant vessels · helicopters · fixed-wing (NM; 5 kolom vis / 3 altitud × 6 vis) — terdigitasi 6D',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-5…N-7 — src/methods/iamsar/sweepWidthN.ts (TABLE_N4_WU_NM/TABLE_N5_WU_NM/TABLE_N6_WU_NM); uji tests/methods/iamsarSweepWidth.test.ts',
+    status: 'VERIFIED',
+    note: 'Transkripsi 314 pasangan (km,NM) diverifikasi silang km×0.53996 (scripts/verify_sweepwidth_n.py); footnote PIW ×4 @500 ft (PFD) via opsi piwPfdKnown.',
+  },
+  {
+    id: 'N-7',
+    label: 'Weather correction factors (semua fasilitas; 3 band cuaca × 2 kelompok objek)',
+    source:
+      'IAMSAR Vol II 2022 App. N hal. N-7 — src/methods/iamsar/sweepWidthN.ts (lookupFwN7); golden rantai §4.6.7',
+    status: 'VERIFIED',
+  },
+  {
+    id: 'N-8',
+    label:
+      'Speed correction factors helicopter & fixed-wing (fw ≤150/180/210 kts; heli ≤60/90/120/140 kts)',
+    source: 'IAMSAR Vol II 2022 App. N hal. N-8 — src/methods/iamsar/sweepWidthN.ts (lookupFsN8)',
+    status: 'VERIFIED',
+  },
+  {
+    id: 'N-9',
+    label: 'Sweep widths visual land search (flat, open terrain; sel "—" = null, tanpa interpolasi)',
+    source: 'IAMSAR Vol II 2022 App. N hal. N-8 — src/methods/iamsar/sweepWidthN.ts (TABLE_N9_WU_NM)',
+    status: 'VERIFIED',
+    note: 'Satu pembulatan milik manual (aircraft >5700 kg, 2000 ft, vis 5 NM: 2.9 NM untuk 5.2 km) dipakai apa adanya (nilai cetakan).',
+  },
+  {
     id: 'FS-TABLE',
     label: 'Safety factor fs pencarian 1–5 (1.1/1.6/2.0/2.3/2.5; darat 1.1/1.8/2.0/2.3/2.6)',
     source: 'National SAR Manual Tabel 4.2 / Panduan WS1 — src/lib/sar/datumWs1.ts (WS1_FS_TABLE)',

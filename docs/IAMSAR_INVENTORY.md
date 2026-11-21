@@ -50,10 +50,10 @@ UNVERIFIED/MISSING adalah kebenaran repo):
 | N-13 | Parachute descent data (ROD sea level & 7.000 ft, glide ratio) | ✅ VERIFIED (`tableN13.mjs`, Vol II 2022 App. N hal. N-20) | ADW fisika parasut — **sudah dipakai app** |
 | N-14 | Parachute drift distance | ✅ VERIFIED (`tableN13.mjs`) | ADW fisika parasut — sudah dipakai app |
 | N-1/N-2/N-3 | Navigation errors · Fix errors by craft type · Dead reckoning error rates ✅ | ✅ **VERIFIED** (digitisasi 6C: `tablesN.ts`, uji golden) — dipakai worksheet E | Komponen X & Y E — **dipakai engine datum 6C** |
-| N-4 | Sweep widths for merchant vessels (km (NM)) ✅ | ❌ MISSING | 6D |
-| N-5/N-6 | Sweep widths for helicopters / fixed-wing aircraft (km (NM)) ✅ | ❌ MISSING | 6D |
-| N-7/N-8 | Weather correction factors (semua fasilitas) / Speed (velocity) correction (pesawat, vis. rendah) ✅ | ❌ MISSING | 6D |
-| N-9 | Sweep widths for visual land search (km (NM)) ✅ | ❌ MISSING | 6D (darat) |
+| N-4 | Sweep widths for merchant vessels (km (NM)) ✅ | ✅ **VERIFIED** (digitisasi 6D: `sweepWidthN.ts`, 9 objek × 5 kolom vis NM) | **dipakai lookupWuN4 6D** |
+| N-5/N-6 | Sweep widths for helicopters / fixed-wing aircraft (km (NM)) ✅ | ✅ **VERIFIED** (digitisasi 6D: 23 objek × 3 altitud × 6 vis; footnote PIW ×4 @500 ft via `piwPfdKnown`) | **dipakai lookupWuN5/N6 6D** |
+| N-7/N-8 | Weather correction factors (semua fasilitas) / Speed (velocity) correction (pesawat, vis. rendah) ✅ | ✅ **VERIFIED** (digitisasi 6D: `lookupFwN7` 3 band × 2 kelompok; `lookupFsN8` fw 3 / heli 4 band) | **dipakai rantai W = Wu × fw × fs (§4.6.7)** |
+| N-9 | Sweep widths for visual land search (km (NM)) ✅ | ✅ **VERIFIED** (digitisasi 6D; sel "—" = null tanpa interpolasi) | **dipakai lookupWuN9 6D** |
 | N-10 | **Correction factors — vegetation and high terrain** ✅ — KOREKSI: bukan POD (label lama registry salah, sudah dibetulkan) | ❌ MISSING | 6D (darat) |
 | N-11/N-12 | Recommended altitudes (objek & terrain) · Horizon range table ✅ | ❌ MISSING | 6D/6G |
 | Graf App. N | Figure N-2 (leeway liferafts/PIW) & N-3 (leeway rates) ✅ — **sumber leeway IAMSAR, beda dari AusSAR I-1/I-2**; kurva POD & graf fs ideal/normal = graf terpisah (Figure N-1/N-4…N-8, judul per figure di 6E) | 📋 → 6E | 6C/6E |
@@ -174,7 +174,14 @@ Sisa prasyarat tab Referensi aktif:
   DD 37.5, E 31.67, SR 1.18). ASW/WC/TWC/LW worksheet engines menyusul
   (input engine datum 6C menerima hasilnya).
 - **6D** Sweep width IAMSAR: digitisasi N-4…N-8 + prosedur corrected sweep
-  width + uji registry.
+  width + uji registry — ✅ **selesai 2026-11-21** (diperluas sampai N-9):
+  `src/methods/iamsar/sweepWidthN.ts` — TABLE N-4 (9 objek × 5 vis), N-5/N-6
+  (23 objek × 3 altitud × 6 vis, footnote PIW ×4 @500 ft), N-7 (fw), N-8 (fs),
+  N-9 (darat, sel "—" = null) + `selectMarine/AirVisibilityBandNm` (konvensi
+  aplikasi, dilabeli jelas) + `computeCorrectedSweepWidthNm` (W = Wu × fw ×
+  fs). Transkripsi 314 pasangan (km,NM) diverifikasi silang km×0.53996
+  (scripts/verify_sweepwidth_n.py); uji sampel + golden rantai §4.6.7
+  (6.2 × 0.9 = 5.58 ≈ 5.6 NM).
 - **6E** POD/effort/alokasi (N-10 + pola & track spacing).
 - **6F** ADW penyempurnaan (validasi B.1–B.13 penuh; N-13/N-14 sudah ada).
 - **6G** Pola & rute + plotting PlotScene/UPS adapter.

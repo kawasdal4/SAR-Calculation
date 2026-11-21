@@ -45,7 +45,7 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
 | 3 | Refactor ke dua profil (/methods/aussar + /methods/iamsar kosong) | ✅ selesai 2026-11-21 (baseline & semua uji tetap hijau; build sukses) |
 | 4 | Toggle & pemisahan state | ✅ selesai 2026-11-21 (toggle header + localStorage `sar.activeProfile`; halaman kerangka IAMSAR; baseline & semua uji tetap hijau; build sukses) |
 | 5 | Baca referensi R2, inventaris form asli, rencana tab/plotting, graf dependency | ✅ selesai 2026-11-21 (docs/IAMSAR_INVENTORY.md; baseUrl env `NEXT_PUBLIC_R2_IAMSAR_BASE`, PDF Vol I-III belum terunggah — checklist §8) |
-| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6B/6D–6J ⬜ |
+| 6A–6J | Isi profil IAMSAR (sub-tahap, tanya per sub-tahap) | 6A parsial ✅ (PDF Vol II/III diinspeksi, AMBIGU #3 selesai) · 6C ✅ (engine datum marine + N-1/N-2/N-3, golden App. Q) · 6D ✅ (sweep width N-4…N-9, golden §4.6.7) · 6B/6E–6J ⬜ |
 | 7 | Penutupan & dokumentasi | ⬜ |
 
 ## Fakta stack (dari repo — dikonfirmasi ke pengguna di akhir Tahap 0)
@@ -176,6 +176,34 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   Lampiran O Ship Reporting Systems), Vol III = Mobile Facilities (4 seksi +
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
+
+## Catatan 6D — sweep width IAMSAR N-4…N-9 (2026-11-21)
+
+- **Baru**: `src/methods/iamsar/sweepWidthN.ts` — digitisasi Tabel N-4
+  (merchant vessels, 9 objek × 5 kolom visibilitas), N-5 (helikopter) &
+  N-6 (fixed-wing, 23 objek × 3 altitud × 6 visibilitas; footnote PIW ×4
+  pada 500 ft bila PFD diketahui via opsi `piwPfdKnown`), N-7 (faktor cuaca
+  `lookupFwN7`), N-8 (faktor kecepatan `lookupFsN8`), N-9 (darat; sel "—"
+  dikembalikan null — tanpa interpolasi/mengarang nilai).
+- Rantai koreksi §4.6.7: `computeCorrectedSweepWidthNm` (W = Wu × fw × fs).
+  `selectMarine/AirVisibilityBandNm` = KONVENSI APLIKASI (band nominal
+  terbesar ≤ visibilitas aktual) — dilabeli eksplisit bukan kutipan manual;
+  contoh resmi manual memakai kecocokan kolom persis.
+- **Gerbang kualitas data**: scripts/verify_sweepwidth_n.py — seluruh 314
+  pasangan (km, NM) transkripsi diverifikasi silang km×0.53996 ≈ NM; satu
+  pengecualian adalah pembulatan milik manual sendiri (N-9 aircraft >5700
+  kg, 2000 ft, vis 5 NM: manual mencetak 2.9 NM untuk 5.2 km) — nilai
+  cetakan dipertahankan & dicatat di registry.
+- **Uji**: `tests/methods/iamsarSweepWidth.test.ts` — 10 uji (nilai sampel
+  tiap tabel, penolakan band di luar tabel, footnote PIW, sel null, dan
+  golden §4.6.7: liferaft 6-person vis 15 NM → Wu 6.2 × fw 0.9 = 5.58 ≈
+  5.6 NM). Registry kini 20 fungsi (uji kontrak diperbarui; worksheets
+  tetap [], notPopulated tetap true — halaman kerangka tidak berubah).
+- Matrix ad-hoc AusSAR (computeSweepWidth) TIDAK disentuh — baseline tetap
+  hijau.
+- Verifikasi: methods 37 (13 kontrak + 14 datum + 10 sweep width), scan 26,
+  registry 15, case 122, eval 12, baseline 7 — 0 fail; tsc 29 pra-eksisting;
+  build sukses.
 
 ## Catatan 6C — engine Datum marine IAMSAR (2026-11-21)
 

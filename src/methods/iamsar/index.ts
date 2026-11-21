@@ -4,8 +4,10 @@
  * Status pengisian (dasar: docs/IAMSAR_INVENTORY.md):
  *  - 6C ✅: engine Datum marine (App. K-13/K-31, WGS-84) + Tabel N-1/N-2/N-3
  *    (App. N hal. N-4) — uji golden Appendix Q (tests/methods/iamsarDatum.test.ts).
- *  - Sisa (6D-6J): sweep width N-4..N-8, POD/effort, pola & rute, form Vol III,
- *    ekspor berlabel edisi.
+ *  - 6D ✅: sweep width Tabel N-4/N-5/N-6/N-9 + faktor N-7/N-8 (App. N
+ *    hal. N-5…N-8) — uji sampel + golden §4.6.7 (tests/methods/iamsarSweepWidth.test.ts).
+ *  - Sisa (6B, 6E-6J): POD/effort/alokasi, pola & rute, form Vol III, ekspor
+ *    berlabel edisi.
  *
  * Aturan yang terikat keputusan pengguna:
  *  - Satu implementasi bersama untuk bagian generik (src/lib/sar/, termasuk
@@ -35,11 +37,23 @@ import {
   lookupFixErrorN1,
   lookupFixErrorN2,
 } from './tablesN';
+import {
+  computeCorrectedSweepWidthNm,
+  lookupFsN8,
+  lookupFwN7,
+  lookupWuN4,
+  lookupWuN5,
+  lookupWuN6,
+  lookupWuN9,
+  selectAirVisibilityBandNm,
+  selectMarineVisibilityBandNm,
+} from './sweepWidthN';
 
 /**
- * Registry hitung profil IAMSAR — 6C (Datum marine + Tabel N-1/N-2/N-3).
- * worksheets tetap [] (UI wiring sub-tahap berikutnya); fungsi generik
- * (computeE, addVectors, upsGeodesic) tetap hidup di src/lib/sar/.
+ * Registry hitung profil IAMSAR — 6C (Datum marine + Tabel N-1/N-2/N-3) dan
+ * 6D (sweep width Tabel N-4…N-9). worksheets tetap [] (UI wiring sub-tahap
+ * berikutnya); fungsi generik (computeE, addVectors, upsGeodesic) tetap
+ * hidup di src/lib/sar/.
  */
 const calculations = {
   // Tabel N-1/N-2/N-3 (App. N hal. N-4 — komponen X & Y worksheet E).
@@ -57,6 +71,17 @@ const calculations = {
   computeDatumPositions,
   computeDivergenceDistanceNm,
   computeMarineDatum,
+  // Sweep width (App. N hal. N-5…N-8): Wu N-4/N-5/N-6/N-9, faktor fw N-7 &
+  // fs N-8, rantai koreksi W = Wu × fw × fs (§4.6.7).
+  lookupWuN4,
+  lookupWuN5,
+  lookupWuN6,
+  lookupWuN9,
+  lookupFwN7,
+  lookupFsN8,
+  computeCorrectedSweepWidthNm,
+  selectMarineVisibilityBandNm,
+  selectAirVisibilityBandNm,
 } as const;
 
 export const iamsarProfile: SarProfile = {
@@ -73,8 +98,8 @@ export const iamsarProfile: SarProfile = {
     docs: [],
     worksheetRefs: [],
   },
-  // 6C: engine datum marine + tabel N-1/N-2/N-3 (golden App. Q).
-  // Sisa pengisian bertahap 6D-6J — lihat docs/IAMSAR_INVENTORY.md §9.
+  // 6C+6D: engine datum marine, tabel N-1/N-2/N-3, sweep width N-4…N-9.
+  // Sisa pengisian bertahap 6B, 6E-6J — lihat docs/IAMSAR_INVENTORY.md §9.
   calculations,
   worksheets: [],
 };

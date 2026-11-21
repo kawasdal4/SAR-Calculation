@@ -82,23 +82,27 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
     expect(ws1).toEqual(goldenDrift.ws1);
   });
 
-  test('iamsarProfile = kerangka (UI belum diisi; 6C mengisi engine datum)', () => {
+  test('iamsarProfile = kerangka (UI belum diisi; 6C+6D mengisi engine)', () => {
     expect(iamsarProfile.id).toBe('iamsar');
     // notPopulated tetap true — halaman kerangka TAHAP 4 tidak berubah.
     expect(iamsarProfile.notPopulated).toBe(true);
-    // 6C: registry berisi engine datum marine + tabel N-1/N-2/N-3
-    // (uji golden: tests/methods/iamsarDatum.test.ts) — TIDAK ada fungsi
-    // AusSAR yang bocor ke sini.
+    // 6C: engine datum marine + tabel N-1/N-2/N-3 (uji golden
+    // tests/methods/iamsarDatum.test.ts); 6D: sweep width N-4…N-9 (uji
+    // tests/methods/iamsarSweepWidth.test.ts) — TIDAK ada fungsi AusSAR
+    // yang bocor ke sini.
     const calcKeys = Object.keys(iamsarProfile.calculations as Record<string, unknown>);
     for (const key of [
       'lookupFixErrorN1', 'lookupFixErrorN2', 'lookupDrErrorRateN3',
       'computeInitialPositionError', 'computeSearchFacilityError',
       'computeDVe', 'computeDe', 'computeSurfaceDrift',
       'computeDatumPositions', 'computeDivergenceDistanceNm', 'computeMarineDatum',
+      'lookupWuN4', 'lookupWuN5', 'lookupWuN6', 'lookupWuN9',
+      'lookupFwN7', 'lookupFsN8', 'computeCorrectedSweepWidthNm',
+      'selectMarineVisibilityBandNm', 'selectAirVisibilityBandNm',
     ]) {
       expect(calcKeys).toContain(key);
     }
-    expect(calcKeys).toHaveLength(11);
+    expect(calcKeys).toHaveLength(20);
     // UI kerangka belum diisi (worksheets []), referensi belum aktif.
     expect(iamsarProfile.worksheets).toEqual([]);
     expect(iamsarProfile.reference.docs).toEqual([]);
