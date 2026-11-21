@@ -254,7 +254,7 @@ export function buildCaseWorksheetSeeds(
     }
     seeds.awa = {
       distressAltFt,
-      observations: windLayers.map((layer): AWAObservation => ({
+      observations: windLayers.map((layer) => ({
         altObs: layer.altitudeLabel ?? (layer.altitudeFt === 0 ? 'Surface' : String(layer.altitudeFt)),
         windDirFrom: layer.windDirFrom,
         windSpeed: layer.windSpeedKts,

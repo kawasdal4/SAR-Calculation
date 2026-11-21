@@ -65,6 +65,8 @@ export interface PipelineStep {
   step: string;
   status: PipelineStepStatus;
   detail?: string;
+  /** Peringatan/asumsi yang mengiringi langkah (mis. datum WS 1). */
+  warnings?: string[];
 }
 
 export interface CasePipelineOptions extends CasePlannerInputs {

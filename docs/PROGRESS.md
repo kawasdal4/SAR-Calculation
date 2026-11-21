@@ -177,6 +177,32 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan pasca-penutupan — baseline tsc 30 → 0 (2026-11-21)
+
+Sisa kerja terakhir TAHAP 7 (item 4 baru di §5 TAHAP7_REPORT): seluruh
+30 temuan `bunx tsc --noEmit` yang pra-eksisting dibersihkan **tanpa
+perubahan perilaku runtime**:
+
+- `src/` (8): `caseAdapter` (hapus anotasi AWAObservation — altObs opsional
+  vs wajib di seeds), `casePipeline` (field opsional `warnings?: string[]`
+  pada PipelineStep), `tempMapStorage` ×5 (cast di batas BYTEA prisma
+  `Uint8Array<ArrayBuffer>` + union `Buffer | Uint8Array`, cast BodyInit
+  untuk fetch/sign), `proxy` (return type helper `Uint8Array<ArrayBuffer>`.
+- `scripts/` (21): `test-pipeline-pktal.ts` ×18 — pemetaan API yang
+  bergeser (aswDirFrom/aswSpeed, awaDirFrom/awaSpeed, POD persen langsung,
+  type/totalDistanceNm pola, totalSweepAreaNm2/requiredAreaAoNm2/
+  coverageRatio/perAsset alokasi) + cast type-only untuk golden `as const`;
+  `verify_pod_ts.ts` ×3 — cast closure-narrowing `worst`; `evalParseCase.ts`
+  — cast `import.meta.dir` (Bun).
+- `skills/` (1): `image-edit` — `images: [{url}]` → `image: <string>`
+  sesuai CreateImageEditBody SDK (perbaikan nyata: script lama memakai API
+  usang).
+
+Verifikasi: kedua script diuji jalan (verify_pod_ts "SEMUA COCOK ✓";
+pipeline PK-TAL mencetak penuh); gerbang penuh **528 uji 0 fail**,
+tsc **0**, build exit 0. TAHAP7_REPORT §4/§5/§6 disegarkan ke keadaan
+akhir (528 uji; sisa kerja: kosong).
+
 ## Catatan W5 — panel Ringkasan Rantai + gate applicability di UI; SUB-WIRING SELESAI (2026-11-21)
 
 - **Sub-wiring W5** (tab `all-worksheets` "Semua Worksheet"):

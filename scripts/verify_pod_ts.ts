@@ -52,6 +52,9 @@ for (const [c, ys] of table) {
     if (diff > 3) { fail += 1; console.log(`GAGAL  C=${c} Search ${i + 1}: tabel=${y} lib=${readFigureI12(c, (i + 1) as 1)}`); }
   });
 }
-console.log(`Selisih terburuk Search 1-4 vs tabel: C=${worst?.c} S${worst?.n} = ${(worst?.diff ?? 0).toFixed(1)} poin`);
+// Assignment worst hanya terjadi dalam closure forEach — TS menyempitkan
+// worst ke null di sini; cast eksplisit memulihkan bentuknya.
+const w = worst as { c: number; n: number; diff: number } | null;
+console.log(`Selisih terburuk Search 1-4 vs tabel: C=${w?.c} S${w?.n} = ${(w?.diff ?? 0).toFixed(1)} poin`);
 console.log(fail === 0 ? '\nSEMUA COCOK ✓' : `\n${fail} PEMERIKSAAN GAGAL ✗`);
 process.exit(fail === 0 ? 0 : 1);

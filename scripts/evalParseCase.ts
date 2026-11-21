@@ -36,7 +36,7 @@ import {
   type GoldenEvalReport,
 } from '../src/lib/ai/evalGolden';
 
-const REPO = resolve(import.meta.dir, '..');
+const REPO = resolve((import.meta as unknown as { dir: string }).dir, '..');
 const DEFAULT_FIXTURE = resolve(REPO, 'tests/golden/pk-tal.case.json');
 const DEFAULT_SOURCE = resolve(REPO, 'upload/Pusat Final Test XL 2026 _1711_1200_rev kapten psw.pdf');
 const DEFAULT_OUT = resolve(REPO, 'tests/golden/eval-report.json');

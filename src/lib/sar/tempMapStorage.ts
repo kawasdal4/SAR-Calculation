@@ -166,11 +166,12 @@ export async function r2SignedFetch(
   const headers: Record<string, string> = {};
   if (mimeType) headers['content-type'] = mimeType;
   if (bytes) headers['content-length'] = String(bytes.byteLength);
-  const signed = await client.sign(url, { method, headers, body: bytes ?? undefined });
+  const body = (bytes ?? undefined) as BodyInit | undefined;
+  const signed = await client.sign(url, { method, headers, body });
   return fetch(signed.url, {
     method: signed.method,
     headers: signed.headers,
-    body: bytes ?? undefined,
+    body,
   });
 }
 
@@ -405,8 +406,15 @@ export async function createTempMapUpload(input: {
     // proses read-only (/var/task) dan /tmp tidak konsisten antar instance.
     try {
       storage = 'db';
+      // BYTEA prisma bertipe Uint8Array<ArrayBuffer>; input Buffer only-cast
+      // (runtime identik — Buffer adalah Uint8Array).
       await db.tempMapFile.create({
-        data: { ...rowBase, storage, bytes: input.bytes, rasterBytes: rasterPng },
+        data: {
+          ...rowBase,
+          storage,
+          bytes: input.bytes as unknown as Uint8Array<ArrayBuffer>,
+          rasterBytes: rasterPng as unknown as Uint8Array<ArrayBuffer> | null,
+        },
       });
     } catch {
       // DB menolak bytes (kolom tak bisa dibuat/driver lama) → fallback disk.
@@ -448,7 +456,9 @@ export async function loadTempMap(id: string, variant: 'original' | 'raster'): P
     await deleteTempMapById(id).catch(() => undefined);
     return { ok: false, code: 'expired' };
   }
-  let bytes: Buffer | null;
+  // BYTEA prisma (Uint8Array<ArrayBuffer>) atau objek disk/r2 (Buffer) —
+  // keduanya diterima Buffer.from di bawah.
+  let bytes: Uint8Array<ArrayBuffer> | Buffer | null;
   let mimeType = row.mimeType;
   if (row.storage === 'db') {
     // Isi berkas tersimpan di barisnya (BYTEA) — tidak ada objek eksternal.

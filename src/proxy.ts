@@ -14,7 +14,7 @@ interface SessionPayload {
   exp: number;
 }
 
-function b64urlToBytes(s: string): Uint8Array {
+function b64urlToBytes(s: string): Uint8Array<ArrayBuffer> {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);

@@ -91,7 +91,7 @@ docs/IAMSAR_INVENTORY.md (inventaris + status pengisian).
 | --- | --- | --- |
 | test:prov (6B provenance) | 8 | 0 fail |
 | test:integration (ENV-01…ENV-12) | 16 | 0 fail |
-| test:methods (golden engine kedua profil) | 150 | 0 fail |
+| test:methods (golden engine kedua profil + state panel W1–W5) | 205 | 0 fail |
 | test:scan (inventaris & referensi) | 26 | 0 fail |
 | test:registry (kontrak registry) | 15 | 0 fail |
 | test:case (kasus operasional) | 122 | 0 fail |
@@ -100,36 +100,43 @@ docs/IAMSAR_INVENTORY.md (inventaris + status pengisian).
 | test:voliii (ekspor Vol III) | 10 | 0 fail |
 | test:graticule, test:mef, test:landmap, test:dtg (node:test) | 5+5+22+18 = 50 | 0 fail |
 | test:generator | 57 | 0 fail |
-| **Total** | **473** | **0 fail** |
+| **Total** | **528** | **0 fail** |
 
-- `bunx tsc --noEmit`: 29 temuan pra-eksisting (tidak bertambah sepanjang
-  TAHAP 6–7; tidak menghalangi build).
+- `bunx tsc --noEmit`: **0 temuan** (baseline pra-eksisting 30 dibersihkan
+  pasca-penutupan 2026-11-21 — type-only: cast di batas lib/typed-array
+  generik, field opsional `PipelineStep.warnings`, pemetaan API script uji
+  yang bergeser; runtime identik, kedua script diuji jalan).
 - `bun run build`: sukses (exit 0, Next.js production).
 - Uji kontrak registry (58 fungsi) dan baseline AusSAR menjamin tidak ada
   regresi lintas profil.
 
 ## 5. Sisa kerja (di luar tahap 0–7; tidak menghalangi penutupan)
 
-1. **Wiring UI worksheet IAMSAR** — **berjalan**: W1 ✅ (WS 1 Datum
-   App. K-13), W2 ✅ (WS 2 Sweep Width & Upaya/alokasi App. L + rantai
-   WS 1 → WS 2), W3 ✅ (Pola & Plotting §5.5/§5.6 + renderer scene SVG),
-   W4 ✅ (Form Vol III di UI: SITREP/briefing/action plan + checklist
-   App. F + cetak A4), W5 ✅ (Ringkasan Rantai & Gate applicability
-   per-kasus + integrasi lintas-panel read-only) — 2026-11-21.
-   **Sub-wiring UI IAMSAR (W1–W5) SELESAI** — item 1 TAHAP 7 tuntas;
-   lanjut ke item berikutnya.
+1. ~~Wiring UI worksheet IAMSAR~~ — **selesai 2026-11-21**: W1 ✅ (WS 1
+   Datum App. K-13), W2 ✅ (WS 2 Sweep Width & Upaya/alokasi App. L +
+   rantai WS 1 → WS 2), W3 ✅ (Pola & Plotting §5.5/§5.6 + renderer scene
+   SVG — konsumen UI pertama buildIamsarPlotScene), W4 ✅ (Form Vol III di
+   UI: SITREP/briefing/action plan + checklist App. F + cetak A4), W5 ✅
+   (Ringkasan Rantai & Gate applicability per-kasus + integrasi
+   lintas-panel read-only). **5 tab aktif, sub-wiring W1–W5 tuntas.**
 2. ~~Prasyarat R2 tab Referensi IAMSAR~~ — **selesai 2026-11-21** (pasca
    penutupan): 3 PDF diunggah pengguna ke R2, env di-set via CLI Vercel
    (Production + Preview + Development), DOCS_TEMPLATE → docs aktif +
    `IamsarManualDialog` + tombol Manual per-profil; detail
    IAMSAR_INVENTORY §8 & PROGRESS (catatan pasca-penutupan).
-3. Salinan PDF lokal (docs/iamsar/) yang dipakai saat inspeksi 6A tidak
-   tersimpan permanen di repo — hasil verifikasinya tetap tercatat di
+3. Salinan PDF lokal (docs/iamsar/) — Vol I 2022 kini tersimpan di repo
+   (dipulihkan saat pemulihan pasca-recycle W2); Vol II/III hanya di R2
+   (repo tetap ringan). Hasil verifikasi 6A tetap tercatat di
    docs/VERIFIKASI_IAMSAR_2022.md dan IAMSAR_INVENTORY.md §3–§4.
+4. ~~Baseline tsc 30 temuan pra-eksisting~~ — **dibersihkan 2026-11-21**
+   (pasca-penutupan): 30 → 0 error, tanpa perubahan perilaku; detail di
+   PROGRESS (catatan pasca-penutupan). **Sisa kerja: kosong.**
 
 ## 6. Status akhir
 
-Seluruh tahap terjadwal (0, 1, 2, 3, 4, 5, 6A–6J, 7) **selesai**. Aplikasi
-dalam keadaan: 473 uji hijau, build produksi sukses, dua profil terpisah
-bersih (AusSAR dibekukan + IAMSAR engine penuh), dan dokumentasi
-penutupan/panduan tersedia (dokumen ini + docs/PANDUAN_IAMSAR.md).
+Seluruh tahap terjadwal (0, 1, 2, 3, 4, 5, 6A–6J, 7) **selesai**, ditambah
+sisa kerja pasca-penutupan (wiring UI W1–W5, prasyarat R2, pembersihan
+baseline tsc) — semuanya tuntas. Aplikasi dalam keadaan: **528 uji hijau,
+tsc 0 temuan, build produksi sukses**, dua profil terpisah bersih (AusSAR
+dibekukan + IAMSAR engine penuh dengan 5 tab worksheet aktif), dan
+dokumentasi penutupan/panduan tersedia (dokumen ini + docs/PANDUAN_IAMSAR.md).
