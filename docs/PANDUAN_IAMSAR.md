@@ -100,9 +100,12 @@ import { ProvenanceBadge, StaleBadge, IamsarEditionLine } from '@/components/sar
   Upaya, Tabel N-4/N-7 + App. L), W3 (search-pattern Pola & Plotting,
   §5.5/§5.6 + scene SVG — konsumen UI pertama buildIamsarPlotScene), dan
   W4 (briefing-debrief Form Vol III — SITREP/briefing/action plan +
-  checklist App. F + cetak A4 idiom 6I) — `IamsarTabPanel.tsx` memetakan tab →
+  checklist App. F + cetak A4 idiom 6I), dan W5 (all-worksheets Ringkasan
+  Rantai & Gate — applicability per-kasus + rantai lintas-panel read-only)
+  — `IamsarTabPanel.tsx` memetakan tab →
   panel (PANELS map); tab tanpa panel tetap menampilkan
-  ProfileSkeletonPage. Rantai antar-panel: WS 2 membaca snapshot WS 1
+  ProfileSkeletonPage. **Sub-wiring W1–W5 selesai penuh.** Rantai
+  antar-panel: WS 2 membaca snapshot WS 1
   (E, DD) read-only saat mount.
 - Menambah panel baru (W2+): tulis komponen + helper murni
   (src/lib/sar/iamsarWs*.ts, teruji) → daftarkan di PANELS → uji golden

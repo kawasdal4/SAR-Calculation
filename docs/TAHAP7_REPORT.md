@@ -114,8 +114,10 @@ docs/IAMSAR_INVENTORY.md (inventaris + status pengisian).
    App. K-13), W2 ✅ (WS 2 Sweep Width & Upaya/alokasi App. L + rantai
    WS 1 → WS 2), W3 ✅ (Pola & Plotting §5.5/§5.6 + renderer scene SVG),
    W4 ✅ (Form Vol III di UI: SITREP/briefing/action plan + checklist
-   App. F + cetak A4) — 2026-11-21. Sisa W5 (gate applicability
-   per-kasus + integrasi lintas-panel penuh) menyusul per sub-wiring.
+   App. F + cetak A4), W5 ✅ (Ringkasan Rantai & Gate applicability
+   per-kasus + integrasi lintas-panel read-only) — 2026-11-21.
+   **Sub-wiring UI IAMSAR (W1–W5) SELESAI** — item 1 TAHAP 7 tuntas;
+   lanjut ke item berikutnya.
 2. ~~Prasyarat R2 tab Referensi IAMSAR~~ — **selesai 2026-11-21** (pasca
    penutupan): 3 PDF diunggah pengguna ke R2, env di-set via CLI Vercel
    (Production + Preview + Development), DOCS_TEMPLATE → docs aktif +
