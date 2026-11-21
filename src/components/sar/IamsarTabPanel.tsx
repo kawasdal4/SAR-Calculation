@@ -12,11 +12,13 @@
 import type { JSX } from 'react';
 import ProfileSkeletonPage from './ProfileSkeletonPage';
 import IamsarDatumWorksheet from './IamsarDatumWorksheet';
+import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 
 const PANELS: Record<string, () => JSX.Element> = {
   ws1: IamsarDatumWorksheet,
+  ws2: IamsarSweepWidthWorksheet,
 };
 
 export default function IamsarTabPanel({ activeTab }: { activeTab: string }) {

@@ -185,6 +185,11 @@ TUNTAS.** Checklist terakhir:
   App. K-13 (`IamsarDatumWorksheet` + `iamsarWs1State` + dispatcher
   `IamsarTabPanel`) pada tab `ws1` profil IAMSAR; uji +11 (methods 163);
   gerbang 486 uji 0 fail. W2+ menyusul (sweep width/POS, pola, form).
+- **Wiring W2** ✅ 2026-11-21 — panel WS 2 Maritime (`IamsarSweepWidthWorksheet`
+  + `iamsarWs2State`): sweep width N-4×N-7, upaya/coverage App. L 1–8
+  (aturan T 85%), alokasi & optimal App. L 9–16 (Fs graf → Ro/Ao/Co/So);
+  rantai WS 1 → WS 2 via snapshot read-only. Uji +17 (methods 180);
+  gerbang 503 uji 0 fail. Sisa W3+.
 - **6C** Datum IAMSAR (WS 1 versi IAMSAR, WGS-84) + uji — ✅ **selesai
   2026-11-21**: `src/methods/iamsar/tablesN.ts` (N-1/N-2/N-3 VERIFIED) +
   `datum.ts` (worksheet Datum marine App. K-13 + E App. K-31, WGS-84

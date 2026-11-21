@@ -177,6 +177,39 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   lampiran form/checklist), amandemen efektif 2026 dicatat sebagai
   pemeliharaan — edisi tetap dikunci 2022. Sitasi di IAMSAR_INVENTORY.md §10.
 
+## Catatan W2 — panel WS 2 Maritime: sweep width + upaya/alokasi (2026-11-21)
+
+- **Pemulihan lingkungan**: sandbox direcycle — salinan repo lokal
+  (`SAR-Calculation/`) hilang; seluruh riwayat aman di remote dan dipulihkan
+  via fetch+reset ke `5420a45`. Catatan operasional: **root repo kini
+  /home/z/my-project** (proyek SAR-Calculation hidup di root workspace,
+  origin tetap github.com/kawasdal4/SAR-Calculation). Salinan lokal
+  docs/iamsar/ Vol I dipulihkan dari upload/; Vol II/III tinggal di R2
+  (bucket publik) — salinan lokal tidak kritis.
+- **Sub-wiring W2** (tab `ws2` "5. WS 2 (Maritime)"):
+  - `src/lib/sar/iamsarWs2State.ts` — logika murni teruji: kelas objek
+    N-7 (`objectClassN7`), ff kelelahan, parser daftar upaya aset,
+    `readWs1CarryContext` (baca snapshot WS 1 read-only), komposit
+    `computeWs2Results` (sweep → effort → alokasi; bagian tak valid → null
+    per bagian, tanpa nilai karangan).
+  - `src/components/sar/IamsarSweepWidthWorksheet.tsx` — 3 kartu:
+    sweep width (Tabel N-4 × N-7 × ff, VERIFIED), upaya & coverage
+    (T = 0.85 × min — aturan 85% workbook pengguna; Z/A/C + C paralel +
+    POD ideal, VERIFIED), alokasi & optimal (fZ titik E²/garis E×L, ZR
+    relatif & kumulatif, Fs optimal graf N-5/N-7 APPROX → Ro → Ao → Co →
+    So) + pengesahan snapshot/stale (6B) + persist `sar.iamsar.ws2.v1`.
+  - **Rantai hulu→hilir WS 1 → WS 2**: E dan DD dari snapshot WS 1 dibawa
+    read-only ke default alokasi (banner sumber + boleh override).
+  - Daftar `PANELS` dispatcher kini ws1 + ws2; tab lain tetap kerangka.
+- **Uji baru**: tests/methods/iamsarWs2.test.ts (17) — golden Tabel N-7
+  (kolom kiri moderate = 0.5 → W 3.1 NM), T/Z/A/C/POD, rantai F/V SAMPLE
+  App. Q (fZ 1001.47, ZR 5.186, Fs 1.08–1.12, Ro 34.83±0.1, Ao 7465.6±10,
+  Co 0.7, So = W/Co), multi-aset kumulatif, datum garis E×L, utilitas &
+  WS 1 carry. Gerbang penuh **503 uji, 0 fail** (methods kini 180);
+  tsc 30 baseline workspace (0 dari file baru); build exit 0.
+- Sisa sub-wiring: W3 (pola & plotting), W4 (form Vol III di UI), W5
+  (gate applicability per-kasus + integrasi lintas-panel penuh).
+
 ## Catatan W1 — wiring UI worksheet IAMSAR dimulai: WS 1 Datum marine (2026-11-21)
 
 - Sisa kerja profil IAMSAR setelah tahap 0–7 ditutup adalah **wiring UI

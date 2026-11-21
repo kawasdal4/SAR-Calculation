@@ -96,8 +96,11 @@ import { ProvenanceBadge, StaleBadge, IamsarEditionLine } from '@/components/sar
 
 ## 6. Wiring UI worksheet (sisa kerja utama)
 
-- Panel terpasang dimulai W1: `IamsarTabPanel.tsx` memetakan tab → panel
-  (PANELS map); tab tanpa panel tetap menampilkan ProfileSkeletonPage.
+- Panel terpasang: W1 (ws1 Datum, App. K-13) dan W2 (ws2 Sweep Width &
+  Upaya, Tabel N-4/N-7 + App. L) — `IamsarTabPanel.tsx` memetakan tab →
+  panel (PANELS map); tab tanpa panel tetap menampilkan
+  ProfileSkeletonPage. Rantai antar-panel: WS 2 membaca snapshot WS 1
+  (E, DD) read-only saat mount.
 - Menambah panel baru (W2+): tulis komponen + helper murni
   (src/lib/sar/iamsarWs*.ts, teruji) → daftarkan di PANELS → uji golden
   via builder (pola tests/methods/iamsarWs1.test.ts).
