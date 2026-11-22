@@ -123,15 +123,6 @@ import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
 import InterceptWorksheet from '@/components/sar/InterceptWorksheet';
 import type { InterceptInput } from '@/lib/sar/interceptCalculations';
 import Worksheet1 from '@/components/sar/worksheets/Worksheet1';
-import AussarOriginalFormPanel from '@/components/sar/aussarForm/AussarOriginalFormPanel';
-import { AUSSAR_FORM_REGISTRY, AUSSAR_TAB_FORM } from '@/methods/aussar/forms/registry';
-import { buildWs1Snapshot, ws1FormActions } from '@/methods/aussar/forms/ws1Source';
-import { buildWs2Snapshot } from '@/methods/aussar/forms/ws2Source';
-import { buildWs3Snapshot } from '@/methods/aussar/forms/ws3Source';
-import { buildWs8Snapshot } from '@/methods/aussar/forms/ws8Source';
-import { buildAswSnapshot, aswFormActions } from '@/methods/aussar/forms/aswSource';
-import { buildAwaSnapshot, awaFormActions } from '@/methods/aussar/forms/awaSource';
-import { aussarDocUrl, aussarWorksheetBaseUrl } from '@/methods/aussar/reference';
 import Worksheet2, { type Worksheet2InitialState } from '@/components/sar/worksheets/Worksheet2';
 import Worksheet3, { type Worksheet3InitialState } from '@/components/sar/worksheets/Worksheet3';
 import Worksheet4, { type Worksheet4InitialState } from '@/components/sar/worksheets/Worksheet4';
@@ -2081,89 +2072,6 @@ export default function Home() {
     const fsForN = (WS1_FS_OPTIONS as readonly number[])[n - 1];
     if (fsForN !== undefined) setWorksheet1Fs(fsForN);
   }, []);
-
-  // === WORKSHEET ASLI AusSAR (halaman PDF R2 + overlay) — adapter per form ===
-  // Snapshot = fungsi murni dari state yang SUDAH ADA (buildWs1Snapshot
-  // memformat PERSIS UI klasik Worksheet1 — fungsi hitung & toFixed sama);
-  // aksi overlay memakai setter yang sama (ws1Measured / onFsChange). Tidak
-  // ada store persisten baru dan tidak ada perubahan perilaku worksheet lama:
-  // tampilan klasik tetap tersedia via feature flag di panel (localStorage
-  // UI-preference, bukan data). Tampilan klasik dirender HANYA saat dipilih.
-  const aussarWsEntry1 = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.ws1];
-  const aussarWsEntry2 = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.ws2];
-  const aussarWsEntry3 = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.ws3];
-  const aussarWsEntry8 = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.ws8];
-  const aussarAswEntry = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.asw];
-  const aussarAwaEntry = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.awa];
-  const aussarDocUrls = useMemo(() => {
-    const base = aussarWorksheetBaseUrl();
-    if (!base) return { ws1: null, ws2: null, ws3: null, ws8: null, asw: null, awa: null };
-    return {
-      ws1: aussarDocUrl(base, aussarWsEntry1.def.file),
-      ws2: aussarDocUrl(base, aussarWsEntry2.def.file),
-      ws3: aussarDocUrl(base, aussarWsEntry3.def.file),
-      ws8: aussarDocUrl(base, aussarWsEntry8.def.file),
-      asw: aussarDocUrl(base, aussarAswEntry.def.file),
-      awa: aussarDocUrl(base, aussarAwaEntry.def.file),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const awaFormSnapshot = useMemo(
-    () =>
-      buildAwaSnapshot({
-        observations: awaObservations,
-        distressAltFt: awaContext.distressAltFt ?? 0,
-        // Memo `awa` (AWAData) memakai nama aswDirFrom/aswSpeed — petakan ke
-        // kontrak adapter (awaDirFrom/awaSpeed) tanpa mengubah apa pun.
-        awa: {
-          awaDirFrom: awa.aswDirFrom,
-          awaSpeed: awa.aswSpeed,
-          vectorSumKts: awa.vectorSumKts ?? 0,
-          totalAltLossKft: awa.totalAltLossKft ?? 0,
-          isValid: awa.isValid ?? false,
-        },
-      }),
-    [awaObservations, awaContext.distressAltFt, awa],
-  );
-  const awaFormInput = useCallback(
-    (fieldId: string, value: string) =>
-      awaFormActions({ observations: awaObservations, onObservationsChange: setAwaObservations })(fieldId, value),
-    [awaObservations],
-  );
-  const aswFormSnapshot = useMemo(
-    () => buildAswSnapshot({ state: aswState, asw }),
-    [aswState, asw],
-  );
-  const aswFormInput = useCallback(
-    (fieldId: string, value: string) =>
-      aswFormActions({ state: aswState, onStateChange: handleAswMirror })(fieldId, value),
-    [aswState, handleAswMirror],
-  );
-  const ws1DocUrl = aussarDocUrls.ws1;
-  const ws1FormSnapshot = useMemo(
-    () =>
-      buildWs1Snapshot({
-        lkp,
-        datumData,
-        datumResults,
-        aswDirFrom: asw.aswDirFrom,
-        aswSpeed: asw.aswSpeed,
-        aswDistressTime: asw.distressTime,
-        aswTotalHours: asw.totalHours,
-        measured: ws1Measured,
-        fs: worksheet1Fs,
-      }),
-    [lkp, datumData, datumResults, asw, ws1Measured, worksheet1Fs],
-  );
-  const ws1FormInput = useCallback(
-    (fieldId: string, value: string) =>
-      ws1FormActions({
-        measured: ws1Measured,
-        onMeasuredChange: setWs1Measured,
-        onFsChange: handleWorksheet1FsChange,
-      })(fieldId, value),
-    [ws1Measured, handleWorksheet1FsChange],
-  );
   // 2) Search plan A/B/C bersama: AWA/ASW/ADW menampilkan pilihan yang sama —
   //    default 'A' (pencarian pertama); klik di salah satu worksheet diteruskan
   //    ke dua worksheet lain lewat state halaman (searchPlanCase).
@@ -3483,26 +3391,14 @@ export default function Home() {
 
             {/* TAB 1: AWA + MANEUVERING BOARD */}
             <TabsContent value="awa" key={`awa-tab-${caseVersion}-${tabClearVersions.awa ?? 0}`} className="mt-0 space-y-4">
-              <AussarOriginalFormPanel
-                wsKey="awa"
-                form={aussarAwaEntry.def}
-                docUrl={aussarDocUrls.awa}
-                snapshot={awaFormSnapshot}
-                resolve={aussarAwaEntry.resolve}
-                onFieldInput={awaFormInput}
-                exportFile={aussarAwaEntry.exportFile}
-                note="Kalibrasi K-10 baru dari file AWA Ws.pdf (MediaBox berbeda dari Vol II)"
-                renderClassic={() => (
-                  <AWAWorksheet
-                    key={`awa-${caseVersion}`}
-                    onDataChange={setAwaWorksheet}
-                    onObservationsChange={setAwaObservations}
-                    onContextChange={setAwaContext}
-                    initialState={loadedInitialState?.awa}
-                    searchPlan={searchPlanCase}
-                    onSearchPlanChange={setSearchPlanCase}
-                  />
-                )}
+              <AWAWorksheet
+                key={`awa-${caseVersion}`}
+                onDataChange={setAwaWorksheet}
+                onObservationsChange={setAwaObservations}
+                onContextChange={setAwaContext}
+                initialState={loadedInitialState?.awa}
+                searchPlan={searchPlanCase}
+                onSearchPlanChange={setSearchPlanCase}
               />
               <div className="print-companion-page">
                 <ManeuveringBoard
@@ -3617,27 +3513,15 @@ export default function Home() {
 
             {/* TAB 3: ASW + VECTOR MANEUVERING BOARD */}
             <TabsContent value="asw" key={`asw-tab-${caseVersion}-${tabClearVersions.asw ?? 0}`} className="mt-0 space-y-4">
-              <AussarOriginalFormPanel
-                wsKey="asw"
-                form={aussarAswEntry.def}
-                docUrl={aussarDocUrls.asw}
-                snapshot={aswFormSnapshot}
-                resolve={aussarAswEntry.resolve}
-                onFieldInput={aswFormInput}
-                exportFile={aussarAswEntry.exportFile}
-                note="Kalibrasi K-19 terverifikasi identik dengan Vol II (165 garis)"
-                renderClassic={() => (
-                  <ASWWorksheet
-                    key={`asw-${caseVersion}`}
-                    onDataChange={setAswLive}
-                    onStateChange={handleAswMirror}
-                    windOverride={windOverride}
-                    initialState={loadedInitialState?.asw}
-                    derivedDistressTime={adwDerivedDistressTime}
-                    searchPlan={searchPlanCase}
-                    onSearchPlanChange={setSearchPlanCase}
-                  />
-                )}
+              <ASWWorksheet
+                key={`asw-${caseVersion}`}
+                onDataChange={setAswLive}
+                onStateChange={handleAswMirror}
+                windOverride={windOverride}
+                initialState={loadedInitialState?.asw}
+                derivedDistressTime={adwDerivedDistressTime}
+                searchPlan={searchPlanCase}
+                onSearchPlanChange={setSearchPlanCase}
               />
               <div className="print-companion-page">
                 <ManeuveringBoard
@@ -3654,38 +3538,26 @@ export default function Home() {
 
             {/* TAB 4: WORKSHEET 1 (MARINE DATUM & SEARCH AREA AO) */}
             <TabsContent value="ws1" key={`ws1-tab-${caseVersion}-${tabClearVersions.ws1 ?? 0}`} className="mt-0 space-y-4">
-              <AussarOriginalFormPanel
-                wsKey="ws1"
-                form={aussarWsEntry1.def}
-                docUrl={ws1DocUrl}
-                snapshot={ws1FormSnapshot}
-                resolve={aussarWsEntry1.resolve}
-                onFieldInput={ws1FormInput}
-                exportFile={aussarWsEntry1.exportFile}
-                note="Kalibrasi K-2 dari path vektor halaman asli"
-                renderClassic={() => (
-                  <Worksheet1
-                    key={`ws1-${caseVersion}`}
-                    lkp={lkp}
-                    datumData={datumData}
-                    datumResults={datumResults}
-                    aswDirFrom={asw.aswDirFrom}
-                    aswSpeed={asw.aswSpeed}
-                    aswDistressTime={asw.distressTime}
-                    aswTotalHours={asw.totalHours}
-                    onAoChange={setWorksheet1Ao}
-                    onMeasuredChange={setWs1Measured}
-                    initialMeasured={ws1Measured}
-                    selectedFs={worksheet1Fs}
-                    onFsChange={handleWorksheet1FsChange}
-                    onLeewayObjectChange={(leewayObjectId) => {
-                      markLeewayUserPick(leewayObjectId);
-                      setDatumSelectionCmd({ ts: Date.now(), leewayObjectId });
-                    }}
-                    onXChange={(x) => setDatumSelectionCmd({ ts: Date.now(), X: x })}
-                    onYChange={(y) => setDatumSelectionCmd({ ts: Date.now(), Y: y })}
-                  />
-                )}
+              <Worksheet1
+                key={`ws1-${caseVersion}`}
+                lkp={lkp}
+                datumData={datumData}
+                datumResults={datumResults}
+                aswDirFrom={asw.aswDirFrom}
+                aswSpeed={asw.aswSpeed}
+                aswDistressTime={asw.distressTime}
+                aswTotalHours={asw.totalHours}
+                onAoChange={setWorksheet1Ao}
+                onMeasuredChange={setWs1Measured}
+                initialMeasured={ws1Measured}
+                selectedFs={worksheet1Fs}
+                onFsChange={handleWorksheet1FsChange}
+                onLeewayObjectChange={(leewayObjectId) => {
+                  markLeewayUserPick(leewayObjectId);
+                  setDatumSelectionCmd({ ts: Date.now(), leewayObjectId });
+                }}
+                onXChange={(x) => setDatumSelectionCmd({ ts: Date.now(), X: x })}
+                onYChange={(y) => setDatumSelectionCmd({ ts: Date.now(), Y: y })}
               />
               <DatumWorksheet
                 aswDirFrom={asw.aswDirFrom}
@@ -3749,8 +3621,8 @@ export default function Home() {
                 onAddAsset={(assetId) => addWs2Sheet(assetId)}
                 onRemove={removeWs2Sheet}
               />
-              {ws2Sheets.map((sheet) => {
-                const classic = (
+              {ws2Sheets.map((sheet) => (
+                <div key={sheet.key} className={sheet.key === shownWs2Key ? '' : 'hidden'}>
                   <Worksheet2
                     key={`ws2-${caseVersion}-${sheet.key}`}
                     lkp={lkp}
@@ -3767,24 +3639,8 @@ export default function Home() {
                     onSearchNumberChange={handleCaseSearchNumberChange}
                     onStateChange={(data) => handleWS2SheetData(sheet.key, data)}
                   />
-                );
-                return (
-                  <div key={sheet.key} className={sheet.key === shownWs2Key ? '' : 'hidden'}>
-                    {sheet.key === shownWs2Key ? (
-                      <AussarOriginalFormPanel
-                        wsKey="ws2"
-                        form={aussarWsEntry2.def}
-                        docUrl={aussarDocUrls.ws2}
-                        snapshot={buildWs2Snapshot({ sheet: sheet.data, ws1Ao, aswSpeedKts: asw.aswSpeed, aswDirFrom: asw.aswDirFrom })}
-                        resolve={aussarWsEntry2.resolve}
-                        exportFile={aussarWsEntry2.exportFile}
-                        note="Kalibrasi K-3 — header dotted menunggu persetujuan ikatan"
-                        renderClassic={() => classic}
-                      />
-                    ) : classic}
-                  </div>
-                );
-              })}
+                </div>
+              ))}
               <PrintCompanionMap
                 title="LAMPIRAN: PETA OPERASI SAR — WORKSHEET 2 (SUB-AREA & LEEWAY DIVERGENCE)"
                 worksheetRef="WORKSHEET 2 (SUB-AREA PLANNING)"
@@ -3816,8 +3672,8 @@ export default function Home() {
                 onAddAsset={(assetId) => addWs8Sheet(assetId)}
                 onRemove={removeWs8Sheet}
               />
-              {ws8Sheets.map((sheet) => {
-                const classic = (
+              {ws8Sheets.map((sheet) => (
+                <div key={sheet.key} className={sheet.key === shownWs8Key ? '' : 'hidden'}>
                   <Worksheet8
                     key={`ws8-${caseVersion}-${sheet.key}`}
                     ws1Ao={ws1Ao}
@@ -3832,24 +3688,8 @@ export default function Home() {
                     onSearchNumberChange={handleCaseSearchNumberChange}
                     onStateChange={(data) => handleWS8SheetData(sheet.key, data)}
                   />
-                );
-                return (
-                  <div key={sheet.key} className={sheet.key === shownWs8Key ? '' : 'hidden'}>
-                    {sheet.key === shownWs8Key ? (
-                      <AussarOriginalFormPanel
-                        wsKey="ws8"
-                        form={aussarWsEntry8.def}
-                        docUrl={aussarDocUrls.ws8}
-                        snapshot={buildWs8Snapshot({ sheet: sheet.data, ws1Ao, aswSpeedKts: asw.aswSpeed || (datumData?.aswSpeed ?? 0) })}
-                        resolve={aussarWsEntry8.resolve}
-                        exportFile={aussarWsEntry8.exportFile}
-                        note="Kalibrasi K-9 — header dotted menunggu persetujuan ikatan"
-                        renderClassic={() => classic}
-                      />
-                    ) : classic}
-                  </div>
-                );
-              })}
+                </div>
+              ))}
             </TabsContent>
 
             {/* TAB 7 (per domain): PENGHITUNGAN ALOKASI ASET SRU — UDARA / LAUT / DARAT.
@@ -4217,8 +4057,8 @@ export default function Home() {
                 onAddAsset={(assetId) => addWs3Sheet(assetId)}
                 onRemove={removeWs3Sheet}
               />
-              {ws3Sheets.map((sheet) => {
-                const classic = (
+              {ws3Sheets.map((sheet) => (
+                <div key={sheet.key} className={sheet.key === shownWs3Key ? '' : 'hidden'}>
                   <Worksheet3
                     key={`ws3-${caseVersion}-${sheet.key}`}
                     initialState={sheet.data}
@@ -4230,24 +4070,8 @@ export default function Home() {
                     onSearchNumberChange={handleCaseSearchNumberChange}
                     onStateChange={(data) => handleWS3SheetData(sheet.key, data)}
                   />
-                );
-                return (
-                  <div key={sheet.key} className={sheet.key === shownWs3Key ? '' : 'hidden'}>
-                    {sheet.key === shownWs3Key ? (
-                      <AussarOriginalFormPanel
-                        wsKey="ws3"
-                        form={aussarWsEntry3.def}
-                        docUrl={aussarDocUrls.ws3}
-                        snapshot={buildWs3Snapshot({ sheet: sheet.data, ws4AreaNm2: ws4State?.searchAreaNm2 ?? null })}
-                        resolve={aussarWsEntry3.resolve}
-                        exportFile={aussarWsEntry3.exportFile}
-                        note="Kalibrasi K-4 — baris opsi A–D & header dotted menunggu keputusan"
-                        renderClassic={() => classic}
-                      />
-                    ) : classic}
-                  </div>
-                );
-              })}
+                </div>
+              ))}
             </TabsContent>
 
             {/* TAB: WORKSHEET 4 (SEARCH RADIUS — DARAT, STANDALONE) — input hanya
