@@ -156,6 +156,19 @@ function hemiOfAxis(
  * Hitung seluruh item overlay untuk satu form — SATU sumber kebenaran
  * geometri & nilai (layar = ekspor = panel bawah).
  */
+/**
+ * Sanitasi WinAnsi untuk teks overlay — sumber tunggal (layar = ekspor).
+ * Font standar ekspor (Helvetica-Bold) hanya meng-encode WinAnsi; simbol
+ * isian umum ✓/✔/☑ (field check) dipetakan ke 'v', karakter lain di luar
+ * WinAnsi → '?' — ekspor tidak pernah crash karena karakter isian.
+ */
+export function sanitizeWinAnsiText(text: string): string {
+  const checked = text.replace(/[✓✔☑]/g, 'v');
+  // ASCII tercetak + Latin-1 + tanda baca/ quotation WinAnsi umum.
+  // eslint-disable-next-line no-control-regex
+  return checked.replace(/[^\x20-\x7E\u00A0-\u00FF\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u20AC]/g, '?');
+}
+
 export function computeOverlayItems(
   form: IamsarFormDef,
   store: IamsarFormStore,
@@ -180,6 +193,7 @@ export function computeOverlayItems(
       text = resolve(field, { store, results });
       if (!text) continue;
     }
+    text = sanitizeWinAnsiText(text);
 
     const boxW = field.line.x1 - field.line.x0;
     const fit = fitFillText(text, fillMaxWidth(boxW, field.noUnit === true));

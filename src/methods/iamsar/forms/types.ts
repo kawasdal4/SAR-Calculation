@@ -120,6 +120,8 @@ export interface IamsarEngineResults {
   evChain: import('@/methods/iamsar/engine/evPoscChain').IamsarPoscChainResult | null;
   /** Batch 5 — peta standar A–J per sel (App. M; baris 13 L-28 per sel). */
   evGrid: import('@/methods/iamsar/engine/probMapChain').IamsarProbMapChainResult | null;
+  /** Batch 6 — penyiapan peta awal App. M (M-1/M-4/M-7; engine mapPrepM). */
+  mpm: import('@/methods/iamsar/engine/mapPrepM').IamsarMapPrepResult | null;
 }
 
 /**

@@ -306,10 +306,18 @@ jam "o'clock", flare balik/bawah horizon, bagian D). Prioritas lama
 engine ASW/TWC/WC/LW terikat & diuji; field identitas kasus header tetap
 `unbound` sesuai kebijakan.]*
 
-**Appendix M status (Batch 5):** grid standar A–J (M-11..M-20, Figure
+**Appendix M status (Batch 5 + 6):** grid standar A–J (M-11..M-20, Figure
 M-3..M-12) TERIKAT registry `forms/probMap.ts` — POC per sel VERIFIED dari
 cetakan, Σ cetak 99.80–100.08% tercatat tanpa penormalan; dipakai engine
-`probMapChain.ts` (baris 13 L-28 per sel) + panel evaluasi. Worksheet
-penyiapan peta M-1 (point), M-4 (line), M-7/M-8 (area uniform/generalized)
-+ Grid finder M-9 + matching cell widths M-10 + cross-sections line datum
-M-21 BELUM dipetakan — kandidat batch berikut.
+`probMapChain.ts` (baris 13 L-28 per sel) + panel evaluasi. ✅ Batch 6
+menutup sisanya: worksheet penyiapan peta M-1 (point, 18 field), M-4
+(line, 18 field), M-7 (area uniform, 2 field), M-8 (area generalized, 0
+field — instruksi murni, POC per sel manual) TERIKAT registry
+`forms/mpm.ts` + chain `IAMSAR_MAP_PREP_CHAIN` (tab "13. Peta Awal");
+Grid finder M-9 = Table M-1 (23 baris verbatim) + matching cell widths
+M-10 = Table M-2 (10 huruf) di `engine/mapPrepM.ts` (nearest ε 1e-9,
+faktor tercetak apa adanya); cross-sections line datum M-21 = Figure
+M-13 A–J verbatim di `engine/crossSectionsM21.ts` (C = Figure M-1 persis;
+F[0] 0.4% verifikasi visual) + `buildLineDatumMap` kompatibel engine
+peta Batch 5. Instruksi M-2/M-3/M-5/M-6 tidak didaftarkan (konsisten
+kebijakan: halaman instruksi tanpa isian tidak masuk registry).

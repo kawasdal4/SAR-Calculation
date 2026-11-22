@@ -1,0 +1,62 @@
+/**
+ * RESOLVER NILAI OVERLAY FORM APP. M (Batch 6) — fungsi MURNI per field;
+ * input: override tercatat > nilai mentah store; computed: override
+ * tercatat > engine. Dipakai identik layar & ekspor (aturan B.10).
+ * Sumber engine: computeIamsarMapPrep (M-1/M-4, results.mpm) dan
+ * cell POC area uniform = 100/cells (M-7).
+ *
+ * Kunci computed dinamespaced PER FORM dari halaman asal field (M-1 hlm
+ * 419 = point, M-4 hlm 422 = line, M-7 hlm 425 = areaU) karena id field
+ * (h-e, 1-e, 2-width, ...) sengaja sama di M-1/M-4 (baris worksheet asli
+ * bernomor sama) — override satu form tidak boleh bocor ke form lain.
+ */
+import type { IamsarFormField, IamsarResolveContext } from './types';
+import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+
+const fmt = (v: number | null | undefined, d = 2): string =>
+  v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
+
+export function resolveMpmFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
+  const { store, results } = ctx;
+  if (field.kind === 'unbound') return '';
+  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  const mpm = results.mpm;
+  if (!mpm) return '';
+
+  // M-7 baris 3 — Cell POC = 100% / number of cells (engine results.mpm).
+  if (field.page === 425 && field.id === '3-poc') {
+    const engine = mpm.areaCellPocPct !== null ? `${mpm.areaCellPocPct.toFixed(2)}%` : '';
+    return lookupComputed(store, 'mpm.areaU.3-poc', engine);
+  }
+
+  const ns = field.page === 422 ? 'mpm.line' : 'mpm.point';
+  switch (field.id) {
+    case 'h-e':
+    case '1-e':
+      return lookupComputed(store, `${ns}.${field.id}`, fmt(mpm.eNm));
+    case '2-width':
+      return lookupComputed(store, `${ns}.2-width`, fmt(mpm.widthNm));
+    case '2-length':
+      return lookupComputed(store, `${ns}.2-length`, fmt(mpm.lengthNm));
+    case '3-ra':
+      return lookupComputed(store, `${ns}.3-ra`, fmt(mpm.raNm));
+    case '4-fsa':
+      return lookupComputed(store, `${ns}.4-fsa`, fmt(mpm.fsa));
+    case '5-map':
+      return lookupComputed(store, `${ns}.5-map`, mpm.letter ?? '');
+    case '6-cw':
+      return lookupComputed(store, `${ns}.6-cw`, fmt(mpm.cellWidthNm));
+    case '7-scale-left':
+      return lookupComputed(store, `${ns}.7-scale-left`, mpm.scaleLeft);
+    case '7-scale-right':
+      return lookupComputed(
+        store,
+        `${ns}.7-scale-right`,
+        mpm.scaleRightNm !== null ? `${fmt(mpm.scaleRightNm)} NM` : '',
+      );
+    case '8-cellL':
+      return lookupComputed(store, `${ns}.8-cellL`, fmt(mpm.cellLengthNm));
+    default:
+      return '';
+  }
+}

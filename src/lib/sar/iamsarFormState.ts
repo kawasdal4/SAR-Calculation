@@ -43,6 +43,7 @@ import {
   type IamsarProbMapChainInput,
   type IamsarProbMapChainResult,
 } from '@/methods/iamsar/engine/probMapChain';
+import { computeIamsarMapPrep, type IamsarMapPrepResult } from '@/methods/iamsar/engine/mapPrepM';
 import { iamsarProbMapGrid } from '@/methods/iamsar/forms/probMap';
 
 // ============================================================================
@@ -173,6 +174,7 @@ export function resultsWithDatum(datum: MarineDatumResult | null): IamsarEngineR
     ev: null,
     evChain: null,
     evGrid: null,
+    mpm: null,
   };
 }
 
@@ -201,6 +203,8 @@ export interface IamsarEngineResults {
   evChain: IamsarPoscChainResult | null;
   /** Batch 5 — peta standar A–J per sel (App. M; baris 13 L-28 per sel). */
   evGrid: IamsarProbMapChainResult | null;
+  /** Batch 6 — penyiapan peta awal App. M (M-1/M-4/M-7; mapPrepM). */
+  mpm: IamsarMapPrepResult | null;
 }
 
 const num = (raw: string): number | null => {
@@ -581,7 +585,19 @@ export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults 
   //     = keputusan operator tercatat; POD per hari sama dengan chain B4.
   const evGrid = computeIamsarProbMapChain(buildIamsarProbMapInput(store, chainSearches));
 
-  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC, zta, wdd, ea, eg, ev, evChain, evGrid };
+  // 15) Penyiapan peta awal App. M (Batch 6) — E dari Datum H.2, width/length
+  //     dari EA 14.a/14.b (readback ea hasil), huruf alternatif & divisions &
+  //     cells = keputusan operator (kunci mpm.*).
+  const mpm = computeIamsarMapPrep({
+    eNm: datum ? datum.e.E : null,
+    widthNm: ea.widthNm,
+    lengthNm: ea.lengthNm,
+    divisions: num(lookupValue(store, 'mpm.line.divisions')),
+    letterChoice: lookupValue(store, 'mpm.letter'),
+    areaCells: num(lookupValue(store, 'mpm.areaU.cells')),
+  });
+
+  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC, zta, wdd, ea, eg, ev, evChain, evGrid, mpm };
 }
 
 interface DatumFeedResults {
@@ -698,6 +714,12 @@ export const IAMSAR_FORM_KEY_PROJECTION: Record<string, string[]> = {
   'iamsar-ea-gen': ['eg.', 'zta.'],
   'iamsar-eval': ['ev.'],
   'iamsar-sap': ['sap.'],
+  // Batch 6 — penyiapan peta awal App. M; huruf alternatif (mpm.letter)
+  // dipakai bersama M-1/M-4 → keduanya stale bila berganti.
+  'iamsar-mpm-point': ['mpm.point.', 'mpm.letter'],
+  'iamsar-mpm-line': ['mpm.line.', 'mpm.letter'],
+  'iamsar-mpm-area-uniform': ['mpm.areaU.'],
+  'iamsar-mpm-area-generalized': [],
   'iamsar-k13-datum': [
     'lat', 'lng', 'intervalHours', 'aswdVeKts', 'twcDir', 'twcSpeed', 'twcError',
     'lwLeftDir', 'lwLeftSpeed', 'lwRightDir', 'lwRightSpeed', 'lwError',

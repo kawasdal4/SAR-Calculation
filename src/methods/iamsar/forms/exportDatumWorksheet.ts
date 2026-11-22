@@ -8,7 +8,7 @@
  * halaman sama, TANPA byte dokumen berhak cipta di repo.
  */
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import type { OverlayItem } from './overlay';
+import { sanitizeWinAnsiText, type OverlayItem } from './overlay';
 import { CIRCLE_STROKE, FILL_COLOR, FILL_COLOR_DERIVED, hexToRgb } from './styleGuide';
 
 export interface ExportOverlayField {
@@ -54,7 +54,7 @@ export async function overlayDatumWorksheet(
     const pos = outPosOfSrc.get(indexOf(f.page));
     if (pos === undefined) continue;
     const page = out.getPage(pos);
-    page.drawText(f.text, {
+    page.drawText(sanitizeWinAnsiText(f.text), {
       x: f.line.x0 + 2,
       y: f.line.y + 2.5,
       size: 8.5,

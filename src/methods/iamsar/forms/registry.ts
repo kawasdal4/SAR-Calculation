@@ -24,6 +24,11 @@ import { IAMSAR_L7_FORM } from './l7';
 import { IAMSAR_L18_FORM } from './l18';
 import { IAMSAR_L23_FORM } from './l23';
 import { IAMSAR_L28_FORM } from './l28';
+import { IAMSAR_MPM_POINT_FORM } from './mpm';
+import { IAMSAR_MPM_LINE_FORM } from './mpm';
+import { IAMSAR_MPM_AREA_UNIFORM_FORM } from './mpm';
+import { IAMSAR_MPM_AREA_GENERALIZED_FORM } from './mpm';
+import { resolveMpmFieldValue } from './mpmResolvers';
 import {
   resolveL1FieldValue,
   resolveL4FieldValue,
@@ -128,6 +133,32 @@ export const IAMSAR_FORM_REGISTRY: Record<string, IamsarRegisteredForm> = {
     shortLabel: 'Evaluation (L-28)',
     exportFile: 'iamsar-eval-terisi.pdf',
   },
+  // Batch 6 — penyiapan peta awal App. M (M-1 titik, M-4 garis, M-7 area
+  // uniform, M-8 area generalized tanpa isian).
+  'iamsar-mpm-point': {
+    def: IAMSAR_MPM_POINT_FORM,
+    resolve: resolveMpmFieldValue,
+    shortLabel: 'Peta Awal Titik (M-1)',
+    exportFile: 'iamsar-mpm-point-terisi.pdf',
+  },
+  'iamsar-mpm-line': {
+    def: IAMSAR_MPM_LINE_FORM,
+    resolve: resolveMpmFieldValue,
+    shortLabel: 'Peta Awal Garis (M-4)',
+    exportFile: 'iamsar-mpm-line-terisi.pdf',
+  },
+  'iamsar-mpm-area-uniform': {
+    def: IAMSAR_MPM_AREA_UNIFORM_FORM,
+    resolve: resolveMpmFieldValue,
+    shortLabel: 'Area Uniform (M-7)',
+    exportFile: 'iamsar-mpm-area-uniform-terisi.pdf',
+  },
+  'iamsar-mpm-area-generalized': {
+    def: IAMSAR_MPM_AREA_GENERALIZED_FORM,
+    resolve: resolveMpmFieldValue,
+    shortLabel: 'Area Generalized (M-8)',
+    exportFile: 'iamsar-mpm-area-generalized.pdf',
+  },
 };
 
 /**
@@ -157,6 +188,19 @@ export const IAMSAR_PLANNING_CHAIN: readonly string[] = [
   'iamsar-ea-gen',
   'iamsar-sap',
   'iamsar-eval',
+];
+
+/**
+ * Rantai penyiapan peta awal App. M (Batch 6) — urutan halaman ekspor
+ * paket: 419, 422, 425, 426. Table M-1 (M-9), Table M-2 (M-10) dan Figure
+ * M-13 (M-21) = data registry engine (mapPrepM / crossSectionsM21), bukan
+ * form isian.
+ */
+export const IAMSAR_MAP_PREP_CHAIN: readonly string[] = [
+  'iamsar-mpm-point',
+  'iamsar-mpm-line',
+  'iamsar-mpm-area-uniform',
+  'iamsar-mpm-area-generalized',
 ];
 
 /**

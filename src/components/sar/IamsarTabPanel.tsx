@@ -19,6 +19,7 @@ import IamsarAswFormTab from './iamsarForm/IamsarAswFormTab';
 import IamsarSapTab from './iamsarForm/IamsarSapTab';
 import IamsarAreaMapPanel from './iamsarForm/IamsarAreaMapPanel';
 import IamsarPoscChainPanel from './iamsarForm/IamsarPoscChainPanel';
+import IamsarMapPrepPanel from './iamsarForm/IamsarMapPrepPanel';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
@@ -26,6 +27,7 @@ import IamsarChainSummary from './IamsarChainSummary';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
+import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
 
 const PANELS: Record<string, () => JSX.Element> = {
   // Batch 1: form asli App. K penuh — AWA (K-10), ADW (K-6/K-7), ASW (K-19)
@@ -110,6 +112,24 @@ const PANELS: Record<string, () => JSX.Element> = {
           'Setelah setiap pencarian — pembaruan peta probabilitas: C = W/S, POD (kurva I/P keputusan operator), MPOC = 1 − POD, POS = POCt-old − POCt-new, POSc kumulatif.',
       }}
       provenanceSource="engine L-29 (podEffort: C, POD N-10/normal, MPOC)"
+    />
+  ),
+  // Batch 6 — penyiapan peta awal App. M (M-1 titik, M-4 garis, M-7 area
+  // uniform, M-8 area generalized) + Table M-1/M-2 + Figure M-13 di panel.
+  mpm: () => (
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 13. Peta Awal (App. M)"
+      chain={IAMSAR_MAP_PREP_CHAIN}
+      defaultFormId="iamsar-mpm-point"
+      extraPanel={(ctx) => (
+        <IamsarMapPrepPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />
+      )}
+      applicability={{
+        level: 'WAJIB',
+        condition:
+          'Sebelum evaluasi pencarian pertama — peta probabilitas awal: baris 5 dari Table M-1 (fsa nearest), baris 6 cell width dari Table M-2, line datum = cross-section Figure M-13 ÷ divisions.',
+      }}
+      provenanceSource="Table M-1 (M-9) + Table M-2 (M-10) + Figure M-13 (M-21) VERIFIED print; E = Datum H.2, area = EA 14.a/14.b"
     />
   ),
   ws2: IamsarSweepWidthWorksheet,

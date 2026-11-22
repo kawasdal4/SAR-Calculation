@@ -1138,3 +1138,61 @@ akhir (528 uji; sisa kerja: kosong).
 - Bukti download/bukti-batch5: demo-probmap.json (matriks grid C + chain
   3 hari + mismatch demo + fakta registry 10 grid) + uji-batch5.txt
   (1273 pass / 0 fail).
+
+## R2-B6 (Batch 6) — penyiapan peta awal App. M: worksheet M-1/M-4/M-7/M-8 + Table M-1/M-2 + Figure M-13 (2026-11-22)
+
+- EMPAT FORM ASLI BARU dari halaman asli Vol II 2022 (garis isian vektor
+  `scripts/batch6_calib.py`, PyMuPDF, y-naik pt — layar = ekspor): M-1
+  titik (hlm 419; 18 field = 7 header unbound + 9 computed + 2 check),
+  M-4 garis (hlm 422; 18 field — baris 2 Length+Width terpisah, baris 7
+  divisions input), M-7 area uniform (hlm 425; 2 field — Number of cells
+  input, Cell POC computed), M-8 area generalized (hlm 426; 0 field —
+  instruksi murni TANPA garis isian tercetak, POC per sel = estimasi
+  manual operator; tetap terdaftar agar halaman asli bisa dilihat/ekspor).
+  Registry kini 18 form; chain baru `IAMSAR_MAP_PREP_CHAIN` (419, 422,
+  425, 426) + tab "13. Peta Awal (M-1..M-21)" (IamsarFormChainTab + panel
+  IamsarMapPrepPanel: ringkasan engine, Table M-1 23 baris dengan baris
+  nearest di-highlight, Table M-2, cross-section huruf terpilih + preview
+  peta garis divisions × strip, jembatan ke grid A–J B5).
+- ENGINE MURNI `engine/mapPrepM.ts`: Ra = width/2, fsa = Ra/E, baris 5 =
+  Table M-1 NEAREST (23 baris verbatim termasuk 3.00 "All"; epsilon 1e-9 —
+  fsa 0.55 persis di tengah 0.50/0.60 → baris 0.50, bukan pemenang float
+  tipis 0.60; default huruf pertama; pilihan operator `mpm.letter`
+  divalidasi terhadap alternatif baris), baris 6 = cell width FAKTOR
+  TER CETAK Table M-2 × E (0.86/0.55/0.67 dipakai apa adanya; konsistensi
+  |f − 6/size| ≤ 0.005 diuji), baris 7 = skala peta standar tetap
+  "2 cm = E NM" (alternatif 1 in = 1.27×E NM, 1 cm = 0.926×E km di note),
+  M-4 baris 8 = cell length = length/divisions (integer ≥ 1). E hanya dari
+  Datum H.2; width/length dari EA 14.a/14.b (readback ea) — tanpa input
+  karangan; defek M-7 TERCATAT terpisah (tidak menurunkan valid M-1/M-4).
+- ENGINE MURNI `engine/crossSectionsM21.ts`: Figure M-13 (hlm 439) A–J
+  verbatim — 10 cross-section 3..12 strip, semua simetris (palindrome),
+  Σ tercetak 99.9–100.1% TERCATAT tanpa penormalan (pola kejujuran B4/B5).
+  Validasi silang: C = [1.7, 22.3, 52.0, 22.3, 1.7] PERSIS Figure M-1
+  (hlm 424); nilai teratas F (0.4%) TIDAK ada di lapisan teks PDF —
+  diverifikasi VISUAL dari render crop halaman asli. `buildLineDatumMap`
+  (M-5 langkah 9d-e) = sel baris-major divisions × strip, POC = strip ÷
+  divisions presisi penuh — KOMPATIBEL IamsarProbMapGridLike: peta garis
+  langsung dijalankan engine peta standar Batch 5 (computeIamsarProbMapChain).
+- Sanitasi WinAnsi di sumber tunggal overlay (`sanitizeWinAnsiText`):
+  ✓/✔/☑ isian field check → 'v', karakter di luar WinAnsi → '?' — ekspor
+  (Helvetica-Bold standar) tidak pernah crash karena karakter isian
+  (jebakan laten yang sebelumnya menimpa SEMUA field check App. K/L/M).
+- Store: `results.mpm` (2 interface IamsarEngineResults disinkronkan) +
+  buildIamsarResults langkah 15 + proyeksi staleness per form (mpm.letter
+  → M-1 DAN M-4 stale; check/cells hanya form sendiri). Resolver
+  `forms/mpmResolvers.ts`: kunci computed dinamespaced PER HALAMAN FORM
+  (mpm.point.* / mpm.line.* / mpm.areaU.*) — id baris sengaja sama antara
+  M-1/M-4, override satu form tidak bocor ke form lain (diuji).
+- Uji baru `tests/methods/iamsarBatch6.test.ts` +24 (registry/kalibrasi,
+  Table M-1 verbatim + epsilon seri, Table M-2 + konsistensi, engine
+  golden point/line, penolakan jujur, Figure M-13 + F[0] visual,
+  buildLineDatumMap + kompat B5 dua arah, M-7, resolver namespacing +
+  override, overlay 10 teks + ekspor sintetis M-1/M-8 nol-field, wiring,
+  staleness) — golden `scripts/batch6_golden.py`. Gerbang: 1297 uji
+  0 fail, tsc 0, build EXIT=0.
+- Bukti download/bukti-batch6: demo-mapprep.json (engine aktual: titik
+  E=2.5/W=15 → fsa 3.0 → baris 3.00 → A, cell width 5.0 NM; pilihan D
+  pada fsa 1.0 → 2.0 NM size 6; garis divisions 8 → cell length 3.75 NM;
+  area uniform 8 sel → 12.50%; peta garis C ÷ 8 = 40 sel Σ = 100.0% di
+  engine B5) + uji-batch6.txt (24 pass / 0 fail).
