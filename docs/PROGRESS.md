@@ -1024,3 +1024,47 @@ akhir (528 uji; sisa kerja: kosong).
 - Bukti download/bukti-batch3 (gitignored): 3 scene SVG+PNG (flatten putih)
   + index.html — EA area 55.9×18.7 NM @065°T + CP, SAP corner-point 20×10
   @090°T, EG datum-only; semua berlabel atribusi media wajib.
+
+## R2-B4 (Batch 4) — evaluasi kumulatif multi-pencarian: POSc antar-hari, L-28 berantai + pembaruan peta probabilitas (2026-11-22)
+
+- ENGINE BARU `computeIamsarPoscChain` (evPoscChain.ts) — fungsi murni chain
+  evaluasi multi-pencarian: POS(k) = POCt-old − POCt-new (baris 15 L-28);
+  POSc(k) kumulatif antar hari (baris 16); kronologi antar hari diperiksa
+  (POCt-old(k) ≠ POCt-new(k−1) > 1e-3 → mismatch TERCATAT, tanpa
+  penormalisasi — pola splitMismatch/bestMismatch); POCt-new > POCt-old /
+  POC di luar 0..1 → defect; POSc putus (null) tanpa nilai karangan.
+- PETA PROBABILITAS PER SUB-AREA (§4.6.16, baris 13 L-28): POCbaru =
+  (1 − POD) × POClama berantai — distribusi awal = PANGSA dari POCt-old
+  (keputusan operator, Σ = 100%, kosong = 0%), hari k+1 memakai distribusi
+  hasil hari k (POC absolut); kolom tanpa POD hari itu → POC TETAP
+  (aturan tercatat `unchanged`, bukan default diam-diam); Σ peta vs
+  POCt-new → `mapMismatch` (pemeriksaan silang peta kertas); masalah peta =
+  `mapDefects` TERPISAH (tidak memblokir POSc total level). KEPUTUSAN
+  TERCATAT: peta Batch 4 = distribusi per sub-area, BUKAN grid A–J per sel
+  (grid menunggu registry peta standar — diuji penolakan jujurnya).
+- FEED-FORWARD L-28: keputusan operator `ev.chain.feed = 'ya'` + pencarian
+  aktif `ev.chain.active` → baris 6 (POCt-old) & POSc sebelumnya worksheet
+  L-28 diambil dari chain (string mentah operator / POSc engine 3 desimal);
+  precedensi override tercatat > feed > manual (aturan b.2) konsisten di
+  resolver & engine (layar = ekspor, B.10); feed off / aktif di luar chain →
+  perilaku manual Batch 2 persis (tanpa regresi).
+- STORE: kunci `ev.chain.*` (count EKSPLISIT via panel — tanpa default;
+  nK.label/pocOld/pocNew/pod.c1..5; dist.c1..5) terbaca `buildIamsarResults`
+  dua-pass (pass 1 tanpa POD hari aktif → feed; pass 2 peta penuh dengan
+  POD aktif dari L-28) → `results.evChain`; proyeksi 'iamsar-eval' otomatis
+  mencakup `ev.chain.` (staleness diuji); registry L-28 TIDAK berubah
+  (45 field, 10 lingkaran — chain hidup di panel, bukan halaman asli).
+- UI: panel `IamsarPoscChainPanel` di tab Evaluation via prop baru
+  `extraPanel` IamsarFormChainTab (section 'panel-kumulatif' + jump link
+  sticky) — tabel chain per hari (label/POCt/POS/POSc/status), keputusan
+  count/active/feed, distribusi awal, tabel peta antar hari dengan bar
+  intensitas + pemeriksaan Σ vs POCt-new, peringatan kronologi & peta,
+  provenance VERIFIED (baris 15/16 L-28 + §4.6.16).
+- Uji +17 (golden python A–F: chain 3 hari 0.55/0.73/0.80; kronologi putus;
+  defect; peta golden B/C/D — distOut 0.19294607/0.16883900 → 0.11702771/
+  0.06864482 → 0.08669626+0.06864482; Σ ≠ 100%; POCt-old invalid; feed
+  override/manual/aktif-n1; staleness chain; registry terkunci) → total
+  1255 uji 0 fail, tsc 0, build EXIT=0, baseline AusSAR aman.
+- Bukti download/bukti-batch4: demo-posc-chain.json (engine aktual, skenario
+  3 hari: POSc final 0.69465893, feed L-28 aktif n2 → POSc 0.66432748,
+  mismatch peta hari 1 tercatat) + uji-batch4.txt (1255 pass / 0 fail).

@@ -4,7 +4,7 @@
  * > engine. Dipakai identik layar & ekspor (aturan B.10).
  */
 import type { IamsarFormField, IamsarResolveContext } from './types';
-import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { iamsarChainFeed, lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
 
 const fmt = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
@@ -176,7 +176,22 @@ export function resolveL18FieldValue(field: IamsarFormField, ctx: IamsarResolveC
 export function resolveL28FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    // Batch 4 — baris 6 (pocOld) & POSc sebelumnya: precedensi override
+    // tercatat > feed chain (keputusan `ev.chain.feed = 'ya'`, pencarian
+    // aktif `ev.chain.active`) > manual (aturan b.2).
+    if (field.storeKey === 'ev.pocOld' || field.storeKey === 'ev.prevPosc') {
+      const ovr = store.overrides.find((o) => o.key === field.storeKey);
+      if (ovr) return ovr.value;
+      const feed = iamsarChainFeed(store, results.evChain);
+      if (field.storeKey === 'ev.pocOld' && feed.pocOld !== null) return feed.pocOld;
+      if (field.storeKey === 'ev.prevPosc' && feed.prevPosc !== null) {
+        return fmt(feed.prevPosc, 3);
+      }
+      return store.values[field.storeKey] ?? '';
+    }
+    return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  }
   const ev = results.ev;
   if (!ev) return '';
   const colM = field.id.match(/^(10-c|11-pod|12-mpoc)-c(\d)$/);

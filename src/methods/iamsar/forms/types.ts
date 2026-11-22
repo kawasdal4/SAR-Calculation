@@ -116,6 +116,8 @@ export interface IamsarEngineResults {
   ea: import('@/methods/iamsar/engine/eaL7').IamsarEaResult | null;
   eg: import('@/methods/iamsar/engine/eaL18').IamsarEgResult | null;
   ev: import('@/methods/iamsar/engine/evL28').IamsarEvResult | null;
+  /** Batch 4 — chain POSc kumulatif multi-pencarian (L-28 berantai). */
+  evChain: import('@/methods/iamsar/engine/evPoscChain').IamsarPoscChainResult | null;
 }
 
 /**

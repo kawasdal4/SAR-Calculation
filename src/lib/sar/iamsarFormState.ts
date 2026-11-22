@@ -33,6 +33,11 @@ import { computeIamsarWdd, type IamsarWddResult } from '@/methods/iamsar/engine/
 import { computeIamsarEa, type IamsarEaInput, type IamsarEaResult, type IamsarEaDatumKind } from '@/methods/iamsar/engine/eaL7';
 import { computeIamsarEaGeneralized, type IamsarEgInput, type IamsarEgResult } from '@/methods/iamsar/engine/eaL18';
 import { computeIamsarEvaluation, type IamsarEvInput, type IamsarEvResult } from '@/methods/iamsar/engine/evL28';
+import {
+  computeIamsarPoscChain,
+  type IamsarChainSearchInput,
+  type IamsarPoscChainResult,
+} from '@/methods/iamsar/engine/evPoscChain';
 
 // ============================================================================
 // State & persistensi
@@ -160,6 +165,7 @@ export function resultsWithDatum(datum: MarineDatumResult | null): IamsarEngineR
     ea: null,
     eg: null,
     ev: null,
+    evChain: null,
   };
 }
 
@@ -184,6 +190,8 @@ export interface IamsarEngineResults {
   ea: IamsarEaResult | null;
   eg: IamsarEgResult | null;
   ev: IamsarEvResult | null;
+  /** Batch 4 — chain POSc kumulatif multi-pencarian (L-28 berantai). */
+  evChain: IamsarPoscChainResult | null;
 }
 
 const num = (raw: string): number | null => {
@@ -254,9 +262,80 @@ function ztaColumnInputs(store: IamsarFormStore): IamsarZtaInput['columns'] {
   return cols;
 }
 
+// ============================================================================
+// Chain POSc multi-pencarian (Batch 4) — kunci store `ev.chain.*`
+// ============================================================================
+
+/** Batas proteksi jumlah pencarian tercatat dalam chain. */
+export const IAMSAR_CHAIN_MAX = 20;
+
+/**
+ * Baca daftar pencarian dari store — `ev.chain.count` EKSPLISIT (keputusan
+ * operator via panel kumulatif; tanpa default diam-diam). POD per kolom:
+ * input operator `ev.chain.nK.pod.cJ`; bila kosong dan K = pencarian aktif
+ * (`ev.chain.active`) → POD dari hasil L-28 aktif (results.ev).
+ */
+function readIamsarChainSearches(
+  store: IamsarFormStore,
+  ev: IamsarEvResult | null,
+): IamsarChainSearchInput[] {
+  const count = parseInt(lookupValue(store, 'ev.chain.count').trim(), 10);
+  if (!Number.isFinite(count) || count < 1) return [];
+  const active = parseInt(lookupValue(store, 'ev.chain.active').trim(), 10);
+  const activeOk = Number.isFinite(active) && active >= 1;
+  const out: IamsarChainSearchInput[] = [];
+  for (let k = 1; k <= Math.min(count, IAMSAR_CHAIN_MAX); k++) {
+    out.push({
+      label: lookupValue(store, `ev.chain.n${k}.label`),
+      pocOld: lookupValue(store, `ev.chain.n${k}.pocOld`),
+      pocNew: lookupValue(store, `ev.chain.n${k}.pocNew`),
+      podByColumn: Array.from({ length: 5 }, (_, j) => {
+        const raw = num(lookupValue(store, `ev.chain.n${k}.pod.c${j + 1}`));
+        if (raw !== null) return raw;
+        if (activeOk && active === k) return ev?.columns[j]?.pod ?? null;
+        return null;
+      }),
+    });
+  }
+  return out;
+}
+
+/** Distribusi POC awal per sub-area (%, hari 1) — keputusan operator. */
+function readIamsarChainDist(store: IamsarFormStore): string[] {
+  return Array.from({ length: 5 }, (_, j) => lookupValue(store, `ev.chain.dist.c${j + 1}`));
+}
+
+export interface IamsarChainFeed {
+  /** Baris 6 L-28 — POCt-old dari chain (string mentah operator). */
+  pocOld: string | null;
+  /** Baris 16 — POSc pencarian sebelum aktif (engine; 0 bila pencarian pertama). */
+  prevPosc: number | null;
+}
+
+/**
+ * Feed-forward L-28 dari chain — AKTIF hanya bila keputusan operator
+ * `ev.chain.feed = 'ya'` (tercatat) DAN pencarian aktif valid; precedensi
+ * override tercatat > feed > manual tetap berlaku (aturan b.2).
+ */
+export function iamsarChainFeed(
+  store: IamsarFormStore,
+  chain: IamsarPoscChainResult | null,
+): IamsarChainFeed {
+  if (lookupValue(store, 'ev.chain.feed') !== 'ya' || !chain) {
+    return { pocOld: null, prevPosc: null };
+  }
+  const active = parseInt(lookupValue(store, 'ev.chain.active').trim(), 10);
+  if (!Number.isFinite(active) || active < 1 || active > chain.searches.length) {
+    return { pocOld: null, prevPosc: null };
+  }
+  const cur = chain.searches[active - 1];
+  const pocOld = cur.pocOld !== null ? lookupValue(store, `ev.chain.n${active}.pocOld`) : null;
+  const prevPosc = active > 1 ? (chain.searches[active - 2].posc ?? null) : 0;
+  return { pocOld, prevPosc };
+}
+
 /** Hasil engine lengkap — panggilan murni, tanpa state global. */
-export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults {
-  // 1) ASW (K-19)
+export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults {  // 1) ASW (K-19)
   const asw = computeIamsarAsw({
     rows: aswRowInputs(store),
     asweKts: lookupValue(store, 'asw.B.1'),
@@ -417,7 +496,14 @@ export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults 
     tByColumn: eaTCol,
   } as IamsarEgInput);
 
-  // 12) Search evaluation (L-28)
+  // 12) Search evaluation (L-28) — feed POSc/pocOld dari chain (keputusan
+  //     operator `ev.chain.feed = 'ya'`) dengan precedensi override > feed >
+  //     manual; pass 1 chain tanpa POD hari aktif → feed, pass 2 peta penuh.
+  const chainPass1 = computeIamsarPoscChain({
+    searches: readIamsarChainSearches(store, null),
+    initialDistPercent: readIamsarChainDist(store),
+  });
+  const feed = iamsarChainFeed(store, chainPass1);
   const ev = computeIamsarEvaluation({
     columns: Array.from({ length: ZTA_COLS }, (_, i) => ({
       designation: lookupValue(store, `ev.c${i + 1}.desig`),
@@ -431,12 +517,24 @@ export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults 
     cellH: lookupValue(store, 'ev.cellH'),
     scaleFrom: lookupValue(store, 'ev.scaleFrom'),
     scaleTo: lookupValue(store, 'ev.scaleTo'),
-    pocOld: lookupValue(store, 'ev.pocOld'),
+    pocOld: feed.pocOld !== null
+      ? lookupComputed(store, 'ev.pocOld', feed.pocOld)
+      : lookupValue(store, 'ev.pocOld'),
     pocNew: lookupValue(store, 'ev.pocNew'),
-    previousPosc: lookupValue(store, 'ev.prevPosc'),
+    previousPosc:
+      feed.prevPosc !== null
+        ? lookupComputed(store, 'ev.prevPosc', String(feed.prevPosc))
+        : lookupValue(store, 'ev.prevPosc'),
   } as IamsarEvInput);
 
-  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC, zta, wdd, ea, eg, ev };
+  // 13) POSc chain multi-pencarian (Batch 4) — pass 2 dengan POD hari aktif
+  //     dari hasil L-28 (peta probabilitas per sub-area antar hari).
+  const evChain = computeIamsarPoscChain({
+    searches: readIamsarChainSearches(store, ev),
+    initialDistPercent: readIamsarChainDist(store),
+  });
+
+  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC, zta, wdd, ea, eg, ev, evChain };
 }
 
 interface DatumFeedResults {

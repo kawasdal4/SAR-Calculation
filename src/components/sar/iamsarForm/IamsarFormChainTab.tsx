@@ -74,6 +74,15 @@ export interface IamsarFormChainTabProps {
     results: IamsarEngineResults;
     setStore: (s: IamsarFormStore) => void;
   }) => ReactNode;
+  /**
+   * Batch 4 — panel tambahan (mis. POSc kumulatif multi-pencarian) di atas
+   * panel-peta; konten dibangun dari store/results yang SAMA (layar = ekspor).
+   */
+  extraPanel?: (ctx: {
+    store: IamsarFormStore;
+    results: IamsarEngineResults;
+    setStore: (s: IamsarFormStore) => void;
+  }) => ReactNode;
 }
 
 /** Proyeksi store untuk pass ADW aktif: 'adw.pass.*' ← pass terpilih. */
@@ -104,6 +113,7 @@ export default function IamsarFormChainTab({
   passToggle = false,
   provenanceSource,
   mapBuilder,
+  extraPanel,
 }: IamsarFormChainTabProps) {
   const [store, setStore] = useState<IamsarFormStore>(loadIamsarFormStore);
   const [activeFormId, setActiveFormId] = useState<string>(defaultFormId);
@@ -411,6 +421,16 @@ export default function IamsarFormChainTab({
         </div>
       ),
     },
+    ...(extraPanel
+      ? [
+          {
+            id: 'panel-kumulatif',
+            title: 'POSc kumulatif multi-pencarian (L-28 berantai + peta probabilitas)',
+            open: true,
+            content: extraPanel({ store, results, setStore }),
+          } satisfies AccordionSection,
+        ]
+      : []),
     ...(mapBuilder
       ? [
           {
@@ -623,6 +643,7 @@ export default function IamsarFormChainTab({
         jumpLinks={[
           { id: 'panel-applicability', label: 'Status' },
           { id: 'panel-hasil', label: 'Hasil antara' },
+          ...(extraPanel ? [{ id: 'panel-kumulatif', label: 'POSc kumulatif' }] : []),
           ...(mapBuilder ? [{ id: 'panel-peta', label: 'Peta area' }] : []),
           ...(mbBoards.length ? [{ id: 'panel-mobo', label: 'Papan manuver' }] : []),
           { id: 'panel-peringatan', label: 'Peringatan' },

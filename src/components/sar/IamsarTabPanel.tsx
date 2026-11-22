@@ -18,6 +18,7 @@ import IamsarAdwFormTab from './iamsarForm/IamsarAdwFormTab';
 import IamsarAswFormTab from './iamsarForm/IamsarAswFormTab';
 import IamsarSapTab from './iamsarForm/IamsarSapTab';
 import IamsarAreaMapPanel from './iamsarForm/IamsarAreaMapPanel';
+import IamsarPoscChainPanel from './iamsarForm/IamsarPoscChainPanel';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
@@ -100,6 +101,9 @@ const PANELS: Record<string, () => JSX.Element> = {
       statusBarTitle="IAMSAR · 12. Evaluation"
       chain={['iamsar-eval']}
       defaultFormId="iamsar-eval"
+      extraPanel={(ctx) => (
+        <IamsarPoscChainPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />
+      )}
       applicability={{
         level: 'WAJIB',
         condition:
