@@ -24,27 +24,12 @@
  */
 import type { IamsarWs1Inputs } from '@/lib/sar/iamsarWs1State';
 import type { MarineDatumResult } from '@/methods/iamsar/datum';
+import type { IamsarFormField, IamsarFormDef, IamsarFormLine } from './types';
 
-/** Segmen garis isian asli (pt, y-up) — dipakai identik di layar & ekspor. */
-export interface IamsarFormLine {
-  x0: number;
-  x1: number;
-  /** posisi garis isian (baseline tulisan duduk ~2pt di atasnya). */
-  y: number;
-}
-
-export interface IamsarFormField {
-  /** Nomor baris ASLI + belahan (mis. "A.3-lat"). Juga id kalibrasi. */
-  id: string;
-  /** Halaman PDF fisik Vol II 2022. */
-  page: 355 | 356;
-  kind: 'input' | 'computed';
-  /** kind=input → kunci IamsarWs1Inputs (dua arah). */
-  storeKey?: keyof IamsarWs1Inputs;
-  line: IamsarFormLine;
-  /** Asal nilai (dokumentasi registry). */
-  note: string;
-}
+// Tipe & transformasi layar digeneralisasi ke ./types (batch R2-1) —
+// diekspor ulang di sini demi kompatibilitas pemakaian lama (R1).
+export type { IamsarFormField, IamsarFormDef, IamsarFormLine } from './types';
+export { formLineToScreenBox } from './types';
 
 export const IAMSAR_K13_FORM = {
   id: 'iamsar-k13-datum',
@@ -87,15 +72,7 @@ export const IAMSAR_K13_FORM = {
     { id: 'H.2', page: 356, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 401.98 }, note: 'H.2 — E (NM, engine)' },
     { id: 'H.3', page: 356, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 379.48 }, note: 'H.3 — SR = DD/E (engine; unit tidak tercetak di form asli)' },
   ],
-} as const satisfies {
-  id: string;
-  title: string;
-  docId: string;
-  pages: readonly [355, 356];
-  pageSize: { w: number; h: number };
-  printedPageLabels: Record<number, string>;
-  fields: readonly IamsarFormField[];
-};
+} as const satisfies IamsarFormDef;
 
 export type IamsarK13FieldId = (typeof IAMSAR_K13_FORM.fields)[number]['id'];
 
@@ -157,22 +134,4 @@ function formatDmForForm(deg: number, axis: 'lat' | 'lng'): string {
   const m = (abs - d) * 60;
   const degTxt = axis === 'lng' ? String(d).padStart(3, '0') : String(d);
   return `${degTxt}-${m.toFixed(1).padStart(4, '0')}${hemi}`;
-}
-
-/**
- * Pemetaan pt → px layar (satu-satunya transformasi; ekspor memakai pt
- * langsung, sehingga keduanya konsisten dari registry yang sama).
- * scale = lebar lembar px / lebar halaman pt.
- */
-export function formLineToScreenBox(
-  line: IamsarFormLine,
-  pageH: number,
-  scale: number,
-): { left: number; top: number; width: number; height: number } {
-  return {
-    left: line.x0 * scale,
-    top: (pageH - (line.y + 12)) * scale,
-    width: (line.x1 - line.x0) * scale,
-    height: 14 * scale,
-  };
 }

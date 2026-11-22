@@ -825,3 +825,35 @@ akhir (528 uji; sisa kerja: kosong).
   (pola `scripts/k13Extract.py`), kalibrasi visual (`k13Compose.py`),
   registry TS + uji struktural, sheet overlay generik, eksporter pdf-lib.
 
+
+## Reform form asli IAMSAR — LANGKAH R2 batch 1 (2026-11-22)
+
+- Alat kalibrasi internal digeneralisasi dari pipeline R1 (`k13Extract.py`/
+  `k13Compose.py` → `scripts/r2cal_scan.py` + `r2cal_extract.py` +
+  `r2cal_gen.py`): peta halaman form, ekstraksi garis isian vektor +
+  PNG kalibrasi bernomor, generator registry TS dari JSON + tabel ikatan.
+  Validasi alat: reproduksi 27/27 garis K-13 teruji (miss 0) sebelum dipakai.
+- 4 worksheet lampiran K terkalibrasi & terikat (yang di-ATTACH K-13):
+  ASW K-19 (hlm 361), TWC K-22 (364), LW K-28 (370), E K-31/K-32 (373–374)
+  — registry baru 138 field: 13 input (semua kunci ws1 kini punya kotak
+  aslinya), 7 computed (X/De/Y/E²/E + baca-balik interval), 118 unbound
+  (terkalibrasi, menunggu store v2/engine — dirender kosong, tanpa input
+  hantu; pola kind baru 'unbound').
+- `forms/types.ts` (tipe generik IamsarFormDef/FormField + formLineToScreenBox
+  dipindah dari k13.ts, re-export demi kompatibilitas R1) +
+  `forms/registry.ts` (IAMSAR_FORM_REGISTRY + IAMSAR_DATUM_CHAIN).
+- UI WS 1: switcher 5 form rantai datum; panel samping dirapikan (input hulu
+  worksheet E & hasil antara X/Y/De DIHAPUS — kini jadi kotak asli di form E);
+  ekspor per form (nama lama K-13 dipertahankan) + ekspor paket rantai
+  7 halaman `iamsar-rantai-datum-terisi.pdf`; sheet melewati field unbound.
+- State store & engine TIDAK berubah (sar.iamsar.ws1.v1; golden App. Q utuh).
+- Uji: `tests/methods/iamsarFormsR2.test.ts` (+8: kontrak 5 form, geometri
+  terkunci 69/28/19/22, 16 kunci tercakup, aliran ikatan, resolver golden,
+  unbound kosong, ekspor paket 47 nilai/7 halaman); gerbang 1162 uji 0 fail;
+  tsc 0 error; build bersih.
+- Kebersihan gerbang: prisma client regenerasi; `tsconfig.json` exclude
+  `download/` + `skills/` (tooling lingkungan tak ter-track — mencegah
+  kebisingan tsc/build); `.gitignore` +`/scripts/r2cal*.json`.
+- Status inventaris & keputusan yang menunggu: `docs/IAMSAR_INVENTORY.md` §11
+  (K-34–K-37 perlu inspeksi; store v2 + engine ASW/TWC/WC/LW = butuh
+  persetujuan; purge sejarah R1 masih terbuka).

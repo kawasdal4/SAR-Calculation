@@ -20,7 +20,7 @@ import {
   PdfPageError,
   renderOriginalPage,
 } from '@/lib/pdf/originalPageLoader';
-import { formLineToScreenBox, type IamsarFormField } from '@/methods/iamsar/forms/k13';
+import { formLineToScreenBox, type IamsarFormField } from '@/methods/iamsar/forms/types';
 
 export interface IamsarFormSheetProps {
   /** Judul ASLI form (verbatim dari halaman) — untuk identitas & error. */
@@ -178,6 +178,10 @@ export default function IamsarOriginalFormSheet({
             />
             <div className="absolute inset-0">
               {pageFields.map((f) => {
+                if (f.kind === 'unbound') {
+                  // terkalibrasi, ikatan menyusul (store v2/engine) — tanpa input hantu
+                  return null;
+                }
                 const box = formLineToScreenBox(f.line, pageSize.h, scale);
                 const value = getFieldValue(f);
                 if (f.kind === 'input') {

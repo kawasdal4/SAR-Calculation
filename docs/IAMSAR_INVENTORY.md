@@ -253,3 +253,48 @@ bukan komitmen sampai disetujui.
 - Repo: `docs/AUDIT_TAHAP1.md` (§1–§6), `src/lib/sar/referenceTables.ts`,
   `src/lib/sar/tableN13.mjs`, `src/methods/iamsar/reference.ts`,
   `docs/PROGRESS.md` (catatan teknis & keputusan).
+
+## 11. Status pemetaan FORM ASLI — reform R0–R2 (2026-11-22)
+
+Prinsip (aturan R0–R1): halaman PDF ASLI sebagai latar, nilai overlay pada
+garis isian asli (sistem koordinat pt tunggal layar=ekspor), tanpa form
+tiruan, panel error tanpa fallback (aturan 3), dokumen runtime dari R2 via
+HTTP Range — tidak pernah masuk repo/bundle (aturan 4).
+
+**Alat kalibrasi internal** (batch R2-1, generalisasi pipeline R1; lokal,
+tanpa byte berhak cipta di repo):
+- `scripts/r2cal_scan.py` — peta halaman form (label cetak + judul).
+- `scripts/r2cal_extract.py` — ekstraksi garis isian vektor (stroke tipis
+  horizontal) + label + PNG kalibrasi bernomor; **TEREVALIDASI: mereproduksi
+  27/27 garis registry K-13 teruji** (miss 0).
+- `scripts/r2cal_gen.py` — ikatan field (id/kind/storeKey) + koordinat JSON →
+  registry TS (`src/methods/iamsar/forms/{asw,twc,lw,totalE}.ts`).
+
+**Tabel status batch (rantai datum marine, Vol II App. K):**
+
+| Form | Label cetak | Hlm fisik | Field | Input terikat | Computed | Unbound (menunggu store v2/engine) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Datum worksheet | K-13/K-14 | 355–356 | 27 | 12 | 15 | 0 (identitas menyusul v2) |
+| Average surface wind (ASW) | K-19 | 361 | 69 | 1 (B.2→aswdVeKts) | 0 | 68 |
+| Total water current (TWC) | K-22 | 364 | 28 | 3 (B.5→twcDir/twcSpeed, B.6→twcError) | 0 | 25 |
+| Leeway (LW) | K-28 | 370 | 19 | 5 (6a/6b→lw*, 7→lwError) | 0 | 14 |
+| Total probable error (E) | K-31/K-32 | 373–374 | 22 | 4 (A.1–A.3, C.1) | 7 (A.6 X, B.1, B.2, B.3 De, C.5 Y, D.1 E², D.2 E) | 11 |
+
+Total batch R2-1: **138 field** (13 input + 7 computed + 118 unbound) —
+16/16 kunci `IamsarWs1Inputs` kini punya kotak aslinya. Switcher 5 form di
+WS 1 + ekspor per form + ekspor paket rantai (7 halaman, 355→374).
+
+**Inventaris lampiran K lain (halaman fisik terverifikasi, BELUM dipetakan):**
+Aeronautical drift worksheet K-6/K-7 (348–349) + instruksi K-8? (350);
+Average wind aloft (AWA) worksheet (352, label cetak K-10? — terverifikasi
+judul) + instruksi K-11 (353); Wind current (WC) worksheet K-26 (368) +
+instruksi K-27 (369); instruksi datum K-15–K-18 (357–360); instruksi ASW
+K-20/K-21 (362–363); instruksi TWC K-23–K-25 (365–367); instruksi LW
+K-29/K-30 (371–372); instruksi E K-33+ (375+); K-34–K-37 (376–379) perlu
+inspeksi judul lanjut. Prioritas batch berikut: ADW/AWA (rantai udara) +
+WC (input TWC) — menunggu persetujuan.
+
+**Menunggu keputusan (bukan pekerjaan teknis):** store v2 (field identitas
+kasus + observasi internal worksheet) dan pengikatan engine ASW/TWC/WC/LW
+(6C: "engine menyusul") — keduanya mengubah state/behavior, wajib persetujuan
+per aturan PROGRESS; purge sejarah `download/` (keputusan R1 masih terbuka).

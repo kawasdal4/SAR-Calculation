@@ -114,4 +114,9 @@ server.log
 
 # artefak kalibrasi R1 (angka koordinat saja — tetap lokal)
 /scripts/k13*.json
+/scripts/r2cal*.json
+/scripts/r2cal*.png
 /scripts/k13Evidence.ts
+
+# core dump proses (checkpoint harness) — jangan pernah commit
+/core
