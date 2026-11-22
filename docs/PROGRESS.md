@@ -949,3 +949,46 @@ akhir (528 uji; sisa kerja: kosong).
 - Perlu keputusan: kolom Altitude interval (intTo) AWA 5-digit tidak muat
   pada 20,3 pt bahkan di 8,5 pt (aturan B.5 — ditandai perlu kalibrasi,
   tidak dipotong); panel peta/UPS ADW menunggu keputusan basemap (audit A.5).
+
+## R2-B2 (Batch 2) — Appendix L penuh sebagai form asli + engine podEffort + perencanaan (2026-11-22)
+
+- Enam form asli lampiran L: Zta L-1 (hlm 387), Widely diverging datums L-4
+  (390), Effort allocation L-7/L-8 (393/394 — SATU tab), EA generalized
+  L-18/L-19 (404/405 — tab terpisah), Search action plan L-23/L-24 (409/410),
+  Search evaluation L-28 (414). Kalibrasi r2cal2 terevalidasi 184/184 garis
+  registry; 6 form = 234 field; rantai ekspor paket perencanaan 7 halaman.
+- L-23/L-24 TIDAK punya kotak isian (template pesan — 0 segmen terverifikasi)
+  → tanpa overlay nilai; tab menyusun pesan + tabel AREA/CORNER POINTS dari
+  hasil hulu (engine sapL23: geometri sudut WGS-84, format derajat-menit
+  contoh tercetak L-24) — tanpa bearing rekaan; orientasi = keputusan operator.
+- Engine mengikat podEffort yang sudah terevaluasi: T = 85% × lesser(4,5);
+  W = Wu×fw×fv×ff (fv pesawat saja); Z = V×T×W; Zta = ΣZ; SR readback Datum
+  H.3 dengan arah SR > 4 → L-4; fZ = E²|E×L; Zr/Zrc; fs Ideal/Normal Figure
+  N-5/N-6/N-7 (APPROX) + fs terpilih = keputusan operator; Ro/Ao/Co/So;
+  A = V×T×S per kolom; R = √(At/2) | (√(DD²+4At)−DD)/4 | At/(2L) (rumus
+  tercetak); dimensi + ekstensi garis; trial 1/2/3 C ≈ 1.0/0.5/1.5, POD
+  Ideal (N-10)/Normal (1 − e^(−C)), POS = POC×POD, best trial = POS
+  tertinggi (engine) dikonfirmasi operator (mismatch terdeteksi);
+  evaluasi: C = W/S, POD I/P per kolom, MPOC = 1 − POD, POS = POCt-old −
+  POCt-new, POSc kumulatif.
+- Lingkaran keputusan BARU (source kind 'decision'): lingkaran pada huruf
+  tercetak hanya bila nilai kunci store = opsi — L-1 metres/feet, L-4 jalur
+  a/b, L-18 best trial 1/2/3, L-28 I/P per kolom (10 kotak huruf asli
+  diekstrak per karakter); tanpa pilihan → tanpa lingkaran (tidak ada
+  default diam-diam). Refinement B.6: kotak pasangan tanpa satuan (POD,
+  cell size, waktu) memakai flag noUnit.
+- Tab baru (domain laut, nomor 7-12): Zta, Datums Diverging, Effort
+  Allocation (satu tab L-7/L-8), EA Generalized (tab terpisah), Action Plan
+  (composer + halaman asli), Evaluation — inti bersama IamsarFormChainTab
+  + mirror ProfileSkeletonPage; dispatch IamsarTabPanel.
+- Uji: +19 (golden python Zta/WDD/EA/EA-gen/Eval/corner-point, registry
+  terkunci, lingkaran decision, staleness Zta→WDD/EA, ekspor sintetis 7
+  hlm) → total 1231 uji 0 fail; baseline AusSAR 36/36; tsc 0; build compiled.
+- Bukti download/bukti-batch2/ (gitignored): ekspor PDF per form + paket
+  perencanaan (121 isian, 5 lingkaran) + raster + lembar kontak index.html.
+  Nilai contoh rantai penuh: Zta 963.7 → WDD 5.c sama → EA fZ/Zr/fs/R →
+  EG best trial 1 → EV POS 0.550.
+- Perlu keputusan: kolom facility Zta (23 pt) & datum-time L-18 (30,3 pt)
+  tidak memuat 5-7 karakter pada minimum 8,5 pt (B.5 — ditandai, tidak
+  dipotong); panel peta untuk titik datum/sudut SAP menunggu keputusan
+  basemap (audit A.5).

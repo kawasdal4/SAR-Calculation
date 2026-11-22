@@ -1,0 +1,203 @@
+/**
+ * RESOLVER NILAI OVERLAY FORM APPENDIX L (Batch 2) — fungsi MURNI per form;
+ * input: override tercatat > nilai mentah store; computed: override tercatat
+ * > engine. Dipakai identik layar & ekspor (aturan B.10).
+ */
+import type { IamsarFormField, IamsarResolveContext } from './types';
+import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+
+const fmt = (v: number | null | undefined, d = 1): string =>
+  v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
+
+// ============================================================================
+// L-1 — Zta
+// ============================================================================
+
+export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
+  const { store, results } = ctx;
+  if (field.kind === 'unbound') return '';
+  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  const zta = results.zta;
+  if (!zta) return '';
+  const m = field.id.match(/^(r\d+)-c(\d)$/);
+  if (m) {
+    const row = m[1];
+    const col = parseInt(m[2], 10) - 1;
+    const c = zta.columns[col];
+    if (!c) return '';
+    const engine =
+      row === 'r6' ? fmt(c.tH) : row === 'r12' ? fmt(c.wNm, 2) : row === 'r13' ? fmt(c.zNm2) : '';
+    return lookupComputed(store, `zta.${field.id}`, engine);
+  }
+  if (field.id === '14-zta') return lookupComputed(store, 'zta.14', fmt(zta.ztaNm2));
+  if (field.id === '15-sr') return lookupComputed(store, 'zta.15', fmt(zta.sr, 2));
+  return '';
+}
+
+// ============================================================================
+// L-4 — Widely diverging datums
+// ============================================================================
+
+export function resolveL4FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
+  const { store, results } = ctx;
+  if (field.kind === 'unbound') return '';
+  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  const wdd = results.wdd;
+  if (!wdd) return '';
+  switch (field.id) {
+    case '1-zta':
+      return lookupComputed(store, 'wdd.1', fmt(wdd.ztaReadback));
+    case '2-dd':
+      return lookupComputed(store, 'wdd.2', fmt(wdd.ddReadback, 2));
+    case '3-e':
+      return lookupComputed(store, 'wdd.3', fmt(wdd.eReadback, 2));
+    case '5c':
+      return lookupComputed(store, 'wdd.5c', fmt(wdd.zaSplitTotal));
+    case '6a':
+      return lookupComputed(store, 'wdd.6a', fmt(wdd.lineLengthNm, 2));
+    default:
+      return '';
+  }
+}
+
+// ============================================================================
+// L-7/L-8 — Effort allocation (single point / leeway divergence / line)
+// ============================================================================
+
+export function resolveL7FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
+  const { store, results } = ctx;
+  if (field.kind === 'unbound') return '';
+  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  const ea = results.ea;
+  if (!ea) return '';
+  const colM = field.id.match(/^(9-so|10-s|11-a)-c(\d)$/);
+  if (colM) {
+    const col = parseInt(colM[2], 10) - 1;
+    const engine =
+      colM[1] === '9-so'
+        ? fmt(ea.soByColumn[col] ?? null, 2)
+        : colM[1] === '11-a'
+          ? fmt(ea.columns[col]?.aNm2 ?? null)
+          : '';
+    return lookupComputed(store, `ea.${field.id}`, engine);
+  }
+  switch (field.id) {
+    case '1-za':
+      return lookupComputed(store, 'ea.1', fmt(ea.zaNm2));
+    case '2a-e':
+      return lookupComputed(store, 'ea.2a', fmt(ea.eNm, 2));
+    case '2b-l':
+      return lookupComputed(store, 'ea.2b', fmt(ea.lineLengthNm, 2));
+    case '2c-fz':
+      return lookupComputed(store, 'ea.2c', fmt(ea.fZNm2));
+    case '3-zr':
+      return lookupComputed(store, 'ea.3', fmt(ea.zr, 2));
+    case '4-zrc':
+      return lookupComputed(store, 'ea.4', fmt(ea.zrc, 2));
+    case '5-ideal':
+      return lookupComputed(store, 'ea.5-ideal', fmt(ea.fsIdeal, 2));
+    case '5-normal':
+      return lookupComputed(store, 'ea.5-normal', fmt(ea.fsNormal, 2));
+    case '5-fs':
+      return lookupComputed(store, 'ea.5-fs', fmt(ea.fsChosen, 2));
+    case '6-ro':
+      return lookupComputed(store, 'ea.6', fmt(ea.roNm, 2));
+    case '7-ao':
+      return lookupComputed(store, 'ea.7', fmt(ea.aoNm2));
+    case '8-co':
+      return lookupComputed(store, 'ea.8', fmt(ea.co, 2));
+    case '12-at':
+      return lookupComputed(store, 'ea.12', fmt(ea.atNm2));
+    case '13-r':
+      return lookupComputed(store, 'ea.13', fmt(ea.rNm, 2));
+    case '14-length':
+      return lookupComputed(store, 'ea.14-length', fmt(ea.lengthNm, 2));
+    case '14-width':
+      return lookupComputed(store, 'ea.14-width', fmt(ea.widthNm, 2));
+    default:
+      return '';
+  }
+}
+
+// ============================================================================
+// L-18/L-19 — EA generalized distribution
+// ============================================================================
+
+export function resolveL18FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
+  const { store, results } = ctx;
+  if (field.kind === 'unbound') return '';
+  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  const eg = results.eg;
+  if (!eg) return '';
+  const colM = field.id.match(/^(24-s|25-a)-c(\d)$/);
+  if (colM) {
+    const col = parseInt(colM[2], 10) - 1;
+    const engine = colM[1] === '25-a' ? fmt(eg.aByColumn[col] ?? null) : '';
+    return lookupComputed(store, `eg.${field.id}`, engine);
+  }
+  const trialM = field.id.match(/^(6-c|9-pos|11-c|14-pos|16-c|19-pos)(\d)$/);
+  if (trialM) {
+    const t = eg.trials[parseInt(trialM[2], 10) - 1];
+    if (!t) return '';
+    const kind = trialM[1];
+    const engine =
+      kind.endsWith('-c')
+        ? fmt(t.coverage, 3)
+        : fmt(t.pos, 3);
+    return lookupComputed(store, `eg.${field.id}`, engine);
+  }
+  const podM = field.id.match(/^(7|12|17)-pod(\d)-(ideal|normal)$/);
+  if (podM) {
+    const t = eg.trials[parseInt(podM[2], 10) - 1];
+    if (!t) return '';
+    const engine = fmt(podM[3] === 'ideal' ? t.podIdeal : t.podNormal, 3);
+    return lookupComputed(store, `eg.${field.id}`, engine);
+  }
+  switch (field.id) {
+    case '1-zta':
+      return lookupComputed(store, 'eg.1', fmt(eg.ztaNm2));
+    case '4-cell':
+      return lookupComputed(store, 'eg.4', '');
+    case '21-ao':
+      return lookupComputed(store, 'eg.21', fmt(eg.aoNm2));
+    case '22-co':
+      return lookupComputed(store, 'eg.22', fmt(eg.co, 3));
+    case '23-so':
+      return lookupComputed(store, 'eg.23', fmt(eg.soNm, 2));
+    default:
+      return '';
+  }
+}
+
+// ============================================================================
+// L-28 — Search evaluation
+// ============================================================================
+
+export function resolveL28FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
+  const { store, results } = ctx;
+  if (field.kind === 'unbound') return '';
+  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  const ev = results.ev;
+  if (!ev) return '';
+  const colM = field.id.match(/^(10-c|11-pod|12-mpoc)-c(\d)$/);
+  if (colM) {
+    const col = parseInt(colM[2], 10) - 1;
+    const c = ev.columns[col];
+    if (!c) return '';
+    const engine =
+      colM[1] === '10-c'
+        ? fmt(c.coverage, 3)
+        : colM[1] === '11-pod'
+          ? fmt(c.pod, 3)
+          : fmt(c.mpoc, 3);
+    return lookupComputed(store, `ev.${field.id}`, engine);
+  }
+  switch (field.id) {
+    case '15-pos':
+      return lookupComputed(store, 'ev.15', fmt(ev.pos, 3));
+    case '16-posc':
+      return lookupComputed(store, 'ev.16', fmt(ev.posc, 3));
+    default:
+      return '';
+  }
+}

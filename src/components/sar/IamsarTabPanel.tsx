@@ -16,10 +16,12 @@ import IamsarWs1FormTab from './iamsarForm/IamsarWs1FormTab';
 import IamsarAwaFormTab from './iamsarForm/IamsarAwaFormTab';
 import IamsarAdwFormTab from './iamsarForm/IamsarAdwFormTab';
 import IamsarAswFormTab from './iamsarForm/IamsarAswFormTab';
+import IamsarSapTab from './iamsarForm/IamsarSapTab';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
 import IamsarChainSummary from './IamsarChainSummary';
+import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 
@@ -30,6 +32,75 @@ const PANELS: Record<string, () => JSX.Element> = {
   aero: IamsarAdwFormTab,
   asw: IamsarAswFormTab,
   ws1: IamsarWs1FormTab,
+  // Batch 2: perencanaan pencarian App. L — Zta, Datums Diverging,
+  // Effort Allocation (L-7/L-8 satu tab), EA Generalized (L-18/L-19 tab
+  // terpisah), Action Plan (template pesan + corner-point), Evaluation.
+  zta: () => (
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 7. Zta"
+      chain={['iamsar-zta']}
+      defaultFormId="iamsar-zta"
+      applicability={{
+        level: 'WAJIB',
+        condition:
+          'Wajib sebelum alokasi usaha — total available search effort Zta dari seluruh fasilitas (baris 14 → L-4/EA; SR baris 15 → SR > 4 ke worksheet L-4).',
+      }}
+      provenanceSource="engine L-2 (T = 85%, W koreksi, Z = V×T×W)"
+    />
+  ),
+  wdd: () => (
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 8. Datums Diverging"
+      chain={['iamsar-wdd']}
+      defaultFormId="iamsar-wdd"
+      applicability={{
+        level: 'KONDISIONAL',
+        condition:
+          'Aktif hanya bila SR (Datum H.3) > 4 (baris 16 L-1). Pemilihan jalur a/b = keputusan operator (lingkaran tercetak).',
+      }}
+      provenanceSource="readback Zta/G.3/H.2 + L = DD + 2E (tercetak)"
+    />
+  ),
+  ea: () => (
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 9. Effort Allocation"
+      chain={['iamsar-ea']}
+      defaultFormId="iamsar-ea"
+      applicability={{
+        level: 'KONDISIONAL',
+        condition:
+          'Satu worksheet per datum (titik/leeway divergence/garis) — jenis datum & kondisi kurva fs (ideal/normal) = keputusan operator; fs dari Figure N-5/N-6/N-7 (APPROX baca graf).',
+      }}
+      provenanceSource="engine L-9..L-17 + podEffort (fs N-5/N-6/N-7, App. Q-11 anchor)"
+    />
+  ),
+  'ea-gen': () => (
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 10. EA Generalized"
+      chain={['iamsar-ea-gen']}
+      defaultFormId="iamsar-ea-gen"
+      applicability={{
+        level: 'KONDISIONAL',
+        condition:
+          'Untuk distribusi probabilitas umum (peta sel) — trial 1/2/3 dengan target C ≈ 1.0/0.5/1.5; kurva POD I/P per trial = keputusan operator; best trial = POS tertinggi (engine) dikonfirmasi operator.',
+      }}
+      provenanceSource="engine L-20 + POD N-10/normal (podEffort terevaluasi)"
+    />
+  ),
+  sap: IamsarSapTab,
+  eval: () => (
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 12. Evaluation"
+      chain={['iamsar-eval']}
+      defaultFormId="iamsar-eval"
+      applicability={{
+        level: 'WAJIB',
+        condition:
+          'Setelah setiap pencarian — pembaruan peta probabilitas: C = W/S, POD (kurva I/P keputusan operator), MPOC = 1 − POD, POS = POCt-old − POCt-new, POSc kumulatif.',
+      }}
+      provenanceSource="engine L-29 (podEffort: C, POD N-10/normal, MPOC)"
+    />
+  ),
   ws2: IamsarSweepWidthWorksheet,
   'search-pattern': IamsarPatternWorksheet,
   'briefing-debrief': IamsarFormsWorksheet,

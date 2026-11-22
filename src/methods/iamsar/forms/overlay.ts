@@ -213,6 +213,22 @@ export function computeOverlayItems(
   // Lingkaran "circle one" (aturan C.2) — hanya bila nilai sumber cocok.
   for (const circle of form.circles ?? []) {
     if (circle.source.kind === 'identity') continue; // menunggu store v2
+    if (circle.source.kind === 'decision') {
+      // Keputusan operator: lingkaran pada huruf tercetak bila nilai kunci = opsi.
+      if (lookupValue(store, circle.source.storeKey) !== circle.option) continue;
+      const g = circleGeometry(circle.box);
+      items.push({
+        kind: 'circle',
+        fieldId: circle.id,
+        page: circle.page,
+        cx: g.cx,
+        cy: g.cy,
+        rx: g.rx,
+        ry: g.ry,
+        color: 'fill',
+      });
+      continue;
+    }
     const coordField = fieldById.get(circle.source.fieldId);
     if (!coordField) continue;
     if (hemiOfAxis(coordField, store, results) !== circle.option) continue;

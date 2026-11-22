@@ -28,6 +28,11 @@ import { computeIamsarTwc, type IamsarTwcInput, type IamsarTwcResult } from '@/m
 import { computeIamsarWc, type IamsarWcResult } from '@/methods/iamsar/engine/wcK26';
 import { computeIamsarAdwC, computeIamsarAdwPass, type IamsarAdwCResult, type IamsarAdwPassResult } from '@/methods/iamsar/engine/adwK6';
 import { computeIamsarLw, type IamsarLwResult } from '@/methods/iamsar/engine/lwK28';
+import { computeIamsarZta, type IamsarZtaInput, type IamsarZtaResult } from '@/methods/iamsar/engine/ztaL1';
+import { computeIamsarWdd, type IamsarWddResult } from '@/methods/iamsar/engine/wddL4';
+import { computeIamsarEa, type IamsarEaInput, type IamsarEaResult, type IamsarEaDatumKind } from '@/methods/iamsar/engine/eaL7';
+import { computeIamsarEaGeneralized, type IamsarEgInput, type IamsarEgResult } from '@/methods/iamsar/engine/eaL18';
+import { computeIamsarEvaluation, type IamsarEvInput, type IamsarEvResult } from '@/methods/iamsar/engine/evL28';
 
 // ============================================================================
 // State & persistensi
@@ -150,6 +155,11 @@ export function resultsWithDatum(datum: MarineDatumResult | null): IamsarEngineR
     adwPass1: null,
     adwPass2: null,
     adwC: null,
+    zta: null,
+    wdd: null,
+    ea: null,
+    eg: null,
+    ev: null,
   };
 }
 
@@ -169,6 +179,11 @@ export interface IamsarEngineResults {
   adwPass1: IamsarAdwPassResult | null;
   adwPass2: IamsarAdwPassResult | null;
   adwC: IamsarAdwCResult | null;
+  zta: IamsarZtaResult | null;
+  wdd: IamsarWddResult | null;
+  ea: IamsarEaResult | null;
+  eg: IamsarEgResult | null;
+  ev: IamsarEvResult | null;
 }
 
 const num = (raw: string): number | null => {
@@ -216,6 +231,27 @@ function twcComponent(store: IamsarFormStore, dirKey: string, spdKey: string, er
     spd: lookupValue(store, spdKey),
     err: lookupValue(store, errKey),
   };
+}
+
+const ZTA_COLS = 5;
+
+function ztaColumnInputs(store: IamsarFormStore): IamsarZtaInput['columns'] {
+  const cols: IamsarZtaInput['columns'] = [];
+  for (let c = 1; c <= ZTA_COLS; c++) {
+    cols.push({
+      designation: lookupValue(store, `zta.c${c}.r1`),
+      facility: lookupValue(store, `zta.c${c}.r2`),
+      v: lookupValue(store, `zta.c${c}.r3`),
+      endurance: lookupValue(store, `zta.c${c}.r4`),
+      daylight: lookupValue(store, `zta.c${c}.r5`),
+      altitude: lookupValue(store, `zta.c${c}.r7`),
+      wu: lookupValue(store, `zta.c${c}.r8`),
+      fw: lookupValue(store, `zta.c${c}.r9`),
+      fv: lookupValue(store, `zta.c${c}.r10`),
+      ff: lookupValue(store, `zta.c${c}.r11`),
+    });
+  }
+  return cols;
 }
 
 /** Hasil engine lengkap — panggilan murni, tanpa state global. */
@@ -314,10 +350,97 @@ export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults 
   const datumInput = buildDatumEngineInput(store, { asw, twc, lw, adwPass1, adwPass2, adwC });
   const datum = datumInput ? computeMarineDatum(datumInput) : null;
 
-  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC };
+  // 8) Zta (L-1) — SR baca-balik Datum H.3
+  const zta = computeIamsarZta(
+    { columns: ztaColumnInputs(store), unit: (lookupValue(store, 'zta.unit') as 'metres' | 'feet' | '') || '' },
+    datum ? datum.sr : null,
+  );
+
+  // 9) Widely diverging datums (L-4) — readback Zta/DD/E
+  const wdd = computeIamsarWdd(
+    {
+      path: (lookupValue(store, 'wdd.path') as 'a' | 'b' | '') || '',
+      zaLeft: lookupValue(store, 'wdd.5a'),
+      zaRight: lookupValue(store, 'wdd.5b'),
+    },
+    { zta: zta.ztaNm2, dd: datum ? datum.ddNm : null, e: datum ? datum.e.E : null },
+  );
+
+  // 10) Effort allocation (L-7/L-8) — sumber Za = keputusan operator
+  const eaSourceRaw = lookupValue(store, 'ea.source');
+  const za =
+    eaSourceRaw === 'wdd-left' ? (wdd.zaSplitTotal !== null ? lookupValue(store, 'wdd.5a') : '') :
+    eaSourceRaw === 'wdd-right' ? (wdd.zaSplitTotal !== null ? lookupValue(store, 'wdd.5b') : '') :
+    zta.ztaNm2 !== null ? String(zta.ztaNm2) : lookupValue(store, 'ea.1');
+  const eaW = zta.columns.map((c) => c.wNm);
+  const eaV = zta.columns.map((c) => (c.valid ? parseFloat(lookupValue(store, `ea.v${ZTA_COLS === 5 ? '' : ''}`)) ?? null : null));
+  // V/T kolom EA = kolom Zta (baris 3/6) — baca dari hasil zta via input mentah
+  const eaVCol: (number | null)[] = [];
+  const eaTCol: (number | null)[] = [];
+  for (let c = 1; c <= ZTA_COLS; c++) {
+    const v = parseFloat(lookupValue(store, `zta.c${c}.r3`));
+    eaVCol.push(Number.isFinite(v) && v >= 0 ? v : null);
+    eaTCol.push(zta.columns[c - 1]?.tH ?? null);
+  }
+  void eaV;
+  const ea = computeIamsarEa({
+    za,
+    eNm: datum ? String(datum.e.E) : lookupValue(store, 'ea.2a'),
+    lineLengthNm: wdd.lineLengthNm !== null ? String(wdd.lineLengthNm) : lookupValue(store, 'ea.lineL'),
+    ddNm: datum ? String(datum.ddNm) : lookupValue(store, 'ea.dd'),
+    datumKind: (lookupValue(store, 'ea.datumKind') as IamsarEaDatumKind | '') || '',
+    fsMode: (lookupValue(store, 'ea.fsMode') as IamsarEaInput['fsMode']) || '',
+    columns: Array.from({ length: ZTA_COLS }, (_, i) => ({ s: lookupValue(store, `ea.c${i + 1}.s`) })),
+    wByColumn: eaW,
+    vByColumn: eaVCol,
+    tByColumn: eaTCol,
+    previousZrc: lookupValue(store, 'ea.prevZrc'),
+    lbNm: lookupValue(store, 'ea.lb'),
+    extension: (lookupValue(store, 'ea.ext') as IamsarEaInput['extension']) || '',
+  });
+
+  // 11) EA generalized (L-18/L-19)
+  const eg = computeIamsarEaGeneralized({
+    ztaNm2: zta.ztaNm2 !== null ? String(zta.ztaNm2) : lookupValue(store, 'eg.zta'),
+    cellW: lookupValue(store, 'eg.cellW'),
+    cellH: lookupValue(store, 'eg.cellH'),
+    cellArea: lookupValue(store, 'eg.cellArea'),
+    trials: [
+      { area: lookupValue(store, 'eg.t1.area'), poc: lookupValue(store, 'eg.t1.poc'), mode: (lookupValue(store, 'eg.t1.mode') as 'I' | 'P' | '') || '' },
+      { area: lookupValue(store, 'eg.t2.area'), poc: lookupValue(store, 'eg.t2.poc'), mode: (lookupValue(store, 'eg.t2.mode') as 'I' | 'P' | '') || '' },
+      { area: lookupValue(store, 'eg.t3.area'), poc: lookupValue(store, 'eg.t3.poc'), mode: (lookupValue(store, 'eg.t3.mode') as 'I' | 'P' | '') || '' },
+    ],
+    bestChosen: lookupValue(store, 'eg.best'),
+    wNm: lookupValue(store, 'eg.w'),
+    sByColumn: Array.from({ length: ZTA_COLS }, (_, i) => lookupValue(store, `eg.c${i + 1}.s`)),
+    vByColumn: eaVCol,
+    tByColumn: eaTCol,
+  } as IamsarEgInput);
+
+  // 12) Search evaluation (L-28)
+  const ev = computeIamsarEvaluation({
+    columns: Array.from({ length: ZTA_COLS }, (_, i) => ({
+      designation: lookupValue(store, `ev.c${i + 1}.desig`),
+      facility: lookupValue(store, `ev.c${i + 1}.fac`),
+      w: lookupValue(store, `ev.c${i + 1}.w`),
+      s: lookupValue(store, `ev.c${i + 1}.s`),
+      podMode: (lookupValue(store, `ev.c${i + 1}.mode`) as 'I' | 'P' | '') || '',
+    })),
+    mapId: lookupValue(store, 'ev.mapId'),
+    cellW: lookupValue(store, 'ev.cellW'),
+    cellH: lookupValue(store, 'ev.cellH'),
+    scaleFrom: lookupValue(store, 'ev.scaleFrom'),
+    scaleTo: lookupValue(store, 'ev.scaleTo'),
+    pocOld: lookupValue(store, 'ev.pocOld'),
+    pocNew: lookupValue(store, 'ev.pocNew'),
+    previousPosc: lookupValue(store, 'ev.prevPosc'),
+  } as IamsarEvInput);
+
+  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC, zta, wdd, ea, eg, ev };
 }
 
 interface DatumFeedResults {
+  /** Feed worksheet hulu App. K untuk nilai efektif Datum (Batch 1+2). */
   asw: IamsarAswResult | null;
   twc: IamsarTwcResult | null;
   lw: IamsarLwResult | null;
@@ -424,6 +547,12 @@ export const IAMSAR_FORM_KEY_PROJECTION: Record<string, string[]> = {
   'iamsar-lw': ['lw.', 'asw.'],
   'iamsar-adw': ['adw.', 'awa.'],
   'iamsar-total-e': ['fixErrorNm', 'drRatePct', 'drDistanceNm', 'facilityFixErrorNm', 'te.', 'aswdVeKts', 'intervalHours', 'adw.'],
+  'iamsar-zta': ['zta.'],
+  'iamsar-wdd': ['wdd.', 'zta.'],
+  'iamsar-ea': ['ea.', 'zta.', 'wdd.'],
+  'iamsar-ea-gen': ['eg.', 'zta.'],
+  'iamsar-eval': ['ev.'],
+  'iamsar-sap': ['sap.'],
   'iamsar-k13-datum': [
     'lat', 'lng', 'intervalHours', 'aswdVeKts', 'twcDir', 'twcSpeed', 'twcError',
     'lwLeftDir', 'lwLeftSpeed', 'lwRightDir', 'lwRightSpeed', 'lwError',

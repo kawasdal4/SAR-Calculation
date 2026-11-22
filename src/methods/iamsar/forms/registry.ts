@@ -18,6 +18,19 @@ import { IAMSAR_TOTAL_E_FORM, resolveTotalEFieldValue } from './totalE';
 import { IAMSAR_AWA_FORM, resolveAwaFieldValue } from './awa';
 import { IAMSAR_WC_FORM, resolveWcFieldValue } from './wc';
 import { IAMSAR_ADW_FORM, resolveAdwFieldValue } from './adw';
+import { IAMSAR_L1_FORM } from './l1';
+import { IAMSAR_L4_FORM } from './l4';
+import { IAMSAR_L7_FORM } from './l7';
+import { IAMSAR_L18_FORM } from './l18';
+import { IAMSAR_L23_FORM } from './l23';
+import { IAMSAR_L28_FORM } from './l28';
+import {
+  resolveL1FieldValue,
+  resolveL4FieldValue,
+  resolveL7FieldValue,
+  resolveL18FieldValue,
+  resolveL28FieldValue,
+} from './lResolvers';
 
 export type { IamsarFormResolver } from './types';
 
@@ -79,6 +92,42 @@ export const IAMSAR_FORM_REGISTRY: Record<string, IamsarRegisteredForm> = {
     shortLabel: 'ADW (K-6/K-7)',
     exportFile: 'iamsar-adw-terisi.pdf',
   },
+  'iamsar-zta': {
+    def: IAMSAR_L1_FORM,
+    resolve: resolveL1FieldValue,
+    shortLabel: 'Zta (L-1)',
+    exportFile: 'iamsar-zta-terisi.pdf',
+  },
+  'iamsar-wdd': {
+    def: IAMSAR_L4_FORM,
+    resolve: resolveL4FieldValue,
+    shortLabel: 'Datums Diverging (L-4)',
+    exportFile: 'iamsar-wdd-terisi.pdf',
+  },
+  'iamsar-ea': {
+    def: IAMSAR_L7_FORM,
+    resolve: resolveL7FieldValue,
+    shortLabel: 'Effort Allocation (L-7/L-8)',
+    exportFile: 'iamsar-ea-terisi.pdf',
+  },
+  'iamsar-ea-gen': {
+    def: IAMSAR_L18_FORM,
+    resolve: resolveL18FieldValue,
+    shortLabel: 'EA Generalized (L-18/L-19)',
+    exportFile: 'iamsar-ea-gen-terisi.pdf',
+  },
+  'iamsar-sap': {
+    def: IAMSAR_L23_FORM,
+    resolve: () => '',
+    shortLabel: 'Action Plan (L-23/L-24)',
+    exportFile: 'iamsar-sap-l23-l24.pdf',
+  },
+  'iamsar-eval': {
+    def: IAMSAR_L28_FORM,
+    resolve: resolveL28FieldValue,
+    shortLabel: 'Evaluation (L-28)',
+    exportFile: 'iamsar-eval-terisi.pdf',
+  },
 };
 
 /**
@@ -95,6 +144,19 @@ export const IAMSAR_DATUM_CHAIN: readonly string[] = [
   'iamsar-total-e',
   'iamsar-awa',
   'iamsar-adw',
+];
+
+/**
+ * Rantai perencanaan pencarian App. L (Batch 2) — urutan halaman ekspor
+ * paket: 387, 390, 393, 394, 404, 405, 409, 410, 414.
+ */
+export const IAMSAR_PLANNING_CHAIN: readonly string[] = [
+  'iamsar-zta',
+  'iamsar-wdd',
+  'iamsar-ea',
+  'iamsar-ea-gen',
+  'iamsar-sap',
+  'iamsar-eval',
 ];
 
 /**

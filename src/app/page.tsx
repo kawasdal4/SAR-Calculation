@@ -3226,7 +3226,7 @@ export default function Home() {
                   <span
                     data-mm-badge="laut"
                     className="relative z-30 mr-1 inline-flex select-none items-center gap-1 rounded-md bg-blue-800 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                    title="Domain laut: ASW, Datum WS 1, WS 2 Maritime, WS 8 Kapal, Intercept, Alokasi Aset, Hitung Dasar, Renops"
+                    title="Domain laut: ASW, Datum WS 1, WS 2 Maritime, WS 8 Kapal, Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Intercept, Alokasi Aset, Hitung Dasar, Renops"
                   >
                     <Ship className="h-3 w-3" /> Laut
                   </span>
@@ -3241,6 +3241,24 @@ export default function Home() {
                   </TabsTrigger>
                   <TabsTrigger value="ws8" className="text-xs px-2 py-1.5" data-tab-value="ws8">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 6. WS 8 (Kapal){aiBadgeDot('ws8')}
+                  </TabsTrigger>
+                  <TabsTrigger value="zta" className="text-xs px-2 py-1.5" data-tab-value="zta">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 7. Zta (L-1){aiBadgeDot('zta')}
+                  </TabsTrigger>
+                  <TabsTrigger value="wdd" className="text-xs px-2 py-1.5" data-tab-value="wdd">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 8. Datums Diverging (L-4){aiBadgeDot('wdd')}
+                  </TabsTrigger>
+                  <TabsTrigger value="ea" className="text-xs px-2 py-1.5" data-tab-value="ea">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 9. Effort Allocation (L-7/L-8){aiBadgeDot('ea')}
+                  </TabsTrigger>
+                  <TabsTrigger value="ea-gen" className="text-xs px-2 py-1.5" data-tab-value="ea-gen">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 10. EA Generalized (L-18/L-19){aiBadgeDot('ea-gen')}
+                  </TabsTrigger>
+                  <TabsTrigger value="sap" className="text-xs px-2 py-1.5" data-tab-value="sap">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 11. Action Plan (L-23/24){aiBadgeDot('sap')}
+                  </TabsTrigger>
+                  <TabsTrigger value="eval" className="text-xs px-2 py-1.5" data-tab-value="eval">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 12. Evaluation (L-28){aiBadgeDot('eval')}
                   </TabsTrigger>
                   <TabsTrigger value="intercept-laut" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-laut">
                     <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-laut')}

@@ -61,7 +61,9 @@ export type IamsarCircleSource =
   /** Lingkaran terikat field koordinat (input store atau computed engine). */
   | { kind: 'coord'; fieldId: string }
   /** Identitas kasus — menunggu store v2, sementara TIDAK pernah digambar. */
-  | { kind: 'identity'; field: 'position-type' | 'search-plan' | 'bailout-position' };
+  | { kind: 'identity'; field: 'position-type' | 'search-plan' | 'bailout-position' }
+  /** Keputusan operator — digambar bila nilai kunci store === option. */
+  | { kind: 'decision'; storeKey: string };
 
 export interface IamsarFormCircle {
   id: string;
@@ -96,7 +98,7 @@ export interface IamsarFormDef {
  */
 export type IamsarStoreView = Record<string, string>;
 
-/** Hasil seluruh engine rantai App. K (Batch 1) — per form. */
+/** Hasil seluruh engine rantai App. K/L (Batch 1+2) — per form. */
 export interface IamsarEngineResults {
   datum: MarineDatumResult | null;
   /** Input engine datum efektif (MB bagian F & nilai D/E k13). */
@@ -109,6 +111,11 @@ export interface IamsarEngineResults {
   adwPass1: IamsarAdwPassResult | null;
   adwPass2: IamsarAdwPassResult | null;
   adwC: IamsarAdwCResult | null;
+  zta: import('@/methods/iamsar/engine/ztaL1').IamsarZtaResult | null;
+  wdd: import('@/methods/iamsar/engine/wddL4').IamsarWddResult | null;
+  ea: import('@/methods/iamsar/engine/eaL7').IamsarEaResult | null;
+  eg: import('@/methods/iamsar/engine/eaL18').IamsarEgResult | null;
+  ev: import('@/methods/iamsar/engine/evL28').IamsarEvResult | null;
 }
 
 /**
