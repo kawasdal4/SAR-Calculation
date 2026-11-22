@@ -133,8 +133,13 @@ export default function IamsarFormChainTab({
   // AI asisten (profil IAMSAR): hasil ekstraksi AI dialirkan ke store form
   // asli lewat bridge — merge ke state React (effect persist di atas yang
   // menyimpan). Bila tab ini tidak terbuka, bridge sudah memperbarui
-  // localStorage sehingga nilai dimuat saat form dibuka.
+  // localStorage sehingga nilai dimuat saat form dibuka. kind='replace'
+  // = Save/Load Case profil IAMSAR: pulihkan store penuh dari kasus dimuat.
   useEffect(() => onIamsarAiFieldUpdate((upd) => {
+    if (upd.kind === 'replace') {
+      setStore(upd.store);
+      return;
+    }
     setStore((prev) => ({ ...prev, values: { ...prev.values, ...upd.values } }));
   }), []);
 

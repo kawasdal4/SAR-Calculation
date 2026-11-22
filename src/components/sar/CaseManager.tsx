@@ -55,17 +55,28 @@ interface SarStatePayload {
 }
 
 interface CaseManagerProps {
-  /** Build the current worksheet state to save. */
+  /** Build the current worksheet state to save (payload per profil aktif). */
   buildState: () => SarStatePayload | null;
-  /** Apply a loaded state back to the worksheets. */
-  applyState: (state: Record<string, unknown>) => void;
+  /** Apply a loaded state back to the worksheets (per profil aktif).
+   *  Return false + toast sendiri bila guard profil menolak muat. */
+  applyState: (state: Record<string, unknown>) => boolean;
   /** SAR Workflow Memory: workspace aktif berubah (save/load/delete). */
   onActiveCaseChange?: (c: { id: string; title: string } | null) => void;
   /** Id kasus aktif saat ini — untuk proteksi: hapus kasus aktif → workspace kosong. */
   activeCaseId?: string | null;
+  /** PEMISAHAN PROFIL: profil aktif dari toggle — save/load/daftar mengikuti. */
+  profileId?: 'aussar' | 'iamsar';
 }
 
-export default function CaseManager({ buildState, applyState, onActiveCaseChange, activeCaseId }: CaseManagerProps) {
+export default function CaseManager({
+  buildState,
+  applyState,
+  onActiveCaseChange,
+  activeCaseId,
+  profileId = 'aussar',
+}: CaseManagerProps) {
+  // PEMISAHAN PROFIL: label profil aktif (AusSAR/IAMSAR) untuk tombol & dialog.
+  const profileLabel = profileId === 'iamsar' ? 'IAMSAR' : 'AusSAR';
   const [saveOpen, setSaveOpen] = useState(false);
   const [loadOpen, setLoadOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -86,7 +97,9 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
   const fetchCases = useCallback(async () => {
     setLoadingList(true);
     try {
-      const res = await fetch('/api/sar-cases', { cache: 'no-store' });
+      // PEMISAHAN PROFIL: daftar kasus hanya milik profil aktif — AusSAR dan
+      // IAMSAR terpisah total (server difilter via query param).
+      const res = await fetch(`/api/sar-cases?profile=${profileId}`, { cache: 'no-store' });
       const data = await res.json();
       setCases(data.cases ?? []);
     } catch (e) {
@@ -94,7 +107,7 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [profileId]);
 
   // Refresh case list whenever load dialog opens
   useEffect(() => {
@@ -121,6 +134,8 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
           caseNumber: caseNumber.trim() || null,
           searchObject: searchObject.trim() || null,
           phase,
+          // PEMISAHAN PROFIL: kasus ditandai profil aktif (toggle).
+          profile: profileId,
           notes: notes.trim() || null,
           state: payload.state,
         }),
@@ -151,7 +166,14 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
         typeof data.case.state === 'string'
           ? JSON.parse(data.case.state)
           : data.case.state;
-      applyState(state);
+      // PEMISAHAN PROFIL: kasus profil lain tidak boleh dimuat di profil
+      // aktif (daftar sudah difilter per profil; guard ini mengantisipasi
+      // toggle yang berubah saat dialog terbuka).
+      if (data.case.profile && data.case.profile !== profileId) {
+        toast.error(`Kasus "${data.case.title}" milik profil ${String(data.case.profile).toUpperCase()} — ganti profil lewat toggle lalu buka lagi.`);
+        return;
+      }
+      if (!applyState(state)) return;
       // Also bring in case-level metadata
       if (data.case.title) setTitle(data.case.title);
       if (data.case.caseNumber) setCaseNumber(data.case.caseNumber);
@@ -194,6 +216,7 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
         <DialogTrigger asChild>
           <button
             type="button"
+            title={`Save Case — profil ${profileLabel}`}
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-white/10 text-slate-100 hover:bg-white/20 transition-colors border border-white/15"
           >
             <Save className="h-3.5 w-3.5" /> Save Case
@@ -201,9 +224,10 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
         </DialogTrigger>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Save SAR Case</DialogTitle>
+            <DialogTitle>Save SAR Case — {profileLabel}</DialogTitle>
             <DialogDescription>
-              Save the current worksheet inputs to the local case database. You can reload them later.
+              Save the current {profileLabel} worksheet/form inputs to the local case database.
+              Kasus tersimpan hanya tampil di profil {profileLabel} (kontrol toggle profil).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -284,6 +308,7 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
         <DialogTrigger asChild>
           <button
             type="button"
+            title={`Open Case — profil ${profileLabel}`}
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-white/10 text-slate-100 hover:bg-white/20 transition-colors border border-white/15"
           >
             <FolderOpen className="h-3.5 w-3.5" /> Open Case
@@ -291,9 +316,9 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
         </DialogTrigger>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Open SAR Case</DialogTitle>
+            <DialogTitle>Open SAR Case — {profileLabel}</DialogTitle>
             <DialogDescription>
-              Pick a previously saved case. Loading will overwrite the current worksheet inputs.
+              Pick a previously saved {profileLabel} case. Loading will overwrite the current worksheet inputs.
             </DialogDescription>
           </DialogHeader>
           {/* Pencarian kasus: cocokkan judul / nomor kasus / objek pencarian / notes / fase */}
@@ -319,7 +344,7 @@ export default function CaseManager({ buildState, applyState, onActiveCaseChange
               </div>
             ) : cases.length === 0 ? (
               <div className="text-center py-8 text-slate-500 text-sm">
-                No saved cases yet. Click <span className="font-semibold">Save Case</span> to create one.
+                No saved <span className="font-semibold">{profileLabel}</span> cases yet. Click <span className="font-semibold">Save Case</span> to create one.
               </div>
             ) : filteredCases.length === 0 ? (
               <div className="text-center py-8 text-slate-500 text-sm">

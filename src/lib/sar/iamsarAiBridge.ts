@@ -13,7 +13,7 @@
  * Jalur ini TIDAK menyentuh state AusSAR — dua profil tetap terpisah total;
  * "wiring" hanya di dalam profil IAMSAR (AI → form IAMSAR).
  */
-import { loadIamsarFormStore, saveIamsarFormStore } from './iamsarFormState';
+import { loadIamsarFormStore, saveIamsarFormStore, type IamsarFormStore } from './iamsarFormState';
 
 export interface IamsarAiFieldUpdate {
   /** Form tujuan (informasi/log) — nilai ditulis per storeKey global. */
@@ -22,7 +22,15 @@ export interface IamsarAiFieldUpdate {
   values: Record<string, string>;
 }
 
-type IamsarAiListener = (update: IamsarAiFieldUpdate) => void;
+/**
+ * Payload update ke form IAMSAR: 'merge' = hasil ekstraksi AI (nilai field);
+ * 'replace' = Save/Load Case profil IAMSAR (pulihkan store penuh).
+ */
+export type IamsarAiUpdate =
+  | { kind: 'merge'; formId?: string; values: Record<string, string> }
+  | { kind: 'replace'; store: IamsarFormStore };
+
+type IamsarAiListener = (update: IamsarAiUpdate) => void;
 const listeners = new Set<IamsarAiListener>();
 
 /** Berlangganan update AI (dipakai IamsarFormChainTab). Mengembalikan unsubscriber. */
@@ -45,5 +53,18 @@ export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
     ...store,
     values: { ...store.values, ...update.values },
   });
-  for (const listener of [...listeners]) listener(update);
+  const payload: IamsarAiUpdate = { kind: 'merge', formId: update.formId, values: update.values };
+  for (const listener of [...listeners]) listener(payload);
+}
+
+/**
+ * Save/Load Case profil IAMSAR: pulihkan store form PENUH dari kasus yang
+ * dimuat (values + overrides + snapshots) — persist ke localStorage lebih
+ * dulu (aman bila tidak ada form ter-mount), lalu broadcast 'replace' ke
+ * semua instance form yang aktif. TIDAK menyentuh state AusSAR.
+ */
+export function emitIamsarFormStoreReplace(store: IamsarFormStore): void {
+  saveIamsarFormStore(store);
+  const payload: IamsarAiUpdate = { kind: 'replace', store };
+  for (const listener of [...listeners]) listener(payload);
 }

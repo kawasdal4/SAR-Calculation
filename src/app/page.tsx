@@ -119,7 +119,9 @@ import { PrintScopeController } from '@/components/sar/SheetPrintMenu';
 import AeronauticalDriftWorksheet from '@/components/sar/AeronauticalDriftWorksheet';
 import type { AeroDriftResult } from '@/lib/sar/aeroDriftCalculations';
 import type { SetFieldsApplied, SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
-import { emitIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
+import { emitIamsarAiFieldUpdate, emitIamsarFormStoreReplace } from '@/lib/sar/iamsarAiBridge';
+import { loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
+import { isIamsarCaseState, parseIamsarStorePayload } from '@/lib/sar/caseProfile';
 import type { CaseApplyStep } from '@/lib/ai/parseCase';
 import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
 import InterceptWorksheet from '@/components/sar/InterceptWorksheet';
@@ -784,6 +786,17 @@ export default function Home() {
     };
   }, [awaObservations, awaContext, aswState, loadedInitialState, aeroDraft, datumState, searchState, worksheet1Fs, ws1Measured, lkp, assets, patternType, patternAssetId, patternTurn, tsReturn, patternOrientationText, patternEnvironment, patternWorksheetSource, patternLandHeight, sectorAngleText, sectorLegLengthText, sectorLegCountText, trackLineLengthText, tsReturnOffsetText, windOverride, seaCurrentOverride, visibilityOverride, driftIntervalForWeather, adwSyncLkp, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, ws4State, interceptStates, aiInterceptInput, briefingState, renopsStates]);
 
+  // PEMISAHAN PROFIL Save/Load Case: payload buildState sesuai profil aktif —
+  // AusSAR = snapshot worksheet (buildState); IAMSAR = store form asli
+  // App. K/L/M (values/overrides/snapshots) dengan marker profile. Kontrol
+  // pada toggle profil; state AusSAR tidak pernah ikut dalam kasus IAMSAR.
+  const buildCaseState = useCallback(() => {
+    if (activeProfile.id === 'iamsar') {
+      return { title: '', state: { profile: 'iamsar' as const, iamsarStore: loadIamsarFormStore() } };
+    }
+    return buildState();
+  }, [activeProfile.id, buildState]);
+
   // Fase 2 AI Copilot: snapshot state untuk tool server-side (get_state /
   // run_pipeline / validate_plan). Stabil per perubahan state — identitas
   // objek hanya berubah bila salah satu dependensi buildState berubah.
@@ -1091,6 +1104,33 @@ export default function Home() {
 
     setCaseVersion((v) => v + 1);
   }, []);
+
+  /** PEMISAHAN PROFIL Save/Load Case: applyState per profil aktif — payload
+   *  IAMSAR (marker profile + iamsarStore) hanya dimuat di profil IAMSAR dan
+   *  dipulihkan penuh via bridge (values/overrides/snapshots); payload AusSAR
+   *  (termasuk kasus lama tanpa marker) hanya di profil AusSAR. Return false
+   *  + toast bila profil tidak cocok (CaseManager membatalkan flow). */
+  const handleApplyCaseState = useCallback((state: Record<string, unknown>): boolean => {
+    if (isIamsarCaseState(state)) {
+      if (activeProfile.id !== 'iamsar') {
+        toast.error('Kasus IAMSAR — ganti profil ke IAMSAR lewat toggle, lalu Open Case lagi.');
+        return false;
+      }
+      const store = parseIamsarStorePayload(state);
+      if (!store) {
+        toast.error('Data kasus IAMSAR tidak valid (store form tidak terbaca).');
+        return false;
+      }
+      emitIamsarFormStoreReplace(store);
+      return true;
+    }
+    if (activeProfile.id !== 'aussar') {
+      toast.error('Kasus AusSAR — ganti profil ke AusSAR lewat toggle, lalu Open Case lagi.');
+      return false;
+    }
+    applyState(state);
+    return true;
+  }, [activeProfile.id, applyState]);
 
   // Lembar worksheet per-SRU selalu minimal satu: seed lembar default dari data
   // kasus yang dimuat (atau kosong) agar tab WS 2/3/8 tidak pernah tanpa lembar.
@@ -3123,10 +3163,11 @@ export default function Home() {
                 <Trash2 className="h-3.5 w-3.5" /> Bersihkan Tab Ini
               </button>
               <CaseManager
-                buildState={buildState}
-                applyState={applyState}
+                buildState={buildCaseState}
+                applyState={handleApplyCaseState}
                 onActiveCaseChange={setActiveSarCase}
                 activeCaseId={activeSarCase?.id ?? null}
+                profileId={activeProfile.id}
               />
               <ExportButtons data={searchActionPlanData} caseTitle="SAR_Search_Action_Plan" />
               {/* Copyright pojok kanan bawah header (klik → modal hak cipta) */}

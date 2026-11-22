@@ -22,8 +22,12 @@ model SarCase {
   searchObject String?
   /// Emergency phase: UNCERTAINTY | ALERT | DISTRESS
   phase       String  @default("DISTRESS")
+  /// PEMISAHAN PROFIL Save/Load Case: kasus milik profil mana
+  /// ('aussar' | 'iamsar') — save/load mengikuti toggle profil aktif.
+  profile     String  @default("aussar")
   /// Serialized full worksheet state (JSON).
   /// Shape: { awa, asw, datum (start, env, lw, X, Y), search (facilities, sweep, datumType, conditions) }
+  /// Payload profil IAMSAR: { profile:'iamsar', iamsarStore:{ values, overrides, snapshots } }
   state       String
   /// Optional notes for the SMC.
   notes       String?
@@ -206,12 +210,18 @@ model TempMapFile {
   fileName   String
   mimeType   String
   sizeBytes  Int
-  /// 'r2' | 'local'
+  /// 'r2' | 'db' | 'local' — db = isi berkas disimpan di baris ini (tanpa R2)
   storage    String
   /// Kunci objek di R2 / nama file di disk lokal (versi ASLI yang diunggah)
   storageKey String
   /// Kunci objek raster PNG (khusus upload PDF; null bila langsung image)
   rasterKey  String?
+  /// Isi berkas ASLI (storage 'db' — serverless tanpa R2; BYTEA/BLOB).
+  /// Sinkron dengan schema.prisma; kolom lama di-dispatch runtime
+  /// (ensureTempMapColumns di tempMapStorage.ts).
+  bytes       Bytes?
+  /// Isi raster PNG halaman pertama (storage 'db', khusus upload PDF)
+  rasterBytes Bytes?
   createdAt  DateTime @default(now())
   expiresAt  DateTime
 
