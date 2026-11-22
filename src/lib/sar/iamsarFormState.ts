@@ -65,6 +65,13 @@ export interface IamsarFormStore {
   overrides: IamsarOverrideRecord[];
   /** Snapshot per form: kunci proyeksi saat disahkan (staleness). */
   snapshots: Record<string, string>;
+  /**
+   * PROVENANCE ISIAN (spesifikasi panduan §13 — setiap nilai punya sumber):
+   * storeKey → ISO waktu field diisi AI asisten dari analisis soal kasus.
+   * Kosong/tidak ada = isian manual user. Suntingan manual MENGHAPUS tanda
+   * ini (manual menang, tanpa overwrite diam-diam).
+   */
+  aiFilled?: Record<string, string>;
 }
 
 export const IAMSAR_FORMS_STORAGE_KEY = 'sar.iamsar.forms.v2';
@@ -75,7 +82,7 @@ export const IAMSAR_W1_KEYS = Object.keys(IAMSAR_WS1_DEFAULTS) as Array<keyof Ia
 /** Nilai default store: legacy W1 + kunci baris kosong. */
 export function defaultIamsarFormStore(): IamsarFormStore {
   const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS };
-  return { values, overrides: [], snapshots: {} };
+  return { values, overrides: [], snapshots: {}, aiFilled: {} };
 }
 
 export function loadIamsarFormStore(): IamsarFormStore {
@@ -88,6 +95,7 @@ export function loadIamsarFormStore(): IamsarFormStore {
         values: { ...IAMSAR_WS1_DEFAULTS, ...(parsed.values ?? {}) },
         overrides: Array.isArray(parsed.overrides) ? parsed.overrides : [],
         snapshots: parsed.snapshots ?? {},
+        aiFilled: parsed.aiFilled ?? {},
       };
     }
     // migrasi satu arah dari store W1 lama (nilai hulu tetap ada)

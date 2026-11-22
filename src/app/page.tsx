@@ -571,6 +571,14 @@ export default function Home() {
   }, []);
   const [isAiChatOpen, setIsAiChatOpen] = useState<boolean>(false);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState<boolean>(false);
+  // Pintasan worksheet → AI asisten (profil IAMSAR): tombol "Isi via AI (soal
+  // kasus)" di toolbar form asli men-dispatch event; listener di sini membuka
+  // panel chat AI (dekopling — tanpa prop drilling ke semua tab).
+  useEffect(() => {
+    const open = () => setIsAiChatOpen(true);
+    window.addEventListener('sar:open-ai-assistant', open);
+    return () => window.removeEventListener('sar:open-ai-assistant', open);
+  }, []);
 
   // Role pengguna portal (dari cookie sesi, via /api/auth/me)
   const [userRole, setUserRole] = useState<string | null>(null);

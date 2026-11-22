@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BookOpen, ClipboardCheck, Download, Layers, MapPin, RotateCcw } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Download, Layers, MapPin, RotateCcw, Sparkles } from 'lucide-react';
 import type { BoardVector } from '@/lib/sar/maneuveringBoard';
 import ManeuveringBoard from '../ManeuveringBoard';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from '../ProvenanceBadges';
@@ -132,20 +132,36 @@ export default function IamsarFormChainTab({
 
   // AI asisten (profil IAMSAR): hasil ekstraksi AI dialirkan ke store form
   // asli lewat bridge — merge ke state React (effect persist di atas yang
-  // menyimpan). Bila tab ini tidak terbuka, bridge sudah memperbarui
-  // localStorage sehingga nilai dimuat saat form dibuka. kind='replace'
-  // = Save/Load Case profil IAMSAR: pulihkan store penuh dari kasus dimuat.
+  // menyimpan). Provenance: filledAt per storeKey ditandai aiFilled — chip
+  // di toolbar menunjukkan field "diisi AI"; suntingan manual menghapusnya.
+  // Bila tab ini tidak terbuka, bridge sudah memperbarui localStorage
+  // sehingga nilai dimuat saat form dibuka. kind='replace' = Save/Load Case
+  // profil IAMSAR: pulihkan store penuh dari kasus dimuat.
   useEffect(() => onIamsarAiFieldUpdate((upd) => {
     if (upd.kind === 'replace') {
       setStore(upd.store);
       return;
     }
-    setStore((prev) => ({ ...prev, values: { ...prev.values, ...upd.values } }));
+    setStore((prev) => ({
+      ...prev,
+      values: { ...prev.values, ...upd.values },
+      aiFilled: { ...(prev.aiFilled ?? {}), ...(upd.filledAt ?? {}) },
+    }));
   }), []);
 
   const results = useMemo(() => buildIamsarResults(store), [store]);
   const registered = IAMSAR_FORM_REGISTRY[activeFormId] ?? IAMSAR_FORM_REGISTRY[chain[0]];
   const form = registered.def;
+
+  // Provenance AI form aktif (chip toolbar): field input yang diisi AI asisten
+  // dari soal kasus — suntingan manual di sheet menghapus tandanya.
+  const aiFilledKeys = useMemo(() => {
+    const ai = store.aiFilled ?? {};
+    return form.fields
+      .filter((f) => f.kind === 'input' && f.storeKey && ai[f.storeKey])
+      .map((f) => f.storeKey as string);
+  }, [store.aiFilled, form]);
+  const aiFilledCount = aiFilledKeys.length;
 
   // proyeksi pass ADW (pass aktif menentukan nilai part B)
   const effectiveStore = useMemo(
@@ -169,8 +185,14 @@ export default function IamsarFormChainTab({
     return base && file ? iamsarDocUrl(base, file) : null;
   }, []);
 
+  // Input manual user (jalur kedua selain AI): nilai ditulis apa adanya dan
+  // tanda provenance AI untuk kunci ini DIHAPUS — manual selalu menang.
   const set = (key: string) => (value: string) =>
-    setStore((prev) => ({ ...prev, values: { ...prev.values, [key]: value } }));
+    setStore((prev) => {
+      const aiFilled = { ...(prev.aiFilled ?? {}) };
+      delete aiFilled[key];
+      return { ...prev, values: { ...prev.values, [key]: value }, aiFilled };
+    });
 
   const onFieldInput = (fieldId: string, value: string) => {
     const field = form.fields.find((f) => f.id === fieldId);
@@ -355,6 +377,25 @@ export default function IamsarFormChainTab({
         </span>
       )}
       <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:block" />
+      {/* Isi field dua jalur: (1) AI asisten menganalisa soal kasus → tool
+          set_iamsar_fields → bridge → form ini; (2) sunting manual di sheet.
+          Provenance: field yang diisi AI bertanda aiFilled (chip di bawah). */}
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new CustomEvent('sar:open-ai-assistant'))}
+        className="flex items-center gap-1 text-[11px] font-bold bg-violet-700 hover:bg-violet-600 text-white px-2.5 py-1 rounded-md transition-colors"
+        title="Buka AI asisten untuk menganalisa soal kasus dan mengisi worksheet ini (atau isi manual langsung di sheet)"
+      >
+        <Sparkles className="h-3.5 w-3.5" /> Isi via AI (soal kasus)
+      </button>
+      {aiFilledCount > 0 && (
+        <span
+          className="inline-flex items-center gap-1 rounded-md border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
+          title={`Field diisi AI asisten (soal kasus): ${aiFilledKeys.join(', ')} — sunting manual mengganti sumbernya`}
+        >
+          <Sparkles className="h-3 w-3" /> {aiFilledCount} diisi AI
+        </span>
+      )}
       <button
         type="button"
         onClick={() => setStore((prev) => approveIamsarFormSnapshot(prev, activeFormId))}

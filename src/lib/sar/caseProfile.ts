@@ -7,7 +7,7 @@
  * - File kasus LAMA (tanpa marker `profile`) = milik profil AusSAR — data
  *   pengguna lama tidak berubah perilaku.
  * - Payload profil IAMSAR SELALU membawa marker:
- *   { profile:'iamsar', iamsarStore:{ values, overrides, snapshots } } —
+ *   { profile:'iamsar', iamsarStore:{ values, overrides, snapshots, aiFilled } } —
  *   store form asli App. K/L/M (IamsarFormStore), BUKAN worksheet AusSAR.
  * - Kasus profil lain TIDAK BOLEH dimuat di profil aktif (guard client +
  *   filter API server) — kontrol pada toggle profil.
@@ -33,9 +33,9 @@ export function isIamsarCaseState(state: unknown): boolean {
 
 /**
  * Validasi & normalisasi payload kasus IAMSAR → IamsarFormStore utuh
- * (values + overrides + snapshots). Mengembalikan null bila struktur tidak
- * valid. TIDAK pernah melempar; semua kegagalan jadi null (pemanggil yang
- * menampilkan pesan ke pengguna).
+ * (values + overrides + snapshots + aiFilled provenance). Mengembalikan null
+ * bila struktur tidak valid. TIDAK pernah melempar; semua kegagalan jadi
+ * null (pemanggil yang menampilkan pesan ke pengguna).
  */
 export function parseIamsarStorePayload(state: unknown): IamsarFormStore | null {
   if (!state || typeof state !== 'object') return null;
@@ -55,5 +55,8 @@ export function parseIamsarStorePayload(state: unknown): IamsarFormStore | null 
   const snapshots = store.snapshots && typeof store.snapshots === 'object' && !Array.isArray(store.snapshots)
     ? { ...(store.snapshots as IamsarFormStore['snapshots']) }
     : {};
-  return { values, overrides, snapshots };
+  const aiFilled = store.aiFilled && typeof store.aiFilled === 'object' && !Array.isArray(store.aiFilled)
+    ? { ...(store.aiFilled as Record<string, string>) }
+    : {};
+  return { values, overrides, snapshots, aiFilled };
 }

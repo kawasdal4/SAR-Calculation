@@ -23,11 +23,12 @@ export interface IamsarAiFieldUpdate {
 }
 
 /**
- * Payload update ke form IAMSAR: 'merge' = hasil ekstraksi AI (nilai field);
- * 'replace' = Save/Load Case profil IAMSAR (pulihkan store penuh).
+ * Payload update ke form IAMSAR: 'merge' = hasil ekstraksi AI (nilai field
+ * + provenance filledAt per storeKey); 'replace' = Save/Load Case profil
+ * IAMSAR (pulihkan store penuh).
  */
 export type IamsarAiUpdate =
-  | { kind: 'merge'; formId?: string; values: Record<string, string> }
+  | { kind: 'merge'; formId?: string; values: Record<string, string>; filledAt?: Record<string, string> }
   | { kind: 'replace'; store: IamsarFormStore };
 
 type IamsarAiListener = (update: IamsarAiUpdate) => void;
@@ -44,16 +45,22 @@ export function onIamsarAiFieldUpdate(listener: IamsarAiListener): () => void {
 /**
  * Terapkan nilai hasil ekstraksi AI ke store form IAMSAR: persist ke
  * localStorage lebih dulu (aman bila tidak ada form ter-mount), lalu
- * broadcast ke semua instance form yang aktif.
+ * broadcast ke semua instance form yang aktif. Provenance dicatat: setiap
+ * storeKey yang diisi AI ditandai di `aiFilled` (ISO waktu) — suntingan
+ * manual di form MENGHAPUS tanda itu (manual menang).
  */
 export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   if (!update.values || Object.keys(update.values).length === 0) return;
   const store = loadIamsarFormStore();
+  const now = new Date().toISOString();
+  const filledAt: Record<string, string> = {};
+  for (const key of Object.keys(update.values)) filledAt[key] = now;
   saveIamsarFormStore({
     ...store,
     values: { ...store.values, ...update.values },
+    aiFilled: { ...(store.aiFilled ?? {}), ...filledAt },
   });
-  const payload: IamsarAiUpdate = { kind: 'merge', formId: update.formId, values: update.values };
+  const payload: IamsarAiUpdate = { kind: 'merge', formId: update.formId, values: update.values, filledAt };
   for (const listener of [...listeners]) listener(payload);
 }
 

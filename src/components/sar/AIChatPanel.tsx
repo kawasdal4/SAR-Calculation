@@ -263,6 +263,30 @@ const QUICK_PROMPTS = [
   },
 ];
 
+/** Quick prompt profil IAMSAR — soal kasus dianalisa AI → set_iamsar_fields. */
+const QUICK_PROMPTS_IAMSAR = [
+  {
+    label: 'Soal Kasus Marine (App. K)',
+    prompt:
+      'Analisa soal kasus SAR metode IAMSAR 2022 berikut: kapal karet 6 orang hanyut — LKP 03°30N 127°30E, distress time hari ini 06:00Z, datum time 15 jam kemudian, angin permukaan per interval (mis. 010°/12 kts 0-6j, 020°/15 kts 6-12j, 030°/18 kts 12-15j), arus tidal 060°/0.8 kts, SRU: helikopter 120 kts + kapal 18 kts dengan endurance dan daylight. Ekstrak semua data dan isi worksheet IAMSAR yang relevan (ASW, WC, TWC, Datum, Zta) via tool.',
+  },
+  {
+    label: 'Soal Kasus ADW (ditching)',
+    prompt:
+      'Analisa soal kasus IAMSAR ditching berikut: pesawat mengalami engine failure di ketinggian 12.000 feet, TAS 140 kts, glide ratio 9:1, angin atas per ketinggian (3000 ft 250°/30 kts, 6000 ft 240°/40 kts, 9000 ft 230°/50 kts), heading 270°. Ekstrak datanya dan isi worksheet AWA (K-10) dan Aeronautical Drift (K-6/K-7) via tool — heading dinyatakan jelas agar displacement dihitung.',
+  },
+  {
+    label: 'Soal Kasus Darat / Ground Team',
+    prompt:
+      'Analisa soal kasus IAMSAR pencarian darat berikut: pendaki hilang di lereng gunung, terakhir terlihat di posisi shelter, visibility 10 km, ground team 12 orang, peta topografi 1:50.000. Ekstrak data kasus dan jelaskan klasifikasi skenarionya (marine drift worksheet TIDAK berlaku), lalu isi worksheet darat yang relevan via tool.',
+  },
+  {
+    label: 'Upload Soal / Kasus',
+    prompt:
+      'Saya akan melampirkan dokumen/gambar soal kasus SAR. Tolong telaah isinya, ekstrak data operasi, dan siapkan input ke worksheet.',
+  },
+];
+
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1867,7 +1891,7 @@ export default function AIChatPanel({
                   <ClipboardList className="h-4 w-4" /> Ekstrak Soal Kasus ke Worksheet
                 </button>
                 <div className="grid grid-cols-2 gap-2 px-1 text-left">
-                  {QUICK_PROMPTS.map((qp) => (
+                  {(profileId === 'iamsar' ? QUICK_PROMPTS_IAMSAR : QUICK_PROMPTS).map((qp) => (
                     <button
                       key={qp.label}
                       type="button"
