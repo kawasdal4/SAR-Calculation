@@ -83,6 +83,7 @@ const GROUP_TONES: Record<string, MindTone> = {
   udara: 'sky',
   laut: 'blue',
   darat: 'amber',
+  applan: 'emerald',
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

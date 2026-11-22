@@ -27,6 +27,7 @@ import IamsarChainSummary from './IamsarChainSummary';
 import UPSPlotter from './UPSPlotter';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import IamsarScenarioGeneratorPanel from './IamsarScenarioGeneratorPanel';
+import IamsarLandSearchPanel from './IamsarLandSearchPanel';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
@@ -142,6 +143,11 @@ const PANELS: Record<string, () => JSX.Element> = {
   // toggle profil: hanya dirender di dispatcher ini; terapkan plan → form
   // asli IAMSAR via bridge (provenance 'diisi asisten').
   generator: IamsarScenarioGeneratorPanel,
+  // Darat IAMSAR — pencarian darat via Tabel N-9 (sweep width visual land)
+  // + N-10 (koreksi vegetasi/terrain): pengganti tab AusSAR WS 3/WS 4 yang
+  // tidak ada di IAMSAR (inventaris §5: IAMSAR inti = laut/udara; darat
+  // memakai App. N darat + App. L).
+  land: IamsarLandSearchPanel,
   // UPS (spesifikasi plotting bagian A/§8): alat plotting vektor manual untuk
   // AWA/Marine Datum/ukur DD — di profil IAMSAR berdiri sendiri (tanpa state
   // AusSAR; semua prop opsional, leg manual di dalam komponen). UPS bukan

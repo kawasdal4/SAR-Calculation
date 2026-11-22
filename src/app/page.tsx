@@ -3225,7 +3225,7 @@ export default function Home() {
                     <span
                       data-mm-badge="umum"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-slate-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Tab komando lintas domain: ringkasan, pola & rute, briefing & de-briefing, generator soal"
+                      title="Tab komando lintas domain: ringkasan, pola & rute, briefing & de-briefing, generator soal, UPS plotting (semua grup di bar ini lintas domain udara/laut/darat)"
                     >
                       <Flag className="h-3 w-3" /> Komando
                     </span>
@@ -3260,10 +3260,21 @@ export default function Home() {
                   >
                     <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-500" /> Generator Soal
                   </TabsTrigger>
+                  <TabsTrigger
+                    value="ups"
+                    className={NAV_TAB_BASE}
+                    data-tab-value="ups"
+                  >
+                    <MapIcon className="h-3.5 w-3.5 mr-1" /> UPS Plotter{aiBadgeDot('ups')}
+                  </TabsTrigger>
                   </div>
                 </div>
 
-                {/* KELOMPOK 1 — DOMAIN UDARA */}
+                {/* KELOMPOK 1 — DOMAIN UDARA — worksheet udara IAMSAR Vol II
+                    App. K: AWA (K-10) + Aero Drift (K-6/K-7). Alat lintas
+                    domain (UPS) pindah ke Komando; Intercept/Alokasi Aset/
+                    Hitung Dasar/Renops TIDAK ada worksheet-nya di IAMSAR
+                    (inventaris §5) → dihapus dari bar IAMSAR. */}
                 <div data-mm-group="udara" className="px-1 py-1.5">
                   {/* Section heading kategori — badge berwarna + garis halus,
                       TANPA card/border/background sendiri */}
@@ -3271,7 +3282,7 @@ export default function Home() {
                     <span
                       data-mm-badge="udara"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-sky-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Domain udara: AWA, Aero Drift, UPS, Intercept, Alokasi Aset, Hitung Dasar, Renops"
+                      title="Domain udara: worksheet aeronautical IAMSAR — AWA (K-10) dan Aeronautical Drift (K-6/K-7)"
                     >
                       <Plane className="h-3 w-3" /> Udara
                     </span>
@@ -3279,34 +3290,19 @@ export default function Home() {
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger value="awa" className={NAV_TAB_BASE} data-tab-value="awa">
-                    <Wind className="h-3.5 w-3.5 mr-1" /> 1. AWA + MoBo{aiBadgeDot('awa')}
+                    <Wind className="h-3.5 w-3.5 mr-1" /> 1. AWA (K-10){aiBadgeDot('awa')}
                   </TabsTrigger>
                   <TabsTrigger value="aero" className={NAV_TAB_BASE} data-tab-value="aero">
-                    <Plane className="h-3.5 w-3.5 mr-1" /> 2. Aero Drift (ADW){aiBadgeDot('aero')}
-                  </TabsTrigger>
-                  <TabsTrigger value="ups" className={NAV_TAB_BASE} data-tab-value="ups">
-                    <MapIcon className="h-3.5 w-3.5 mr-1" /> UPS Plotter{aiBadgeDot('ups')}
-                  </TabsTrigger>
-                  <TabsTrigger value="intercept-udara" className={NAV_TAB_BASE} data-tab-value="intercept-udara">
-                    <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-udara')}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="asset-allocation-udara"
-                    className={NAV_TAB_BASE}
-                    data-tab-value="asset-allocation-udara"
-                  >
-                    <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{aiBadgeDot('asset-allocation-udara')}
-                  </TabsTrigger>
-                  <TabsTrigger value="basic-calc-udara" className={NAV_TAB_BASE} data-tab-value="basic-calc-udara">
-                    <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
-                  </TabsTrigger>
-                  <TabsTrigger value="renops-udara" className={NAV_TAB_BASE} data-tab-value="renops-udara">
-                    <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{aiBadgeDot('renops-udara')}
+                    <Plane className="h-3.5 w-3.5 mr-1" /> 2. ADW (K-6/K-7){aiBadgeDot('aero')}
                   </TabsTrigger>
                   </div>
                 </div>
 
-                {/* KELOMPOK 2 — DOMAIN LAUT */}
+                {/* KELOMPOK 2 — DOMAIN LAUT — worksheet marine IAMSAR Vol II
+                    App. K: ASW (K-19) → Sweep Width laut (N-4/N-7) → Datum
+                    (K-13/K-14 + rantai current). WS 8 tidak ada di IAMSAR
+                    (isi sweep width sudah tercakup N-4/N-7); perencanaan
+                    App. L/M pindah ke grup lintas domainnya sendiri. */}
                 <div data-mm-group="laut" className="px-1 py-1.5">
                   {/* Section heading kategori — badge berwarna + garis halus,
                       TANPA card/border/background sendiri */}
@@ -3314,7 +3310,7 @@ export default function Home() {
                     <span
                       data-mm-badge="laut"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-blue-800 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Domain laut: ASW, Datum WS 1, WS 2 Maritime, WS 8 Kapal, Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Intercept, Alokasi Aset, Hitung Dasar, Renops"
+                      title="Domain laut: worksheet marine IAMSAR — ASW (K-19), Sweep Width (N-4/N-7), Datum K-13/K-14 + rantai current (TWC K-22, WC K-26, LW K-28)"
                     >
                       <Ship className="h-3 w-3" /> Laut
                     </span>
@@ -3322,58 +3318,22 @@ export default function Home() {
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger value="asw" className={NAV_TAB_BASE} data-tab-value="asw">
-                    <Wind className="h-3.5 w-3.5 mr-1" /> 3. ASW + MoBo{aiBadgeDot('asw')}
-                  </TabsTrigger>
-                  <TabsTrigger value="ws1" className={NAV_TAB_BASE} data-tab-value="ws1">
-                    <Ship className="h-3.5 w-3.5 mr-1" /> 4. WS 1 (Datum){aiBadgeDot('ws1')}
+                    <Wind className="h-3.5 w-3.5 mr-1" /> 1. ASW (K-19){aiBadgeDot('asw')}
                   </TabsTrigger>
                   <TabsTrigger value="ws2" className={NAV_TAB_BASE} data-tab-value="ws2">
-                    <Split className="h-3.5 w-3.5 mr-1" /> 5. WS 2 (Maritime){aiBadgeDot('ws2')}
+                    <Split className="h-3.5 w-3.5 mr-1" /> 2. Sweep Width (N-4/N-7){aiBadgeDot('ws2')}
                   </TabsTrigger>
-                  <TabsTrigger value="ws8" className={NAV_TAB_BASE} data-tab-value="ws8">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 6. WS 8 (Kapal){aiBadgeDot('ws8')}
-                  </TabsTrigger>
-                  <TabsTrigger value="zta" className={NAV_TAB_BASE} data-tab-value="zta">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 7. Zta (L-1){aiBadgeDot('zta')}
-                  </TabsTrigger>
-                  <TabsTrigger value="wdd" className={NAV_TAB_BASE} data-tab-value="wdd">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 8. Datums Diverging (L-4){aiBadgeDot('wdd')}
-                  </TabsTrigger>
-                  <TabsTrigger value="ea" className={NAV_TAB_BASE} data-tab-value="ea">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 9. Effort Allocation (L-7/L-8){aiBadgeDot('ea')}
-                  </TabsTrigger>
-                  <TabsTrigger value="ea-gen" className={NAV_TAB_BASE} data-tab-value="ea-gen">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 10. EA Generalized (L-18/L-19){aiBadgeDot('ea-gen')}
-                  </TabsTrigger>
-                  <TabsTrigger value="sap" className={NAV_TAB_BASE} data-tab-value="sap">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 11. Action Plan (L-23/24){aiBadgeDot('sap')}
-                  </TabsTrigger>
-                  <TabsTrigger value="eval" className={NAV_TAB_BASE} data-tab-value="eval">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 12. Evaluation (L-28){aiBadgeDot('eval')}
-                  </TabsTrigger>
-                  <TabsTrigger value="mpm" className={NAV_TAB_BASE} data-tab-value="mpm">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 13. Peta Awal (M-1..M-21){aiBadgeDot('mpm')}
-                  </TabsTrigger>
-                  <TabsTrigger value="intercept-laut" className={NAV_TAB_BASE} data-tab-value="intercept-laut">
-                    <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-laut')}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="asset-allocation-laut"
-                    className={NAV_TAB_BASE}
-                    data-tab-value="asset-allocation-laut"
-                  >
-                    <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{aiBadgeDot('asset-allocation-laut')}
-                  </TabsTrigger>
-                  <TabsTrigger value="basic-calc-laut" className={NAV_TAB_BASE} data-tab-value="basic-calc-laut">
-                    <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
-                  </TabsTrigger>
-                  <TabsTrigger value="renops-laut" className={NAV_TAB_BASE} data-tab-value="renops-laut">
-                    <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{aiBadgeDot('renops-laut')}
+                  <TabsTrigger value="ws1" className={NAV_TAB_BASE} data-tab-value="ws1">
+                    <Ship className="h-3.5 w-3.5 mr-1" /> 3. Datum (K-13/K-14){aiBadgeDot('ws1')}
                   </TabsTrigger>
                   </div>
                 </div>
 
-                {/* KELOMPOK 3 — DOMAIN DARAT */}
+                {/* KELOMPOK 3 — DOMAIN DARAT — pencarian darat IAMSAR:
+                    Tabel N-9 (sweep width visual land) + N-10 (koreksi
+                    vegetasi/terrain). Tab AusSAR WS 3 (Land)/WS 4 (Radius)
+                    TIDAK ada di IAMSAR (inventaris §5) → diganti tab ini;
+                    hasil W darat lanjut ke grup Perencanaan App. L/M. */}
                 <div data-mm-group="darat" className="px-1 py-1.5">
                   {/* Section heading kategori — badge berwarna + garis halus,
                       TANPA card/border/background sendiri */}
@@ -3381,34 +3341,57 @@ export default function Home() {
                     <span
                       data-mm-badge="darat"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Domain darat: WS 3 (Land), WS 4 (Radius), Intercept, Alokasi Aset, Hitung Dasar, Renops"
+                      title="Domain darat: pencarian darat IAMSAR — sweep width Tabel N-9 + koreksi vegetasi/terrain N-10, lanjut App. L"
                     >
                       <Mountain className="h-3 w-3" /> Darat
                     </span>
                     <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-amber-400/60 to-transparent" />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <TabsTrigger value="ws3" className={NAV_TAB_BASE} data-tab-value="ws3">
-                    <Calculator className="h-3.5 w-3.5 mr-1" /> WS 3 (Land){aiBadgeDot('ws3')}
+                  <TabsTrigger value="land" className={NAV_TAB_BASE} data-tab-value="land">
+                    <Mountain className="h-3.5 w-3.5 mr-1" /> 1. Darat (N-9/N-10){aiBadgeDot('land')}
                   </TabsTrigger>
-                  <TabsTrigger value="ws4" className={NAV_TAB_BASE} data-tab-value="ws4">
-                    <Calculator className="h-3.5 w-3.5 mr-1" /> WS 4 (Radius){aiBadgeDot('ws4')}
+                  </div>
+                </div>
+
+                {/* KELOMPOK 4 — PERENCANAAN APP. L/M (LINTAS DOMAIN):
+                    worksheet perencanaan IAMSAR environment-agnostic — datum
+                    hulu bisa dari laut (K-13/K-14), udara (K-6/K-7), atau
+                    garis/area darat (App. L); bukan tab khusus laut. */}
+                <div data-mm-group="applan" className="px-1 py-1.5">
+                  {/* Section heading kategori — badge berwarna + garis halus,
+                      TANPA card/border/background sendiri */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      data-mm-badge="applan"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      title="Perencanaan App. L/M — lintas domain: Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Peta Awal"
+                    >
+                      <Layers className="h-3 w-3" /> App. L/M
+                    </span>
+                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-emerald-400/60 to-transparent" />
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <TabsTrigger value="zta" className={NAV_TAB_BASE} data-tab-value="zta">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 1. Zta (L-1){aiBadgeDot('zta')}
                   </TabsTrigger>
-                  <TabsTrigger value="intercept-darat" className={NAV_TAB_BASE} data-tab-value="intercept-darat">
-                    <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-darat')}
+                  <TabsTrigger value="wdd" className={NAV_TAB_BASE} data-tab-value="wdd">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 2. Datums Diverging (L-4){aiBadgeDot('wdd')}
                   </TabsTrigger>
-                  <TabsTrigger
-                    value="asset-allocation-darat"
-                    className={NAV_TAB_BASE}
-                    data-tab-value="asset-allocation-darat"
-                  >
-                    <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{aiBadgeDot('asset-allocation-darat')}
+                  <TabsTrigger value="ea" className={NAV_TAB_BASE} data-tab-value="ea">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 3. Effort Allocation (L-7/L-8){aiBadgeDot('ea')}
                   </TabsTrigger>
-                  <TabsTrigger value="basic-calc-darat" className={NAV_TAB_BASE} data-tab-value="basic-calc-darat">
-                    <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
+                  <TabsTrigger value="ea-gen" className={NAV_TAB_BASE} data-tab-value="ea-gen">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 4. EA Generalized (L-18/L-19){aiBadgeDot('ea-gen')}
                   </TabsTrigger>
-                  <TabsTrigger value="renops-darat" className={NAV_TAB_BASE} data-tab-value="renops-darat">
-                    <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{aiBadgeDot('renops-darat')}
+                  <TabsTrigger value="sap" className={NAV_TAB_BASE} data-tab-value="sap">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 5. Action Plan (L-23/24){aiBadgeDot('sap')}
+                  </TabsTrigger>
+                  <TabsTrigger value="eval" className={NAV_TAB_BASE} data-tab-value="eval">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 6. Evaluation (L-28){aiBadgeDot('eval')}
+                  </TabsTrigger>
+                  <TabsTrigger value="mpm" className={NAV_TAB_BASE} data-tab-value="mpm">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 7. Peta Awal (App. M){aiBadgeDot('mpm')}
                   </TabsTrigger>
                   </div>
                 </div>
