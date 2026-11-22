@@ -133,6 +133,9 @@ interface FillFormPreview {
 }
 
 interface AIChatPanelProps {
+  /** Profil aktif aplikasi — asisten TERPISAH per profil (AusSAR/IAMSAR):
+   *  prompt, data konteks, dan fitur yang tersedia berbeda. */
+  profileId?: 'aussar' | 'iamsar';
   onApplyASW?: (data: {
     distressTime: string;
     datumTime: string;
@@ -407,6 +410,7 @@ function DatumTimeClarifyCard({
 }
 
 export default function AIChatPanel({
+  profileId = 'aussar',
   onApplyASW,
   onApplyAWA,
   onApplyLKP,
@@ -942,20 +946,26 @@ export default function AIChatPanel({
           files: filesToSend.map((f) => ({ name: f.name, type: f.type, base64: f.base64 })),
         };
         if (sessionId) requestPayload.sessionId = sessionId;
-        if (activeWorkspace?.id) requestPayload.caseId = activeWorkspace.id;
-        // Fase 2: snapshot state worksheet (get_state/run_pipeline/validate_plan
-        // di server memakai data TERKONFIRMASI — tanpa ini tool mengembalikan
-        // pesan "state tidak tersedia").
-        if (stateSnapshot && Object.keys(stateSnapshot).length > 0) {
-          requestPayload.state = stateSnapshot;
-        }
-        // Fase 4: snapshot dokumen untuk tool fill_form (draf dokumen dari state).
-        if (documentSnapshot) {
-          requestPayload.documentSnapshot = documentSnapshot;
+        // PEMISAHAN PROFIL: asisten diarahkan per profil. Profil IAMSAR TIDAK
+        // mengirim konteks AusSAR (caseId/Bank Data, state worksheet, snapshot
+        // dokumen, workspace memory) — dua profil terpisah total tanpa wiring.
+        requestPayload.profileId = profileId;
+        if (profileId !== 'iamsar') {
+          if (activeWorkspace?.id) requestPayload.caseId = activeWorkspace.id;
+          // Fase 2: snapshot state worksheet (get_state/run_pipeline/validate_plan
+          // di server memakai data TERKONFIRMASI — tanpa ini tool mengembalikan
+          // pesan "state tidak tersedia").
+          if (stateSnapshot && Object.keys(stateSnapshot).length > 0) {
+            requestPayload.state = stateSnapshot;
+          }
+          // Fase 4: snapshot dokumen untuk tool fill_form (draf dokumen dari state).
+          if (documentSnapshot) {
+            requestPayload.documentSnapshot = documentSnapshot;
+          }
         }
         // SAR Workflow Memory: blok konteks selektif workspace aktif ikut dikirim
-        // (retrieval selektif — bukan seluruh DB/riwayat).
-        if (workspaceContextBlock) requestPayload.workspaceContext = workspaceContextBlock;
+        // (retrieval selektif — bukan seluruh DB/riwayat). AusSAR saja.
+        if (workspaceContextBlock && profileId !== 'iamsar') requestPayload.workspaceContext = workspaceContextBlock;
         const requestBody = JSON.stringify(requestPayload);
         // Vercel Functions reject request bodies above 4.5 MB before this route runs.
         // Leave headroom for platform/proxy overhead and give users a useful error.
@@ -1098,7 +1108,7 @@ export default function AIChatPanel({
         setAutoRetryNote(null);
       }
     },
-    [sessionId, activeWorkspace, attachedFiles, isLoading, messages, applyFunctionCalls, stateSnapshot, documentSnapshot]
+    [sessionId, activeWorkspace, attachedFiles, isLoading, messages, applyFunctionCalls, stateSnapshot, documentSnapshot, profileId]
   );
 
   // ═══ Fase 3: alur parse-case (Ekstrak → Konfirmasi → Terapkan → Hitung → Review) ═══
@@ -1108,6 +1118,9 @@ export default function AIChatPanel({
    *  Tidak ada state worksheet yang berubah sampai pengguna konfirmasi. */
   const sendParseCase = useCallback(async () => {
     if (isLoading) return;
+    // Alur ekstraksi menulis ke worksheet/Bank Data AusSAR — tidak tersedia
+    // pada profil IAMSAR (dua profil terpisah total).
+    if (profileId === 'iamsar') return;
     const filesToSend = [...attachedFiles];
     const note = input.trim();
     if (filesToSend.length === 0 && !note) return;
@@ -1628,9 +1641,26 @@ export default function AIChatPanel({
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5" />
               <div>
-                <h3 className="font-bold text-sm">SAR AI Assistant</h3>
+                <h3 className="font-bold text-sm flex items-center gap-1.5">
+                  SAR AI Assistant
+                  {/* Chip profil: asisten terpisah per profil (AusSAR/IAMSAR) */}
+                  <span
+                    className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ring-1 ${
+                      profileId === 'iamsar'
+                        ? 'bg-blue-500/90 text-white ring-blue-200/60'
+                        : 'bg-emerald-700/80 text-emerald-50 ring-white/40'
+                    }`}
+                    title={profileId === 'iamsar'
+                      ? 'Asisten profil IAMSAR — rujukan IAMSAR 2022 (App. K/L/M/N); worksheet AusSAR tidak berlaku'
+                      : 'Asisten profil AusSAR — worksheet & tabel manual SAR AUS'}
+                  >
+                    {profileId === 'iamsar' ? 'IAMSAR' : 'AusSAR'}
+                  </span>
+                </h3>
                 <p className="text-[10px] text-emerald-100">
-                  Multimodal: PDF • Office • Gambar • Gemini AI
+                  {profileId === 'iamsar'
+                    ? 'Profil IAMSAR: analisis metode IAMSAR — form App. K/L/M diisi manual'
+                    : 'Multimodal: PDF • Office • Gambar • Gemini AI'}
                 </p>
               </div>
             </div>
@@ -1766,7 +1796,10 @@ export default function AIChatPanel({
                     Upload soal latihan/kasus (PDF, Office, Gambar) atau ketik pertanyaan SAR.
                   </p>
                 </div>
-                {/* Fase 3: pintasan alur Ekstrak → Konfirmasi → Terapkan → Hitung → Review */}
+                {/* Fase 3: pintasan alur Ekstrak → Konfirmasi → Terapkan → Hitung →
+                    Review — fitur alur worksheet AusSAR; disembunyikan di profil
+                    IAMSAR (worksheet IAMSAR diisi manual oleh operator). */}
+                {profileId !== 'iamsar' && (
                 <button
                   type="button"
                   onClick={() => sendParseCase()}
@@ -1776,6 +1809,7 @@ export default function AIChatPanel({
                 >
                   <ClipboardList className="h-4 w-4" /> Ekstrak Soal Kasus ke Worksheet
                 </button>
+                )}
                 <div className="grid grid-cols-2 gap-2 px-1 text-left">
                   {QUICK_PROMPTS.map((qp) => (
                     <button
@@ -2120,7 +2154,9 @@ export default function AIChatPanel({
                   </div>
                 ))}
               </div>
-              {/* Fase 3: aksi ekstraksi langsung dari lampiran soal kasus */}
+              {/* Fase 3: aksi ekstraksi langsung dari lampiran soal kasus —
+                  fitur AusSAR; disembunyikan di profil IAMSAR */}
+              {profileId !== 'iamsar' && (
               <button
                 type="button"
                 onClick={() => sendParseCase()}
@@ -2130,6 +2166,7 @@ export default function AIChatPanel({
               >
                 <ClipboardList className="h-3.5 w-3.5" /> Ekstrak Soal Kasus ke Worksheet
               </button>
+              )}
             </div>
           )}
 

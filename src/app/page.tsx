@@ -4592,6 +4592,7 @@ export default function Home() {
       <AIChatPanel
         isOpen={isAiChatOpen}
         onToggle={setIsAiChatOpen}
+        profileId={activeProfile.id}
         onApplyASW={handleApplyASW}
         onApplyAWA={handleApplyAWA}
         onApplyAeroDrift={handleApplyAeroDrift}

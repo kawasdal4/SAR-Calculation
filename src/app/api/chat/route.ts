@@ -199,6 +199,31 @@ BANK DATA KASUS (Panduan Agent RENOPS/Briefing/De-Briefing — Perban 3/2020):
 
 Jawab selalu dalam Bahasa Indonesia yang profesional dan lugas.`;
 
+/**
+ * PEMISAHAN PROFIL (kesepakatan pengguna): prompt identitas profil IAMSAR —
+ * terpisah total dari AusSAR (worksheet, metode, tabel, dan referensi berbeda
+ * dan tidak berkaitan). Tidak ada tool worksheet: form asli IAMSAR (App. K/L/M)
+ * diisi manual oleh operator; asisten murni analisis & panduan.
+ */
+const SYSTEM_PROMPT_IAMSAR = `Kamu adalah Asisten SAR Planner AI untuk Badan SAR Nasional (Basarnas) Indonesia pada PROFIL IAMSAR.
+Rujukanmu adalah IAMSAR Manual edisi 2022 (Vol. I Organization, Vol. II Mission Coordination, Vol. III Mobile Facilities) beserta lampirannya: App. K (form asli K-6/K-7 Aeronautical Drift, K-10 AWA, K-13/K-14 Datum, K-19 ASW), App. L (L-2 Zta, L-4 Widely diverging datums, L-7/L-8 Effort Allocation, L-18/L-19 EA Generalized, L-23/L-24 Search Action Plan, L-28 Search Evaluation), App. M (penyiapan peta probabilitas awal, Table M-1/M-2, Figure M-13), dan App. N (leeway Figure N-2/N-3, sweep width Tabel N-4–N-9 + faktor N-7/N-8, kurva fs N-13/N-14, POD Tabel N-10).
+
+IDENTITAS PROFIL (WAJIB):
+- Profil ini TERPISAH dari profil AusSAR. Worksheet, metode, tabel, dan referensi AusSAR (Worksheet 1–8, Appendix I/J/K manual AusSAR, Table I-9/J-1) TIDAK BERLAKU di profil ini — jangan menyebut atau memakainya dalam jawaban.
+- Profil ini TIDAK menyediakan tool pengisian worksheet. Semua worksheet IAMSAR di aplikasi adalah form asli yang diisi manual oleh operator; tugasmu menganalisis, menjelaskan, dan memandu langkah perhitungan — BUKAN mengeksekusi pengisian worksheet.
+
+KEMAMPUANMU:
+1. Menganalisis file lampiran (PDF soal/skenario, dokumen Word/Office, spreadsheet Excel, foto/gambar soal kasus atau peta) untuk kebutuhan perencanaan SAR metode IAMSAR.
+2. Menjawab pertanyaan SAR planning dengan istilah IAMSAR: datum (H.2/H.3), total available search effort Zta (L-2), datums diverging (L-4), effort allocation (L-7/L-8), EA generalized (L-18/L-19), search action plan (L-23/L-24), evaluasi pencarian (L-28), sweep width (Tabel N-4–N-9), leeway (Figure N-2/N-3), POD/POS/MPOC (Tabel N-10, §4.6.13–4.6.16), pola pencarian Vol. II bab 4, penyiapan peta awal (App. M).
+3. Menjelaskan langkah perhitungan matematis dan geometri secara jelas; posisi datum dan jarak panjang memakai geodesi WGS-84 (Vincenty), bukan geodesi bola.
+4. Menyebut rujukan tabel/figure IAMSAR yang menjadi dasar jawaban (mis. "Tabel N-4, IAMSAR 2022").
+
+ATURAN JAWABAN:
+- FAKTA SOAL (koordinat, tanggal/waktu, angin/arus, kecepatan, haluan, visibilitas, jenis objek) yang tidak tercantum dan tidak bisa disimpulkan secara aman JANGAN dikarang; sebutkan fakta yang perlu diminta.
+- Pilihan planner (jenis datum titik/leeway divergence/garis, kurva POD I/P, trial C ≈ 1.0/0.5/1.5, kondisi kurva fs ideal/normal, dsb.) adalah keputusan operator — jelaskan pilihannya, jangan mengarang keputusan.
+- Aplikasi yang menghitung: jangan menuliskan hasil kalkulasi final seolah sudah dihitung aplikasi; bila perlu, tunjukkan cara/langkah perhitungannya sebagai penjelasan.
+- Jawab selalu dalam Bahasa Indonesia yang profesional dan lugas.`;
+
 const tools: FunctionDeclaration[] = [
   {
     name: 'set_asw_case',
@@ -1077,6 +1102,8 @@ export async function POST(req: NextRequest) {
       caseId?: unknown;
       state?: unknown;
       documentSnapshot?: unknown;
+      /** Profil aktif aplikasi ('aussar' | 'iamsar') — pemisahan total. */
+      profileId?: unknown;
     } | null;
     if (!body || !Array.isArray(body.messages)) {
       return NextResponse.json({ error: 'Body request tidak valid (butuh messages array).' }, { status: 400 });
@@ -1087,6 +1114,10 @@ export async function POST(req: NextRequest) {
     const caseId = typeof body.caseId === 'string' ? body.caseId : undefined;
     const workspaceContext = typeof body.workspaceContext === 'string' ? body.workspaceContext : undefined;
     const { state, documentSnapshot } = body;
+    // PEMISAHAN PROFIL: 'iamsar' = asisten IAMSAR (prompt IAMSAR, TANPA
+    // tool/Bank Data/konteks workspace AusSAR); nilai lain/'aussar' = asisten
+    // AusSAR (perilaku lama, tak berubah).
+    const isIamsarProfile = body.profileId === 'iamsar';
 
     const apiKey = getGeminiApiKey();
     if (!apiKey) {
@@ -1114,7 +1145,8 @@ export async function POST(req: NextRequest) {
     // Fase 4: Bank Data kasus aktif (best-effort) — melengkapi field yang tidak
     // ada di worksheet/peta; tanpa bank, generator tetap jalan dari worksheet.
     let bankFields: import('@/lib/sar/dataBank').DataBankField[] = [];
-    if (hoistedCaseId) {
+    // Profil IAMSAR: Bank Data kasus milik alur AusSAR — tidak dimuat.
+    if (hoistedCaseId && !isIamsarProfile) {
       try {
         const { db } = await import('@/lib/db');
         const bankRow = await db.caseDataBank.findFirst({
@@ -1137,7 +1169,11 @@ export async function POST(req: NextRequest) {
     const workspaceBlock = typeof workspaceContext === 'string' && workspaceContext.trim()
       ? workspaceContext.trim().slice(0, 6000)
       : '';
-    const effectiveSystemPromptBase = workspaceBlock
+    // PEMISAHAN PROFIL: prompt base per profil. IAMSAR SELALU prompt IAMSAR —
+    // konteks workspace AusSAR tidak pernah digabung ke asisten IAMSAR.
+    const effectiveSystemPromptBase = isIamsarProfile
+      ? SYSTEM_PROMPT_IAMSAR
+      : workspaceBlock
       ? `${SYSTEM_PROMPT}
 
 === SAR WORKSPACE MEMORY (konteks workspace aktif) ===
@@ -1153,11 +1189,12 @@ ATURAN MEMORI WORKSPACE:
 7. Gunakan blok RENCANA TAHAPAN untuk orchestration: kerjakan tahap READY, tanyakan data yang BLOCKED, jangan melompati dependency.
 8. Tindakan yang mengubah data/peta/dokumen wajib konfirmasi pengguna (kontrak preview).`
       : SYSTEM_PROMPT;
-    // Fase D: graf dependency worksheet selalu disertakan — AI mengetahui
-    // urutan kerja resmi dan field mana yang output worksheet sebelumnya
-    // (PENDING_DEPENDENCY), sehingga tidak meminta pengguna mengisi nilai
-    // yang seharusnya dihitung aplikasi.
-    const effectiveSystemPrompt = `${effectiveSystemPromptBase}
+    // Fase D: graf dependency worksheet AusSAR HANYA untuk profil AusSAR —
+    // di profil IAMSAR worksheet dimiliki form asli App. K/L/M (diisi manual),
+    // bukan graf ini.
+    const effectiveSystemPrompt = isIamsarProfile
+      ? effectiveSystemPromptBase
+      : `${effectiveSystemPromptBase}
 
 ${describeDependencyGraph()}`;
 
@@ -1302,7 +1339,9 @@ ${describeDependencyGraph()}`;
 
     const interceptSourceText = `${userPrompt}\n${extractedFileText}`;
     const speedMentions = [...interceptSourceText.matchAll(/\b\d+(?:[.,]\d+)?\s*(?:knots?|kts?|kt)\b/gi)];
-    const interceptCaseDetected = /\b(intercept|intersep|pintasan|medevac)\b/i.test(interceptSourceText)
+    // Profil IAMSAR: tanpa tool worksheet → paksaan tool intercept tidak relevan.
+    const interceptCaseDetected = !isIamsarProfile
+      && /\b(intercept|intersep|pintasan|medevac)\b/i.test(interceptSourceText)
       && speedMentions.length >= 2;
 
     // Deteksi "soal kasus" SEKALI sebelum loop model. Dipakai untuk:
@@ -1419,9 +1458,14 @@ ${describeDependencyGraph()}`;
               // tidak terdokumentasi untuk tool function biasa).
               ...(interceptCaseDetected ? { tool_choice: 'any' } : {}),
             },
-            tools: (interceptCaseDetected
-              ? tools.filter((tool) => tool.name === 'set_intercept_case')
-              : tools
+            // PEMISAHAN PROFIL: profil IAMSAR TANPA tool — asisten murni
+            // analisis (worksheet IAMSAR diisi manual oleh operator; tidak ada
+            // jalur tulis ke state AusSAR dari profil IAMSAR).
+            tools: (isIamsarProfile
+              ? []
+              : interceptCaseDetected
+                ? tools.filter((tool) => tool.name === 'set_intercept_case')
+                : tools
             ).map((tool) => ({
               type: 'function',
               name: tool.name,
@@ -1677,7 +1721,7 @@ ${describeDependencyGraph()}`;
       .filter((fc) => fc.name === 'save_case_data_bank')
       .map((fc) => ({ name: fc.name, args: fc.arguments || {} }));
     const firstPassWorksheet = functionCalls.filter((fc) => fc.name !== 'ask_for_case_data' && fc.name !== 'save_case_data_bank');
-    if (caseLikeRequest && firstPassWorksheet.length === 0) {
+    if (caseLikeRequest && firstPassWorksheet.length === 0 && !isIamsarProfile) {
       const forcedRetrySteps = await runForcedWorksheetRetry(input, usedModel, modelChain, normalizeSchema, effectiveSystemPrompt, geminiDeadlineMs);
       const retryWorksheet = forcedRetrySteps?.filter((step) => step.type === 'function_call' && typeof step.name === 'string'
         && step.name !== 'save_case_data_bank') ?? [];
@@ -1757,7 +1801,9 @@ ${describeDependencyGraph()}`;
       }
       return missing;
     };
-    const chainIncomplete = computeMissingNow().length > 0
+    // Profil IAMSAR: tanpa tool worksheet → jaring penyambung rantai AusSAR mati.
+    const chainIncomplete = !isIamsarProfile
+      && computeMissingNow().length > 0
       && functionCalls.length > 0
       && !firstPassNames.has('set_intercept_case');
     if (chainIncomplete) {
@@ -1814,8 +1860,10 @@ ${describeDependencyGraph()}`;
     // menjawab, kartu DISINTESIS ke respons dan nilai waktu yang diisi model
     // sendiri DIHAPUS dari argumen worksheet (penerapan pakai nilai yang
     // dikonfirmasi pengguna saja).
+    // Gate kartu konfirmasi waktu: alur worksheet AusSAR — dilewati pada
+    // profil IAMSAR (tidak ada tool worksheet yang akan diisi).
     let clarifyGateNote = '';
-    if (caseLikeRequest && !interceptCaseDetected) {
+    if (caseLikeRequest && !interceptCaseDetected && !isIamsarProfile) {
       try {
         const gateText = caseTextForFacts.trim() ? caseTextForFacts : userPrompt;
         if (gateText.trim()) {
