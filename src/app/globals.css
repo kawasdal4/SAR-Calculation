@@ -847,11 +847,10 @@
   flex: 0 0 auto;
 }
 
-/* ===== WORKSHEET MIND MAP — STRUKTUR ORGANISASI (org chart) alur data
-   antar worksheet. Semua kawat (batang hub → spine → stub grup → bus ke
-   setiap tab) memakai DASH BERJALAN: pola dash kecil melaju terus sepanjang
-   garis dari akar menuju grup dan tab (mm-wire-flow). Kometa data
-   (mm-comet) melaju di atas kawat yang sama dari tab produsen ke konsumen.
+/* ===== WORKSHEET MIND MAP — REL ALUR DATA di navigasi terpadu. Rel
+   vertikal kiri menyambung heading kategori, bus ke setiap tab; semua
+   kawat memakai DASH BERJALAN (mm-wire-flow). Kometa data (mm-comet)
+   melaju di atas rel/bus dari tab produsen ke konsumen.
    pathLength=1 + dashoffset negatif = aliran maju ke ujung path dengan
    kecepatan seragam untuk semua panjang garis. ===== */
 @keyframes mm-comet {
@@ -910,45 +909,13 @@
   transform-origin: center;
 }
 
-/* Node pusat (hub) bernapas: glow mengembang-menyempit pelan. */
-@keyframes mm-hub-breathe {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 0 rgb(99 102 241 / 0.35),
-      0 4px 14px rgb(79 70 229 / 0.35);
-  }
-  50% {
-    box-shadow:
-      0 0 0 7px rgb(99 102 241 / 0.12),
-      0 4px 22px rgb(79 70 229 / 0.55);
-  }
-}
-
-.mm-hub {
-  animation: mm-hub-breathe 3.6s ease-in-out infinite;
-}
-
-/* Cincin radar berputar pelan mengelilingi hub. */
-@keyframes mm-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.mm-hub-ring {
-  animation: mm-spin 10s linear infinite;
-}
-
 /* Hormati preferensi pengguna: tanpa gerak → semua animasi peta statis. */
 @media (prefers-reduced-motion: reduce) {
   .mm-comet,
   .mm-comet-glow,
   .mm-comet--active,
   .mm-wire-flow,
-  .mm-port-halo,
-  .mm-hub,
-  .mm-hub-ring {
+  .mm-port-halo {
     animation: none !important;
   }
   .mm-comet,

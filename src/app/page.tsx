@@ -37,7 +37,6 @@ import {
   Maximize2,
   Minimize2,
   RefreshCw,
-  Radar,
   Flag,
 } from 'lucide-react';
 import {
@@ -190,6 +189,14 @@ const DEFAULT_CENTER: LatLng = { lat: 0, lng: 0 };
  * kometa data bergerak dari tab sumber melalui node grup & pusat menuju
  * tab penerima.
  */
+/** Kelas dasar chip tab navigasi — ukuran, hover, dan highlight aktif
+ *  SERAGAM untuk semua tab di kedua profil (AusSAR & IAMSAR). Highlight
+ *  aktif satu gaya (slate gelap); identitas tab lewat warna ikonnya,
+ *  identitas kategori lewat badge heading berwarna. Chip memakai lebar
+ *  konten (tinggi dinormalkan CSS #worksheet-tabs-host [data-tab-value]). */
+const NAV_TAB_BASE =
+  'text-xs px-2.5 py-1.5 font-semibold rounded-md bg-white/95 border border-slate-300/90 text-slate-700 shadow-sm hover:bg-slate-100 hover:text-slate-900 hover:border-slate-400 transition-colors data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:border-slate-900';
+
 const WORKSHEET_DATA_FLOWS: WorksheetDataFlow[] = [
   // Rantai udara: AWA → ADW (angin glide)
   { from: 'awa', to: 'aero', tone: 'sky', note: 'Angin glide AWA → ADW (drift angin)' },
@@ -3119,199 +3126,216 @@ export default function Home() {
         {/* Left Column: Worksheets & Tools */}
         <section className="lg:col-span-3 space-y-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            {/* Navigation Tabs List — STRUKTUR ORGANISASI (ORG CHART) dengan
-                TIGA KELOMPOK DOMAIN (UDARA / LAUT / DARAT) + satu kelompok
-                komando lintas domain. Worksheet Intercept, Alokasi Aset,
-                Hitung Dasar, dan Renops punya instansi per domain dengan
-                state mandiri; Briefing & De-briefing, Pola & Rute, Generator
-                Soal, dan ringkasan tetap tanpa kelompok domain. SEMUA tab
-                tampil (wrap per baris), tanpa scroll samping. Node akar
-                (hub) di kiri tersambung lewat batang + percabangan siku ke
-                tiap grup, lalu bus ke setiap tab — semua garis membawa dash
-                berjalan; animasi WorksheetMindMap menggambar pulsa data di
-                atas kawat org chart dari tab sumber melalui pusat menuju
-                tab penerima sesuai WORKSHEET_DATA_EDGES. */}
-            <div className="mb-3 relative flex items-stretch gap-2" id="worksheet-tabs-host">
-              {/* NODE PUSAT mind map — inti komando tempat semua cabang dan
-                  pulsa data bertemu. Tersembunyi di layar kecil. */}
-              <div className="hidden md:flex w-12 lg:w-14 shrink-0 flex-col items-center justify-center">
-                <div
-                  data-mm-hub
-                  title="Pusat alur data worksheet — pulsa melaju dari lembar sumber melalui pusat ke lembar penerima"
-                  className="mm-hub relative flex h-12 w-12 lg:h-14 lg:w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-white ring-2 ring-white/80"
-                >
-                  <Radar className="h-5 w-5 lg:h-6 lg:w-6 drop-shadow" />
-                  <span aria-hidden className="mm-hub-ring absolute -inset-1.5 rounded-full border-2 border-dashed border-indigo-400/70" />
-                  <span aria-hidden className="absolute -inset-3 rounded-full bg-indigo-400/20 blur-md" />
-                </div>
-              </div>
-              <TabsList className="flex-1 min-w-0 flex flex-col h-auto items-stretch p-1.5 gap-1.5 bg-slate-200/80 rounded-xl border border-slate-300/80 shadow-inner">
+            {/* Navigation Tabs List — NAVIGASI TERPADU SATU CONTAINER dengan
+                EMPAT KATEGORI sebagai section heading (KOMANDO / UDARA /
+                LAUT / DARAT). Worksheet Intercept, Alokasi Aset, Hitung
+                Dasar, dan Renops punya instansi per domain dengan state
+                mandiri; Briefing & De-briefing, Pola & Rute, Generator Soal,
+                dan ringkasan tetap tanpa kelompok domain. SEMUA tab tampil
+                (wrap per baris), tanpa scroll samping. TIDAK ada card/border
+                per kategori — satu background, satu pembungkus; badge kategori
+                hanya heading berwarna + garis halus. Lebar 100% kolom kiri
+                (gutter kiri 32 px untuk rel dekoratif). WorksheetMindMap
+                menggambar REL VERTIKAL tunggal yang menyambung keempat
+                heading + bus ke setiap tab — pulsa data (kometa) bergerak
+                dari tab sumber melalui rel menuju tab penerima sesuai
+                WORKSHEET_DATA_FLOWS. */}
+            <div className="relative mb-3" id="worksheet-tabs-host">
+              <TabsList className="w-full min-w-0 flex flex-col h-auto items-stretch gap-0 rounded-xl border border-slate-300/80 bg-gradient-to-b from-slate-100/90 to-slate-200/70 p-2 pl-8 shadow-inner">
                 {/* Baris komando lintas domain: ringkasan + alat lintas domain */}
-                <div data-mm-group="umum" className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-300/70 bg-slate-50/80 px-1.5 py-1">
-                  <span
-                    data-mm-badge="umum"
-                    className="relative z-30 mr-1 inline-flex select-none items-center gap-1 rounded-md bg-slate-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                    title="Tab komando lintas domain: ringkasan, pola & rute, briefing & de-briefing, generator soal"
-                  >
-                    <Flag className="h-3 w-3" /> Komando
-                  </span>
+                <div data-mm-group="umum" className="px-1 py-1.5">
+                  {/* Section heading kategori — badge berwarna + garis halus,
+                      TANPA card/border/background sendiri */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      data-mm-badge="umum"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-slate-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      title="Tab komando lintas domain: ringkasan, pola & rute, briefing & de-briefing, generator soal"
+                    >
+                      <Flag className="h-3 w-3" /> Komando
+                    </span>
+                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-slate-400/60 to-transparent" />
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger
                     value="all-worksheets"
-                    className="text-xs px-2.5 py-1.5 font-bold data-[state=active]:bg-emerald-600 data-[state=active]:text-white"
+                    className={NAV_TAB_BASE}
                     data-tab-value="all-worksheets"
                   >
                     <FileCheck className="h-3.5 w-3.5 mr-1 text-emerald-300" /> Semua Worksheet
                   </TabsTrigger>
                   <TabsTrigger
                     value="search-pattern"
-                    className="text-xs px-2.5 py-1.5 font-bold data-[state=active]:bg-emerald-700 data-[state=active]:text-white"
+                    className={NAV_TAB_BASE}
                     data-tab-value="search-pattern"
                   >
                     <Navigation className="h-3.5 w-3.5 mr-1 text-emerald-600" /> Pola &amp; Rute{aiBadgeDot('search-pattern')}
                   </TabsTrigger>
                   <TabsTrigger
                     value="briefing-debrief"
-                    className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-700 data-[state=active]:text-white"
+                    className={NAV_TAB_BASE}
                     data-tab-value="briefing-debrief"
                   >
                     <ClipboardList className="h-3.5 w-3.5 mr-1 text-indigo-600" /> Briefing &amp; De-briefing{aiBadgeDot('briefing-debrief')}
                   </TabsTrigger>
                   <TabsTrigger
                     value="generator"
-                    className="text-xs px-2.5 py-1.5 font-bold data-[state=active]:bg-violet-600 data-[state=active]:text-white"
+                    className={NAV_TAB_BASE}
                     data-tab-value="generator"
                   >
                     <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-500" /> Generator Soal
                   </TabsTrigger>
+                  </div>
                 </div>
 
                 {/* KELOMPOK 1 — DOMAIN UDARA */}
-                <div data-mm-group="udara" className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-300/70 bg-sky-50/60 px-1.5 py-1">
-                  <span
-                    data-mm-badge="udara"
-                    className="relative z-30 mr-1 inline-flex select-none items-center gap-1 rounded-md bg-sky-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                    title="Domain udara: AWA, Aero Drift, UPS, Intercept, Alokasi Aset, Hitung Dasar, Renops"
-                  >
-                    <Plane className="h-3 w-3" /> Udara
-                  </span>
-                  <TabsTrigger value="awa" className="text-xs px-2 py-1.5" data-tab-value="awa">
+                <div data-mm-group="udara" className="px-1 py-1.5">
+                  {/* Section heading kategori — badge berwarna + garis halus,
+                      TANPA card/border/background sendiri */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      data-mm-badge="udara"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-sky-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      title="Domain udara: AWA, Aero Drift, UPS, Intercept, Alokasi Aset, Hitung Dasar, Renops"
+                    >
+                      <Plane className="h-3 w-3" /> Udara
+                    </span>
+                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-sky-400/60 to-transparent" />
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <TabsTrigger value="awa" className={NAV_TAB_BASE} data-tab-value="awa">
                     <Wind className="h-3.5 w-3.5 mr-1" /> 1. AWA + MoBo{aiBadgeDot('awa')}
                   </TabsTrigger>
-                  <TabsTrigger value="aero" className="text-xs px-2 py-1.5 data-[state=active]:bg-sky-600 data-[state=active]:text-white font-semibold" data-tab-value="aero">
+                  <TabsTrigger value="aero" className={NAV_TAB_BASE} data-tab-value="aero">
                     <Plane className="h-3.5 w-3.5 mr-1" /> 2. Aero Drift (ADW){aiBadgeDot('aero')}
                   </TabsTrigger>
-                  <TabsTrigger value="ups" className="text-xs px-2 py-1.5" data-tab-value="ups">
+                  <TabsTrigger value="ups" className={NAV_TAB_BASE} data-tab-value="ups">
                     <MapIcon className="h-3.5 w-3.5 mr-1" /> UPS Plotter{aiBadgeDot('ups')}
                   </TabsTrigger>
-                  <TabsTrigger value="intercept-udara" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-udara">
+                  <TabsTrigger value="intercept-udara" className={NAV_TAB_BASE} data-tab-value="intercept-udara">
                     <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-udara')}
                   </TabsTrigger>
                   <TabsTrigger
                     value="asset-allocation-udara"
-                    className="text-xs px-2 py-1.5 font-bold data-[state=active]:bg-purple-700 data-[state=active]:text-white"
+                    className={NAV_TAB_BASE}
                     data-tab-value="asset-allocation-udara"
                   >
                     <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{aiBadgeDot('asset-allocation-udara')}
                   </TabsTrigger>
-                  <TabsTrigger value="basic-calc-udara" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-udara">
+                  <TabsTrigger value="basic-calc-udara" className={NAV_TAB_BASE} data-tab-value="basic-calc-udara">
                     <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
                   </TabsTrigger>
-                  <TabsTrigger value="renops-udara" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-udara">
+                  <TabsTrigger value="renops-udara" className={NAV_TAB_BASE} data-tab-value="renops-udara">
                     <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{aiBadgeDot('renops-udara')}
                   </TabsTrigger>
+                  </div>
                 </div>
 
                 {/* KELOMPOK 2 — DOMAIN LAUT */}
-                <div data-mm-group="laut" className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-300/70 bg-blue-50/60 px-1.5 py-1">
-                  <span
-                    data-mm-badge="laut"
-                    className="relative z-30 mr-1 inline-flex select-none items-center gap-1 rounded-md bg-blue-800 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                    title="Domain laut: ASW, Datum WS 1, WS 2 Maritime, WS 8 Kapal, Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Intercept, Alokasi Aset, Hitung Dasar, Renops"
-                  >
-                    <Ship className="h-3 w-3" /> Laut
-                  </span>
-                  <TabsTrigger value="asw" className="text-xs px-2 py-1.5" data-tab-value="asw">
+                <div data-mm-group="laut" className="px-1 py-1.5">
+                  {/* Section heading kategori — badge berwarna + garis halus,
+                      TANPA card/border/background sendiri */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      data-mm-badge="laut"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-blue-800 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      title="Domain laut: ASW, Datum WS 1, WS 2 Maritime, WS 8 Kapal, Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Intercept, Alokasi Aset, Hitung Dasar, Renops"
+                    >
+                      <Ship className="h-3 w-3" /> Laut
+                    </span>
+                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-blue-400/60 to-transparent" />
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <TabsTrigger value="asw" className={NAV_TAB_BASE} data-tab-value="asw">
                     <Wind className="h-3.5 w-3.5 mr-1" /> 3. ASW + MoBo{aiBadgeDot('asw')}
                   </TabsTrigger>
-                  <TabsTrigger value="ws1" className="text-xs px-2 py-1.5 font-semibold" data-tab-value="ws1">
+                  <TabsTrigger value="ws1" className={NAV_TAB_BASE} data-tab-value="ws1">
                     <Ship className="h-3.5 w-3.5 mr-1" /> 4. WS 1 (Datum){aiBadgeDot('ws1')}
                   </TabsTrigger>
-                  <TabsTrigger value="ws2" className="text-xs px-2 py-1.5" data-tab-value="ws2">
+                  <TabsTrigger value="ws2" className={NAV_TAB_BASE} data-tab-value="ws2">
                     <Split className="h-3.5 w-3.5 mr-1" /> 5. WS 2 (Maritime){aiBadgeDot('ws2')}
                   </TabsTrigger>
-                  <TabsTrigger value="ws8" className="text-xs px-2 py-1.5" data-tab-value="ws8">
+                  <TabsTrigger value="ws8" className={NAV_TAB_BASE} data-tab-value="ws8">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 6. WS 8 (Kapal){aiBadgeDot('ws8')}
                   </TabsTrigger>
-                  <TabsTrigger value="zta" className="text-xs px-2 py-1.5" data-tab-value="zta">
+                  <TabsTrigger value="zta" className={NAV_TAB_BASE} data-tab-value="zta">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 7. Zta (L-1){aiBadgeDot('zta')}
                   </TabsTrigger>
-                  <TabsTrigger value="wdd" className="text-xs px-2 py-1.5" data-tab-value="wdd">
+                  <TabsTrigger value="wdd" className={NAV_TAB_BASE} data-tab-value="wdd">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 8. Datums Diverging (L-4){aiBadgeDot('wdd')}
                   </TabsTrigger>
-                  <TabsTrigger value="ea" className="text-xs px-2 py-1.5" data-tab-value="ea">
+                  <TabsTrigger value="ea" className={NAV_TAB_BASE} data-tab-value="ea">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 9. Effort Allocation (L-7/L-8){aiBadgeDot('ea')}
                   </TabsTrigger>
-                  <TabsTrigger value="ea-gen" className="text-xs px-2 py-1.5" data-tab-value="ea-gen">
+                  <TabsTrigger value="ea-gen" className={NAV_TAB_BASE} data-tab-value="ea-gen">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 10. EA Generalized (L-18/L-19){aiBadgeDot('ea-gen')}
                   </TabsTrigger>
-                  <TabsTrigger value="sap" className="text-xs px-2 py-1.5" data-tab-value="sap">
+                  <TabsTrigger value="sap" className={NAV_TAB_BASE} data-tab-value="sap">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 11. Action Plan (L-23/24){aiBadgeDot('sap')}
                   </TabsTrigger>
-                  <TabsTrigger value="eval" className="text-xs px-2 py-1.5" data-tab-value="eval">
+                  <TabsTrigger value="eval" className={NAV_TAB_BASE} data-tab-value="eval">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 12. Evaluation (L-28){aiBadgeDot('eval')}
                   </TabsTrigger>
-                  <TabsTrigger value="mpm" className="text-xs px-2 py-1.5" data-tab-value="mpm">
+                  <TabsTrigger value="mpm" className={NAV_TAB_BASE} data-tab-value="mpm">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 13. Peta Awal (M-1..M-21){aiBadgeDot('mpm')}
                   </TabsTrigger>
-                  <TabsTrigger value="intercept-laut" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-laut">
+                  <TabsTrigger value="intercept-laut" className={NAV_TAB_BASE} data-tab-value="intercept-laut">
                     <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-laut')}
                   </TabsTrigger>
                   <TabsTrigger
                     value="asset-allocation-laut"
-                    className="text-xs px-2 py-1.5 font-bold data-[state=active]:bg-purple-700 data-[state=active]:text-white"
+                    className={NAV_TAB_BASE}
                     data-tab-value="asset-allocation-laut"
                   >
                     <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{aiBadgeDot('asset-allocation-laut')}
                   </TabsTrigger>
-                  <TabsTrigger value="basic-calc-laut" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-laut">
+                  <TabsTrigger value="basic-calc-laut" className={NAV_TAB_BASE} data-tab-value="basic-calc-laut">
                     <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
                   </TabsTrigger>
-                  <TabsTrigger value="renops-laut" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-laut">
+                  <TabsTrigger value="renops-laut" className={NAV_TAB_BASE} data-tab-value="renops-laut">
                     <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{aiBadgeDot('renops-laut')}
                   </TabsTrigger>
+                  </div>
                 </div>
 
                 {/* KELOMPOK 3 — DOMAIN DARAT */}
-                <div data-mm-group="darat" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/70 bg-amber-50/60 px-1.5 py-1">
-                  <span
-                    data-mm-badge="darat"
-                    className="relative z-30 mr-1 inline-flex select-none items-center gap-1 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                    title="Domain darat: WS 3 (Land), WS 4 (Radius), Intercept, Alokasi Aset, Hitung Dasar, Renops"
-                  >
-                    <Mountain className="h-3 w-3" /> Darat
-                  </span>
-                  <TabsTrigger value="ws3" className="text-xs px-2 py-1.5" data-tab-value="ws3">
+                <div data-mm-group="darat" className="px-1 py-1.5">
+                  {/* Section heading kategori — badge berwarna + garis halus,
+                      TANPA card/border/background sendiri */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      data-mm-badge="darat"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      title="Domain darat: WS 3 (Land), WS 4 (Radius), Intercept, Alokasi Aset, Hitung Dasar, Renops"
+                    >
+                      <Mountain className="h-3 w-3" /> Darat
+                    </span>
+                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-amber-400/60 to-transparent" />
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <TabsTrigger value="ws3" className={NAV_TAB_BASE} data-tab-value="ws3">
                     <Calculator className="h-3.5 w-3.5 mr-1" /> WS 3 (Land){aiBadgeDot('ws3')}
                   </TabsTrigger>
-                  <TabsTrigger value="ws4" className="text-xs px-2 py-1.5" data-tab-value="ws4">
+                  <TabsTrigger value="ws4" className={NAV_TAB_BASE} data-tab-value="ws4">
                     <Calculator className="h-3.5 w-3.5 mr-1" /> WS 4 (Radius){aiBadgeDot('ws4')}
                   </TabsTrigger>
-                  <TabsTrigger value="intercept-darat" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-darat">
+                  <TabsTrigger value="intercept-darat" className={NAV_TAB_BASE} data-tab-value="intercept-darat">
                     <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-darat')}
                   </TabsTrigger>
                   <TabsTrigger
                     value="asset-allocation-darat"
-                    className="text-xs px-2 py-1.5 font-bold data-[state=active]:bg-purple-700 data-[state=active]:text-white"
+                    className={NAV_TAB_BASE}
                     data-tab-value="asset-allocation-darat"
                   >
                     <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{aiBadgeDot('asset-allocation-darat')}
                   </TabsTrigger>
-                  <TabsTrigger value="basic-calc-darat" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-darat">
+                  <TabsTrigger value="basic-calc-darat" className={NAV_TAB_BASE} data-tab-value="basic-calc-darat">
                     <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
                   </TabsTrigger>
-                  <TabsTrigger value="renops-darat" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-darat">
+                  <TabsTrigger value="renops-darat" className={NAV_TAB_BASE} data-tab-value="renops-darat">
                     <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{aiBadgeDot('renops-darat')}
                   </TabsTrigger>
+                  </div>
                 </div>
               </TabsList>
 
