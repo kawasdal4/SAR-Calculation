@@ -17,6 +17,8 @@ import { AUSSAR_ASW_FORM } from '../src/methods/aussar/forms/asw';
 import { AUSSAR_WS2_FORM } from '../src/methods/aussar/forms/ws2';
 import { AUSSAR_WS3_FORM } from '../src/methods/aussar/forms/ws3';
 import { AUSSAR_WS8_FORM } from '../src/methods/aussar/forms/ws8';
+import { buildAdwSnapshot, adwFormActions } from '../src/methods/aussar/forms/adwSource';
+import { AUSSAR_ADW_FORM } from '../src/methods/aussar/forms/adw';
 import { computeOverlayItems } from '../src/methods/aussar/forms/overlay';
 import { overlayAusSarWorksheet } from '../src/methods/aussar/forms/exportFilledWorksheet';
 import { FILL_FONT_MIN } from '../src/methods/iamsar/forms/styleGuide';
@@ -370,6 +372,48 @@ describe('Registry K-3 (WS2) & K-9 (WS8) + adapter', () => {
     expect(captured?.aswErr).toBe(8);
     act('caseTitle', 'Uji');
     expect(captured?.caseTitle).toBe('Uji');
+  });
+  test('ADW (K-6 A/B): pass aktif + rantai results, B.13 unbound', () => {
+    const draft = {
+      caseTitle: 'Latihan ADW', caseNumber: 'SAR-01', date: '2026-11-22',
+      plannerName: 'SMC', searchObject: 'PIW', incidentTime: '1118.0700 Z',
+      incidentPos: { lat: -6.13, lng: 106.5417 },
+      useAircraftGlide: true, aircraftAltMaxFt: 10000, aircraftAltMinFt: 0,
+      aircraftGlideRatio: 4.4, aircraftTASgKts: 120, awaIsValid: true,
+      awaGlideDirFrom: 40, awaGlideSpeedKts: 30,
+    } as Parameters<typeof buildAdwSnapshot>[0]['draft'];
+    const results = {
+      positionValid: true,
+      aircraftAltLossFt: 10000,
+      aircraftRateOfDescentFtMin: 2754.5,
+      aircraftTimeOfDescentMin: 3.6,
+      aircraftGlideDistanceNm: 7.26,
+      aircraftDescentHeadingTrueDeg: 90,
+      aircraftGlideDisplacementVector: { dir: 88, mag: 7.26 },
+      aircraftWindDisplacementNm: 1.8,
+      aircraftWindDisplacementDir: 220,
+      aircraftEndGlidePos: { lat: -6.152, lng: 106.5867 },
+    } as unknown as Parameters<typeof buildAdwSnapshot>[0]['results'];
+    const s = buildAdwSnapshot({ draft, results, searchPlan: 'A' });
+    expect(s.pass).toBe('aircraft');
+    expect(s['B.3']).toBe('10000.0');
+    expect(s['B.7']).toBe('3.6');
+    expect(s['B.10-dir']).toBe('040');
+    expect(s['B.11-dir']).toBe('220'); // (40+180)%360
+    expect(s['B.11-val']).toBe('1.80');
+    expect(s['B.12-dir']).toBe('088.0');
+    expect(s['B.12-val']).toBe('7.26');
+    expect(s['B.13-dir']).toBeUndefined(); // unbound
+    expect(s['B.14-dir']).toBe('6-09.1');
+    const { items } = computeOverlayItems(AUSSAR_ADW_FORM, s, AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.aero].resolve);
+    expect(items.some((it) => it.fieldId === 'B.12-val')).toBe(true);
+    // input B.1/B.9 → setAeroDraft (pass aircraft)
+    let captured: Record<string, unknown> | null = null;
+    const act = adwFormActions({ draft, onStateChange: (n) => { captured = n as Record<string, unknown>; } });
+    act('B.1', '12000');
+    expect(captured?.aircraftAltMaxFt).toBe(12000);
+    act('B.9', '75');
+    expect(captured?.aircraftDescentHeadingDeg).toBe(75);
   });
 });
 

@@ -131,6 +131,7 @@ import { buildWs3Snapshot } from '@/methods/aussar/forms/ws3Source';
 import { buildWs8Snapshot } from '@/methods/aussar/forms/ws8Source';
 import { buildAswSnapshot, aswFormActions } from '@/methods/aussar/forms/aswSource';
 import { buildAwaSnapshot, awaFormActions } from '@/methods/aussar/forms/awaSource';
+import { buildAdwSnapshot, adwFormActions } from '@/methods/aussar/forms/adwSource';
 import { aussarDocUrl, aussarWorksheetBaseUrl } from '@/methods/aussar/reference';
 import Worksheet2, { type Worksheet2InitialState } from '@/components/sar/worksheets/Worksheet2';
 import Worksheet3, { type Worksheet3InitialState } from '@/components/sar/worksheets/Worksheet3';
@@ -2095,9 +2096,10 @@ export default function Home() {
   const aussarWsEntry8 = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.ws8];
   const aussarAswEntry = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.asw];
   const aussarAwaEntry = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.awa];
+  const aussarAeroEntry = AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.aero];
   const aussarDocUrls = useMemo(() => {
     const base = aussarWorksheetBaseUrl();
-    if (!base) return { ws1: null, ws2: null, ws3: null, ws8: null, asw: null, awa: null };
+    if (!base) return { ws1: null, ws2: null, ws3: null, ws8: null, asw: null, awa: null, aero: null };
     return {
       ws1: aussarDocUrl(base, aussarWsEntry1.def.file),
       ws2: aussarDocUrl(base, aussarWsEntry2.def.file),
@@ -2105,9 +2107,19 @@ export default function Home() {
       ws8: aussarDocUrl(base, aussarWsEntry8.def.file),
       asw: aussarDocUrl(base, aussarAswEntry.def.file),
       awa: aussarDocUrl(base, aussarAwaEntry.def.file),
+      aero: aussarDocUrl(base, aussarAeroEntry.def.file),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const adwFormSnapshot = useMemo(
+    () => buildAdwSnapshot({ draft: aeroDraft, results: aeroResults, searchPlan: searchPlanCase }),
+    [aeroDraft, aeroResults, searchPlanCase],
+  );
+  const adwFormInput = useCallback(
+    (fieldId: string, value: string) =>
+      adwFormActions({ draft: aeroDraft, onStateChange: setAeroDraft })(fieldId, value),
+    [aeroDraft],
+  );
   const awaFormSnapshot = useMemo(
     () =>
       buildAwaSnapshot({
@@ -3552,18 +3564,30 @@ export default function Home() {
                 </div>
               </div>
 
-              <AeronauticalDriftWorksheet
-                key={`aero-${caseVersion}`}
-                initialLkp={lkp}
-                awaDirFrom={awa.aswDirFrom}
-                awaSpeedKts={awa.aswSpeed}
-                awaIsValid={awa.isValid}
-                initialState={aeroDraft ?? loadedInitialState?.aero}
-                onResults={setAeroResults}
-                onStateChange={(s) => setAeroDraft(s)}
-                onDerivedDistressTime={setAdwDerivedDistressTime}
-                searchPlan={searchPlanCase}
-                onSearchPlanChange={setSearchPlanCase}
+              <AussarOriginalFormPanel
+                wsKey="aero"
+                form={aussarAeroEntry.def}
+                docUrl={aussarDocUrls.aero}
+                snapshot={adwFormSnapshot}
+                resolve={aussarAeroEntry.resolve}
+                onFieldInput={adwFormInput}
+                exportFile={aussarAeroEntry.exportFile}
+                note="Kalibrasi K-6 bagian A/B — overlay menampilkan pass aktif (aircraft/parasut); B.13 menunggu keputusan"
+                renderClassic={() => (
+                  <AeronauticalDriftWorksheet
+                    key={`aero-${caseVersion}`}
+                    initialLkp={lkp}
+                    awaDirFrom={awa.aswDirFrom}
+                    awaSpeedKts={awa.aswSpeed}
+                    awaIsValid={awa.isValid}
+                    initialState={aeroDraft ?? loadedInitialState?.aero}
+                    onResults={setAeroResults}
+                    onStateChange={(s) => setAeroDraft(s)}
+                    onDerivedDistressTime={setAdwDerivedDistressTime}
+                    searchPlan={searchPlanCase}
+                    onSearchPlanChange={setSearchPlanCase}
+                  />
+                )}
               />
               <PrintCompanionMap
                 title="LAMPIRAN: PETA PLOTTING AERONAUTICAL DRIFT & LKP"

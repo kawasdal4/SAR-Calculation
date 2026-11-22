@@ -9,6 +9,7 @@ const FORMS: Record<string, () => Promise<unknown>> = {
   ws8: async () => (await import('../src/methods/aussar/forms/ws8')).AUSSAR_WS8_FORM,
   asw: async () => (await import('../src/methods/aussar/forms/asw')).AUSSAR_ASW_FORM,
   awa: async () => (await import('../src/methods/aussar/forms/awa')).AUSSAR_AWA_FORM,
+  adw: async () => (await import('../src/methods/aussar/forms/adw')).AUSSAR_ADW_FORM,
 };
 const key = process.argv[2] ?? 'ws1';
 const form = await FORMS[key]();

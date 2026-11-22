@@ -11,6 +11,7 @@ import { AUSSAR_WS3_FORM } from './ws3';
 import { AUSSAR_WS8_FORM } from './ws8';
 import { AUSSAR_ASW_FORM } from './asw';
 import { AUSSAR_AWA_FORM } from './awa';
+import { AUSSAR_ADW_FORM } from './adw';
 
 export interface AusSarRegisteredForm {
   def: AusSarFormDef;
@@ -52,6 +53,12 @@ export const AUSSAR_FORM_REGISTRY: Record<string, AusSarRegisteredForm> = {
     shortLabel: 'AWA (K-10)',
     exportFile: 'aussar-awa-k10-terisi.pdf',
   },
+  'aussar-adw-k6': {
+    def: AUSSAR_ADW_FORM,
+    resolve: resolveAusSarFieldValue,
+    shortLabel: 'ADW (K-6 A/B)',
+    exportFile: 'aussar-adw-k6-terisi.pdf',
+  },
   'aussar-ws8-vessel': {
     def: AUSSAR_WS8_FORM,
     resolve: resolveAusSarFieldValue,
@@ -68,6 +75,7 @@ export const AUSSAR_TAB_FORM: Record<string, string> = {
   ws8: 'aussar-ws8-vessel',
   asw: 'aussar-asw-k19',
   awa: 'aussar-awa-k10',
+  aero: 'aussar-adw-k6',
 };
 
 export type { AusSarFormDef, AusSarFormField, AusSarFormResolver } from './types';
