@@ -12,6 +12,13 @@
  *                 berikutnya TANPA kalibrasi ulang.
  */
 import type { IamsarWs1Inputs } from '@/lib/sar/iamsarWs1State';
+import type { MarineDatumResult } from '@/methods/iamsar/datum';
+import type { IamsarAswResult } from '@/methods/iamsar/engine/aswK19';
+import type { IamsarAwaResult } from '@/methods/iamsar/engine/awaK10';
+import type { IamsarTwcResult } from '@/methods/iamsar/engine/twcK22';
+import type { IamsarWcResult } from '@/methods/iamsar/engine/wcK26';
+import type { IamsarLwResult } from '@/methods/iamsar/engine/lwK28';
+import type { IamsarAdwPassResult, IamsarAdwCResult } from '@/methods/iamsar/engine/adwK6';
 
 /** Segmen garis isian asli (pt, y-up) — dipakai identik di layar & ekspor. */
 export interface IamsarFormLine {
@@ -27,9 +34,19 @@ export interface IamsarFormField {
   /** Halaman PDF fisik volume sumber. */
   page: number;
   kind: 'input' | 'computed' | 'unbound';
-  /** kind=input → kunci IamsarWs1Inputs (dua arah). */
-  storeKey?: keyof IamsarWs1Inputs;
+  /**
+   * kind=input → kunci store (dua arah). Kunci legacy W1 (mis. 'lat') ATAU
+   * kunci baris namespaced (mis. 'asw.A.1-r1-dir') — satu store terpusat
+   * `IamsarFormStore` (Batch 1).
+   */
+  storeKey?: string;
   line: IamsarFormLine;
+  /**
+   * true = kotak TANPA satuan tercetak di sebelahnya (mis. kolom interval
+   * "___ – ___"). Aturan B.6 (jarak ke satuan tercetak) tidak berlaku —
+   * lebar muat = lebar kotak − 1 pt. Isian tetap rata tengah (aturan B.3).
+   */
+  noUnit?: boolean;
   /** Asal nilai (dokumentasi registry). */
   note: string;
 }
@@ -44,7 +61,7 @@ export type IamsarCircleSource =
   /** Lingkaran terikat field koordinat (input store atau computed engine). */
   | { kind: 'coord'; fieldId: string }
   /** Identitas kasus — menunggu store v2, sementara TIDAK pernah digambar. */
-  | { kind: 'identity'; field: 'position-type' | 'search-plan' };
+  | { kind: 'identity'; field: 'position-type' | 'search-plan' | 'bailout-position' };
 
 export interface IamsarFormCircle {
   id: string;
@@ -71,6 +88,44 @@ export interface IamsarFormDef {
   fields: readonly IamsarFormField[];
   /** Target "circle one" tercetak (opsional — hanya form yang punya). */
   circles?: readonly IamsarFormCircle[];
+}
+
+/**
+ * Store view generik untuk resolver — kunci legacy W1 dan kunci baris
+ * namespaced hidup di satu `IamsarFormStore` (src/lib/sar/iamsarFormState).
+ */
+export type IamsarStoreView = Record<string, string>;
+
+/** Hasil seluruh engine rantai App. K (Batch 1) — per form. */
+export interface IamsarEngineResults {
+  datum: MarineDatumResult | null;
+  /** Input engine datum efektif (MB bagian F & nilai D/E k13). */
+  datumInput: import('@/methods/iamsar/datum').MarineDatumInput | null;
+  asw: IamsarAswResult | null;
+  awa: IamsarAwaResult | null;
+  twc: IamsarTwcResult | null;
+  wc: IamsarWcResult | null;
+  lw: IamsarLwResult | null;
+  adwPass1: IamsarAdwPassResult | null;
+  adwPass2: IamsarAdwPassResult | null;
+  adwC: IamsarAdwCResult | null;
+}
+
+/**
+ * Konteks resolver nilai overlay — fungsi murni per form; dipakai identik
+ * layar & ekspor. Store PENUH (values + overrides + snapshots) supaya
+ * precedensi override tercatat > engine > manual berlaku seragam.
+ */
+export interface IamsarResolveContext {
+  store: import('@/lib/sar/iamsarFormState').IamsarFormStore;
+  results: IamsarEngineResults;
+}
+
+export type IamsarFormResolver = (field: IamsarFormField, ctx: IamsarResolveContext) => string;
+
+/** Kompat R1: IamsarWs1Inputs dapat dipandang sebagai store view. */
+export function toStoreView(inputs: IamsarWs1Inputs): IamsarStoreView {
+  return inputs as unknown as IamsarStoreView;
 }
 
 /**

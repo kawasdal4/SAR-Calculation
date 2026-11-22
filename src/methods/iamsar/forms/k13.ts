@@ -22,10 +22,9 @@
  *    di worksheet "Total probable error of position (E)" terpisah —
  *    ditampilkan read-only di panel samping hingga form itu dipetakan.
  */
-import type { IamsarWs1Inputs } from '@/lib/sar/iamsarWs1State';
-import type { MarineDatumResult } from '@/methods/iamsar/datum';
-import type { IamsarFormField, IamsarFormDef, IamsarFormLine } from './types';
+import type { IamsarFormField, IamsarFormDef, IamsarFormLine, IamsarResolveContext } from './types';
 import { formatDmDisplay } from './overlay';
+import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
 
 // Tipe & transformasi layar digeneralisasi ke ./types (batch R2-1) —
 // diekspor ulang di sini demi kompatibilitas pemakaian lama (R1).
@@ -47,15 +46,17 @@ export const IAMSAR_K13_FORM = {
     { id: 'A.3-lat', page: 355, kind: 'input', storeKey: 'lat', line: { x0: 369.21, x1: 439.21, y: 565.89 }, note: 'A.3 — Latitude of position (input pengguna)' },
     { id: 'A.3-lng', page: 355, kind: 'input', storeKey: 'lng', line: { x0: 479.21, x1: 549.21, y: 565.89 }, note: 'A.3 — Longitude of position (input pengguna)' },
     { id: 'B.2', page: 355, kind: 'input', storeKey: 'intervalHours', line: { x0: 479.21, x1: 549.21, y: 486.89 }, note: 'B.2 — Drift interval (jam, input pengguna)' },
+    { id: 'C.1-dir', page: 355, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 417.89 }, note: 'C.1 — ASW arah (°T, readback worksheet ASW A.2, read-only; override tercatat)' },
+    { id: 'C.1-spd', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 417.89 }, note: 'C.1 — ASW laju (kts, readback worksheet ASW A.2, read-only; override tercatat)' },
     { id: 'C.2', page: 355, kind: 'input', storeKey: 'aswdVeKts', line: { x0: 479.21, x1: 549.21, y: 382.89 }, note: 'C.2 — ASWDVe (kts, input dari worksheet ASW)' },
-    { id: 'D.1-dir', page: 355, kind: 'input', storeKey: 'twcDir', line: { x0: 369.21, x1: 439.21, y: 313.89 }, note: 'D.1 — TWC arah (°T, input pengguna)' },
-    { id: 'D.1-spd', page: 355, kind: 'input', storeKey: 'twcSpeed', line: { x0: 479.21, x1: 549.21, y: 313.89 }, note: 'D.1 — TWC laju (kts, input pengguna)' },
-    { id: 'D.2', page: 355, kind: 'input', storeKey: 'twcError', line: { x0: 479.21, x1: 549.21, y: 291.39 }, note: 'D.2 — TWCe (kts, input pengguna)' },
-    { id: 'E.1-dir', page: 355, kind: 'input', storeKey: 'lwLeftDir', line: { x0: 369.21, x1: 439.21, y: 222.39 }, note: 'E.1 — LW kiri arah (°T, input pengguna)' },
-    { id: 'E.1-spd', page: 355, kind: 'input', storeKey: 'lwLeftSpeed', line: { x0: 479.21, x1: 549.21, y: 222.39 }, note: 'E.1 — LW kiri laju (kts, input pengguna)' },
-    { id: 'E.2-dir', page: 355, kind: 'input', storeKey: 'lwRightDir', line: { x0: 369.21, x1: 439.21, y: 199.89 }, note: 'E.2 — LW kanan arah (°T, input pengguna)' },
-    { id: 'E.2-spd', page: 355, kind: 'input', storeKey: 'lwRightSpeed', line: { x0: 479.21, x1: 549.21, y: 199.89 }, note: 'E.2 — LW kanan laju (kts, input pengguna)' },
-    { id: 'E.3', page: 355, kind: 'input', storeKey: 'lwError', line: { x0: 479.21, x1: 549.21, y: 177.39 }, note: 'E.3 — LWe (kts, input pengguna)' },
+    { id: 'D.1-dir', page: 355, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 313.89 }, note: 'D.1 — TWC arah (°T, efektif: hasil worksheet TWC > manual; override kunci twcDir)' },
+    { id: 'D.1-spd', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 313.89 }, note: 'D.1 — TWC laju (kts, efektif: hasil worksheet TWC > manual; override kunci twcSpeed)' },
+    { id: 'D.2', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 291.39 }, note: 'D.2 — TWCe (kts, efektif: B.6 worksheet TWC > manual; override kunci twcError)' },
+    { id: 'E.1-dir', page: 355, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 222.39 }, note: 'E.1 — LW kiri arah (°T, efektif: baris 6a worksheet LW > manual; override kunci lwLeftDir)' },
+    { id: 'E.1-spd', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 222.39 }, note: 'E.1 — LW kiri laju (kts, efektif: baris 6a worksheet LW > manual; override kunci lwLeftSpeed)' },
+    { id: 'E.2-dir', page: 355, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 199.89 }, note: 'E.2 — LW kanan arah (°T, efektif: baris 6b worksheet LW > manual; override kunci lwRightDir)' },
+    { id: 'E.2-spd', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 199.89 }, note: 'E.2 — LW kanan laju (kts, efektif: baris 6b worksheet LW > manual; override kunci lwRightSpeed)' },
+    { id: 'E.3', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 177.39 }, note: 'E.3 — LWe (kts, efektif: baris 7 worksheet LW > manual; override kunci lwError)' },
     // ---- halaman 356 (K-14): bagian F–H (hasil engine) ----
     { id: 'F.1-kiri', page: 356, kind: 'computed', line: { x0: 340.87, x1: 410.87, y: 694.98 }, note: 'F.1 — Drift direction kiri (°T, engine)' },
     { id: 'F.1-kanan', page: 356, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 694.98 }, note: 'F.1 — Drift direction kanan (°T, engine)' },
@@ -114,12 +115,72 @@ export type IamsarK13FieldId = (typeof IAMSAR_K13_FORM.fields)[number]['id'];
  */
 export function resolveK13FieldValue(
   field: IamsarFormField,
-  inputs: IamsarWs1Inputs,
-  result: MarineDatumResult | null,
+  ctx: IamsarResolveContext,
 ): string {
+  const { store, results } = ctx;
   if (field.kind === 'input') {
-    return field.storeKey ? inputs[field.storeKey] : '';
+    return field.storeKey ? lookupValue(store, field.storeKey) : '';
   }
+  const datumInput = results.datumInput;
+  // D/E efektif: override tercatat > worksheet hulu (engine) > manual legacy
+  const effective = (key: string, engine: string): string =>
+    lookupComputed(store, key, engine !== '' ? engine : lookupValue(store, key));
+  const num1 = (raw: string): string => {
+    const v = parseFloat(raw);
+    return Number.isFinite(v) ? v.toFixed(1) : '';
+  };
+  const num2 = (raw: string): string => {
+    const v = parseFloat(raw);
+    return Number.isFinite(v) ? v.toFixed(2) : '';
+  };
+  if (datumInput) {
+    switch (field.id) {
+      case 'C.1-dir':
+        return lookupComputed(store, 'k13.C.1-dir', results.asw?.aswDirDegT != null ? results.asw.aswDirDegT.toFixed(1) : '');
+      case 'C.1-spd':
+        return lookupComputed(store, 'k13.C.1-spd', results.asw?.aswSpeedKts != null ? results.asw.aswSpeedKts.toFixed(2) : '');
+      case 'D.1-dir':
+        return effective('twcDir', datumInput.twc.dirDegT.toFixed(1));
+      case 'D.1-spd':
+        return effective('twcSpeed', datumInput.twc.speedKts.toFixed(2));
+      case 'D.2':
+        return effective('twcError', datumInput.twc.errorKts.toFixed(2));
+      case 'E.1-dir':
+        return effective('lwLeftDir', datumInput.lw.left.dirDegT.toFixed(1));
+      case 'E.1-spd':
+        return effective('lwLeftSpeed', datumInput.lw.left.speedKts.toFixed(2));
+      case 'E.2-dir':
+        return effective('lwRightDir', datumInput.lw.right.dirDegT.toFixed(1));
+      case 'E.2-spd':
+        return effective('lwRightSpeed', datumInput.lw.right.speedKts.toFixed(2));
+      case 'E.3':
+        return effective('lwError', datumInput.lw.errorKts.toFixed(2));
+    }
+  }
+  switch (field.id) {
+    case 'C.1-dir':
+      return lookupComputed(store, 'k13.C.1-dir', results.asw?.aswDirDegT != null ? results.asw.aswDirDegT.toFixed(1) : '');
+    case 'C.1-spd':
+      return lookupComputed(store, 'k13.C.1-spd', results.asw?.aswSpeedKts != null ? results.asw.aswSpeedKts.toFixed(2) : '');
+    // tanpa engine hulu → D/E tampil nilai manual legacy (perilaku R1)
+    case 'D.1-dir':
+      return lookupComputed(store, 'twcDir', num1(lookupValue(store, 'twcDir')));
+    case 'D.1-spd':
+      return lookupComputed(store, 'twcSpeed', num2(lookupValue(store, 'twcSpeed')));
+    case 'D.2':
+      return lookupComputed(store, 'twcError', num2(lookupValue(store, 'twcError')));
+    case 'E.1-dir':
+      return lookupComputed(store, 'lwLeftDir', num1(lookupValue(store, 'lwLeftDir')));
+    case 'E.1-spd':
+      return lookupComputed(store, 'lwLeftSpeed', num2(lookupValue(store, 'lwLeftSpeed')));
+    case 'E.2-dir':
+      return lookupComputed(store, 'lwRightDir', num1(lookupValue(store, 'lwRightDir')));
+    case 'E.2-spd':
+      return lookupComputed(store, 'lwRightSpeed', num2(lookupValue(store, 'lwRightSpeed')));
+    case 'E.3':
+      return lookupComputed(store, 'lwError', num2(lookupValue(store, 'lwError')));
+  }
+  const result = results.datum;
   if (!result) return '';
   switch (field.id) {
     case 'F.1-kiri':

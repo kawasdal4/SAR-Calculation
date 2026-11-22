@@ -1,21 +1,18 @@
 /**
- * REGISTRY TEMPLATE FORM ASLI — Average surface wind (ASW) worksheet (App. K-19 (hlm fisik 361), Vol II 2022).
+ * REGISTRY TEMPLATE FORM ASLI — Average surface wind (ASW) worksheet
+ * (App. K-19, hlm fisik 361, Vol II 2022) — BATCH 1 (ikatan penuh).
  *
- * BATCH R2-1 (reform form asli): koordinat dari path vektor halaman asli —
- * diekstrak scripts/r2cal_extract.py (pipeline R1 digeneralisasi; alat
- * TEREVALIDASI: mereproduksi 27/27 garis registry K-13 teruji), dikaitkan
- * ke field oleh scripts/r2cal_gen.py. Sistem koordinat tunggal pt y-naik,
- * layar = ekspor (identik k13.ts).
- *
- * kind 'unbound' = kotak TERKALIBRASI tetapi belum ada kunci store v2 /
- * nilai engine — dirender kosong (tanpa input hantu) sampai dipetakan pada
- * batch berikutnya; geometri sudah final, ikatan tinggal ditambah.
- *
- * Label/judul/nomor baris TIDAK diketik ulang — semuanya dari halaman asli.
+ * Koordinat: path vektor halaman asli (r2cal2, terevalidasi 165/165 garis
+ * registry). Rumus instruksi K-20: kontribusi = kecepatan × jam (jam =
+ * akhir − awal interval, dihitung engine; isian manual dipakai bila
+ * interval tidak terurai); (D)=Σ jam; (E)=arah jumlah vektor; (F)=
+ * magnitudo; A.2 = E°T (F/D kts) → Datum C.1; B.1/B.2 = estimasi manual
+ * (ASWe 5/8 kt, ASWDVe 0.3/0.5 kt — default instruksi, bukan hasil engine).
+ * Peringatan D > 24 jam tanpa justifikasi (kunci 'asw.justify').
  */
-import type { IamsarWs1Inputs } from '@/lib/sar/iamsarWs1State';
-import type { MarineDatumResult } from '@/methods/iamsar/datum';
 import type { IamsarFormField, IamsarFormDef } from './types';
+import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import type { IamsarResolveContext } from './types';
 
 export const IAMSAR_ASW_FORM = {
   id: 'iamsar-asw',
@@ -31,82 +28,81 @@ export const IAMSAR_ASW_FORM = {
     { id: 'header-planner', page: 361, kind: 'unbound', line: { x0: 169.58, x1: 351.21, y: 720.89 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
     { id: 'header-datum-number', page: 361, kind: 'unbound', line: { x0: 427.79, x1: 459.21, y: 720.89 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
     { id: 'header-search-plan', page: 361, kind: 'unbound', line: { x0: 549.13, x1: 581.10, y: 720.89 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
-    { id: 'A.1-r1-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 603.99 }, note: 'A.1 baris 1 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r1-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 603.99 }, note: 'A.1 baris 1 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r1-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 603.99 }, note: 'A.1 baris 1 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r1-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 603.99 }, note: 'A.1 baris 1 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r1-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 603.99 }, note: 'A.1 baris 1 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r1-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 603.99 }, note: 'A.1 baris 1 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r1-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 603.99 }, note: 'A.1 baris 1 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-r2-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 585.30 }, note: 'A.1 baris 2 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r2-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 585.30 }, note: 'A.1 baris 2 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r2-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 585.30 }, note: 'A.1 baris 2 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r2-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 585.30 }, note: 'A.1 baris 2 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r2-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 585.30 }, note: 'A.1 baris 2 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r2-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 585.30 }, note: 'A.1 baris 2 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r2-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 585.30 }, note: 'A.1 baris 2 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-r3-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 566.60 }, note: 'A.1 baris 3 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r3-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 566.60 }, note: 'A.1 baris 3 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r3-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 566.60 }, note: 'A.1 baris 3 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r3-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 566.60 }, note: 'A.1 baris 3 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r3-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 566.60 }, note: 'A.1 baris 3 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r3-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 566.60 }, note: 'A.1 baris 3 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r3-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 566.60 }, note: 'A.1 baris 3 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-r4-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 547.90 }, note: 'A.1 baris 4 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r4-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 547.90 }, note: 'A.1 baris 4 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r4-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 547.90 }, note: 'A.1 baris 4 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r4-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 547.90 }, note: 'A.1 baris 4 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r4-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 547.90 }, note: 'A.1 baris 4 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r4-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 547.90 }, note: 'A.1 baris 4 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r4-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 547.90 }, note: 'A.1 baris 4 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-r5-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 529.21 }, note: 'A.1 baris 5 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r5-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 529.21 }, note: 'A.1 baris 5 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r5-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 529.21 }, note: 'A.1 baris 5 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r5-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 529.21 }, note: 'A.1 baris 5 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r5-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 529.21 }, note: 'A.1 baris 5 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r5-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 529.21 }, note: 'A.1 baris 5 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r5-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 529.21 }, note: 'A.1 baris 5 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-r6-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 510.51 }, note: 'A.1 baris 6 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r6-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 510.51 }, note: 'A.1 baris 6 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r6-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 510.51 }, note: 'A.1 baris 6 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r6-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 510.51 }, note: 'A.1 baris 6 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r6-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 510.51 }, note: 'A.1 baris 6 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r6-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 510.51 }, note: 'A.1 baris 6 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r6-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 510.51 }, note: 'A.1 baris 6 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-r7-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 491.81 }, note: 'A.1 baris 7 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r7-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 491.81 }, note: 'A.1 baris 7 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r7-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 491.81 }, note: 'A.1 baris 7 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r7-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 491.81 }, note: 'A.1 baris 7 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r7-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 491.81 }, note: 'A.1 baris 7 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r7-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 491.81 }, note: 'A.1 baris 7 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r7-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 491.81 }, note: 'A.1 baris 7 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-r8-time', page: 361, kind: 'unbound', line: { x0: 99.21, x1: 155.53, y: 473.12 }, note: 'A.1 baris 8 — Time of observation (observasi, menunggu store v2)' },
-    { id: 'A.1-r8-intFrom', page: 361, kind: 'unbound', line: { x0: 179.53, x1: 204.44, y: 473.12 }, note: 'A.1 baris 8 — Time interval (dari) (observasi, menunggu store v2)' },
-    { id: 'A.1-r8-intTo', page: 361, kind: 'unbound', line: { x0: 215.53, x1: 235.84, y: 473.12 }, note: 'A.1 baris 8 — Time interval (ke) (observasi, menunggu store v2)' },
-    { id: 'A.1-r8-hours', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 316.16, y: 473.12 }, note: 'A.1 baris 8 — Number of hours (A) (observasi, menunggu store v2)' },
-    { id: 'A.1-r8-dir', page: 361, kind: 'unbound', line: { x0: 340.16, x1: 383.52, y: 473.12 }, note: 'A.1 baris 8 — Wind direction (B) (observasi, menunggu store v2)' },
-    { id: 'A.1-r8-spd', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 461.17, y: 473.12 }, note: 'A.1 baris 8 — Wind speed (C) (observasi, menunggu store v2)' },
-    { id: 'A.1-r8-contrib', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 473.12 }, note: 'A.1 baris 8 — Wind contribution A×C (observasi, menunggu store v2)' },
-    { id: 'A.1-D', page: 361, kind: 'unbound', line: { x0: 259.84, x1: 328.16, y: 429.42 }, note: 'A.1 (D) — Total hours (menunggu store v2)' },
-    { id: 'A.1-E', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 479.55, y: 429.24 }, note: 'A.1 (E) — Vector sum of contributions, arah (°T, menunggu store v2)' },
-    { id: 'A.1-F', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 548.82, y: 429.42 }, note: 'A.1 (F) — Vector sum of contributions (NM, menunggu store v2)' },
-    { id: 'A.2-dir', page: 361, kind: 'unbound', line: { x0: 420.47, x1: 476.63, y: 389.87 }, note: 'A.2 — ASW arah (°T, hasil worksheet; kotak C.1 Datum menyusul)' },
-    { id: 'A.2-spd', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 553.49, y: 390.05 }, note: 'A.2 — ASW laju (kts, hasil worksheet; kotak C.1 Datum menyusul)' },
-    { id: 'B.1', page: 361, kind: 'unbound', line: { x0: 500.79, x1: 553.49, y: 328.17 }, note: 'B.1 — ASWe (kts, menunggu store v2)' },
-    { id: 'B.2', page: 361, kind: 'input', storeKey: 'aswdVeKts', line: { x0: 500.79, x1: 553.49, y: 309.48 }, note: 'B.2 — ASWDVe (kts) → C.2 Datum worksheet' }
+    ...aswRowFields(),
+    { id: 'A.1-D', page: 361, kind: 'computed', line: { x0: 259.84, x1: 328.16, y: 429.42 }, note: 'A.1 (D) — Total hours = Σ jam (engine)' },
+    { id: 'A.1-E', page: 361, kind: 'computed', line: { x0: 420.47, x1: 479.55, y: 429.24 }, note: 'A.1 (E) — Vector sum of contributions, arah (°T, engine)' },
+    { id: 'A.1-F', page: 361, kind: 'computed', line: { x0: 500.79, x1: 548.82, y: 429.42 }, note: 'A.1 (F) — Vector sum of contributions, magnitudo (engine)' },
+    { id: 'A.2-dir', page: 361, kind: 'computed', line: { x0: 420.47, x1: 476.63, y: 389.87 }, note: 'A.2 — ASW arah (°T) = E, engine → Datum C.1, WC 1, LW 1' },
+    { id: 'A.2-spd', page: 361, kind: 'computed', line: { x0: 500.79, x1: 553.49, y: 390.05 }, note: 'A.2 — ASW laju (kts) = F/D, engine → Datum C.1, WC 1, LW 1' },
+    { id: 'B.1', page: 361, kind: 'input', storeKey: 'asw.B.1', line: { x0: 500.79, x1: 553.49, y: 328.17 }, note: 'B.1 — ASWe (kts, input; default instruksi 5 kt observed / 8 kt forecast)' },
+    { id: 'B.2', page: 361, kind: 'input', storeKey: 'aswdVeKts', line: { x0: 500.79, x1: 553.49, y: 309.48 }, note: 'B.2 — ASWDVe (kts, input; default instruksi 0.3/0.5 kt) → C.2 Datum worksheet' },
   ],
 } as const satisfies IamsarFormDef;
 
+/** Baris A.1 (8 baris × 7 kolom, koordinat persis halaman asli). */
+function aswRowFields(): IamsarFormField[] {
+  const ys = [603.99, 585.30, 566.60, 547.90, 529.21, 510.51, 491.81, 473.12];
+  const cols = {
+    time: [99.21, 155.53],
+    intFrom: [179.53, 204.44],
+    intTo: [215.53, 235.84],
+    hours: [259.84, 316.16],
+    dir: [340.16, 383.52],
+    spd: [420.47, 461.17],
+    contrib: [500.79, 548.82],
+  } as const;
+  const fields: IamsarFormField[] = [];
+  ys.forEach((y, i) => {
+    const r = i + 1;
+    fields.push(
+      { id: `A.1-r${r}-time`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-time`, line: { x0: cols.time[0], x1: cols.time[1], y }, noUnit: true, note: `A.1 baris ${r} — Time of observation (input)` },
+      { id: `A.1-r${r}-intFrom`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-intFrom`, line: { x0: cols.intFrom[0], x1: cols.intFrom[1], y }, noUnit: true, note: `A.1 baris ${r} — Time interval awal (HHMM/jam, input)` },
+      { id: `A.1-r${r}-intTo`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-intTo`, line: { x0: cols.intTo[0], x1: cols.intTo[1], y }, noUnit: true, note: `A.1 baris ${r} — Time interval akhir (HHMM/jam, input)` },
+      { id: `A.1-r${r}-hours`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-hours`, line: { x0: cols.hours[0], x1: cols.hours[1], y }, noUnit: true, note: `A.1 baris ${r} — Number of hours (A); dihitung engine dari interval, isian manual dipakai bila interval kosong` },
+      { id: `A.1-r${r}-dir`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-dir`, line: { x0: cols.dir[0], x1: cols.dir[1], y }, note: `A.1 baris ${r} — Wind direction (B, °T, input)` },
+      { id: `A.1-r${r}-spd`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-spd`, line: { x0: cols.spd[0], x1: cols.spd[1], y }, note: `A.1 baris ${r} — Wind speed (C, kts, input)` },
+      { id: `A.1-r${r}-contrib`, page: 361, kind: 'computed', line: { x0: cols.contrib[0], x1: cols.contrib[1], y }, note: `A.1 baris ${r} — Wind contribution A×C (engine)` },
+    );
+  });
+  return fields;
+}
+
+export type IamsarAswFieldId = (typeof IAMSAR_ASW_FORM.fields)[number]['id'];
+
 /**
- * Nilai overlay per field — fungsi MURNI, dipakai identik di layar & ekspor
- * (satu sumber kebenaran nilai, pola resolveK13FieldValue).
+ * Nilai overlay per field — fungsi MURNI, layar = ekspor. Input: override
+ * tercatat > nilai mentah store; computed: override tercatat > engine.
  */
 export function resolveAswFieldValue(
   field: IamsarFormField,
-  inputs: IamsarWs1Inputs,
-  result: MarineDatumResult | null,
+  ctx: IamsarResolveContext,
 ): string {
+  const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input' && field.storeKey) return inputs[field.storeKey];
-  return '';
+  if (field.kind === 'input') {
+    return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  }
+  const asw = results.asw;
+  if (!asw) return '';
+  const idx = field.id.startsWith('A.1-r') ? parseInt(field.id.match(/r(\d)/)?.[1] ?? '0', 10) - 1 : -1;
+  switch (field.id) {
+    case 'A.1-D':
+      return lookupComputed(store, field.id, asw.totalHours !== null ? fmt(asw.totalHours) : '');
+    case 'A.1-E':
+      return lookupComputed(store, field.id, asw.sumDirDegT !== null ? fmt(asw.sumDirDegT) : '');
+    case 'A.1-F':
+      return lookupComputed(store, field.id, asw.sumMagNm !== null ? fmt(asw.sumMagNm) : '');
+    case 'A.2-dir':
+      return lookupComputed(store, field.id, asw.aswDirDegT !== null ? fmt(asw.aswDirDegT) : '');
+    case 'A.2-spd':
+      return lookupComputed(store, field.id, asw.aswSpeedKts !== null ? fmt(asw.aswSpeedKts, 2) : '');
+    default:
+      if (idx >= 0 && field.id.endsWith('-contrib')) {
+        const c = asw.rows[idx]?.contribNm ?? null;
+        return lookupComputed(store, field.id, c !== null ? fmt(c) : '');
+      }
+      return '';
+  }
 }
+
+const fmt = (v: number, d = 1): string => v.toFixed(d);

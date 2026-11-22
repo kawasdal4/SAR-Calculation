@@ -48,13 +48,19 @@ import {
 import { overlayFormItems } from '../../src/methods/iamsar/forms/exportDatumWorksheet';
 import { buildMarineDatumInput, IAMSAR_WS1_DEFAULTS } from '../../src/lib/sar/iamsarWs1State';
 import { computeMarineDatum, type MarineDatumResult } from '../../src/methods/iamsar/datum';
+import { formStoreFromValues, resultsWithDatum } from '../../src/lib/sar/iamsarFormState';
 
 const GOLDEN: MarineDatumResult = computeMarineDatum(
   buildMarineDatumInput(IAMSAR_WS1_DEFAULTS)!,
 );
 
 function itemsOf(inputs = IAMSAR_WS1_DEFAULTS, result: MarineDatumResult | null = GOLDEN) {
-  return computeOverlayItems(IAMSAR_K13_FORM, inputs, result, resolveK13FieldValue);
+  return computeOverlayItems(
+    IAMSAR_K13_FORM,
+    formStoreFromValues({ ...inputs }),
+    resultsWithDatum(result),
+    resolveK13FieldValue,
+  );
 }
 
 describe('R2-2 — metrik font (layar = ekspor)', () => {
@@ -170,7 +176,10 @@ describe('R2-2 — aturan C.1/C.2: koordinat & lingkaran belahan', () => {
     expect(formatCoordDisplay('37-10S', 'lat')).toEqual({ text: '37-10.0', hemi: 'S' });
     const val = (id: string) => {
       const f = IAMSAR_K13_FORM.fields.find((x) => x.id === id)!;
-      return resolveK13FieldValue(f, IAMSAR_WS1_DEFAULTS, GOLDEN);
+      return resolveK13FieldValue(f, {
+        store: formStoreFromValues({ ...IAMSAR_WS1_DEFAULTS }),
+        results: resultsWithDatum(GOLDEN),
+      });
     };
     expect(val('G.1-lat')).toBe('37-48.7'); // tanpa huruf N — lingkaran yang menandai
     expect(val('G.1-lng')).toBe('065-26.2');
@@ -211,7 +220,10 @@ describe('R2-2 — aturan D: F.2/F.3 tiga desimal (perkalian terbaca cocok)', ()
   test('F.2 3 desimal; F.3 = F.2 × B.2 pada tampilan (selisih ≤ 0.01)', () => {
     const val = (id: string) => {
       const f = IAMSAR_K13_FORM.fields.find((x) => x.id === id)!;
-      return resolveK13FieldValue(f, IAMSAR_WS1_DEFAULTS, GOLDEN);
+      return resolveK13FieldValue(f, {
+        store: formStoreFromValues({ ...IAMSAR_WS1_DEFAULTS }),
+        results: resultsWithDatum(GOLDEN),
+      });
     };
     const f2 = val('F.2-kiri');
     const f3 = val('F.3-kiri');
@@ -257,8 +269,13 @@ describe('R2-2 — aturan E.4/E.5: kasus ekstrem (data sintetis uji tampilan)', 
     console.log('[E.5] auto-shrink:', shrunk.length ? shrunk.join('; ') : 'tidak ada — semua muat pada 11.5 pt');
     // eslint-disable-next-line no-console
     console.log('[E.5] perlu kalibrasi:', warnings.length ? warnings.map((w) => w.fieldId).join('; ') : 'tidak ada');
-    const skipped = IAMSAR_K13_FORM.fields.length - items.filter((it) => it.kind === 'text').length;
-    expect(skipped).toBe(warnings.length);
+    // setiap field yang terlewati TANPA teks harus kosong-sah (readback C.1
+    // tanpa worksheet ASW) atau tercatat di peringatan kalibrasi (B.5)
+    const drawnIds = new Set(items.filter((it) => it.kind === 'text').map((it) => it.fieldId));
+    const skippedIds = IAMSAR_K13_FORM.fields.map((f) => f.id).filter((id) => !drawnIds.has(id));
+    expect(warnings.every((w) => skippedIds.includes(w.fieldId))).toBe(true);
+    expect(skippedIds).toContain('C.1-dir'); // Batch 1: readback ASW belum lengkap → kosong
+    expect(skippedIds).toContain('C.1-spd');
   });
 });
 

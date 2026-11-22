@@ -905,3 +905,47 @@ akhir (528 uji; sisa kerja: kosong).
 - Menunggu keputusan tampilan: normalisasi desimal input saat blur,
   perilaku "Tampilkan di peta/UPS" (sementara jump-link ke koordinat datum),
   penerapan layout ke tab berikutnya.
+
+## R2-B1 (Batch 1) — Appendix K penuh sebagai form asli + engine + store v2 + MB (2026-11-22)
+
+- Tiga form baru dari halaman asli: AWA K-10 (hlm 352), ADW K-6/K-7 (348/349),
+  WC K-26 (368) — koordinat dari pipeline kalibrasi baru (scripts/
+  r2cal2_extract.py, PyMuPDF) yang TEREVALIDASI 165/165 garis registry lama.
+  Registry kini 8 form / 296 field; rantai ekspor paket = 11 halaman asli.
+- Engine murni per form (src/methods/iamsar/engine/): aswK19 (kontribusi =
+  jam × kecepatan; peringatan >24 jam tanpa justifikasi), awaK10 (A = kft
+  interval), twcK22 (dua jalur observed/computed + B.6 = √Σe²), wcK26
+  (downwind ± divergence per hemisfer keputusan operator), adwK6 (part B dua
+  pass pesawat/parasut; heading tidak diketahui → B.14 kosong, glide → TPE
+  A.5; C.10 = dp1−dp2 downwind), lwK28 (entri Figure N-2/N-3 + sub-kasus
+  error wajib dipilih). Tanpa pembulatan rantai; golden python terkunci di
+  tests/methods/iamsarBatch1.test.ts.
+- Store terpusat v2 (src/lib/sar/iamsarFormState.ts, sar.iamsar.forms.v2):
+  nilai + override operator TERECATAT (precedensi override > engine >
+  manual) + snapshot/staleness per form via proyeksi kunci hulu→hilir.
+  Datum C.1 = readback ASW; D/E = nilai EFEKTIF (worksheet hulu > manual)
+  — kotak, engine, MB, dan ekspot identik. Migrasi satu arah dari state R1.
+- MB: komponen ManeuveringBoard ASLI dipakai ulang tanpa diubah (baseline
+  AusSAR 36/36 tetap); builder per profil iamsarMobo.ts (konvensi id
+  result/twc; vektor angin = perpindahan downwind, badge arah FROM asli).
+  MB di panel perhitungan BAWAH worksheet: ASW, AWA, TWC (komponen +
+  resultan B.5), Datum bagian F (TWC ⊕ LW kiri/kanan, dua papan).
+- Tab baru: "1. AWA + MoBo", "2. Aero Drift (ADW)" (toggle pass), "3. ASW +
+  MoBo" — satu form asli = satu tab; WS 1 = switcher rantai (Datum, TWC,
+  WC, LW, E) + MB TWC & Datum-F. Inti bersama IamsarFormChainTab (status
+  bar, applicability banner, snapshot/stale, override panel, ekspor form &
+  paket, accordion). Refinement style guide B.6: kotak tanpa satuan
+  tercetak (kolom interval/waktu) memakai margin 1 pt via flag noUnit —
+  ukuran font & rata tengah tidak berubah.
+- Uji: +34 baru (engine golden, rantai store, override, staleness, MB=store,
+  ekspor sintetis) → total 1212 uji 0 fail; baseline AusSAR 36/36; tsc 0;
+  build Compiled successfully (butuh NODE_OPTIONS memori di sandbox 4 GB).
+- Ikatan lama "menunggu store v2" kini terikat: ASW 69 field (8 baris × 7
+  kolom), TWC 28, LW 19 (6a/6b/7 engine), E 22 (A.4/A.5/C.2/C.3/C.4) —
+  unbound tersisa hanya identitas kasus (header/lingkaran) sesuai kebijakan.
+- Bukti download/bukti-batch1/ (gitignored): ekspor PDF per form pada halaman
+  asli + paket rantai 11 hlm (162 isian, 10 lingkaran) + raster + lembar
+  kontak index.html + MB (mb-batch1.png/html — vektor = nilai engine).
+- Perlu keputusan: kolom Altitude interval (intTo) AWA 5-digit tidak muat
+  pada 20,3 pt bahkan di 8,5 pt (aturan B.5 — ditandai perlu kalibrasi,
+  tidak dipotong); panel peta/UPS ADW menunggu keputusan basemap (audit A.5).

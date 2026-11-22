@@ -1,0 +1,465 @@
+/**
+ * STORE TERPUSAT FORM IAMSAR (v2, Batch 1) — satu sumber kebenaran nilai
+ * untuk rantai worksheet App. K (kunci legacy W1 + kunci baris per form),
+ * log override operator TERECATAT, snapshot/staleness hulu→hilir, dan
+ * perakitan hasil engine dalam urutan dependency:
+ *   ASW → (WC, LW) → TWC → Datum;  AWA → ADW → (TPE A.5);  TPE → Datum H.
+ *
+ * Pemisahan profil §5b: state IAMSAR mandiri (localStorage
+ * `sar.iamsar.forms.v2`) — tidak membaca/mengubah state AusSAR apa pun.
+ * File bebas React (diuji bun test); komponen memakai helper load/save.
+ *
+ * Precedensi nilai (aturan b.2): override operator TERECATAT > hasil engine
+ * (field turunan read-only) > input manual. Field turunan TIDAK bisa diubah
+ * langsung — hanya lewat worksheet hulu atau override tercatat.
+ */
+import {
+  buildMarineDatumInput,
+  IAMSAR_WS1_DEFAULTS,
+  parseDegText,
+  ws1Staleness,
+  type IamsarWs1Inputs,
+  type Ws1StaleState,
+} from '@/lib/sar/iamsarWs1State';
+import { computeMarineDatum, type MarineDatumResult } from '@/methods/iamsar/datum';
+import { computeIamsarAsw, type IamsarAswInput, type IamsarAswResult } from '@/methods/iamsar/engine/aswK19';
+import { computeIamsarAwa, type IamsarAwaInput, type IamsarAwaResult } from '@/methods/iamsar/engine/awaK10';
+import { computeIamsarTwc, type IamsarTwcInput, type IamsarTwcResult } from '@/methods/iamsar/engine/twcK22';
+import { computeIamsarWc, type IamsarWcResult } from '@/methods/iamsar/engine/wcK26';
+import { computeIamsarAdwC, computeIamsarAdwPass, type IamsarAdwCResult, type IamsarAdwPassResult } from '@/methods/iamsar/engine/adwK6';
+import { computeIamsarLw, type IamsarLwResult } from '@/methods/iamsar/engine/lwK28';
+
+// ============================================================================
+// State & persistensi
+// ============================================================================
+
+export interface IamsarOverrideRecord {
+  /** Kunci nilai (input) atau id field (computed) yang dioverride. */
+  key: string;
+  value: string;
+  reason: string;
+  at: number;
+}
+
+export interface IamsarFormStore {
+  /** Nilai mentah: kunci legacy W1 + kunci baris per form (lihat konstanta). */
+  values: Record<string, string>;
+  /** Override operator TERECATAT (aturan b.2) — dibaca oleh semua resolver. */
+  overrides: IamsarOverrideRecord[];
+  /** Snapshot per form: kunci proyeksi saat disahkan (staleness). */
+  snapshots: Record<string, string>;
+}
+
+export const IAMSAR_FORMS_STORAGE_KEY = 'sar.iamsar.forms.v2';
+
+/** Kunci legacy W1 (worksheet Datum K-13/K-14) — tidak berubah dari R1. */
+export const IAMSAR_W1_KEYS = Object.keys(IAMSAR_WS1_DEFAULTS) as Array<keyof IamsarWs1Inputs>;
+
+/** Nilai default store: legacy W1 + kunci baris kosong. */
+export function defaultIamsarFormStore(): IamsarFormStore {
+  const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS };
+  return { values, overrides: [], snapshots: {} };
+}
+
+export function loadIamsarFormStore(): IamsarFormStore {
+  if (typeof window === 'undefined') return defaultIamsarFormStore();
+  try {
+    const raw = window.localStorage.getItem(IAMSAR_FORMS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<IamsarFormStore>;
+      return {
+        values: { ...IAMSAR_WS1_DEFAULTS, ...(parsed.values ?? {}) },
+        overrides: Array.isArray(parsed.overrides) ? parsed.overrides : [],
+        snapshots: parsed.snapshots ?? {},
+      };
+    }
+    // migrasi satu arah dari store W1 lama (nilai hulu tetap ada)
+    const old = window.localStorage.getItem('sar.iamsar.ws1.v1');
+    if (old) {
+      const legacy = JSON.parse(old) as { inputs?: IamsarWs1Inputs };
+      if (legacy.inputs) {
+        return { ...defaultIamsarFormStore(), values: { ...IAMSAR_WS1_DEFAULTS, ...legacy.inputs } };
+      }
+    }
+  } catch {
+    /* state korup → default */
+  }
+  return defaultIamsarFormStore();
+}
+
+export function saveIamsarFormStore(store: IamsarFormStore): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(IAMSAR_FORMS_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    /* kuota penuh → biarkan (state tetap di memori) */
+  }
+}
+
+// ============================================================================
+// Lookup & override
+// ============================================================================
+
+/** Nilai input: override tercatat > nilai mentah. */
+export function lookupValue(store: IamsarFormStore, key: string): string {
+  const ovr = store.overrides.find((o) => o.key === key);
+  if (ovr) return ovr.value;
+  return store.values[key] ?? '';
+}
+
+/** Nilai field turunan (computed): override tercatat > engine. */
+export function lookupComputed(
+  store: IamsarFormStore,
+  fieldId: string,
+  engineValue: string,
+): string {
+  const ovr = store.overrides.find((o) => o.key === fieldId);
+  return ovr ? ovr.value : engineValue;
+}
+
+export function addOverride(
+  store: IamsarFormStore,
+  rec: { key: string; value: string; reason: string },
+): IamsarFormStore {
+  const others = store.overrides.filter((o) => o.key !== rec.key);
+  return {
+    ...store,
+    overrides: [...others, { ...rec, at: Date.now() }],
+  };
+}
+
+export function removeOverride(store: IamsarFormStore, key: string): IamsarFormStore {
+  return { ...store, overrides: store.overrides.filter((o) => o.key !== key) };
+}
+
+/** Helper adapter (uji & pemanggil lama): store dari nilai mentah, tanpa override. */
+export function formStoreFromValues(values: Record<string, string>): IamsarFormStore {
+  return { values, overrides: [], snapshots: {} };
+}
+
+/** Helper adapter: hasil engine dengan hanya datum terisi (kontrak R1/R2-1). */
+export function resultsWithDatum(datum: MarineDatumResult | null): IamsarEngineResults {
+  return {
+    datum,
+    datumInput: null,
+    asw: null,
+    awa: null,
+    twc: null,
+    wc: null,
+    lw: null,
+    adwPass1: null,
+    adwPass2: null,
+    adwC: null,
+  };
+}
+
+// ============================================================================
+// Perakitan hasil engine (urutan dependency rantai App. K)
+// ============================================================================
+
+export interface IamsarEngineResults {
+  datum: MarineDatumResult | null;
+  /** Input engine datum efektif (untuk MB Datum bagian F & panel hasil). */
+  datumInput: ReturnType<typeof buildMarineDatumInput>;
+  asw: IamsarAswResult | null;
+  awa: IamsarAwaResult | null;
+  twc: IamsarTwcResult | null;
+  wc: IamsarWcResult | null;
+  lw: IamsarLwResult | null;
+  adwPass1: IamsarAdwPassResult | null;
+  adwPass2: IamsarAdwPassResult | null;
+  adwC: IamsarAdwCResult | null;
+}
+
+const num = (raw: string): number | null => {
+  const v = parseFloat(raw.trim());
+  return Number.isFinite(v) ? v : null;
+};
+
+const ASW_ROWS = 8;
+const AWA_ROWS = 8;
+
+/** Kunci baris ASW per pass — urutan & nomor PERSIS registry (A.1-r1..r8). */
+function aswRowInputs(store: IamsarFormStore): IamsarAswInput['rows'] {
+  const rows: IamsarAswInput['rows'] = [];
+  for (let r = 1; r <= ASW_ROWS; r++) {
+    rows.push({
+      time: lookupValue(store, `asw.A.1-r${r}-time`),
+      intFrom: lookupValue(store, `asw.A.1-r${r}-intFrom`),
+      intTo: lookupValue(store, `asw.A.1-r${r}-intTo`),
+      hours: lookupValue(store, `asw.A.1-r${r}-hours`),
+      dir: lookupValue(store, `asw.A.1-r${r}-dir`),
+      spd: lookupValue(store, `asw.A.1-r${r}-spd`),
+    });
+  }
+  return rows;
+}
+
+function awaRowInputs(store: IamsarFormStore): IamsarAwaInput['rows'] {
+  const rows: IamsarAwaInput['rows'] = [];
+  for (let r = 1; r <= AWA_ROWS; r++) {
+    rows.push({
+      alt: lookupValue(store, `awa.A.1-r${r}-alt`),
+      intFrom: lookupValue(store, `awa.A.1-r${r}-intFrom`),
+      intTo: lookupValue(store, `awa.A.1-r${r}-intTo`),
+      kft: lookupValue(store, `awa.A.1-r${r}-kft`),
+      dir: lookupValue(store, `awa.A.1-r${r}-dir`),
+      spd: lookupValue(store, `awa.A.1-r${r}-spd`),
+    });
+  }
+  return rows;
+}
+
+function twcComponent(store: IamsarFormStore, dirKey: string, spdKey: string, errKey: string) {
+  return {
+    dir: lookupValue(store, dirKey),
+    spd: lookupValue(store, spdKey),
+    err: lookupValue(store, errKey),
+  };
+}
+
+/** Hasil engine lengkap — panggilan murni, tanpa state global. */
+export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults {
+  // 1) ASW (K-19)
+  const asw = computeIamsarAsw({
+    rows: aswRowInputs(store),
+    asweKts: lookupValue(store, 'asw.B.1'),
+    justifyOver24h: lookupValue(store, 'asw.justify'),
+  });
+
+  // 2) AWA (K-10)
+  const awa = computeIamsarAwa({ rows: awaRowInputs(store) });
+
+  // 3) WC (K-26) — readback ASW (override > engine)
+  const wcAswDirRaw = lookupComputed(store, 'wc.1-dir', asw.aswDirDegT !== null ? String(asw.aswDirDegT) : '');
+  const wcAswSpdRaw = lookupComputed(store, 'wc.1-spd', asw.aswSpeedKts !== null ? String(asw.aswSpeedKts) : '');
+  const wc = computeIamsarWc({
+    aswDirDegT: num(wcAswDirRaw),
+    aswSpeedKts: num(wcAswSpdRaw),
+    driftKts: lookupValue(store, 'wc.3'),
+    divergenceDeg: lookupValue(store, 'wc.4'),
+    hemisphere: (lookupValue(store, 'wc.hemi') as 'north' | 'south' | '') || '',
+  });
+
+  // 4) TWC (K-22) — komponen B.3a dari hasil WC (override > engine)
+  const b3aDirRaw = lookupComputed(store, 'twc.B.3a-dir', wc.wcDirDegT !== null ? String(wc.wcDirDegT) : '');
+  const b3aSpdRaw = lookupComputed(store, 'twc.B.3a-spd', wc.wcSpeedKts !== null ? String(wc.wcSpeedKts) : '');
+  const b3bRaw = lookupComputed(store, 'twc.B.3b', wc.wcSpeedKts !== null ? lookupValue(store, 'wc.7') : '');
+  const twc = computeIamsarTwc({
+    path: lookupValue(store, 'twc.path') as IamsarTwcInput['path'],
+    observed: twcComponent(store, 'twc.A.2-dir', 'twc.A.2-spd', 'twc.A.3'),
+    components: [
+      twcComponent(store, 'twc.B.1b-dir', 'twc.B.1b-spd', 'twc.B.1c'),
+      twcComponent(store, 'twc.B.2b-dir', 'twc.B.2b-spd', 'twc.B.2c'),
+      { dir: b3aDirRaw, spd: b3aSpdRaw, err: b3bRaw },
+      twcComponent(store, 'twc.B.4b-dir', 'twc.B.4b-spd', 'twc.B.4c'),
+    ],
+  });
+
+  // 5) LW (K-28) — readback ASW
+  const lw = computeIamsarLw({
+    entryId: lookupValue(store, 'lw.entry'),
+    aswDirDegT: num(lookupComputed(store, 'lw.1-dir', asw.aswDirDegT !== null ? String(asw.aswDirDegT) : '')),
+    aswSpeedKts: num(lookupComputed(store, 'lw.1-spd', asw.aswSpeedKts !== null ? String(asw.aswSpeedKts) : '')),
+    errSubLabel: lookupValue(store, 'lw.errSub'),
+  });
+
+  // 6) ADW (K-6/K-7) — pass 1 pesawat, pass 2 parasut-glide, part C
+  const startPosA = {
+    lat: parseDegText(lookupValue(store, 'adw.A.2-lat')),
+    lng: parseDegText(lookupValue(store, 'adw.A.2-lng')),
+  };
+  const startPosAValid =
+    startPosA.lat !== null && startPosA.lng !== null
+      ? { lat: startPosA.lat, lng: startPosA.lng }
+      : null;
+  const incidentDateTime = {
+    date: lookupValue(store, 'adw.A.1-date'),
+    time: lookupValue(store, 'adw.A.1-time'),
+  };
+  const awaDir = awa.awaDirDegT;
+  const awaSpd = awa.awaSpeedKts;
+  const passInput = (pass: 'p1' | 'p2', startPos: { lat: number; lng: number } | null) => ({
+    altMaxFt: lookupValue(store, `adw.${pass}.B.1`),
+    altMinFt: lookupValue(store, `adw.${pass}.B.2`),
+    glideRatio: lookupValue(store, `adw.${pass}.B.4`),
+    tasKts: lookupValue(store, `adw.${pass}.B.5`),
+    // B.6 — pass 1 (pesawat) dihitung (TASg×101/gr); pass 2 (parasut) dari
+    // tabel N-13 (input manual) — sesuai teks form.
+    ratedMode: (pass === 'p1' ? 'computed' : 'table') as 'computed' | 'table',
+    ratedManual: lookupValue(store, `adw.${pass}.B.6`),
+    descentHeadingDegT: lookupValue(store, `adw.${pass}.B.9`),
+    awaDirDegT: awaDir,
+    awaSpeedKts: awaSpd,
+    startPos,
+    incidentDateTime,
+  });
+  const adwPass1 = computeIamsarAdwPass(passInput('p1', startPosAValid));
+  const adwPass2 = computeIamsarAdwPass(passInput('p2', adwPass1.endPos));
+  const startPosC = {
+    lat: parseDegText(lookupValue(store, 'adw.C.3-lat')),
+    lng: parseDegText(lookupValue(store, 'adw.C.3-lng')),
+  };
+  const adwC = computeIamsarAdwC({
+    altMaxFt: lookupValue(store, 'adw.C.4'),
+    altMinFt: lookupValue(store, 'adw.C.5'),
+    awaDirDegT: awaDir,
+    awaSpeedKts: awaSpd,
+    dp1Nm: lookupValue(store, 'adw.C.8'),
+    dp2Nm: lookupValue(store, 'adw.C.9'),
+    startPos: startPosC.lat !== null && startPosC.lng !== null ? { lat: startPosC.lat, lng: startPosC.lng } : null,
+  });
+
+  // 7) Datum (K-13/K-14) — nilai efektif: override > engine > manual
+  const datumInput = buildDatumEngineInput(store, { asw, twc, lw, adwPass1, adwPass2, adwC });
+  const datum = datumInput ? computeMarineDatum(datumInput) : null;
+
+  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC };
+}
+
+interface DatumFeedResults {
+  asw: IamsarAswResult | null;
+  twc: IamsarTwcResult | null;
+  lw: IamsarLwResult | null;
+  adwPass1: IamsarAdwPassResult | null;
+  adwPass2: IamsarAdwPassResult | null;
+  adwC: IamsarAdwCResult | null;
+}
+
+/** Jumlah jarak glide ADW → TPE A.5 (heading tidak diketahui — MAP-04). */
+export function adwGlideUncertaintyNm(results: DatumFeedResults): number | null {
+  const parts: number[] = [];
+  for (const pass of [results.adwPass1, results.adwPass2]) {
+    if (pass && !pass.headingKnown && pass.glideUncertaintyNm !== null) {
+      parts.push(pass.glideUncertaintyNm);
+    }
+  }
+  return parts.length ? parts.reduce((a, b) => a + b, 0) : null;
+}
+
+/**
+ * Input engine datum dari store — nilai efektif dengan precedensi
+ * override > engine > manual (aturan b.2; perilaku manual R1 dipertahankan
+ * bila worksheet hulu belum lengkap).
+ */
+export function buildDatumEngineInput(
+  store: IamsarFormStore,
+  results: DatumFeedResults,
+): ReturnType<typeof buildMarineDatumInput> {
+  const legacy: IamsarWs1Inputs = { ...IAMSAR_WS1_DEFAULTS, ...store.values } as unknown as IamsarWs1Inputs;
+
+  // D — TWC efektif: override > jalur terpilih TWC > manual D.1/D.2
+  let twcDir = lookupValue(store, 'twcDir');
+  let twcSpeed = lookupValue(store, 'twcSpeed');
+  let twcError = lookupValue(store, 'twcError');
+  if (results.twc?.selected) {
+    twcDir = lookupComputed(store, 'twcDir', String(results.twc.selected.dirDegT));
+    twcSpeed = lookupComputed(store, 'twcSpeed', String(results.twc.selected.speedKts));
+    twcError = lookupComputed(store, 'twcError', String(results.twc.selected.errorKts));
+  }
+
+  // E — LW efektif: override > engine LW > manual E.1/E.2/E.3
+  let lwLeftDir = lookupValue(store, 'lwLeftDir');
+  let lwLeftSpeed = lookupValue(store, 'lwLeftSpeed');
+  let lwRightDir = lookupValue(store, 'lwRightDir');
+  let lwRightSpeed = lookupValue(store, 'lwRightSpeed');
+  let lwError = lookupValue(store, 'lwError');
+  if (results.lw?.left && results.lw.right) {
+    lwLeftDir = lookupComputed(store, 'lwLeftDir', String(results.lw.left.dirDegT));
+    lwLeftSpeed = lookupComputed(store, 'lwLeftSpeed', String(results.lw.left.speedKts));
+    lwRightDir = lookupComputed(store, 'lwRightDir', String(results.lw.right.dirDegT));
+    lwRightSpeed = lookupComputed(store, 'lwRightSpeed', String(results.lw.right.speedKts));
+    if (results.lw.lwErrorKts !== null) {
+      lwError = lookupComputed(store, 'lwError', String(results.lw.lwErrorKts));
+    }
+  }
+
+  // E-A.5 — glide distance: ADW (heading tak diketahui) > manual te.A.5
+  const glideFromAdw = adwGlideUncertaintyNm(results);
+  const glideRaw = glideFromAdw !== null
+    ? lookupComputed(store, 'te.A.5', String(glideFromAdw))
+    : lookupValue(store, 'te.A.5');
+
+  const merged: IamsarWs1Inputs = {
+    ...legacy,
+    twcDir,
+    twcSpeed,
+    twcError,
+    lwLeftDir,
+    lwLeftSpeed,
+    lwRightDir,
+    lwRightSpeed,
+    lwError,
+    fixErrorNm: lookupValue(store, 'fixErrorNm'),
+    drRatePct: lookupValue(store, 'drRatePct'),
+    drDistanceNm: lookupValue(store, 'drDistanceNm'),
+    facilityFixErrorNm: lookupValue(store, 'facilityFixErrorNm'),
+  };
+  const built = buildMarineDatumInput(merged);
+  if (!built) return null;
+  return {
+    ...built,
+    initial: {
+      ...built.initial,
+      glideDistanceNm: num(glideRaw) ?? undefined,
+    },
+    searchFacility: {
+      ...built.searchFacility,
+      drRatePct: num(lookupValue(store, 'te.C.2')) ?? undefined,
+      drDistanceNm: num(lookupValue(store, 'te.C.3')) ?? undefined,
+    },
+  };
+}
+
+// ============================================================================
+// Staleness per form (hulu → hilir)
+// ============================================================================
+
+/** Proyeksi kunci per form (termasuk kunci hulu) — dasar snapshot/stale. */
+export const IAMSAR_FORM_KEY_PROJECTION: Record<string, string[]> = {
+  'iamsar-asw': ['asw.'],
+  'iamsar-awa': ['awa.'],
+  'iamsar-wc': ['wc.', 'asw.'],
+  'iamsar-twc': ['twc.', 'wc.', 'asw.'],
+  'iamsar-lw': ['lw.', 'asw.'],
+  'iamsar-adw': ['adw.', 'awa.'],
+  'iamsar-total-e': ['fixErrorNm', 'drRatePct', 'drDistanceNm', 'facilityFixErrorNm', 'te.', 'aswdVeKts', 'intervalHours', 'adw.'],
+  'iamsar-k13-datum': [
+    'lat', 'lng', 'intervalHours', 'aswdVeKts', 'twcDir', 'twcSpeed', 'twcError',
+    'lwLeftDir', 'lwLeftSpeed', 'lwRightDir', 'lwRightSpeed', 'lwError',
+    'fixErrorNm', 'drRatePct', 'drDistanceNm', 'facilityFixErrorNm',
+    'twc.', 'wc.', 'lw.', 'asw.', 'te.', 'adw.',
+  ],
+};
+
+function projectedKey(store: IamsarFormStore, formId: string): string {
+  const prefixes = IAMSAR_FORM_KEY_PROJECTION[formId] ?? [];
+  const values: Record<string, string> = {};
+  for (const [k, v] of Object.entries(store.values)) {
+    if (prefixes.some((p) => k === p || k.startsWith(p))) values[k] = v;
+  }
+  const ovr = store.overrides.filter((o) => prefixes.some((p) => o.key === p || o.key.startsWith(p)));
+  return JSON.stringify({ values, ovr });
+}
+
+/** Status stale per form: snapshot disahkan vs kunci proyeksi kini. */
+export function iamsarFormStaleness(store: IamsarFormStore, formId: string): Ws1StaleState {
+  const snap = store.snapshots[formId];
+  if (!snap) return 'fresh';
+  return ws1Staleness({ inputsKey: snap, result: '', at: 0 }, projectedKey(store, formId));
+}
+
+/** Sahkan snapshot form (kunci proyeksi saat ini). */
+export function approveIamsarFormSnapshot(store: IamsarFormStore, formId: string): IamsarFormStore {
+  return {
+    ...store,
+    snapshots: { ...store.snapshots, [formId]: projectedKey(store, formId) },
+  };
+}
+
+/** Tarik snapshot form (hitung ulang). */
+export function clearIamsarFormSnapshot(store: IamsarFormStore, formId: string): IamsarFormStore {
+  const next = { ...store.snapshots };
+  delete next[formId];
+  return { ...store, snapshots: next };
+}

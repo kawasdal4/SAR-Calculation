@@ -1,0 +1,625 @@
+'use client';
+
+/**
+ * INTI TAB FORM ASLI IAMSAR (Batch 1) — dipakai semua tab worksheet form
+ * asli (WS 1 Datum, ASW, AWA, ADW) supaya style guide overlay, layout,
+ * ekspor, snapshot/staleness, override, dan MB identik di semua tab
+ * (aturan: satu komponen bersama, bukan style per tab).
+ *
+ * Prinsip form asli tetap: halaman PDF ASLI sebagai latar (runtime R2),
+ * nilai overlay dari computeOverlayItems (layar = ekspor), tanpa replika,
+ * tanpa mengetik ulang label/nomor baris. Engine & store terpusat
+ * (iamsarFormState) — MB hanya tampilan vektor dari nilai yang sama.
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpen, ClipboardCheck, Download, Layers, MapPin, RotateCcw } from 'lucide-react';
+import type { BoardVector } from '@/lib/sar/maneuveringBoard';
+import ManeuveringBoard from '../ManeuveringBoard';
+import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from '../ProvenanceBadges';
+import IamsarOriginalFormSheet from './IamsarOriginalFormSheet';
+import IamsarWorksheetLayout, { type AccordionSection } from './IamsarWorksheetLayout';
+import {
+  IAMSAR_DATUM_CHAIN,
+  IAMSAR_FORM_REGISTRY,
+} from '@/methods/iamsar/forms/registry';
+import { computeOverlayItems, rawEditText } from '@/methods/iamsar/forms/overlay';
+import { overlayFormItems } from '@/methods/iamsar/forms/exportDatumWorksheet';
+import { iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs } from '@/methods/iamsar/reference';
+import {
+  addOverride,
+  approveIamsarFormSnapshot,
+  buildIamsarResults,
+  clearIamsarFormSnapshot,
+  iamsarFormStaleness,
+  loadIamsarFormStore,
+  lookupValue,
+  removeOverride,
+  saveIamsarFormStore,
+  type IamsarFormStore,
+} from '@/lib/sar/iamsarFormState';
+import { adwActivePass } from '@/methods/iamsar/forms/adw';
+import {
+  buildIamsarAswVectors,
+  buildIamsarAwaVectors,
+  buildIamsarTwcVectors,
+  buildIamsarDatumFVectors,
+} from '@/lib/sar/iamsarMobo';
+import IamsarManualDialog from '../IamsarManualDialog';
+
+export type IamsarMoboKind = 'asw' | 'awa' | 'twc' | 'datumF';
+
+export interface IamsarFormChainTabProps {
+  /** Judul chip bilah status (mis. 'IAMSAR · WS 1'). */
+  statusBarTitle: string;
+  /** Form yang bisa dipilih di tab ini (urutan switcher). */
+  chain: readonly string[];
+  defaultFormId: string;
+  /** Banner applicability (aturan d — WAJIB/KONDISIONAL + syarat). */
+  applicability: { level: 'WAJIB' | 'KONDISIONAL'; condition: string } | null;
+  /** MB tampil untuk form tertentu (di panel perhitungan, BAWAH worksheet). */
+  mbFor?: Record<string, IamsarMoboKind>;
+  /** ADW: part B dipakai 2× (toggle pass pesawat/parasut). */
+  passToggle?: boolean;
+  /** Teks provenance badge (mis. engine 6C golden App. Q). */
+  provenanceSource?: string;
+}
+
+/** Proyeksi store untuk pass ADW aktif: 'adw.pass.*' ← pass terpilih. */
+function projectAdwPass(store: IamsarFormStore, pass: 'p1' | 'p2'): IamsarFormStore {
+  const values = { ...store.values };
+  for (const id of ['B.1', 'B.2', 'B.4', 'B.5', 'B.6', 'B.9']) {
+    values[`adw.pass.${id}`] = store.values[`adw.${pass}.${id}`] ?? '';
+  }
+  return { ...store, values };
+}
+
+function NumRow2({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-lg border border-slate-100 bg-slate-50/60 px-2.5 py-2">
+      <div className="text-[10px] font-semibold text-slate-500">{label}</div>
+      <div className="font-mono text-xs font-bold text-slate-800">{value || '—'}</div>
+      {hint && <div className="text-[9px] text-slate-400">{hint}</div>}
+    </div>
+  );
+}
+
+export default function IamsarFormChainTab({
+  statusBarTitle,
+  chain,
+  defaultFormId,
+  applicability,
+  mbFor,
+  passToggle = false,
+  provenanceSource,
+}: IamsarFormChainTabProps) {
+  const [store, setStore] = useState<IamsarFormStore>(loadIamsarFormStore);
+  const [activeFormId, setActiveFormId] = useState<string>(defaultFormId);
+  const [activePass, setActivePass] = useState<'p1' | 'p2'>('p1');
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [ovrKey, setOvrKey] = useState('');
+  const [ovrValue, setOvrValue] = useState('');
+  const [ovrReason, setOvrReason] = useState('');
+
+  // persist tiap perubahan store (localStorage namespace iamsar — §5b)
+  useEffect(() => {
+    saveIamsarFormStore(store);
+  }, [store]);
+
+  const results = useMemo(() => buildIamsarResults(store), [store]);
+  const registered = IAMSAR_FORM_REGISTRY[activeFormId] ?? IAMSAR_FORM_REGISTRY[chain[0]];
+  const form = registered.def;
+
+  // proyeksi pass ADW (pass aktif menentukan nilai part B)
+  const effectiveStore = useMemo(
+    () => (passToggle ? projectAdwPass(store, activePass) : store),
+    [passToggle, store, activePass],
+  );
+
+  const { items, warnings } = useMemo(
+    () => computeOverlayItems(form, effectiveStore, results, registered.resolve),
+    [form, effectiveStore, results, registered],
+  );
+
+  const staleness = iamsarFormStaleness(store, activeFormId);
+  const fillable = form.fields.filter((f) => f.kind !== 'unbound');
+  const filled = items.filter((it) => it.kind === 'text').length;
+  const fillLabel = fillable.length ? `${filled}/${fillable.length} terisi` : '';
+
+  const docUrl = useMemo(() => {
+    const base = iamsarReferenceBaseUrl();
+    const file = iamsarReferenceDocs().find((d) => d.id === 'iamsar-vol-ii')?.file;
+    return base && file ? iamsarDocUrl(base, file) : null;
+  }, []);
+
+  const set = (key: string) => (value: string) =>
+    setStore((prev) => ({ ...prev, values: { ...prev.values, [key]: value } }));
+
+  const onFieldInput = (fieldId: string, value: string) => {
+    const field = form.fields.find((f) => f.id === fieldId);
+    if (!field?.storeKey) return;
+    const key = passToggle && field.storeKey.startsWith('adw.pass.')
+      ? field.storeKey.replace('adw.pass.', `adw.${activePass}.`)
+      : field.storeKey;
+    set(key)(value);
+  };
+
+  const getEditText = (fieldId: string) => {
+    const field = form.fields.find((f) => f.id === fieldId);
+    return field ? rawEditText(field, effectiveStore) : '';
+  };
+
+  const runExport = async (mode: 'form' | 'chain') => {
+    if (!docUrl) return;
+    setExportStatus('Mengunduh halaman asli…');
+    try {
+      const res = await fetch(docUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      setExportStatus('Menimpa isian di halaman asli…');
+      let outBytes: Uint8Array;
+      let filename: string;
+      let drawn = 0;
+      let circled = 0;
+      if (mode === 'form') {
+        const r = await overlayFormItems(bytes, items);
+        outBytes = r.bytes;
+        filename = registered.exportFile;
+        drawn = r.drawn;
+        circled = r.circled;
+      } else {
+        const all = IAMSAR_DATUM_CHAIN.flatMap((id) => {
+          const reg = IAMSAR_FORM_REGISTRY[id];
+          const st = passToggle ? projectAdwPass(store, activePass) : store;
+          return computeOverlayItems(reg.def, st, results, reg.resolve).items;
+        });
+        const r = await overlayFormItems(bytes, all);
+        outBytes = r.bytes;
+        filename = 'iamsar-rantai-datum-terisi.pdf';
+        drawn = r.drawn;
+        circled = r.circled;
+      }
+      setExportStatus(`Ekspor selesai — ${drawn} isian, ${circled} lingkaran.`);
+      const blob = new Blob([outBytes as BlobPart], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setExportStatus(`Ekspor gagal: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  // ==================================================================
+  // MB — vektor dari store/engine yang sama (MB = form = store = ekspor)
+  // ==================================================================
+  const mbKind = mbFor?.[activeFormId];
+  const mbBoards = useMemo((): Array<{ title: string; vectors: BoardVector[]; unit: string; target: string }> => {
+    if (!mbKind) return [];
+    if (mbKind === 'asw') {
+      const rows = form.fields
+        .filter((f) => /^A\.1-r\d+-dir$/.test(f.id))
+        .map((f, i) => ({
+          dir: lookupValue(effectiveStore, `asw.A.1-r${i + 1}-dir`),
+          spd: lookupValue(effectiveStore, `asw.A.1-r${i + 1}-spd`),
+          contribNm: results.asw?.rows[i]?.contribNm ?? null,
+        }));
+      return [
+        {
+          title: 'Papan manuver ASW — kontribusi per interval (downwind) & resultan E/F',
+          vectors: buildIamsarAswVectors(rows, results.asw),
+          unit: 'NM',
+          target: 'mobo-iamsar-asw',
+        },
+      ];
+    }
+    if (mbKind === 'awa') {
+      const rows = form.fields
+        .filter((f) => /^A\.1-r\d+-dir$/.test(f.id))
+        .map((f, i) => ({
+          dir: lookupValue(effectiveStore, `awa.A.1-r${i + 1}-dir`),
+          spd: lookupValue(effectiveStore, `awa.A.1-r${i + 1}-spd`),
+          contribKtFt: results.awa?.rows[i]?.contribKtFt ?? null,
+        }));
+      return [
+        {
+          title: 'Papan manuver AWA — kontribusi per lapisan (downwind) & resultan E/F',
+          vectors: buildIamsarAwaVectors(rows, results.awa),
+          unit: 'kts·kft',
+          target: 'mobo-iamsar-awa',
+        },
+      ];
+    }
+    if (mbKind === 'twc') {
+      const comps = [
+        { label: 'B.1b TC', dir: lookupValue(effectiveStore, 'twc.B.1b-dir'), spd: lookupValue(effectiveStore, 'twc.B.1b-spd') },
+        { label: 'B.2b SC', dir: lookupValue(effectiveStore, 'twc.B.2b-dir'), spd: lookupValue(effectiveStore, 'twc.B.2b-spd') },
+        { label: 'B.3a WC', dir: results.wc?.wcDirDegT !== null && results.wc ? String(results.wc.wcDirDegT) : '', spd: results.wc?.wcSpeedKts !== null && results.wc ? String(results.wc.wcSpeedKts) : '' },
+        { label: 'B.4b OWC', dir: lookupValue(effectiveStore, 'twc.B.4b-dir'), spd: lookupValue(effectiveStore, 'twc.B.4b-spd') },
+      ];
+      return [
+        {
+          title: 'Papan manuver TWC — komponen TC/SC/WC/OWC & resultan B.5',
+          vectors: buildIamsarTwcVectors(comps, results.twc?.computed ?? null),
+          unit: 'kts',
+          target: 'mobo-iamsar-twc',
+        },
+      ];
+    }
+    // datumF — dua papan (kiri & kanan): TWC ⊕ LW → F.1/F.2
+    const di = results.datumInput;
+    if (!di || !results.datum) return [];
+    const src = {
+      twc: { dirDegT: di.twc.dirDegT, speedKts: di.twc.speedKts },
+      lwLeft: { dirDegT: di.lw.left.dirDegT, speedKts: di.lw.left.speedKts },
+      lwRight: { dirDegT: di.lw.right.dirDegT, speedKts: di.lw.right.speedKts },
+      drift: results.datum.drift,
+    };
+    return [
+      { title: 'F — Drift KIRI: TWC ⊕ LW', vectors: buildIamsarDatumFVectors(src, 'left'), unit: 'kts', target: 'mobo-iamsar-datum-f-l' },
+      { title: 'F — Drift KANAN: TWC ⊕ LW', vectors: buildIamsarDatumFVectors(src, 'right'), unit: 'kts', target: 'mobo-iamsar-datum-f-r' },
+    ];
+  }, [mbKind, form, effectiveStore, results]);
+
+  const pageLabels = form.pages.map((p) => form.printedPageLabels[p] ?? String(p));
+
+  const statusBar = (
+    <>
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+        {statusBarTitle}
+      </span>
+      {provenanceSource && <ProvenanceBadge status="VERIFIED" source={provenanceSource} />}
+      {fillLabel && (
+        <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700">
+          {form.printedPageLabels[form.pages[0]]} · {fillLabel}
+        </span>
+      )}
+      <StaleBadge state={staleness} />
+      <span className="mx-1 h-4 w-px bg-slate-200" />
+      {chain.map((id) => {
+        const reg = IAMSAR_FORM_REGISTRY[id];
+        const active = id === activeFormId;
+        const st = iamsarFormStaleness(store, id);
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveFormId(id)}
+            className={
+              'rounded-md px-2 py-1 text-[11px] font-bold transition-colors ' +
+              (active
+                ? 'bg-slate-800 text-white'
+                : 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50')
+            }
+            title={st === 'stale' ? 'Hasil tersimpan sudah stale — hitung ulang' : undefined}
+          >
+            {reg.shortLabel}
+            {st === 'stale' && <span className="ml-1 text-amber-500">●</span>}
+          </button>
+        );
+      })}
+      {passToggle && (
+        <span className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-1 py-0.5">
+          {(['p1', 'p2'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setActivePass(p)}
+              className={
+                'rounded px-1.5 py-0.5 text-[10px] font-bold ' +
+                (activePass === p ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100')
+              }
+            >
+              {p === 'p1' ? 'Pass 1 · pesawat' : 'Pass 2 · parasut'}
+            </button>
+          ))}
+        </span>
+      )}
+      <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:block" />
+      <button
+        type="button"
+        onClick={() => setStore((prev) => approveIamsarFormSnapshot(prev, activeFormId))}
+        className="flex items-center gap-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-md transition-colors"
+      >
+        <ClipboardCheck className="h-3.5 w-3.5" /> Sahkan snapshot
+      </button>
+      <button
+        type="button"
+        disabled={!store.snapshots[activeFormId]}
+        onClick={() => setStore((prev) => clearIamsarFormSnapshot(prev, activeFormId))}
+        className="flex items-center gap-1 text-[11px] font-bold bg-slate-600 hover:bg-slate-500 disabled:opacity-40 text-white px-2.5 py-1 rounded-md transition-colors"
+      >
+        <RotateCcw className="h-3.5 w-3.5" /> Hitung ulang
+      </button>
+      <button
+        type="button"
+        disabled={!docUrl}
+        onClick={() => runExport('form')}
+        className="flex items-center gap-1 text-[11px] font-bold bg-sky-700 hover:bg-sky-600 disabled:opacity-40 text-white px-2.5 py-1 rounded-md transition-colors"
+      >
+        <Download className="h-3.5 w-3.5" /> Ekspor PDF
+      </button>
+      <button
+        type="button"
+        onClick={() => setManualOpen(true)}
+        className="flex items-center gap-1 text-[11px] font-bold text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 rounded-md transition-colors"
+      >
+        <BookOpen className="h-3.5 w-3.5" /> Lihat sumber
+      </button>
+      {exportStatus && (
+        <span className="w-full text-[10px] text-slate-500 sm:hidden lg:inline">{exportStatus}</span>
+      )}
+    </>
+  );
+
+  // panel hasil antara — nilai computed form aktif (identik overlay/ekspor)
+  const computedRows = form.fields
+    .filter((f) => f.kind === 'computed')
+    .map((f) => {
+      const found = items.find((it) => it.kind === 'text' && it.fieldId === f.id);
+      return {
+        id: f.id,
+        value: found && found.kind === 'text' ? found.text : '',
+        note: f.note,
+      };
+    });
+
+  const sections: AccordionSection[] = [
+    {
+      id: 'panel-applicability',
+      title: 'Applicability & status',
+      open: true,
+      content: (
+        <div className="space-y-1.5 text-[11px] leading-relaxed">
+          {applicability ? (
+            <div className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-2 text-sky-900">
+              <b>{applicability.level}</b> — {applicability.condition}
+            </div>
+          ) : (
+            <div className="text-slate-500">Tidak ada syarat khusus untuk worksheet ini.</div>
+          )}
+          <div className="text-slate-500">
+            Status: {staleness === 'stale' ? 'STALE — input hulu berubah, hitung ulang & sahkan ulang' : staleness === 'snapshot' ? 'SNAPSHOT disahkan' : 'FRESH (belum disahkan)'}. Field turunan read-only — perubahan hanya lewat worksheet hulu atau override tercatat.
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'panel-hasil',
+      title: 'Hasil antara (identik form/MB/ekspor)',
+      open: true,
+      content: (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {computedRows.map((r) => (
+            <NumRow2 key={r.id} label={r.id} value={r.value} hint={r.note} />
+          ))}
+        </div>
+      ),
+    },
+    ...(mbBoards.length
+      ? [
+          {
+            id: 'panel-mobo',
+            title: 'Papan manuver (MB) — tampilan vektor dari nilai yang sama',
+            open: true,
+            content: (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {mbBoards.map((b) => (
+                  <ManeuveringBoard
+                    key={b.target}
+                    title={b.title}
+                    vectors={b.vectors}
+                    unitLabel={b.unit}
+                    printTargetId={b.target}
+                  />
+                ))}
+              </div>
+            ),
+          } satisfies AccordionSection,
+        ]
+      : []),
+    {
+      id: 'panel-peringatan',
+      title: 'Peringatan & status',
+      open: warnings.length > 0 || staleness === 'stale',
+      badge: warnings.length > 0 ? `${warnings.length} perlu kalibrasi` : undefined,
+      content: (
+        <div className="space-y-1.5 text-[11px] leading-relaxed">
+          {staleness === 'stale' && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+              Input (atau worksheet hulu) berubah setelah snapshot disahkan — sahkan ulang
+              setelah verifikasi.
+            </div>
+          )}
+          {results.asw?.warningOver24h && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+              Interval perataan ASW &gt; 24 jam tanpa justifikasi (K-20) — isi justifikasi
+              atau rata-rata per 24 jam.
+            </div>
+          )}
+          {results.wc?.missingHemisphere && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+              Hemisfer belum dipilih (WC baris 5) — keputusan operator (utara: tambah
+              divergence; selatan: kurang).
+            </div>
+          )}
+          {results.lw?.windOutOfRange && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+              Kecepatan ASW di luar rentang graf leeway (0–34 kts) — tidak diekstrapolasi.
+            </div>
+          )}
+          {results.lw?.errSubMissing && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+              Entri leeway ber-sub-kasus — pilih sub-kasus error di panel input LW.
+            </div>
+          )}
+          {warnings.length === 0 && staleness !== 'stale' && (
+            <div className="text-slate-500">Tidak ada peringatan — semua isian muat pada kotaknya.</div>
+          )}
+          {warnings.map((w) => (
+            <div key={w.fieldId} className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+              <b>{w.fieldId}</b> — {w.message}
+            </div>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'panel-override',
+      title: 'Override operator (tercatat — aturan b.2)',
+      badge: store.overrides.length ? `${store.overrides.length} aktif` : undefined,
+      content: (
+        <div className="space-y-2 text-[11px]">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">Field/kunci</span>
+              <input
+                type="text"
+                value={ovrKey}
+                onChange={(e) => setOvrKey(e.target.value)}
+                placeholder="mis. twc.B.5-dir"
+                className="mt-0.5 w-40 rounded border border-slate-300 px-1.5 py-1 text-xs"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">Nilai</span>
+              <input
+                type="text"
+                value={ovrValue}
+                onChange={(e) => setOvrValue(e.target.value)}
+                className="mt-0.5 w-24 rounded border border-slate-300 px-1.5 py-1 text-xs"
+              />
+            </label>
+            <label className="block flex-1">
+              <span className="text-[10px] font-semibold text-slate-500">Alasan (wajib)</span>
+              <input
+                type="text"
+                value={ovrReason}
+                onChange={(e) => setOvrReason(e.target.value)}
+                className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={!ovrKey.trim() || !ovrReason.trim()}
+              onClick={() => {
+                setStore((prev) => addOverride(prev, { key: ovrKey.trim(), value: ovrValue, reason: ovrReason.trim() }));
+                setOvrKey('');
+                setOvrValue('');
+                setOvrReason('');
+              }}
+              className="rounded-md bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-40"
+            >
+              Catat override
+            </button>
+          </div>
+          {store.overrides.length === 0 ? (
+            <div className="text-slate-500">Tidak ada override — semua nilai dari input/engine.</div>
+          ) : (
+            <div className="space-y-1">
+              {store.overrides.map((o) => (
+                <div key={o.key} className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-2 py-1">
+                  <span>
+                    <b>{o.key}</b> = {o.value} — {o.reason}{' '}
+                    <span className="text-slate-400">({new Date(o.at).toLocaleString('id-ID')})</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStore((prev) => removeOverride(prev, o.key))}
+                    className="text-[10px] font-bold text-red-600 hover:underline"
+                  >
+                    hapus
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'panel-provenance',
+      title: 'Provenance & snapshot',
+      content: (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {provenanceSource && <ProvenanceBadge status="VERIFIED" source={provenanceSource} />}
+            <StaleBadge state={staleness} />
+          </div>
+          <IamsarEditionLine source="Vol II 2022 · App. K (halaman asli — runtime R2)" />
+          <div className="text-[10px] leading-relaxed text-slate-500">
+            Nilai di form, MB, peta/UPS, dan ekspor berasal dari satu store & engine yang
+            sama. Snapshot: {store.snapshots[activeFormId] ? 'disahkan (badge SNAPSHOT; berubah → STALE)' : 'belum ada (badge tanpa status)'}.
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'panel-sumber',
+      title: 'Sumber & ekspor paket rantai',
+      content: (
+        <div className="space-y-2">
+          <div className="text-[11px] leading-relaxed text-slate-600">
+            Halaman asli: {form.pages.map((p) => `${form.printedPageLabels[p]} (PDF ${p})`).join(', ')}.
+            {passToggle && ' Part B dipakai dua kali (pass pesawat & parasut) — ekspor merender pass aktif.'}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setManualOpen(true)}
+              className="flex items-center gap-1 text-[11px] font-bold text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 rounded-md"
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Lihat sumber (manual)
+            </button>
+            <button
+              type="button"
+              disabled={!docUrl}
+              onClick={() => runExport('chain')}
+              className="flex items-center gap-1 text-[11px] font-bold bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white px-2.5 py-1 rounded-md"
+            >
+              <Layers className="h-3.5 w-3.5" /> Ekspor paket rantai datum ({IAMSAR_DATUM_CHAIN.length} form)
+            </button>
+          </div>
+          <p className="text-[10px] leading-relaxed text-slate-500">
+            Ekspor menyalin halaman ASLI sebagai vektor lalu menimpa isian pada koordinat pt
+            yang sama dengan layar (Helvetica-Bold rata tengah + lingkaran belahan).
+            {exportStatus}
+          </p>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <IamsarWorksheetLayout
+        statusBar={statusBar}
+        pageLabels={pageLabels}
+        jumpLinks={[
+          { id: 'panel-applicability', label: 'Status' },
+          { id: 'panel-hasil', label: 'Hasil antara' },
+          ...(mbBoards.length ? [{ id: 'panel-mobo', label: 'Papan manuver' }] : []),
+          { id: 'panel-peringatan', label: 'Peringatan' },
+          { id: 'panel-sumber', label: 'Sumber' },
+        ]}
+        renderWorksheet={({ zoom, onScaleChange }) => (
+          <IamsarOriginalFormSheet
+            title={form.title}
+            docUrl={docUrl}
+            form={form}
+            items={items}
+            zoom={zoom}
+            onScaleChange={onScaleChange}
+            onFieldInput={onFieldInput}
+            getEditText={getEditText}
+          />
+        )}
+        sections={sections}
+      />
+      <IamsarManualDialog open={manualOpen} onOpenChange={setManualOpen} />
+    </>
+  );
+}

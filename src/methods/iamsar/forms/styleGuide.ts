@@ -99,10 +99,11 @@ export function fitFillText(text: string, maxW: number): FitFillResult {
 
 /**
  * Lebar tersedia untuk isian pada segmen garis (pt): panjang kotak −
- * padding kiri − jarak satuan kanan (aturan B.5/B.6).
+ * padding kiri − jarak satuan kanan (aturan B.5/B.6). Kotak TANPA satuan
+ * tercetak (field.noUnit — mis. kolom interval) memakai margin 1 pt saja.
  */
-export function fillMaxWidth(boxWidth: number): number {
-  return boxWidth - FILL_PAD_LEFT - FILL_UNIT_GAP;
+export function fillMaxWidth(boxWidth: number, noUnit = false): number {
+  return noUnit ? boxWidth - 1 : boxWidth - FILL_PAD_LEFT - FILL_UNIT_GAP;
 }
 
 export interface FillTextPlacement {

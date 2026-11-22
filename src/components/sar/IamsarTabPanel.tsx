@@ -3,15 +3,19 @@
 /**
  * WIRING UI IAMSAR — dispatcher per-tab profil IAMSAR.
  *
- * Tab yang sudah dipasang panelnya dirender langsung (di atas
- * ProfileSkeletonPage); tab lain tetap halaman kerangka. Konten IAMSAR
- * mandiri (pemisahan state §5b) — hanya identitas profil + tab aktif yang
- * diterima dari page.tsx, tanpa state AusSAR apa pun.
+ * Tab yang sudah dipasang panelnya dirender langsung; tab lain tetap
+ * halaman kerangka. Batch 1: AWA (K-10), Aero Drift (K-6/K-7), ASW (K-19)
+ * punya tab sendiri (satu form asli = satu tab); WS 1 memuat rantai datum
+ * (K-13/K-14 + TWC + WC + LW + E). Konten IAMSAR mandiri (pemisahan state
+ * §5b) — hanya identitas profil + tab aktif yang diterima dari page.tsx.
  */
 
 import type { JSX } from 'react';
 import ProfileSkeletonPage from './ProfileSkeletonPage';
 import IamsarWs1FormTab from './iamsarForm/IamsarWs1FormTab';
+import IamsarAwaFormTab from './iamsarForm/IamsarAwaFormTab';
+import IamsarAdwFormTab from './iamsarForm/IamsarAdwFormTab';
+import IamsarAswFormTab from './iamsarForm/IamsarAswFormTab';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
@@ -20,9 +24,11 @@ import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 
 const PANELS: Record<string, () => JSX.Element> = {
-  // R1 pilot: ws1 = FORM ASLI App. K-13/K-14 (latar PDF + overlay) —
-  // panel tiruan IamsarDatumWorksheet dinonaktifkan dari render (hapus
-  // total menyusul di R4 setelah semua tab beralih ke form asli).
+  // Batch 1: form asli App. K penuh — AWA (K-10), ADW (K-6/K-7), ASW (K-19)
+  // masing-masing satu tab; WS 1 = rantai datum (K-13/K-14 + TWC + WC + LW + E).
+  awa: IamsarAwaFormTab,
+  aero: IamsarAdwFormTab,
+  asw: IamsarAswFormTab,
   ws1: IamsarWs1FormTab,
   ws2: IamsarSweepWidthWorksheet,
   'search-pattern': IamsarPatternWorksheet,

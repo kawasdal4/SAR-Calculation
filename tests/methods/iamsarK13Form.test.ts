@@ -22,15 +22,21 @@ import {
 import { overlayDatumWorksheet, type ExportOverlayField } from '../../src/methods/iamsar/forms/exportDatumWorksheet';
 import { buildMarineDatumInput, IAMSAR_WS1_DEFAULTS, type IamsarWs1Inputs } from '../../src/lib/sar/iamsarWs1State';
 import { computeMarineDatum, type MarineDatumResult } from '../../src/methods/iamsar/datum';
+import { formStoreFromValues, resultsWithDatum } from '../../src/lib/sar/iamsarFormState';
 
 const GOLDEN_RESULT: MarineDatumResult = computeMarineDatum(
   buildMarineDatumInput(IAMSAR_WS1_DEFAULTS)!,
 );
 
+const ctx = (inputs: IamsarWs1Inputs, result: MarineDatumResult | null = GOLDEN_RESULT) => ({
+  store: formStoreFromValues({ ...inputs }),
+  results: resultsWithDatum(result),
+});
+
 describe('R1 — registry form asli K-13/K-14', () => {
-  test('27 field: id unik, halaman 355/356, koordinat dalam MediaBox', () => {
+  test('29 field: id unik, halaman 355/356, koordinat dalam MediaBox', () => {
     const fields = IAMSAR_K13_FORM.fields;
-    expect(fields.length).toBe(27);
+    expect(fields.length).toBe(29); // 27 (R1) + C.1-dir/C.1-spd (Batch 1)
     const ids = fields.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const f of fields) {
@@ -41,24 +47,26 @@ describe('R1 — registry form asli K-13/K-14', () => {
       expect(f.line.y).toBeGreaterThan(0);
       expect(f.line.y).toBeLessThanOrEqual(IAMSAR_K13_FORM.pageSize.h);
     }
-    // halaman asli 355 = input A–E; 356 = hasil F–H (penomoran asli)
-    expect(fields.filter((f) => f.page === 355).length).toBe(12);
+    // halaman asli 355 = input A–E + readback C.1; 356 = hasil F–H (penomoran asli)
+    expect(fields.filter((f) => f.page === 355).length).toBe(14);
     expect(fields.filter((f) => f.page === 356).length).toBe(15);
   });
 
-  test('input → kunci store engine (12 kunci); computed tanpa storeKey', () => {
+  test('input → kunci store engine (4 kunci; D/E kini computed efektif Batch 1)', () => {
     const inputKeys = new Set(
       IAMSAR_K13_FORM.fields.filter((f) => f.kind === 'input').map((f) => f.storeKey),
     );
     expect(inputKeys).toEqual(
-      new Set([
-        'lat', 'lng', 'intervalHours', 'aswdVeKts', 'twcDir', 'twcSpeed', 'twcError',
-        'lwLeftDir', 'lwLeftSpeed', 'lwRightDir', 'lwRightSpeed', 'lwError',
-      ]),
+      new Set(['lat', 'lng', 'intervalHours', 'aswdVeKts']),
     );
     for (const f of IAMSAR_K13_FORM.fields) {
       if (f.kind === 'input') expect(f.storeKey).toBeDefined();
       else expect(f.storeKey).toBeUndefined();
+    }
+    // D/E = efektif: worksheet hulu > manual (override kunci legacy tercatat)
+    const computedIds = new Set(IAMSAR_K13_FORM.fields.filter((f) => f.kind === 'computed').map((f) => f.id));
+    for (const id of ['C.1-dir', 'C.1-spd', 'D.1-dir', 'D.1-spd', 'D.2', 'E.1-dir', 'E.1-spd', 'E.2-dir', 'E.2-spd', 'E.3']) {
+      expect(computedIds.has(id)).toBe(true);
     }
   });
 
@@ -76,14 +84,14 @@ describe('R1 — resolver nilai overlay (layar = ekspor)', () => {
   test('input pengguna tampil apa adanya (teks store mentah)', () => {
     const f = IAMSAR_K13_FORM.fields.find((x) => x.id === 'A.3-lat')!;
     expect(
-      resolveK13FieldValue(f, { ...IAMSAR_WS1_DEFAULTS, lat: '37-10' }, GOLDEN_RESULT),
+      resolveK13FieldValue(f, ctx({ ...IAMSAR_WS1_DEFAULTS, lat: '37-10' })),
     ).toBe('37-10');
   });
 
   test('golden App. Q: datum kiri 37-48.7N 065-26.3W jatuh di G.1; H.1 = E²; SR ada', () => {
     const val = (id: string) => {
       const f = IAMSAR_K13_FORM.fields.find((x) => x.id === id)!;
-      return resolveK13FieldValue(f, IAMSAR_WS1_DEFAULTS, GOLDEN_RESULT);
+      return resolveK13FieldValue(f, ctx(IAMSAR_WS1_DEFAULTS));
     };
     expect(val('G.1-lat')).toBe('37-48.7'); // R2-2: tanpa huruf belahan — lingkaran pada N tercetak (C.1)
     // Engine presisi penuh (tanpa pembulatan antar-langkah): menit lng 26.17′
@@ -94,9 +102,12 @@ describe('R1 — resolver nilai overlay (layar = ekspor)', () => {
     expect(parseFloat(val('H.1'))).toBeCloseTo(GOLDEN_RESULT.e.E ** 2, 1);
     expect(parseFloat(val('H.2'))).toBeCloseTo(GOLDEN_RESULT.e.E, 2);
     expect(parseFloat(val('H.3'))).toBeCloseTo(GOLDEN_RESULT.sr!, 2);
+    // Batch 1: C.1 = readback ASW (belum ada worksheet ASW → kosong)
+    expect(val('C.1-dir')).toBe('');
+    expect(val('C.1-spd')).toBe('');
     // tanpa hasil (input invalid) → kotak F–H kosong, bukan teks palsu
     const f4 = IAMSAR_K13_FORM.fields.find((x) => x.id === 'F.4')!;
-    expect(resolveK13FieldValue(f4, IAMSAR_WS1_DEFAULTS, null)).toBe('');
+    expect(resolveK13FieldValue(f4, ctx(IAMSAR_WS1_DEFAULTS, null))).toBe('');
   });
 });
 

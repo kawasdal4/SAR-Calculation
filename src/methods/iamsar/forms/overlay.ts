@@ -1,21 +1,28 @@
 /**
  * MESIN OVERLAY WORKSHEET IAMSAR — fungsi MURNI yang mengubah registry +
- * store + hasil engine menjadi daftar item overlay (teks isian & lingkaran
- * "circle one") dalam KOORDINAT HALAMAN PDF (pt, y-naik).
+ * store terpusat + hasil engine menjadi daftar item overlay (teks isian &
+ * lingkaran "circle one") dalam KOORDINAT HALAMAN PDF (pt, y-naik).
  *
  * Dipakai identik oleh:
  *  - layar (SVG overlay — pt dikali faktor skala px/pt saat render), dan
  *  - ekspor PDF (overlayFormItems — pdf-lib menggambar di pt langsung),
  * sehingga posisi/ukuran/warna keduanya identik di semua zoom (aturan B.10).
  *
+ * Precedensi nilai (aturan b.2): input = override tercatat > nilai mentah
+ * store; computed = override tercatat > engine (lewat resolver per form).
  * Field kosong tidak menghasilkan item apa pun (aturan B.8). Nilai yang
  * tidak muat pada ukuran minimum TIDAK dipotong — field dilewati dan
  * dilaporkan sebagai peringatan "perlu kalibrasi" (aturan B.5).
  */
-import type { IamsarWs1Inputs } from '@/lib/sar/iamsarWs1State';
-import type { MarineDatumResult } from '@/methods/iamsar/datum';
+import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
+import { lookupValue } from '@/lib/sar/iamsarFormState';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
-import type { IamsarFormField, IamsarFormDef } from './types';
+import type {
+  IamsarEngineResults,
+  IamsarFormField,
+  IamsarFormDef,
+  IamsarFormResolver,
+} from './types';
 import {
   circleGeometry,
   fillMaxWidth,
@@ -32,7 +39,7 @@ export type OverlayItem =
       kind: 'text';
       role: 'input' | 'derived';
       fieldId: string;
-      storeKey?: keyof IamsarWs1Inputs;
+      storeKey?: string;
       page: number;
       cx: number;
       baselineY: number;
@@ -62,12 +69,6 @@ export interface OverlayResult {
   items: OverlayItem[];
   warnings: CalibrationWarning[];
 }
-
-export type FormFieldResolver = (
-  field: IamsarFormField,
-  inputs: IamsarWs1Inputs,
-  result: MarineDatumResult | null,
-) => string;
 
 /** Derajat desimal → teks derajat-menit TANPA huruf belahan (aturan C.1). */
 export function formatDmDisplay(
@@ -104,43 +105,48 @@ export function formatCoordDisplay(
 
 /** Field koordinat (belahan dicirikan lingkaran, bukan huruf diketik). */
 export function isCoordinateField(field: IamsarFormField): boolean {
-  if (field.kind === 'input') return field.storeKey === 'lat' || field.storeKey === 'lng';
+  if (field.kind === 'input') {
+    return field.storeKey === 'lat' || field.storeKey === 'lng' || /-(lat|lng)$/.test(field.id);
+  }
   return /-(lat|lng)$/.test(field.id);
 }
 
 /** Axis koordinat field. */
 export function coordinateAxis(field: IamsarFormField): 'lat' | 'lng' {
-  if (field.kind === 'input') return field.storeKey === 'lat' ? 'lat' : 'lng';
+  if (field.kind === 'input' && (field.storeKey === 'lat' || field.storeKey === 'lng')) {
+    return field.storeKey === 'lat' ? 'lat' : 'lng';
+  }
   return field.id.endsWith('-lat') ? 'lat' : 'lng';
 }
 
 /** Teks pengeditan mentah untuk <input> (hemisfer dibuang — lingkaran yang menandai). */
-export function rawEditText(field: IamsarFormField, inputs: IamsarWs1Inputs): string {
+export function rawEditText(field: IamsarFormField, store: IamsarFormStore): string {
   if (field.kind !== 'input' || !field.storeKey) return '';
-  const raw = inputs[field.storeKey] ?? '';
+  const raw = lookupValue(store, field.storeKey);
   if (isCoordinateField(field)) return raw.replace(/\s*[NSEWnsew]$/, '');
   return raw;
 }
 
 function hemiOfAxis(
   field: IamsarFormField,
-  inputs: IamsarWs1Inputs,
-  result: MarineDatumResult | null,
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
 ): 'N' | 'S' | 'W' | 'E' | null {
   const axis = coordinateAxis(field);
   if (field.kind === 'input' && field.storeKey) {
-    return formatCoordDisplay(inputs[field.storeKey] ?? '', axis).hemi;
+    return formatCoordDisplay(lookupValue(store, field.storeKey), axis).hemi;
   }
-  if (!result) return null;
+  const datum = results.datum;
+  if (!datum) return null;
   const deg =
     field.id === 'G.1-lat'
-      ? result.datumLeft.lat
+      ? datum.datumLeft.lat
       : field.id === 'G.1-lng'
-        ? result.datumLeft.lng
+        ? datum.datumLeft.lng
         : field.id === 'G.2-lat'
-          ? result.datumRight.lat
+          ? datum.datumRight.lat
           : field.id === 'G.2-lng'
-            ? result.datumRight.lng
+            ? datum.datumRight.lng
             : null;
   if (deg === null || !Number.isFinite(deg)) return null;
   return formatDmDisplay(deg, axis).hemi;
@@ -152,9 +158,9 @@ function hemiOfAxis(
  */
 export function computeOverlayItems(
   form: IamsarFormDef,
-  inputs: IamsarWs1Inputs,
-  result: MarineDatumResult | null,
-  resolve: FormFieldResolver,
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+  resolve: IamsarFormResolver,
 ): OverlayResult {
   const items: OverlayItem[] = [];
   const warnings: CalibrationWarning[] = [];
@@ -165,18 +171,18 @@ export function computeOverlayItems(
     let text = '';
     if (field.kind === 'input') {
       if (!field.storeKey) continue;
-      const raw = inputs[field.storeKey] ?? '';
+      const raw = lookupValue(store, field.storeKey);
       if (!raw.trim()) continue; // aturan B.8 — kosong tidak menggambar
       text = isCoordinateField(field)
         ? formatCoordDisplay(raw, coordinateAxis(field)).text
         : raw;
     } else {
-      text = resolve(field, inputs, result);
+      text = resolve(field, { store, results });
       if (!text) continue;
     }
 
     const boxW = field.line.x1 - field.line.x0;
-    const fit = fitFillText(text, fillMaxWidth(boxW));
+    const fit = fitFillText(text, fillMaxWidth(boxW, field.noUnit === true));
     if (!fit.fits) {
       // aturan B.5 — jangan potong: tandai & lewati (peringatan di panel bawah)
       warnings.push({
@@ -209,7 +215,7 @@ export function computeOverlayItems(
     if (circle.source.kind === 'identity') continue; // menunggu store v2
     const coordField = fieldById.get(circle.source.fieldId);
     if (!coordField) continue;
-    if (hemiOfAxis(coordField, inputs, result) !== circle.option) continue;
+    if (hemiOfAxis(coordField, store, results) !== circle.option) continue;
     const g = circleGeometry(circle.box);
     items.push({
       kind: 'circle',
