@@ -7,7 +7,9 @@
  * Fungsi murni (bytes-in/bytes-out) — diuji dengan PDF sintetis berukuran
  * halaman sama, TANPA byte dokumen berhak cipta di repo.
  */
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import type { OverlayItem } from './overlay';
+import { CIRCLE_STROKE, FILL_COLOR, FILL_COLOR_DERIVED, hexToRgb } from './styleGuide';
 
 export interface ExportOverlayField {
   /** Halaman PDF fisik sumber. */
@@ -61,4 +63,59 @@ export async function overlayDatumWorksheet(
     drawn += 1;
   }
   return { bytes: await out.save(), drawn };
+}
+
+/**
+ * EKSPOR GAYA BARU (style guide R2-2) — dari item overlay mesin murni
+ * (computeOverlayItems): Helvetica-Bold RATA TENGAH pada pusat kotak,
+ * warna style guide, baseline 2.5 pt di atas garis, + lingkaran elips
+ * "circle one" pada huruf tercetak. Halaman asli disalin sebagai VEKTOR
+ * (bukan raster). Fungsi murni bytes-in/bytes-out — diuji pada PDF
+ * sintetis; geometri identik dengan layar (satu sumber: overlay.ts).
+ */
+export async function overlayFormItems(
+  sourceBytes: Uint8Array,
+  items: readonly OverlayItem[],
+  pageMap?: Record<number, number>,
+): Promise<{ bytes: Uint8Array; drawn: number; circled: number }> {
+  const source = await PDFDocument.load(sourceBytes);
+  const out = await PDFDocument.create();
+  const indexOf = (n: number) => (pageMap ? pageMap[n] : n - 1);
+  const srcIndices = [...new Set(items.map((it) => indexOf(it.page)))].sort((a, b) => a - b);
+  const copied = await out.copyPages(source, srcIndices);
+  for (const p of copied) out.addPage(p);
+  const outPosOfSrc = new Map(srcIndices.map((si, i) => [si, i]));
+
+  const bold = await out.embedFont(StandardFonts.HelveticaBold);
+  const fillColor = rgb(...hexToRgb(FILL_COLOR));
+  const derivedColor = rgb(...hexToRgb(FILL_COLOR_DERIVED));
+  let drawn = 0;
+  let circled = 0;
+  for (const it of items) {
+    const pos = outPosOfSrc.get(indexOf(it.page));
+    if (pos === undefined) continue;
+    const page = out.getPage(pos);
+    if (it.kind === 'text') {
+      page.drawText(it.text, {
+        x: it.cx - it.width / 2,
+        y: it.baselineY,
+        size: it.size,
+        font: bold,
+        color: it.color === 'fill' ? fillColor : derivedColor,
+      });
+      drawn += 1;
+    } else {
+      page.drawEllipse({
+        x: it.cx,
+        y: it.cy,
+        xScale: it.rx,
+        yScale: it.ry,
+        borderWidth: CIRCLE_STROKE,
+        borderColor: fillColor,
+        borderOpacity: 1,
+      });
+      circled += 1;
+    }
+  }
+  return { bytes: await out.save(), drawn, circled };
 }

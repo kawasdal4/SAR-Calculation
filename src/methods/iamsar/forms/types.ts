@@ -34,6 +34,29 @@ export interface IamsarFormField {
   note: string;
 }
 
+/**
+ * Lingkaran "circle one" — target opsi TERCETAK pada halaman asli (N/S,
+ * W/E, LKP/EIP/PD, A/B/C). Koordinat = kotak huruf tercetak (pt, y-naik)
+ * diekstrak per karakter (scripts/r2cal_chars.py); lingkaran digambar
+ * HANYA jika nilai sumber cocok dengan opsi (aturan C.2).
+ */
+export type IamsarCircleSource =
+  /** Lingkaran terikat field koordinat (input store atau computed engine). */
+  | { kind: 'coord'; fieldId: string }
+  /** Identitas kasus — menunggu store v2, sementara TIDAK pernah digambar. */
+  | { kind: 'identity'; field: 'position-type' | 'search-plan' };
+
+export interface IamsarFormCircle {
+  id: string;
+  page: number;
+  /** Huruf/opsi tercetak yang dilingkari (harus cocok dengan nilai sumber). */
+  option: string;
+  source: IamsarCircleSource;
+  /** Kotak huruf tercetak (pt, y-naik) — ukuran lingkaran dihitung dari sini. */
+  box: { x0: number; x1: number; y0: number; y1: number };
+  note: string;
+}
+
 /** Definisi form asli lengkap — sumber tunggal untuk layar & ekspor. */
 export interface IamsarFormDef {
   id: string;
@@ -46,6 +69,8 @@ export interface IamsarFormDef {
   pageSize: { w: number; h: number };
   printedPageLabels: Record<number, string>;
   fields: readonly IamsarFormField[];
+  /** Target "circle one" tercetak (opsional — hanya form yang punya). */
+  circles?: readonly IamsarFormCircle[];
 }
 
 /**

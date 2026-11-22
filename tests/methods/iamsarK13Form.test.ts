@@ -6,7 +6,7 @@
  *     penomoran ASLI (dipetakan dari path vektor halaman — lihat bukti
  *     kalibrasi R1), input punya storeKey, computed tidak.
  *  2. Nilai overlay: input = teks mentah store; computed = hasil engine
- *     terformat — golden App. Q (datum kiri 37-48.7N 065-26.3W).
+ *     terformat — golden App. Q (datum kiri 37-48.7N 065-26.3W; tampilan tanpa huruf belahan sejak R2-2).
  *  3. Ekspor: pdf-lib pada PDF SINTETIS berukuran halaman sama (TANPA byte
  *     dokumen berhak cipta di repo) — jumlah tergambar + ukuran halaman.
  *  4. Transformasi layar pt→px konsisten (y-flip, tinggi kotak 14pt).
@@ -85,11 +85,11 @@ describe('R1 — resolver nilai overlay (layar = ekspor)', () => {
       const f = IAMSAR_K13_FORM.fields.find((x) => x.id === id)!;
       return resolveK13FieldValue(f, IAMSAR_WS1_DEFAULTS, GOLDEN_RESULT);
     };
-    expect(val('G.1-lat')).toBe('37-48.7N');
+    expect(val('G.1-lat')).toBe('37-48.7'); // R2-2: tanpa huruf belahan — lingkaran pada N tercetak (C.1)
     // Engine presisi penuh (tanpa pembulatan antar-langkah): menit lng 26.17′
     // → '065-26.2W'. Cetak manual App. Q memakai pembulatan kertas (26.3W) —
     // beda kecil ini perilaku yang disengaja (dokumen §F panel lama).
-    expect(val('G.1-lng')).toBe('065-26.2W');
+    expect(val('G.1-lng')).toBe('065-26.2'); // R2-2: tanpa huruf W — lingkaran yang menandai
     expect(parseFloat(val('G.3'))).toBeCloseTo(GOLDEN_RESULT.ddNm, 2);
     expect(parseFloat(val('H.1'))).toBeCloseTo(GOLDEN_RESULT.e.E ** 2, 1);
     expect(parseFloat(val('H.2'))).toBeCloseTo(GOLDEN_RESULT.e.E, 2);

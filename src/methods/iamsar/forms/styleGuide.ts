@@ -1,0 +1,204 @@
+/**
+ * STYLE GUIDE OVERLAY WORKSHEET IAMSAR — SATU konstanta global untuk layar
+ * DAN ekspor (aturan B). Semua angka di KOORDINAT HALAMAN PDF (pt, y-naik);
+ * layar mengalikan dengan faktor skala px/pt — tanpa ukuran piksel tetap,
+ * sehingga hasil identik di semua zoom dan sama persis dengan ekspor.
+ *
+ * Hanya TEKS ISIAN + lingkaran "circle one" yang digambar — tanpa garis
+ * bawah, border, atau background buatan overlay (aturan B.1).
+ */
+
+/** Ukuran font isian (pt koordinat halaman PDF). */
+export const FILL_FONT_SIZE = 11.5;
+/** Ukuran minimum (pt) sebelum field ditandai "perlu kalibrasi". */
+export const FILL_FONT_MIN = 8.5;
+/** Langkah pengecilan bertahap (pt). */
+export const FILL_FONT_STEP = 0.25;
+/** Baseline isian di atas garis isian (pt). */
+export const FILL_BASELINE_OFFSET = 2.5;
+/** Padding kiri teks dari tepi segmen garis (pt) — aturan B.6. */
+export const FILL_PAD_LEFT = 3;
+/** Jarak minimum sisi kanan teks ke satuan tercetak (kts/NM/°T/hours) — aturan B.6. */
+export const FILL_UNIT_GAP = 4;
+/** Warna isian input (biru tua) — aturan B.2. */
+export const FILL_COLOR = '#1a2a6c';
+/** Warna field turunan read-only — kontras ≥ 4.5:1 di atas putih (aturan B.7). */
+export const FILL_COLOR_DERIVED = '#3b5bdb';
+/** Lingkaran "circle one": goresan (pt) & padding (pt) — aturan C.2. */
+export const CIRCLE_STROKE = 0.8;
+export const CIRCLE_PADDING = 2;
+/** Stack font layar (meniru metrik Helvetica-Bold yang dipakai ekspor). */
+export const FILL_FONT_STACK = "'Helvetica Neue', Helvetica, Arial, sans-serif";
+
+/**
+ * Lebar glyph Helvetica-Bold (AFM Adobe, satuan /1000 em) untuk ASCII
+ * 32–126 — sumber metrik TUNGGAL agar fit/auto-shrink layar = ekspor
+ * (ekspor memakai StandardFonts.HelveticaBold dari AFM yang sama).
+ * Tervalidasi otomatis terhadap pdf-lib pada uji (lihat tests).
+ */
+const HELVETICA_BOLD_WIDTHS: Record<number, number> = {
+  32: 278, 33: 333, 34: 474, 35: 556, 36: 556, 37: 889, 38: 722, 39: 238,
+  40: 333, 41: 333, 42: 389, 43: 584, 44: 278, 45: 333, 46: 278, 47: 278,
+  48: 556, 49: 556, 50: 556, 51: 556, 52: 556, 53: 556, 54: 556, 55: 556,
+  56: 556, 57: 556, 58: 333, 59: 333, 60: 584, 61: 584, 62: 584, 63: 611,
+  64: 975, 65: 722, 66: 722, 67: 722, 68: 722, 69: 667, 70: 611, 71: 778,
+  72: 722, 73: 556, 74: 611, 75: 722, 76: 611, 77: 833, 78: 722, 79: 778,
+  80: 667, 81: 778, 82: 722, 83: 667, 84: 611, 85: 722, 86: 667, 87: 944,
+  88: 667, 89: 667, 90: 611, 91: 333, 92: 278, 93: 333, 94: 584, 95: 556,
+  96: 333, 97: 556, 98: 611, 99: 556, 100: 611, 101: 556, 102: 333, 103: 611,
+  104: 611, 105: 278, 106: 278, 107: 556, 108: 278, 109: 889, 110: 611,
+  111: 611, 112: 611, 113: 611, 114: 389, 115: 556, 116: 333, 117: 611,
+  118: 556, 119: 778, 120: 556, 121: 556, 122: 500, 123: 389, 124: 280,
+  125: 389, 126: 584,
+};
+
+/** Lebar teks pada ukuran font tertentu (pt) — metrik Helvetica-Bold. */
+export function helveticaBoldTextWidth(text: string, size: number): number {
+  let units = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 63;
+    units += HELVETICA_BOLD_WIDTHS[code] ?? 556;
+  }
+  return (units / 1000) * size;
+}
+
+export interface FitFillResult {
+  /** Ukuran font akhir (pt) — ≤ FILL_FONT_SIZE, ≥ FILL_FONT_MIN. */
+  size: number;
+  /** Lebar teks pada ukuran akhir (pt). */
+  width: number;
+  /** true bila muat dalam lebar tersedia pada ukuran akhir. */
+  fits: boolean;
+  /** true bila ukuran akhir < ukuran penuh (auto-shrink bekerja). */
+  shrunk: boolean;
+}
+
+/**
+ * Muat dalam kotak (aturan B.5): kecilkan bertahap FILL_FONT_STEP sampai
+ * lebar teks ≤ maxW, minimum FILL_FONT_MIN. Bila tetap tidak muat →
+ * fits=false (pemanggil menandai "perlu kalibrasi" — teks TIDAK dipotong).
+ */
+export function fitFillText(text: string, maxW: number): FitFillResult {
+  let size = FILL_FONT_SIZE;
+  for (;;) {
+    const width = helveticaBoldTextWidth(text, size);
+    if (width <= maxW) {
+      return { size, width, fits: true, shrunk: size < FILL_FONT_SIZE };
+    }
+    if (size - FILL_FONT_STEP < FILL_FONT_MIN) {
+      return {
+        size: FILL_FONT_MIN,
+        width: helveticaBoldTextWidth(text, FILL_FONT_MIN),
+        fits: false,
+        shrunk: true,
+      };
+    }
+    size = Math.round((size - FILL_FONT_STEP) * 100) / 100;
+  }
+}
+
+/**
+ * Lebar tersedia untuk isian pada segmen garis (pt): panjang kotak −
+ * padding kiri − jarak satuan kanan (aturan B.5/B.6).
+ */
+export function fillMaxWidth(boxWidth: number): number {
+  return boxWidth - FILL_PAD_LEFT - FILL_UNIT_GAP;
+}
+
+export interface FillTextPlacement {
+  /** Pusat horizontal isian = pusat segmen garis (pt). */
+  cx: number;
+  /** Baseline isian (pt) = garis + FILL_BASELINE_OFFSET. */
+  baselineY: number;
+}
+
+/** Posisi teks isian pada kotak (aturan B.3/B.4) — pusat dari koordinat kotak. */
+export function fillTextPlacement(line: {
+  x0: number;
+  x1: number;
+  y: number;
+}): FillTextPlacement {
+  return {
+    cx: (line.x0 + line.x1) / 2,
+    baselineY: line.y + FILL_BASELINE_OFFSET,
+  };
+}
+
+/**
+ * Kotak <input> HTML (pt): teks dipusatkan vertikal sehingga baseline
+ * visual ≈ baseline isian; tinggi 1.4em agar caret & hit-area nyaman
+ * tanpa menyentuh garis maupun baris label di atasnya.
+ */
+export function fillInputBoxPt(
+  line: { x0: number; x1: number; y: number },
+  size: number,
+): { leftPt: number; topPt: number; widthPt: number; heightPt: number } {
+  const heightPt = size * 1.4;
+  const centerY = line.y + FILL_BASELINE_OFFSET + size * 0.35;
+  return {
+    leftPt: line.x0,
+    topPt: centerY - heightPt / 2,
+    widthPt: line.x1 - line.x0,
+    heightPt,
+  };
+}
+
+/**
+ * Konversi kotak input (koordinat y-NAIK) → px CSS (y-TURUN, origin atas)
+ * — SATU tempat untuk flip vertikal agar input selalu tepat di garisnya
+ * (regresi R2-2: lupa flip membuat isian jatuh beberapa baris di atas).
+ */
+export function fillInputBoxCss(
+  pageH: number,
+  box: { leftPt: number; topPt: number; widthPt: number; heightPt: number },
+  scale: number,
+): { left: number; top: number; width: number; height: number } {
+  return {
+    left: box.leftPt * scale,
+    top: (pageH - box.topPt - box.heightPt) * scale,
+    width: box.widthPt * scale,
+    height: box.heightPt * scale,
+  };
+}
+
+/** Lingkaran elips pada kotak huruf tercetak (pt) — padding CIRCLE_PADDING. */
+export function circleGeometry(box: {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}): { cx: number; cy: number; rx: number; ry: number } {
+  return {
+    cx: (box.x0 + box.x1) / 2,
+    cy: (box.y0 + box.y1) / 2,
+    rx: (box.x1 - box.x0) / 2 + CIRCLE_PADDING,
+    ry: (box.y1 - box.y0) / 2 + CIRCLE_PADDING,
+  };
+}
+
+/**
+ * Skala "Fit lebar" (aturan A.2): lebar kontainer px ÷ lebar halaman pt.
+ * 0 berarti belum terukur (kontainer ≤ 40 px).
+ */
+export function fitScale(containerWidth: number, pageWidthPt: number): number {
+  return containerWidth > 40 ? containerWidth / pageWidthPt : 0;
+}
+
+/** Hex → rgb tuple (0..1) — tipe Color pdf-lib. */
+export function hexToRgb(hex: string): [number, number, number] {
+  const v = hex.replace('#', '');
+  return [
+    parseInt(v.slice(0, 2), 16) / 255,
+    parseInt(v.slice(2, 4), 16) / 255,
+    parseInt(v.slice(4, 6), 16) / 255,
+  ];
+}
+
+/** Rasio kontras WCAG terhadap putih (validasi warna turunan ≥ 4.5 — B.7). */
+export function contrastOnWhite(hex: string): number {
+  const [r, g, b] = hexToRgb(hex);
+  const lin = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  const l = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return 1.05 / (l + 0.05);
+}

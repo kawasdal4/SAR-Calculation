@@ -1,0 +1,227 @@
+/**
+ * MESIN OVERLAY WORKSHEET IAMSAR — fungsi MURNI yang mengubah registry +
+ * store + hasil engine menjadi daftar item overlay (teks isian & lingkaran
+ * "circle one") dalam KOORDINAT HALAMAN PDF (pt, y-naik).
+ *
+ * Dipakai identik oleh:
+ *  - layar (SVG overlay — pt dikali faktor skala px/pt saat render), dan
+ *  - ekspor PDF (overlayFormItems — pdf-lib menggambar di pt langsung),
+ * sehingga posisi/ukuran/warna keduanya identik di semua zoom (aturan B.10).
+ *
+ * Field kosong tidak menghasilkan item apa pun (aturan B.8). Nilai yang
+ * tidak muat pada ukuran minimum TIDAK dipotong — field dilewati dan
+ * dilaporkan sebagai peringatan "perlu kalibrasi" (aturan B.5).
+ */
+import type { IamsarWs1Inputs } from '@/lib/sar/iamsarWs1State';
+import type { MarineDatumResult } from '@/methods/iamsar/datum';
+import { parseDegText } from '@/lib/sar/iamsarWs1State';
+import type { IamsarFormField, IamsarFormDef } from './types';
+import {
+  circleGeometry,
+  fillMaxWidth,
+  fillTextPlacement,
+  fitFillText,
+  FILL_COLOR,
+  FILL_COLOR_DERIVED,
+} from './styleGuide';
+
+export type OverlayColorKey = 'fill' | 'derived';
+
+export type OverlayItem =
+  | {
+      kind: 'text';
+      role: 'input' | 'derived';
+      fieldId: string;
+      storeKey?: keyof IamsarWs1Inputs;
+      page: number;
+      cx: number;
+      baselineY: number;
+      text: string;
+      size: number;
+      width: number;
+      color: OverlayColorKey;
+    }
+  | {
+      kind: 'circle';
+      fieldId: string;
+      page: number;
+      cx: number;
+      cy: number;
+      rx: number;
+      ry: number;
+      color: OverlayColorKey;
+    };
+
+export interface CalibrationWarning {
+  fieldId: string;
+  kind: 'overflow' | 'invalid-input';
+  message: string;
+}
+
+export interface OverlayResult {
+  items: OverlayItem[];
+  warnings: CalibrationWarning[];
+}
+
+export type FormFieldResolver = (
+  field: IamsarFormField,
+  inputs: IamsarWs1Inputs,
+  result: MarineDatumResult | null,
+) => string;
+
+/** Derajat desimal → teks derajat-menit TANPA huruf belahan (aturan C.1). */
+export function formatDmDisplay(
+  deg: number,
+  axis: 'lat' | 'lng',
+): { text: string; hemi: 'N' | 'S' | 'W' | 'E' } {
+  const hemi = axis === 'lat' ? (deg < 0 ? 'S' : 'N') : deg < 0 ? 'W' : 'E';
+  const abs = Math.abs(deg);
+  const d = Math.floor(abs);
+  const m = (abs - d) * 60;
+  const degTxt = axis === 'lng' ? String(d).padStart(3, '0') : String(d);
+  return { text: `${degTxt}-${m.toFixed(1).padStart(4, '0')}`, hemi };
+}
+
+/**
+ * Tampilan koordinat dari teks store (aturan C.1): seragam derajat-menit
+ * desimal satu digit, TANPA huruf N/S/W/E diketik — belahan jadi lingkaran.
+ * Bila teks belum dapat diurai (sedang diketik) → tampilkan apa adanya
+ * tanpa huruf belahan di ujung; lingkaran tidak digambar.
+ */
+export function formatCoordDisplay(
+  raw: string,
+  axis: 'lat' | 'lng',
+): { text: string; hemi: 'N' | 'S' | 'W' | 'E' | null } {
+  const text = raw.trim();
+  if (!text) return { text: '', hemi: null };
+  const deg = parseDegText(text);
+  if (deg === null) {
+    return { text: text.replace(/\s*[NSEWnsew]$/, ''), hemi: null };
+  }
+  const fmt = formatDmDisplay(deg, axis);
+  return { text: fmt.text, hemi: fmt.hemi };
+}
+
+/** Field koordinat (belahan dicirikan lingkaran, bukan huruf diketik). */
+export function isCoordinateField(field: IamsarFormField): boolean {
+  if (field.kind === 'input') return field.storeKey === 'lat' || field.storeKey === 'lng';
+  return /-(lat|lng)$/.test(field.id);
+}
+
+/** Axis koordinat field. */
+export function coordinateAxis(field: IamsarFormField): 'lat' | 'lng' {
+  if (field.kind === 'input') return field.storeKey === 'lat' ? 'lat' : 'lng';
+  return field.id.endsWith('-lat') ? 'lat' : 'lng';
+}
+
+/** Teks pengeditan mentah untuk <input> (hemisfer dibuang — lingkaran yang menandai). */
+export function rawEditText(field: IamsarFormField, inputs: IamsarWs1Inputs): string {
+  if (field.kind !== 'input' || !field.storeKey) return '';
+  const raw = inputs[field.storeKey] ?? '';
+  if (isCoordinateField(field)) return raw.replace(/\s*[NSEWnsew]$/, '');
+  return raw;
+}
+
+function hemiOfAxis(
+  field: IamsarFormField,
+  inputs: IamsarWs1Inputs,
+  result: MarineDatumResult | null,
+): 'N' | 'S' | 'W' | 'E' | null {
+  const axis = coordinateAxis(field);
+  if (field.kind === 'input' && field.storeKey) {
+    return formatCoordDisplay(inputs[field.storeKey] ?? '', axis).hemi;
+  }
+  if (!result) return null;
+  const deg =
+    field.id === 'G.1-lat'
+      ? result.datumLeft.lat
+      : field.id === 'G.1-lng'
+        ? result.datumLeft.lng
+        : field.id === 'G.2-lat'
+          ? result.datumRight.lat
+          : field.id === 'G.2-lng'
+            ? result.datumRight.lng
+            : null;
+  if (deg === null || !Number.isFinite(deg)) return null;
+  return formatDmDisplay(deg, axis).hemi;
+}
+
+/**
+ * Hitung seluruh item overlay untuk satu form — SATU sumber kebenaran
+ * geometri & nilai (layar = ekspor = panel bawah).
+ */
+export function computeOverlayItems(
+  form: IamsarFormDef,
+  inputs: IamsarWs1Inputs,
+  result: MarineDatumResult | null,
+  resolve: FormFieldResolver,
+): OverlayResult {
+  const items: OverlayItem[] = [];
+  const warnings: CalibrationWarning[] = [];
+  const fieldById = new Map(form.fields.map((f) => [f.id, f]));
+
+  for (const field of form.fields) {
+    if (field.kind === 'unbound') continue;
+    let text = '';
+    if (field.kind === 'input') {
+      if (!field.storeKey) continue;
+      const raw = inputs[field.storeKey] ?? '';
+      if (!raw.trim()) continue; // aturan B.8 — kosong tidak menggambar
+      text = isCoordinateField(field)
+        ? formatCoordDisplay(raw, coordinateAxis(field)).text
+        : raw;
+    } else {
+      text = resolve(field, inputs, result);
+      if (!text) continue;
+    }
+
+    const boxW = field.line.x1 - field.line.x0;
+    const fit = fitFillText(text, fillMaxWidth(boxW));
+    if (!fit.fits) {
+      // aturan B.5 — jangan potong: tandai & lewati (peringatan di panel bawah)
+      warnings.push({
+        fieldId: field.id,
+        kind: 'overflow',
+        message: `Isian "${text}" tidak muat pada kotak ${field.id} (${boxW.toFixed(
+          1,
+        )} pt) bahkan pada ${fit.size} pt — perlu kalibrasi/kolom lebih lebar.`,
+      });
+      continue;
+    }
+    const place = fillTextPlacement(field.line);
+    items.push({
+      kind: 'text',
+      role: field.kind === 'input' ? 'input' : 'derived',
+      fieldId: field.id,
+      storeKey: field.storeKey,
+      page: field.page,
+      cx: place.cx,
+      baselineY: place.baselineY,
+      text,
+      size: fit.size,
+      width: fit.width,
+      color: field.kind === 'input' ? 'fill' : 'derived',
+    });
+  }
+
+  // Lingkaran "circle one" (aturan C.2) — hanya bila nilai sumber cocok.
+  for (const circle of form.circles ?? []) {
+    if (circle.source.kind === 'identity') continue; // menunggu store v2
+    const coordField = fieldById.get(circle.source.fieldId);
+    if (!coordField) continue;
+    if (hemiOfAxis(coordField, inputs, result) !== circle.option) continue;
+    const g = circleGeometry(circle.box);
+    items.push({
+      kind: 'circle',
+      fieldId: circle.id,
+      page: circle.page,
+      cx: g.cx,
+      cy: g.cy,
+      rx: g.rx,
+      ry: g.ry,
+      color: 'fill',
+    });
+  }
+
+  return { items, warnings };
+}

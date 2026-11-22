@@ -25,6 +25,7 @@
 import type { IamsarWs1Inputs } from '@/lib/sar/iamsarWs1State';
 import type { MarineDatumResult } from '@/methods/iamsar/datum';
 import type { IamsarFormField, IamsarFormDef, IamsarFormLine } from './types';
+import { formatDmDisplay } from './overlay';
 
 // Tipe & transformasi layar digeneralisasi ke ./types (batch R2-1) —
 // diekspor ulang di sini demi kompatibilitas pemakaian lama (R1).
@@ -72,6 +73,36 @@ export const IAMSAR_K13_FORM = {
     { id: 'H.2', page: 356, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 401.98 }, note: 'H.2 — E (NM, engine)' },
     { id: 'H.3', page: 356, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 379.48 }, note: 'H.3 — SR = DD/E (engine; unit tidak tercetak di form asli)' },
   ],
+  /**
+   * Target "circle one" TERCETAK (kotak huruf per karakter — diekstrak
+   * scripts/r2cal_chars.py dari hlm 355/356). Lingkaran digambar HANYA bila
+   * nilai sumber cocok (aturan C.2): hemisfer A.3 dari lat/lng store,
+   * hemisfer G.1/G.2 dari hasil engine; LKP/EIP/PD + Search plan A/B/C
+   * menunggu store v2 → sementara tidak pernah digambar (tanpa teks palsu).
+   */
+  circles: [
+    // ---- hlm 355 · A.3 (belahan dari input pengguna) ----
+    { id: 'A.3-lat-N', page: 355, option: 'N', source: { kind: 'coord', fieldId: 'A.3-lat' }, box: { x0: 444.49, x1: 452.66, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan latitude (N tercetak)' },
+    { id: 'A.3-lat-S', page: 355, option: 'S', source: { kind: 'coord', fieldId: 'A.3-lat' }, box: { x0: 455.69, x1: 460.94, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan latitude (S tercetak)' },
+    { id: 'A.3-lng-W', page: 355, option: 'W', source: { kind: 'coord', fieldId: 'A.3-lng' }, box: { x0: 554.5, x1: 565.0, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan longitude (W tercetak)' },
+    { id: 'A.3-lng-E', page: 355, option: 'E', source: { kind: 'coord', fieldId: 'A.3-lng' }, box: { x0: 567.69, x1: 572.94, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan longitude (E tercetak)' },
+    // ---- hlm 355 · A.1 Type of position + Search plan (identitas, v2) ----
+    { id: 'A.1-LKP', page: 355, option: 'LKP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 476.51, y0: 640.09, y1: 652.58 }, note: 'A.1 — LKP (menunggu store v2)' },
+    { id: 'A.1-EIP', page: 355, option: 'EIP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.21, x1: 472.87, y0: 627.59, y1: 640.08 }, note: 'A.1 — EIP (menunggu store v2)' },
+    { id: 'A.1-PD', page: 355, option: 'PD', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 473.09, y0: 615.09, y1: 627.59 }, note: 'A.1 — PD (menunggu store v2)' },
+    { id: 'header-plan-A', page: 355, option: 'A', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 517.04, x1: 524.04, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan A (menunggu store v2)' },
+    { id: 'header-plan-B', page: 355, option: 'B', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 526.96, x1: 533.38, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan B (menunggu store v2)' },
+    { id: 'header-plan-C', page: 355, option: 'C', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 536.3, x1: 543.3, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan C (menunggu store v2)' },
+    // ---- hlm 356 · G.1/G.2 (belahan dari hasil engine WGS-84) ----
+    { id: 'G.1-lat-N', page: 356, option: 'N', source: { kind: 'coord', fieldId: 'G.1-lat' }, box: { x0: 416.13, x1: 424.3, y0: 531.69, y1: 544.19 }, note: 'G.1 — belahan datum kiri latitude (N tercetak)' },
+    { id: 'G.1-lat-S', page: 356, option: 'S', source: { kind: 'coord', fieldId: 'G.1-lat' }, box: { x0: 427.32, x1: 432.57, y0: 531.69, y1: 544.19 }, note: 'G.1 — belahan datum kiri latitude (S tercetak)' },
+    { id: 'G.1-lng-W', page: 356, option: 'W', source: { kind: 'coord', fieldId: 'G.1-lng' }, box: { x0: 526.14, x1: 536.64, y0: 531.69, y1: 544.19 }, note: 'G.1 — belahan datum kiri longitude (W tercetak)' },
+    { id: 'G.1-lng-E', page: 356, option: 'E', source: { kind: 'coord', fieldId: 'G.1-lng' }, box: { x0: 539.32, x1: 544.57, y0: 531.69, y1: 544.19 }, note: 'G.1 — belahan datum kiri longitude (E tercetak)' },
+    { id: 'G.2-lat-N', page: 356, option: 'N', source: { kind: 'coord', fieldId: 'G.2-lat' }, box: { x0: 416.15, x1: 424.32, y0: 509.19, y1: 521.69 }, note: 'G.2 — belahan datum kanan latitude (N tercetak)' },
+    { id: 'G.2-lat-S', page: 356, option: 'S', source: { kind: 'coord', fieldId: 'G.2-lat' }, box: { x0: 427.34, x1: 432.59, y0: 509.19, y1: 521.69 }, note: 'G.2 — belahan datum kanan latitude (S tercetak)' },
+    { id: 'G.2-lng-W', page: 356, option: 'W', source: { kind: 'coord', fieldId: 'G.2-lng' }, box: { x0: 526.16, x1: 536.66, y0: 509.19, y1: 521.69 }, note: 'G.2 — belahan datum kanan longitude (W tercetak)' },
+    { id: 'G.2-lng-E', page: 356, option: 'E', source: { kind: 'coord', fieldId: 'G.2-lng' }, box: { x0: 539.34, x1: 544.59, y0: 509.19, y1: 521.69 }, note: 'G.2 — belahan datum kanan longitude (E tercetak)' },
+  ],
 } as const satisfies IamsarFormDef;
 
 export type IamsarK13FieldId = (typeof IAMSAR_K13_FORM.fields)[number]['id'];
@@ -96,23 +127,26 @@ export function resolveK13FieldValue(
     case 'F.1-kanan':
       return result.drift.right.dirDegT.toFixed(1);
     case 'F.2-kiri':
-      return result.drift.left.speedKts.toFixed(2);
+      // 3 desimal agar F.2 × B.2 terbaca cocok dengan F.3 (aturan D) —
+      // nilai mentah engine tetap dipakai di seluruh rantai hitung.
+      return result.drift.left.speedKts.toFixed(3);
     case 'F.2-kanan':
-      return result.drift.right.speedKts.toFixed(2);
+      return result.drift.right.speedKts.toFixed(3);
     case 'F.3-kiri':
-      return result.drift.left.distNm.toFixed(2);
+      // distNm = speedKts × interval (persis di engine) → 3 desimal.
+      return result.drift.left.distNm.toFixed(3);
     case 'F.3-kanan':
-      return result.drift.right.distNm.toFixed(2);
+      return result.drift.right.distNm.toFixed(3);
     case 'F.4':
       return result.dveKts.toFixed(2);
     case 'G.1-lat':
-      return formatDmForForm(result.datumLeft.lat, 'lat');
+      return formatDmDisplay(result.datumLeft.lat, 'lat').text;
     case 'G.1-lng':
-      return formatDmForForm(result.datumLeft.lng, 'lng');
+      return formatDmDisplay(result.datumLeft.lng, 'lng').text;
     case 'G.2-lat':
-      return formatDmForForm(result.datumRight.lat, 'lat');
+      return formatDmDisplay(result.datumRight.lat, 'lat').text;
     case 'G.2-lng':
-      return formatDmForForm(result.datumRight.lng, 'lng');
+      return formatDmDisplay(result.datumRight.lng, 'lng').text;
     case 'G.3':
       return result.ddNm.toFixed(2);
     case 'H.1':
@@ -124,14 +158,4 @@ export function resolveK13FieldValue(
     default:
       return '';
   }
-}
-
-/** Derajat desimal → teks derajat-menit pada form (gaya K-13: 37-48.7N, 065-26.3W). */
-function formatDmForForm(deg: number, axis: 'lat' | 'lng'): string {
-  const hemi = axis === 'lat' ? (deg < 0 ? 'S' : 'N') : deg < 0 ? 'W' : 'E';
-  const abs = Math.abs(deg);
-  const d = Math.floor(abs);
-  const m = (abs - d) * 60;
-  const degTxt = axis === 'lng' ? String(d).padStart(3, '0') : String(d);
-  return `${degTxt}-${m.toFixed(1).padStart(4, '0')}${hemi}`;
 }

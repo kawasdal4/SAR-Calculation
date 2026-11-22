@@ -857,3 +857,51 @@ akhir (528 uji; sisa kerja: kosong).
 - Status inventaris & keputusan yang menunggu: `docs/IAMSAR_INVENTORY.md` §11
   (K-34–K-37 perlu inspeksi; store v2 + engine ASW/TWC/WC/LW = butuh
   persetujuan; purge sejarah R1 masih terbuka).
+
+## Reform tampilan worksheet IAMSAR — R2-2 style guide & layout (2026-11-22)
+
+- LINGKUP: tampilan saja — hanya tab WS 1 (Datum K-13/K-14) yang diaktifkan;
+  engine/store/data/halaman asli TIDAK berubah; tanpa URL sumber/kredensial
+  di kode/commit/file ini.
+- Style guide global SATU sumber (`forms/styleGuide.ts`): FILL_FONT_SIZE 11.5
+  pt / FILL_FONT_MIN 8.5 pt (langkah 0.25), baseline 2.5 pt (FILL_BASELINE_
+  OFFSET), warna isian #1a2a6c & turunan #3b5bdb (kontras ≥ 4.5:1), padding
+  kiri 3 pt, jarak satuan kanan 4 pt, lingkaran circle-one 0.8 pt + padding
+  2 pt, metrik Helvetica-Bold (tabel AFM tervalidasi terhadap pdf-lib ±0.01
+  pt). Semua koordinat di pt halaman PDF × faktor skala — layar = ekspor.
+- Mesin overlay murni (`forms/overlay.ts`): computeOverlayItems → item teks
+  (pusat kotak, auto-shrink, tanpa pemotongan; gagal muat → peringatan "perlu
+  kalibrasi") + lingkaran circle-one dari kotak huruf tercetak (diekstrak per
+  karakter — scripts/r2cal_chars.py). Format tampilan C.1: koordinat seragam
+  derajat-menit 1 desimal TANPA huruf N/S/W/E (belahan = lingkaran pada
+  huruf tercetak); D: F.2/F.3 tiga desimal agar F.2 × B.2 cocok dengan F.3
+  (nilai mentah engine tetap dipakai rantai).
+- Layout bersama (`IamsarWorksheetLayout.tsx`, siap dipakai tab lain):
+  satu kolom (status bar sticky → worksheet penuh → accordion di bawah),
+  halaman maks ±1100 px rata tengah (di shell app kontainer aktual yang
+  tersedia — Fit mengikuti kontainer), zoom Fit lebar/100/125/150%/± dengan
+  indikator persen, render kanvas × devicePixelRatio (min 2, target 3) +
+  debounce resize, scroll horizontal pada zoom besar (halaman tak terpotong),
+  navigasi chip halaman + jump-link panel + tombol sticky "Ke atas"/"Ke
+  input".
+- Sheet baru: overlay SVG (viewBox pt) untuk nilai turunan & lingkaran +
+  input transparan rata tengah (teks mentah saat fokus — hemisphere dibuang
+  saat tampil). Perbaikan regresi posisi: konversi y-naik→y-turun kotak
+  input dikumpat menjadi fillInputBoxCss (uji regresi khusus).
+- Ekspor baru `overlayFormItems`: halaman asli disalin VEKTOR + isian
+  Helvetica-Bold rata tengah + lingkaran elips — geometri identik layar
+  (satu sumber item); ekspor lama dipertahankan demi uji legacy.
+- Panel bawah (accordion): nilai hulu E, input worksheet (dua arah, store
+  sama), hasil antara X/De/Y + koordinat datum (identik form/ekspor/peta),
+  rumus & langkah, peringatan (invalid/stale/perlu kalibrasi), provenance &
+  snapshot, sumber tabel/figure + ekspor paket rantai, catatan persetujuan.
+- Bukti di download/bukti-r2-2/ (gitignored): tangkapan 1920/390 fit,
+  150% kiri+kanan (bukti scroll horizontal), crop A–E & F–H, raster ekspor
+  sebelum/sesudah + komposit. Uji baru +16 (metrik, fitScale, flip kotak
+  input, pusat ±0.5 pt, jarak min, lingkaran dalam kotak huruf, format
+  koordinat, F.3 konsisten, kasus ekstrem auto-shrink — F.3 menyusut ke
+  10.75 pt & H.1 ditandai, ekspor deterministik) → gerbang 1177 uji 0 fail;
+  kontrak lama G.1 diperbarui (tanpa huruf belahan).
+- Menunggu keputusan tampilan: normalisasi desimal input saat blur,
+  perilaku "Tampilkan di peta/UPS" (sementara jump-link ke koordinat datum),
+  penerapan layout ke tab berikutnya.

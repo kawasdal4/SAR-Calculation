@@ -76,7 +76,9 @@ export async function renderOriginalPage(
       `Halaman ${pageNo} tidak ada/tidak dapat dibaca: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  // Ketajaman (aturan A.4): render minimal 2x, target 3x perangkat —
+  // kanvas ditampilkan pada ukuran CSS lebih kecil, bukan diperbesar.
+  const dpr = typeof window !== 'undefined' ? Math.min(Math.max(window.devicePixelRatio || 1, 2), 3) : 2;
   const viewport = page.getViewport({ scale: scalePxPerPt * dpr });
   canvas.width = Math.floor(viewport.width);
   canvas.height = Math.floor(viewport.height);
