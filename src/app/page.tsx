@@ -48,6 +48,7 @@ import {
 } from '@/methods/activeProfile';
 import type { ProfileId } from '@/methods/profile';
 import IamsarTabPanel from '@/components/sar/IamsarTabPanel';
+import AusSarTabsList from '@/components/sar/AusSarTabsList';
 import AWAWorksheet, {
   type AWAData,
   type AWAInitialState,
@@ -280,9 +281,16 @@ export default function Home() {
     initializeActiveProfile();
     setProfileVersion((v) => v + 1);
   }, []);
+  // Tab default per profil — dua profil TERPISAH TOTAL (tidak ada wiring
+  // antar tab bar), sehingga saat toggle berpindah, tab aktif ikut di-reset.
+  const PROFILE_DEFAULT_TAB: Record<ProfileId, string> = {
+    aussar: 'all-worksheets',
+    iamsar: 'all-worksheets',
+  };
   const handleProfileSwitch = useCallback((id: ProfileId) => {
     if (id === getActiveProfileId()) return;
     setActiveProfileId(id);
+    setActiveTab(PROFILE_DEFAULT_TAB[id]);
     setProfileVersion((v) => v + 1);
   }, []);
   // Layar penuh kartu Peta Laut & Alokasi Vektor (kolom kanan).
@@ -3141,6 +3149,14 @@ export default function Home() {
                 dari tab sumber melalui rel menuju tab penerima sesuai
                 WORKSHEET_DATA_FLOWS. */}
             <div className="relative mb-3" id="worksheet-tabs-host">
+              {/* TAB BAR PER PROFIL — DUA VERSI TERPISAH TANPA WIRING:
+                  AusSAR = bar navigasi asli persis commit df81e87;
+                  IAMSAR = bar container terpadu persis commit 5891951
+                  (konten via dispatcher IamsarTabPanel). Toggle profil →
+                  bar & tab aktif berganti. */}
+              {activeProfile.id === 'aussar' ? (
+                <AusSarTabsList aiBadgeDot={aiBadgeDot} />
+              ) : (
               <TabsList className="w-full min-w-0 flex flex-col h-auto items-stretch gap-0 rounded-xl border border-slate-300/80 bg-gradient-to-b from-slate-100/90 to-slate-200/70 p-2 pl-8 shadow-inner">
                 {/* Baris komando lintas domain: ringkasan + alat lintas domain */}
                 <div data-mm-group="umum" className="px-1 py-1.5">
@@ -3338,6 +3354,7 @@ export default function Home() {
                   </div>
                 </div>
               </TabsList>
+              )}
 
               {/* Animasi peta pikiran: pulsa data bergerak dari tab sumber
                   melalui node grup & pusat menuju tab penerima yang berkaitan */}
