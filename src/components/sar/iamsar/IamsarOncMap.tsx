@@ -1,0 +1,91 @@
+'use client';
+
+/**
+ * IamsarOncMap — PETA ONC (Operational Navigation Chart) profil IAMSAR.
+ *
+ * COPY FITUR dari basemap ONC profil AusSAR (SeaMap): tile Esri World
+ * Navigation Charts (≈1:1.000.000) + atribusi + disclaimer — konstanta
+ * tile/atribusi disalin verbatim dari SeaMap.tsx. SESUAI PERMINTAAN
+ * PLANNER: HANYA COPY FITUR — instance Leaflet sendiri, TANPA wiring
+ * state/worksheet (tidak menerima datum/area dari mana pun; media peta
+ * bersih untuk dilihat/dipakai operator).
+ *
+ * Posisi di IAMSAR (spesifikasi "Worksheet yang Memerlukan Plotting
+ * Peta, Chart, UPS & MB" §A — MAP-16/17): ONC = media TAMBAHAN referensi
+ * navigasi udara, dipakai BERSAMA Peta Darat ketika LKP darat dan SRU
+ * udara dikerahkan — ONC TIDAK menggantikan Peta Darat dan tidak menjadi
+ * peta utama. ONC tidak disebut sebagai kewajiban worksheet IAMSAR;
+ * rekomendasi pemilihan media aplikasi.
+ */
+
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useFullscreen } from '@/hooks/use-fullscreen';
+import { FullscreenToggleButton } from '@/components/sar/FullscreenToggleButton';
+
+/** Tile ONC — disalin verbatim dari SeaMap (fitur yang sama). */
+const ONC_URL =
+  'https://services.arcgisonline.com/ArcGIS/rest/services/Specialty/World_Navigation_Charts/MapServer/tile/{z}/{y}/{x}';
+const ONC_ATTR = '© Esri, East View Cartographic';
+
+/** Disclaimer verbatim fitur ONC (SeaMap) + konteks IAMSAR MAP-17. */
+const ONC_NOTICE =
+  'Peta ONC referensi; bukan pengganti chart/produk aeronautika resmi. Referensi navigasi udara bersama Peta Darat — bukan peta utama area pencarian (MAP-17).';
+
+interface IamsarOncMapProps {
+  /** Pusat awal peta bersih (default Indonesia — bukan wiring kasus). */
+  center?: { lat: number; lng: number };
+  zoom?: number;
+  height?: string;
+}
+
+export default function IamsarOncMap({
+  center = { lat: -2.5, lng: 118 },
+  zoom = 5,
+  height = '420px',
+}: IamsarOncMapProps) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const { ref: fsRootRef, isFullscreen: mapFullscreen, toggle: toggleMapFullscreen } = useFullscreen<HTMLDivElement>();
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return undefined;
+    // Instance Leaflet sendiri — tidak berbagi apa pun dengan peta lain.
+    const map = L.map(host, {
+      center: [center.lat, center.lng],
+      zoom,
+      scrollWheelZoom: true,
+      attributionControl: true,
+    });
+    // Layer ONC — fitur yang di-copy (tile + atribusi verbatim SeaMap).
+    L.tileLayer(ONC_URL, { attribution: ONC_ATTR, minZoom: 3, maxZoom: 10 }).addTo(map);
+    L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+
+    return () => {
+      // Remove penuh saat unmount — tanpa kebocoran instance.
+      map.remove();
+    };
+    // Center/zoom hanya nilai awal media bersih — bukan wiring data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div ref={fsRootRef} data-sar-component="iamsar-onc-map" className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Peta ONC — referensi navigasi udara</span>
+        <span className="rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">± 1:1.000.000</span>
+        <FullscreenToggleButton
+          isFullscreen={mapFullscreen}
+          onToggle={toggleMapFullscreen}
+          label="Layar Penuh"
+          className="ml-auto"
+        />
+      </div>
+      <div ref={hostRef} style={{ height: mapFullscreen ? '80vh' : height }} className="w-full" />
+      <div className="border-t border-slate-200 bg-amber-50 px-3 py-1.5 text-[10px] leading-snug text-amber-900">
+        {ONC_NOTICE}
+      </div>
+    </div>
+  );
+}
