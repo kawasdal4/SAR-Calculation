@@ -793,3 +793,35 @@ akhir (528 uji; sisa kerja: kosong).
 - Perubahan hulu → hilir "stale" + recalculation; hasil disahkan = snapshot.
 - Skenario uji ENV-01 s.d. ENV-12 (lihat instruksi tahap 6 & anti-salah-pakai).
 - Trial ke-4 = ekstensi workbook 2018, bukan kewajiban IAMSAR (3 trial).
+
+## Reformasi FORM ASLI (2026-11-22, R0–R4)
+
+### R1 — pilot Datum Worksheet App. K-13/K-14 (SELESAI, menunggu persetujuan)
+
+- Prinsip: halaman PDF ASLI (Vol II 2022, hlm fisik 355–356) = lapisan latar;
+  nilai = overlay pada garis isian ASLI; TANPA form tiruan di tab ws1
+  (panel lama dinonaktifkan dari render, hapus total di R4).
+- Koordinat garis isian diekstrak dari path vektor halaman itu sendiri
+  (`re`/`m/l/S` stroke; garis isian 70pt, kolom terverifikasi visual — nol
+  deviasi). Registry tunggal: `src/methods/iamsar/forms/k13.ts` (27 field,
+  penomoran asli A.3…H.3; pt y-up, rotasi 0, MediaBox 651.968×898.583).
+- Loader pdf.js (pdfjs-dist 6.5.438, worker publik `public/pdfjs/`) memuat
+  per-Range (disableAutoFetch) — bukan unduh seluruh volume; dokumen hanya
+  di memori runtime (aturan 4: tidak masuk repo/bundle; rasterisasi bukti
+  ada di `download/` yang gitignored).
+- Layar & ekspor satu sistem koordinat (pt): ekspor pdf-lib menyalin halaman
+  asli lalu menimpa nilai (`src/methods/iamsar/forms/exportDatumWorksheet.ts`,
+  uji dengan PDF sintetis — bukan dokumen asli).
+- Panel samping: provenance/stale/snapshot, input hulu worksheet E (fix
+  error/DR/facility — kotaknya di form lain), hasil antara X/Y/De, ekspor.
+- Field tanpa kunci store (identitas kasus, A.1/A.2/B.1, C.1) belum diisi —
+  menunggu store v2 / batch App. K berikutnya.
+- Uji: `tests/methods/iamsarK13Form.test.ts` (7) + seluruh suite 216/216 &
+  34/34; tsc & build bersih.
+- Kepatuhan aturan 4: `download/` dikeluarkan dari repo & gitignored
+  (rasterisasi halaman sempat masuk via checkpoint otomatis — commit
+  e3be6fc menghapus dari tracking; purge sejarah menunggu keputusan).
+- Cara memetakan form baru (R2+): ekstraksi path/teks halaman asli
+  (pola `scripts/k13Extract.py`), kalibrasi visual (`k13Compose.py`),
+  registry TS + uji struktural, sheet overlay generik, eksporter pdf-lib.
+

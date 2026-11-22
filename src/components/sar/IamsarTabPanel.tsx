@@ -11,7 +11,7 @@
 
 import type { JSX } from 'react';
 import ProfileSkeletonPage from './ProfileSkeletonPage';
-import IamsarDatumWorksheet from './IamsarDatumWorksheet';
+import IamsarWs1FormTab from './iamsarForm/IamsarWs1FormTab';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
@@ -20,7 +20,10 @@ import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 
 const PANELS: Record<string, () => JSX.Element> = {
-  ws1: IamsarDatumWorksheet,
+  // R1 pilot: ws1 = FORM ASLI App. K-13/K-14 (latar PDF + overlay) —
+  // panel tiruan IamsarDatumWorksheet dinonaktifkan dari render (hapus
+  // total menyusul di R4 setelah semua tab beralih ke form asli).
+  ws1: IamsarWs1FormTab,
   ws2: IamsarSweepWidthWorksheet,
   'search-pattern': IamsarPatternWorksheet,
   'briefing-debrief': IamsarFormsWorksheet,
