@@ -48,7 +48,6 @@ import {
 } from '@/methods/activeProfile';
 import type { ProfileId } from '@/methods/profile';
 import IamsarTabPanel from '@/components/sar/IamsarTabPanel';
-import IamsarTabsList, { IAMSAR_TAB_VALUES } from '@/components/sar/IamsarTabsList';
 import AWAWorksheet, {
   type AWAData,
   type AWAInitialState,
@@ -284,13 +283,6 @@ export default function Home() {
   const handleProfileSwitch = useCallback((id: ProfileId) => {
     if (id === getActiveProfileId()) return;
     setActiveProfileId(id);
-    // Tab bar tiap profil BERBEDA (AusSAR = TabsList AusSAR, IAMSAR =
-    // IamsarTabsList). Bila tab aktif tidak ada di profil tujuan, kembali ke
-    // ringkasan agar tidak jatuh ke halaman kerangka — lewat updater agar
-    // tidak membaca state sebelum deklarasi.
-    if (id === 'iamsar') {
-      setActiveTab((tab) => (IAMSAR_TAB_VALUES.has(tab) ? tab : 'all-worksheets'));
-    }
     setProfileVersion((v) => v + 1);
   }, []);
   // Layar penuh kartu Peta Laut & Alokasi Vektor (kolom kanan).
@@ -3149,10 +3141,6 @@ export default function Home() {
                 dari tab sumber melalui rel menuju tab penerima sesuai
                 WORKSHEET_DATA_FLOWS. */}
             <div className="relative mb-3" id="worksheet-tabs-host">
-              {/* Baris tab PER PROFIL: AusSAR memakai TabsList AusSAR di bawah;
-                  profil IAMSAR memakai IamsarTabsList (label App. K/L/M/N +
-                  Vol III) — nilai tab sama sehingga wiring state tak berubah. */}
-              {activeProfile.id === 'aussar' ? (
               <TabsList className="w-full min-w-0 flex flex-col h-auto items-stretch gap-0 rounded-xl border border-slate-300/80 bg-gradient-to-b from-slate-100/90 to-slate-200/70 p-2 pl-8 shadow-inner">
                 {/* Baris komando lintas domain: ringkasan + alat lintas domain */}
                 <div data-mm-group="umum" className="px-1 py-1.5">
@@ -3350,9 +3338,6 @@ export default function Home() {
                   </div>
                 </div>
               </TabsList>
-              ) : (
-                <IamsarTabsList aiBadgeDot={aiBadgeDot} />
-              )}
 
               {/* Animasi peta pikiran: pulsa data bergerak dari tab sumber
                   melalui node grup & pusat menuju tab penerima yang berkaitan */}
