@@ -24,6 +24,7 @@ import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
 import IamsarChainSummary from './IamsarChainSummary';
+import UPSPlotter from './UPSPlotter';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
@@ -136,6 +137,24 @@ const PANELS: Record<string, () => JSX.Element> = {
   'search-pattern': IamsarPatternWorksheet,
   'briefing-debrief': IamsarFormsWorksheet,
   'all-worksheets': IamsarChainSummary,
+  // UPS (spesifikasi plotting bagian A/§8): alat plotting vektor manual untuk
+  // AWA/Marine Datum/ukur DD — di profil IAMSAR berdiri sendiri (tanpa state
+  // AusSAR; semua prop opsional, leg manual di dalam komponen). UPS bukan
+  // peta dasar operasional (MAP-19) — search area/grid tetap di layer peta.
+  ups: () => (
+    <div className="space-y-3">
+      <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
+        <p className="font-semibold text-slate-800">Universal Plotting Sheet (UPS) — alat bantu plotting vektor manual</p>
+        <p className="mt-1">
+          Untuk penjumlahan vektor (AWA, ASW, TWC), plotting posisi datum, dan pengukuran DD
+          (IAMSAR App. K: chart, UPS atau calculator). UPS bukan peta dasar operasional —
+          hasil koordinat/geometri dipakai kembali di layer peta area pencarian (Peta Laut/Peta Darat
+          mengikuti lokasi LKP), bukan penggantinya.
+        </p>
+      </div>
+      <UPSPlotter />
+    </div>
+  ),
 };
 
 export default function IamsarTabPanel({ activeTab }: { activeTab: string }) {

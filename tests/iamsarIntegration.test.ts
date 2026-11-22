@@ -25,7 +25,6 @@ import {
   lookupFwN7,
   lookupFsN8,
   lookupWuN4,
-  lookupWuN9,
 } from '../src/methods/iamsar/sweepWidthN';
 import {
   computeCoverageFactorParallelSweep,
@@ -59,8 +58,6 @@ interface EnvCase extends EnvScenario {
   datumKind: DatumKind;
   /** Objek Tabel N-4 (visual laut). */
   objectN4?: string;
-  /** Objek Tabel N-9 (radar). */
-  objectN9?: string;
   leewayEntryId?: string;
   visNm: number;
   altitudeFt?: number;
@@ -109,9 +106,9 @@ const ENV_CASES: EnvCase[] = [
     facilities: [{ name: 'HELI SAR', speedKts: 120, platform: 'helicopter' }],
   },
   {
-    id: 'ENV-04', judul: 'Wreckage pesawat >5700 kg di laut, radar fixed-wing (Tabel N-9)',
+    id: 'ENV-04', judul: 'Wreckage pesawat >5700 kg di laut, radar fixed-wing (visual lookup DITOLAK — AT-17)',
     targetEnvironment: 'sea', platform: 'fixed-wing', sensor: 'radar', movementPhase: 'drifting',
-    datumKind: 'single', objectN9: 'aircraft-gt5700kg', visNm: 20,
+    datumKind: 'single', visNm: 20,
     windKts: 15, downwindDirDeg: 120,
     twc: { dirDegT: 45, speedKts: 1.2, errorKts: 0.4 },
     driftIntervalHours: 10, onSceneH: 5, daylightH: 9,
@@ -231,7 +228,9 @@ interface ChainOk {
   patternWaypoints: number;
 }
 
-type ChainResult = ChainOk | { refused: true; verdict: ReturnType<typeof assessMarineWorksheetApplicability> };
+type ChainResult =
+  | ChainOk
+  | { refused: true; verdict: ReturnType<typeof assessMarineWorksheetApplicability>; reason?: string };
 
 const LKP_DEFAULT = { lat: 37 + 10 / 60, lng: -(65 + 45 / 60) }; // anchor App. Q-2
 
@@ -269,11 +268,14 @@ function runMarineChain(s: EnvCase, pocInitial = 0.5): ChainResult {
   const tH = computeSearchEnduranceH(s.onSceneH, s.daylightH);
   if (tH <= 0) return { refused: true, verdict };
 
-  // 4) Sweep width: visual N-4 (siang) atau radar N-9; koreksi fw (N-7) +
-  //    fs (N-8, pesawat). ENV-09 (IR): tabel visual berlabel APPROX.
-  const wu = s.sensor === 'radar'
-    ? lookupWuN9(s.objectN9!, s.altitudeFt ?? 1000, s.visNm)!
-    : lookupWuN4(s.objectN4!, s.visNm);
+  // 4) Sweep width: visual N-4 (siang); koreksi fw (N-7) + fs (N-8, pesawat).
+  //    ENV-09 (IR): tabel visual berlabel APPROX. RADAR → lookup visual
+  //    DITOLAK fail-closed (AT-17/AT-18: N-9 adalah tabel visual DARAT,
+  //    bukan radar — sensor radar wajib model radar-spesifik tersendiri).
+  if (s.sensor === 'radar') {
+    return { refused: true, verdict, reason: 'sensor-radar: lookup sweep width visual ditolak — wajib model radar-spesifik' };
+  }
+  const wu = lookupWuN4(s.objectN4!, s.visNm);
   const fw = lookupFwN7('moderate', 'other');
   const fac = s.facilities[0];
   const fs = fac.platform === 'fixed-wing'
@@ -349,10 +351,15 @@ describe('Gerbang applicability ENV (anti-salah-pakai)', () => {
     expect(() => assertMarineChainAllowed(ENV_CASES[4])).toThrow();
   });
 
-  test('ENV-04 (radar) → visual N-4 NO, POD N-10 NO; ENV-09 (IR) → conditional', () => {
+  test('ENV-04 (radar) → visual N-4 NO, POD N-10 NO, lookup visual ditolak; ENV-09 (IR) → conditional', () => {
     const radar = assessMarineWorksheetApplicability(ENV_CASES[3]);
     expect(radar.visualSweepWidthTables).toBe('no');
     expect(radar.podGraphN10).toBe('no');
+    expect(radar.reasons.some((x) => x.includes('bukan radar'))).toBe(true);
+    // AT-17: N-9 untuk radar ditolak — rantai tidak menghasilkan W visual.
+    const chainRadar = runMarineChain(ENV_CASES[3]);
+    expect(chainRadar.refused).toBe(true);
+    if (chainRadar.refused) expect(chainRadar.reason).toContain('radar');
     const ir = assessMarineWorksheetApplicability(ENV_CASES[8]);
     expect(ir.visualSweepWidthTables).toBe('conditional');
     expect(ir.podGraphN10).toBe('no');
@@ -423,12 +430,14 @@ describe('Rantai penuh ENV-01…ENV-12', () => {
     expect(r.tH).toBeCloseTo(1.7, 10); // 85% × 2
   });
 
-  test('ENV-04 — radar: W dari N-9, POD null (wajib model), rantai tetap jalan', () => {
-    const r = ok('ENV-04');
-    expect(r.verdict.visualSweepWidthTables).toBe('no');
-    expect(r.wNm).toBeGreaterThan(0);
-    expect(r.pod).toBeNull();
-    expect(r.pos).toBeNull();
+  test('ENV-04 — radar: rantai DITOLAK fail-closed (AT-17 — visual N-lookup bukan tabel radar)', () => {
+    const r = results.get('ENV-04')!;
+    expect(r.refused).toBe(true);
+    if (r.refused) {
+      expect(r.verdict.visualSweepWidthTables).toBe('no');
+      expect(r.verdict.podGraphN10).toBe('no');
+      expect(r.reason).toContain('radar');
+    }
   });
 
   test('ENV-06 — splash ADW sebagai posisi awal rantai marine', () => {

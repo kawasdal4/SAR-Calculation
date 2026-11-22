@@ -32,6 +32,18 @@ export interface IamsarTwcInput {
   observed: IamsarTwcVectorInput;
   /** Komponen computed: B.1b (TC), B.2b (SC), B.3a (WC), B.4b (OWC). */
   components: IamsarTwcVectorInput[];
+  /**
+   * GUARD COASTAL (instruksi K-23/K-24, spesifikasi klasifikasi §4.1):
+   * sea current dari atlas seasonal/pilot chart tidak otomatis layak di
+   * perairan pesisir — daratan besar < 25 NM dan kedalaman < 300 ft
+   * (100 m / 50 fathoms) wajib data lokal/regional/model tervalidasi;
+   * bila tidak ada, kosongkan komponen sea current dan gunakan TC + WC.
+   */
+  coastal?: {
+    distanceFromLandNm?: number | null;
+    depthFt?: number | null;
+    seaCurrentSource?: 'model_atlas_seasonal' | 'local_validated' | '';
+  };
 }
 
 export interface IamsarTwcVectorValue {
@@ -48,6 +60,10 @@ export interface IamsarTwcResult {
   selectedPath: IamsarTwcPath | null;
   /** Nilai yang menuang ke Datum D.1/D.2 (null bila belum ada). */
   selected: IamsarTwcVectorValue | null;
+  /** Guard/warning (coastal waters, dst.) — tidak pernah kosong diam-diam. */
+  warnings: string[];
+  /** Aksi yang disarankan guard: 'exclude-sc-or-use-local-validated' | null. */
+  seaCurrentAdvisory: 'exclude-sc-or-use-local-validated' | null;
 }
 
 const num = (raw: string): number | null => {
@@ -95,5 +111,31 @@ export function computeIamsarTwc(input: IamsarTwcInput): IamsarTwcResult {
   }
   const selected =
     selectedPath === 'computed' ? computed : selectedPath === 'observed' ? observed : null;
-  return { observed, computed, selectedPath, selected };
+
+  // GUARD COASTAL (K-23/K-24): komponen sea current (indeks 1) di perairan
+  // pesisir hanya bila sumber data lokal tervalidasi; selain itu disarankan
+  // kosongkan SC dan gunakan TC + WC.
+  const warnings: string[] = [];
+  let seaCurrentAdvisory: IamsarTwcResult['seaCurrentAdvisory'] = null;
+  const coastal = input.coastal;
+  const hasSeaCurrent = Boolean(vectorOf(input.components[1] ?? { dir: '', spd: '', err: '' }));
+  if (coastal && hasSeaCurrent) {
+    const dist = coastal.distanceFromLandNm ?? null;
+    const depth = coastal.depthFt ?? null;
+    const nearCoast = dist !== null && dist < 25;
+    const shallow = depth !== null && depth < 300;
+    if (nearCoast && shallow) {
+      if (coastal.seaCurrentSource === 'local_validated') {
+        warnings.push(
+          'Coastal waters (<25 NM daratan, <300 ft kedalaman): sea current bersumber data lokal tervalidasi — pastikan referensi sesuai posisi & waktu (K-23/K-24).',
+        );
+      } else {
+        warnings.push(
+          'GUARD COASTAL: sea current dari atlas seasonal/pilot chart tidak otomatis layak di perairan pesisir (daratan < 25 NM dan kedalaman < 300 ft) — gunakan data lokal/regional/model tervalidasi; bila tidak ada, KOSONGKAN komponen sea current (SC) dan gunakan TC + WC (instruksi K-23/K-24).',
+        );
+        seaCurrentAdvisory = 'exclude-sc-or-use-local-validated';
+      }
+    }
+  }
+  return { observed, computed, selectedPath, selected, warnings, seaCurrentAdvisory };
 }

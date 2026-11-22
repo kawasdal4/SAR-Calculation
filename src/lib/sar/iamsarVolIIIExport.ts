@@ -19,8 +19,14 @@ import {
   SITREP_NOTES,
   TOTAL_AVAILABLE_EFFORT_WORKSHEET_LINES,
   VOLIII_FORMS_EDITION,
+  buildAcoBriefingForm,
+  buildAcoProcedureForm,
+  buildAircraftEntryReport,
+  buildAircraftExitReport,
   buildBriefingForm,
   buildDebriefingForm,
+  buildPilotInformationFile,
+  buildRadioCommsPlan,
   buildSearchActionPlanMessage,
   buildSitrepFull,
   buildSitrepShort,
@@ -128,6 +134,36 @@ export function renderMultipleAircraftChecklistText(): string {
   return lines.join('\n');
 }
 
+/** Rencana komunikasi radio contoh (App. F-2) — tautan & frekuensi. */
+export function renderRadioCommsPlanText(input: VolIIIFormInput): string {
+  return renderForm(buildRadioCommsPlan(input), 'RADIO COMMUNICATIONS PLAN (App. F-2)').join('\n');
+}
+
+/** ACO procedure form (App. F-3) — multi aircraft SAR operations. */
+export function renderAcoProcedureText(input: VolIIIFormInput): string {
+  return renderForm(buildAcoProcedureForm(input), 'ACO PROCEDURE FORM (App. F-3)').join('\n');
+}
+
+/** ACO briefing checklist (App. F-4) — di-brief setelah check-in. */
+export function renderAcoBriefingText(input: VolIIIFormInput): string {
+  return renderForm(buildAcoBriefingForm(input), 'ACO BRIEFING CHECKLIST (App. F-4)').join('\n');
+}
+
+/** SAR aircraft entry report (App. F-5) — 20 NM/10 menit sebelum area. */
+export function renderAircraftEntryReportText(input: VolIIIFormInput): string {
+  return renderForm(buildAircraftEntryReport(input), 'SAR AIRCRAFT ENTRY REPORT (App. F-5)').join('\n');
+}
+
+/** SAR aircraft exit report (App. F-5) — sebelum meninggalkan area. */
+export function renderAircraftExitReportText(input: VolIIIFormInput): string {
+  return renderForm(buildAircraftExitReport(input), 'SAR AIRCRAFT EXIT REPORT (App. F-5)').join('\n');
+}
+
+/** Pilot Information File (App. F-6) — identitas + daftar reporting + catatan. */
+export function renderPilotInformationFileText(input: VolIIIFormInput): string {
+  return renderForm(buildPilotInformationFile(input), 'PILOT INFORMATION FILE (App. F-6)').join('\n');
+}
+
 /** Lembar kerja workbook pengguna (provenance XLS, hitung = 6E/6G) sebagai lampiran cetak. */
 export function renderWorksheetAttachmentsText(): string {
   const lines = [
@@ -149,12 +185,20 @@ export function renderWorksheetAttachmentsText(): string {
   return lines.join('\n');
 }
 
-/** Paket lengkap: semua form Vol III + lampiran lembar kerja (satu dokumen). */
+/** Paket lengkap: semua form Vol III + lampiran lembar kerja (satu dokumen).
+ *  Form App. F-2…F-6 opsional — bila input tidak diberikan, hanya form inti
+ *  yang dirender (kompatibel pemanggil lama). */
 export function renderVolIIIFormsPack(input: {
   sitrep: VolIIIFormInput;
   briefing: VolIIIFormInput;
   debriefing: VolIIIFormInput;
   actionPlan: VolIIIFormInput;
+  commsPlan?: VolIIIFormInput;
+  acoProcedure?: VolIIIFormInput;
+  acoBriefing?: VolIIIFormInput;
+  entryReport?: VolIIIFormInput;
+  exitReport?: VolIIIFormInput;
+  pif?: VolIIIFormInput;
 }, opts?: { sitrepKind?: SitrepKind; sitrepFinal?: boolean }): string {
   const blocks = [
     renderSitrepText(opts?.sitrepKind ?? 'short', input.sitrep, { final: opts?.sitrepFinal, onScene: true }),
@@ -164,5 +208,11 @@ export function renderVolIIIFormsPack(input: {
     renderMultipleAircraftChecklistText(),
     renderWorksheetAttachmentsText(),
   ];
+  if (input.commsPlan) blocks.push(renderRadioCommsPlanText(input.commsPlan));
+  if (input.acoProcedure) blocks.push(renderAcoProcedureText(input.acoProcedure));
+  if (input.acoBriefing) blocks.push(renderAcoBriefingText(input.acoBriefing));
+  if (input.entryReport) blocks.push(renderAircraftEntryReportText(input.entryReport));
+  if (input.exitReport) blocks.push(renderAircraftExitReportText(input.exitReport));
+  if (input.pif) blocks.push(renderPilotInformationFileText(input.pif));
   return ['='.repeat(72), 'PAKET FORM & CHECKLIST IAMSAR VOL III', editionHeaderLine('PAKET LENGKAP'), '='.repeat(72), '', blocks.join('\n\n')].join('\n');
 }

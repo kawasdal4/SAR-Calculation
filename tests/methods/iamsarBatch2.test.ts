@@ -184,7 +184,8 @@ describe('B2 — engine Effort allocation (L-7/L-8)', () => {
     });
     void rPoint;
     expect(close((Math.sqrt(40 * 40 + 4 * 1000) - 40) / 4, 8.708287, 1e-6)).toBe(true);
-    expect(close(Math.sqrt(1000 / 2), 22.360680, 1e-6)).toBe(true);
+    // R point datum = √At / 2 (cetakan L-7/L-8: R = √(At/4)); At = 1000 → 15.811388.
+    expect(close(Math.sqrt(1000) / 2, 15.811388, 1e-6)).toBe(true);
   });
 });
 

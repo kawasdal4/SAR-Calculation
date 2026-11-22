@@ -17,6 +17,7 @@ import {
   computeSearchEnduranceH,
   computeTotalAvailableEffortNm2,
 } from '@/methods/iamsar/podEffort';
+import { resolveZtaFactors, type ZtaLookupRequest } from '@/methods/iamsar/ztaLookup';
 
 export interface IamsarZtaColumnInput {
   /** baris 1 — designation (teks). */
@@ -39,6 +40,13 @@ export interface IamsarZtaColumnInput {
   fv: string;
   /** baris 11 — ff (kosong = 1; 0.9 bila signifikan). */
   ff: string;
+  /**
+   * LOOKUP OPSIONAL Appendix N (spesifikasi §5.2/§9): isi baris 8/9/10 yang
+   * KOSONG dari Table N-4/N-5/N-6/N-9 + N-7/N-10/N-8. Nilai manual pada kolom
+   * SELALU menang (tidak ada overwrite diam-diam); sumber tercatat untuk
+   * provenance.
+   */
+  lookup?: ZtaLookupRequest;
 }
 
 export interface IamsarZtaInput {
@@ -55,6 +63,10 @@ export interface IamsarZtaColumnResult {
   /** baris 13 — Z. */
   zNm2: number | null;
   valid: boolean;
+  /** Provenance lookup Appendix N (kosong bila murni manual). */
+  lookupSources: string[];
+  /** Kegagalan lookup fail-closed (kolom kosong dibiarkan kosong, bukan nol). */
+  lookupErrors: string[];
 }
 
 export interface IamsarZtaResult {
@@ -83,10 +95,21 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
     const v = num(col.v);
     const endurance = num(col.endurance);
     const daylight = num(col.daylight);
-    const wu = num(col.wu);
-    const fw = num(col.fw);
-    const fv = num(col.fv);
+    let wu = num(col.wu);
+    let fw = num(col.fw);
+    let fv = num(col.fv);
     const ff = num(col.ff);
+    // Lookup Appendix N hanya mengisi kolom yang KOSONG (manual selalu menang).
+    let lookupSources: string[] = [];
+    let lookupErrors: string[] = [];
+    if (col.lookup) {
+      const res = resolveZtaFactors(col.lookup);
+      if (wu === null && res.wuNm !== null) wu = res.wuNm;
+      if (fw === null && res.fwNm !== null) fw = res.fwNm;
+      if (fv === null && res.fvNm !== null) fv = res.fvNm;
+      lookupSources = res.sources;
+      lookupErrors = res.errors;
+    }
     const hasAny = [v, endurance, daylight, wu, fw].some((x) => x !== null);
     let t: number | null = null;
     let w: number | null = null;
@@ -107,7 +130,7 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
     } else if (hasAny) {
       incomplete = true;
     }
-    columns.push({ tH: t, wNm: w, zNm2: z, valid: z !== null });
+    columns.push({ tH: t, wNm: w, zNm2: z, valid: z !== null, lookupSources, lookupErrors });
   }
   const zta = efforts.length ? computeTotalAvailableEffortNm2(efforts) : null;
   return {

@@ -71,7 +71,9 @@ export function assessMarineWorksheetApplicability(s: EnvScenario): Applicabilit
   let visual: Applicability = 'yes';
   if (s.sensor === 'radar') {
     visual = 'no';
-    reasons.push('Sensor radar: sweep width visual N-4/N-5/N-6 tidak berlaku — pakai Tabel N-9 (radar).');
+    // N-9 adalah "Sweep widths for visual land search" — BUKAN tabel radar
+    // (spesifikasi klasifikasi §7/§9.1: radar wajib model radar-spesifik).
+    reasons.push('Sensor radar: sweep width visual N-4/N-5/N-6 tidak berlaku — wajib model deteksi radar-spesifik; N-9 adalah tabel visual DARAT, bukan radar.');
   } else if (s.sensor === 'ir') {
     visual = 'conditional';
     reasons.push('Sensor IR: tidak ada tabel IAMSAR — sweep width wajib model/label estimasi (APPROX).');

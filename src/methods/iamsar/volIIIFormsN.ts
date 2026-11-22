@@ -398,3 +398,229 @@ export const SEARCH_ACTION_PLAN_WORKSHEET_LINES: Array<{ line: string; label: st
   { line: 'P1-P4', label: 'Corner points of the search area (degree/minutes N-S, E-W)' },
   { line: 'Summary', label: 'Area (NM2) — POC (%) — Coverage — POD (%) — POS (%)' },
 ];
+
+// ---------------------------------------------------------------------------
+// Appendix F-2 — Example radio communications plan (VERIFIED, halaman F-2)
+// ---------------------------------------------------------------------------
+
+/** Diagram komunikasi udara multi-aircraft (F-2): tautan & frekuensi. */
+export const RADIO_COMMS_PLAN_LINKS: Array<{ link: string; from: string; to: string; fields: FormField[] }> = [
+  { link: 'SMC/RCC ↔ ACO', from: 'SMC/RCC', to: 'ACO', fields: [
+    { id: 'smcRccAcoFreq', label: 'Frequency designated by SMC/RCC', required: true },
+  ] },
+  { link: 'SCENE of SAR — AIR TO AIR', from: 'SAR aircraft', to: 'SAR aircraft', fields: [
+    { id: 'airToAirFreq', label: 'Air-to-air frequency (contoh tercetak: 123.1 MHz)', required: true },
+  ] },
+  { link: 'TRANSPORT HELICOPTERS', from: 'OSC', to: 'Transport helicopters', fields: [
+    { id: 'transportHeloFreq', label: 'VHF or another frequency designated by OSC', required: true },
+  ] },
+  { link: 'SAR AIRCRAFT', from: 'SAR aircraft', to: 'SCENE of SAR', fields: [
+    { id: 'sarAircraftFreq', label: 'VHF AM Ch 16 or Ch 6 — SCENE of SAR', required: true },
+  ] },
+  { link: 'OSC ↔ PLATFORMS/VESSELS IN DISTRESS (or receptor platforms)', from: 'OSC', to: 'Platforms/vessels in distress', fields: [
+    { id: 'distressLinkFreq', label: 'Frequency/channel dengan platform kapal dalam bahaya', required: false },
+  ] },
+  { link: 'SURFACE VESSELS', from: 'OSC', to: 'Surface vessels', fields: [
+    { id: 'surfaceVesselFreq', label: 'Frequency/channel kapal permukaan on scene', required: false },
+  ] },
+];
+
+/** Rencana komunikasi radio contoh (F-2) — form terisi per tautan. */
+export function buildRadioCommsPlan(input: Record<string, string>): BuiltForm {
+  return buildSections('Example radio communications plan (multiple aircraft SAR operations)',
+    VOLIII_FORMS_EDITION,
+    RADIO_COMMS_PLAN_LINKS.map((l) => ({ section: l.link, fields: l.fields })),
+    input,
+    ['Diagram F-2 bersifat CONTOH (illustration purposes only) — frekuensi aktual ditetapkan SMC/RCC atau OSC.']);
+}
+
+// ---------------------------------------------------------------------------
+// Appendix F-3 — ACO procedure form (VERIFIED, halaman F-3)
+// ---------------------------------------------------------------------------
+
+export const ACO_PROCEDURE_SECTIONS_DEF: Array<{ section: string; fields: FormField[] }> = [
+  { section: 'General information', fields: [
+    { id: 'operation', label: 'Operation', required: true },
+    { id: 'emergencyLocation', label: 'Emergency location', required: true },
+    { id: 'identification', label: 'Identification (version)', required: true },
+    { id: 'timeZone', label: 'Time zone', required: true },
+  ] },
+  { section: 'ACO information', fields: [
+    { id: 'acoCallSign', label: 'ACO call sign', required: true },
+    { id: 'acoFrequency', label: 'ACO frequency', required: true },
+    { id: 'acoTelEmail', label: 'ACO tel/email', required: false },
+  ] },
+  { section: 'Waypoints', fields: [
+    { id: 'referencePoint', label: 'Reference point', required: false },
+    { id: 'entryPoint', label: 'Entry point', required: true },
+    { id: 'finalPoint', label: 'Final point', required: false },
+    { id: 'exitPoint', label: 'Exit point', required: true },
+    { id: 'holdingPoint1', label: 'Holding point 1', required: false },
+    { id: 'holdingPoint2', label: 'Holding point 2', required: false },
+    { id: 'evacuationSite1', label: 'Evacuation site 1', required: false },
+    { id: 'evacuationSite2', label: 'Evacuation site 2', required: false },
+    { id: 'refuelling', label: 'Refuelling', required: false },
+    { id: 'crewSupport', label: 'Crew support', required: false },
+  ] },
+  { section: 'Altitudes', fields: [
+    { id: 'altEnRouteEntry', label: 'En route/entry', required: false },
+    { id: 'altHolding', label: 'Holding point(s)', required: false },
+    { id: 'altFinal', label: 'Final point', required: false },
+    { id: 'altExit', label: 'Exit point', required: false },
+    { id: 'approachFallback', label: 'Approach fallback procedure', required: false },
+    { id: 'altEnRouteLeaving', label: 'En route/leaving area', required: false },
+  ] },
+  { section: 'Nature of distress and/or search objects', fields: [
+    { id: 'distressNature', label: 'Nature of distress and/or search objects', required: true },
+  ] },
+  { section: 'Safety brief (tercetak verbatim)', fields: [
+    { id: 'safetyBrief', label: 'Safety brief', required: true },
+  ] },
+  { section: 'On-scene data', fields: [
+    { id: 'acoProcedurePicture', label: 'Picture of ACO procedure', required: false },
+    { id: 'hoistPositions', label: 'Hoist positions on scene', required: false },
+    { id: 'weatherOnScene', label: 'Weather on scene', required: false },
+    { id: 'qnh', label: 'QNH', required: false },
+  ] },
+];
+
+export const ACO_SAFETY_BRIEF_VERBATIM =
+  'The air coordinator will only provide advisory information. You (pilot-in-command) are responsible for the safety of your own aircraft at all times. If you, because of safety reasons, are unable to comply with instructions given by ACO, you are to notify me (ACO) immediately.';
+
+/** ACO procedure form (F-3) — multiple aircraft SAR operations. */
+export function buildAcoProcedureForm(input: Record<string, string>): BuiltForm {
+  return buildSections('ACO procedure form — multiple aircraft SAR operations',
+    VOLIII_FORMS_EDITION, ACO_PROCEDURE_SECTIONS_DEF, input);
+}
+
+// ---------------------------------------------------------------------------
+// Appendix F-4 — ACO briefing checklist (VERIFIED, halaman F-4)
+// ---------------------------------------------------------------------------
+
+export const ACO_BRIEFING_SECTIONS_DEF: Array<{ section: string; fields: FormField[] }> = [
+  { section: 'Safety brief', fields: [
+    { id: 'safetyBrief', label: 'Safety brief (ACO advisory only — PIC responsible)', required: true },
+  ] },
+  { section: 'QNH/alt.', fields: [
+    { id: 'qnhAlt', label: 'Which reference is used for common altimeter setting?', required: true },
+  ] },
+  { section: 'Organization on scene', fields: [
+    { id: 'actingAco', label: 'Who is acting aircraft coordinator?', required: true },
+    { id: 'actingOsc', label: 'Who is acting on-scene coordinator?', required: true },
+    { id: 'actingSmc', label: 'Who is acting SMC?', required: true },
+  ] },
+  { section: 'Other SRUs', fields: [
+    { id: 'airborneSrUs', label: 'Other airborne SRUs on scene (call sign, position, task)', required: false },
+    { id: 'shipsOnScene', label: 'Ships on scene (call sign, task)', required: false },
+  ] },
+  { section: 'Frequency plan', fields: [
+    { id: 'freqExpected', label: 'What frequencies are the SRU expected to use and/or monitor?', required: true },
+    { id: 'freqOtherAircraft', label: '– coordination with other SAR aircraft?', required: false },
+    { id: 'freqOscShips', label: '– coordination with OSC/ships?', required: false },
+    { id: 'freqHoist', label: '– hoist frequency?', required: false },
+    { id: 'freqTransitBack', label: '– frequency for transit back after mission?', required: false },
+  ] },
+  { section: 'Weather on scene', fields: [
+    { id: 'flightConditions', label: 'Flight conditions on scene', required: true },
+  ] },
+  { section: 'Search mission', fields: [
+    { id: 'routeEntry', label: 'Route points — position of: entry point', required: false },
+    { id: 'routeExit', label: 'Route points — position of: exit point', required: false },
+    { id: 'searchDirections', label: 'Pattern — search directions', required: true },
+    { id: 'trackSpacing', label: 'Pattern — track spacing', required: true },
+    { id: 'primaryObject', label: 'Search objects — primary search object', required: true },
+    { id: 'secondaryObject', label: 'Search objects — secondary search object', required: false },
+    { id: 'adjacentSrUs', label: 'Adjacent SRU — which SRU are operating in close proximity?', required: false },
+    { id: 'safetyMethods', label: 'Safety on scene — which safety methods have been implemented?', required: false },
+  ] },
+  { section: 'Mass evacuation', fields: [
+    { id: 'hoistPositionEvac', label: 'Position of hoist', required: false },
+    { id: 'evacRoutePoints', label: 'Route points — position/altitude of: reference point, holding points, exit point', required: false },
+    { id: 'evacuationSite', label: 'Position of evacuation site/post mission landing site', required: false },
+  ] },
+];
+
+/** ACO briefing checklist (F-4) — di-brief setelah check-in dan saat sesuai. */
+export function buildAcoBriefingForm(input: Record<string, string>): BuiltForm {
+  return buildSections('ACO briefing checklist',
+    VOLIII_FORMS_EDITION, ACO_BRIEFING_SECTIONS_DEF, input,
+    ['ACO harus memastikan informasi berikut di-brief ke SAR aircraft setelah check-in dan bila sesuai.']);
+}
+
+// ---------------------------------------------------------------------------
+// Appendix F-5 — SAR aircraft entry and exit reports (VERIFIED, halaman F-5)
+// ---------------------------------------------------------------------------
+
+export const AIRCRAFT_ENTRY_REPORT_FIELDS: FormField[] = [
+  { id: 'callSign', label: '1. Call sign', required: true },
+  { id: 'nationality', label: '2. Nationality', required: true },
+  { id: 'type', label: '3. Type (specify fixed-wing or helicopter and type)', required: true },
+  { id: 'position', label: '4. Position', required: true },
+  { id: 'altitudeSetting', label: '5. Altitude and altimeter setting', required: true },
+  { id: 'eta', label: '6. Estimated Time of Arrival', required: true },
+  { id: 'endurance', label: '7. Endurance on scene', required: true },
+  { id: 'remarks', label: '8. Remarks (specific equipment or limitations)', required: false },
+  { id: 'pob', label: '9. POB (crew, other personnel)', required: true },
+];
+
+export const AIRCRAFT_EXIT_REPORT_FIELDS: FormField[] = [
+  { id: 'callSign', label: '1. Call sign', required: true },
+  { id: 'pob', label: '2. Persons on Board (crew, other personnel, rescued)', required: true },
+  { id: 'etaDestination', label: '3. Estimated Time of Arrival at destination', required: true },
+  { id: 'destinationRequirements', label: '4. Requirements at destination (fuel, medical care, food, etc.)', required: false },
+  { id: 'etaBackOnScene', label: '5. Estimated Time of Arrival back in operations area', required: false },
+  { id: 'remarks', label: '6. Remarks (e.g. hoist position, weather, etc.)', required: false },
+];
+
+export const ENTRY_EXIT_REPORT_NOTES: string[] = [
+  'Entry report diberikan kepada ACO/RCC SEBELUM memasuki area of SAR action (minimal 20 NM / 10 menit waktu terbang ke casualty).',
+  'Exit report diberikan kepada ACO/RCC SEBELUM meninggalkan area of SAR action.',
+  'Contoh entry report tercetak: "Air coordinator, Lifeguard 901; one Swedish S-76 rescue helicopter; position 25 NM south of Ronneby; 1500 ft. on QNH 1013; ETA holding point North 1015Z; Endurance on scene 2 hours; no limitations, 4 crew on board".',
+  'Contoh exit report tercetak: "Air coordinator, Lifeguard 901; total POB 9, 4 crew and 5 rescued; ETA to EVAC 1230Z; Require fuel after landing; ETA back in area 1430Z; hoist position 5535.9N 01659E".',
+];
+
+/** SAR aircraft entry report (F-5). */
+export function buildAircraftEntryReport(input: Record<string, string>): BuiltForm {
+  return buildSections('SAR aircraft entry report', VOLIII_FORMS_EDITION,
+    [{ section: 'Aircraft entry report', fields: AIRCRAFT_ENTRY_REPORT_FIELDS }], input,
+    ENTRY_EXIT_REPORT_NOTES);
+}
+
+/** SAR aircraft exit report (F-5). */
+export function buildAircraftExitReport(input: Record<string, string>): BuiltForm {
+  return buildSections('SAR aircraft exit report', VOLIII_FORMS_EDITION,
+    [{ section: 'Aircraft exit report', fields: AIRCRAFT_EXIT_REPORT_FIELDS }], input,
+    ENTRY_EXIT_REPORT_NOTES);
+}
+
+// ---------------------------------------------------------------------------
+// Appendix F-6 — Pilot Information File (VERIFIED, halaman F-6)
+// ---------------------------------------------------------------------------
+
+/** Daftar reporting PIF (VERIFIED, halaman F-6). */
+export const PIF_REPORTING_ITEMS: string[] = [
+  'Reaching assigned points.',
+  'Leaving assigned points.',
+  'Commencing operations (search, investigation during search, approach to surface/ship, approach fallback procedure, hoist, landing, etc.).',
+  'Completing operations, including information regarding results.',
+  'Leaving present altitude.',
+  'Reaching new altitude.',
+  '10 minutes to completing hoist operation or search.',
+  '30 minutes on-scene endurance, expecting fuel at (location).',
+  'Exit report: PAX, ETA and requirements at destination, ETA back in operations area and any remarks (hoist position and weather).',
+];
+
+export const PIF_NOTES: string[] = [
+  'Coordination zones — contoh: 1 NM di tiap sisi border; panggil neighbouring helo sebelum coordination zone dan saat keluar 1 NM buffer.',
+  'No fly zones — jangan memasuki buffer zone.',
+  'ACO hanya memberikan ADVISORY information; pilot-in-command bertanggung jawab atas keselamatan pesawat sendiri.',
+  'Bermasalah mematuhi instruksi? Beri tahu ACO segera.',
+  'Header tercetak: Air coordinator 123.100 MHz — Entry report / 20 NM sebelum mencapai area!',
+];
+
+/** Pilot Information File (F-6) — identitas pesawat = entry report + reporting. */
+export function buildPilotInformationFile(input: Record<string, string>): BuiltForm {
+  return buildSections('Pilot Information File (PIF)', VOLIII_FORMS_EDITION, [
+    { section: 'Aircraft identity (entry report / 20 NM before reaching area)', fields: AIRCRAFT_ENTRY_REPORT_FIELDS },
+  ], input, [...PIF_REPORTING_ITEMS.map((x) => `Reporting: ${x}`), ...PIF_NOTES]);
+}

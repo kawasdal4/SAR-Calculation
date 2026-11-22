@@ -190,10 +190,11 @@ export function computeIamsarEa(input: IamsarEaInput): IamsarEaResult {
     columns.push({ sNm: sRaw, aNm2: a, valid: a !== null });
   }
   const at = areas.length ? areas.reduce((s, x) => s + x, 0) : null;
-  // baris 13 — R per jenis datum (rumus tercetak)
+  // baris 13 — R per jenis datum (rumus tercetak L-7/L-8: point R=√At/2,
+  // leeway R=(√(DD²+4At)−DD)/4, line R=At/(2L))
   let r: number | null = null;
   if (at !== null && at > 0 && kind !== '') {
-    if (kind === 'point') r = Math.sqrt(at / 2);
+    if (kind === 'point') r = Math.sqrt(at) / 2;
     else if (kind === 'leeway' && dd !== null) r = (Math.sqrt(dd * dd + 4 * at) - dd) / 4;
     else if (kind === 'line' && l !== null && l > 0) r = at / (2 * l);
   }
