@@ -110,6 +110,28 @@ export default function IamsarSceneSvg({ scene }: { scene: PlotScene }) {
             return null;
           }),
         )}
+      {/* Label layer area (mis. provenance 'Application rule') — Batch 3 */}
+      {scene.layers
+        .filter((l) => l.kind === 'area')
+        .map((layer) =>
+          layer.items.map((item, i) => {
+            if (!('center' in item) || !('lengthNm' in item) || !item.label) return null;
+            const [x, y] = toPx(project(item.center.lat, item.center.lng, lat0, lng0));
+            return (
+              <text
+                key={`area-label-${layer.id}-${i}`}
+                x={x}
+                y={y + 3}
+                fontSize={8.5}
+                fontWeight={600}
+                fill="#047857"
+                textAnchor="middle"
+              >
+                {item.label}
+              </text>
+            );
+          }),
+        )}
 
       {/* Layer tracks */}
       {scene.layers
@@ -150,6 +172,25 @@ export default function IamsarSceneSvg({ scene }: { scene: PlotScene }) {
                   {item.sequence !== undefined ? ` #${item.sequence}` : ''}
                 </text>
               </g>
+            );
+          }),
+        )}
+
+      {/* Layer label (anotasi, mis. atribusi media plotMediaDomain) — Batch 3 */}
+      {scene.layers
+        .filter((l) => l.kind === 'label')
+        .flatMap((layer) =>
+          layer.items.map((item, i) => {
+            if (!('label' in item) || !item.label) return null;
+            const lines = item.label.split('. ').slice(0, 3);
+            return (
+              <text key={`note-${layer.id}-${i}`} x={10} y={H - 26 + i * 0} fontSize={8.5} fill="#475569">
+                {lines.map((ln, li) => (
+                  <tspan key={li} x={10} dy={li === 0 ? 0 : 10}>
+                    {ln}
+                  </tspan>
+                ))}
+              </text>
             );
           }),
         )}

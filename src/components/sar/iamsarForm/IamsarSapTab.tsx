@@ -16,6 +16,8 @@ import { BookOpen, Download } from 'lucide-react';
 import type { LatLng } from '@/lib/sar/geo';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import { computeIamsarSapCorners, formatSapCorner } from '@/methods/iamsar/engine/sapL23';
+import { buildIamsarAreaScene } from '@/methods/iamsar/areaSceneL';
+import IamsarSceneSvg from '../IamsarSceneSvg';
 import { IAMSAR_L23_FORM } from '@/methods/iamsar/forms/l23';
 import { iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs } from '@/methods/iamsar/reference';
 import IamsarOriginalFormSheet from './IamsarOriginalFormSheet';
@@ -75,6 +77,27 @@ export default function IamsarSapTab() {
     return computeIamsarSapCorners({ designation, center, lengthNm: len, widthNm: wid, orientationDegT: ori });
   }, [designation, centerLat, centerLng, lengthNm, widthNm, orientation]);
 
+  // Scene mode area (Batch 3) — geometri yang sama dengan tabel di atas
+  const scene = useMemo(() => {
+    if (!corners) return null;
+    const lat = parseDegText(centerLat);
+    const lng = parseDegText(centerLng);
+    const len = parseFloat(lengthNm);
+    const wid = parseFloat(widthNm);
+    const ori = parseFloat(orientation);
+    if (lat === null || lng === null || !Number.isFinite(len) || !Number.isFinite(wid) || !Number.isFinite(ori)) {
+      return null;
+    }
+    try {
+      return buildIamsarAreaScene({
+        area: { lengthNm: len, widthNm: wid, orientationDegT: ori, center: { lat, lng } },
+        designation,
+      });
+    } catch {
+      return null;
+    }
+  }, [corners, centerLat, centerLng, lengthNm, widthNm, orientation, designation]);
+
   const statusBar = (
     <>
       <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
@@ -130,6 +153,11 @@ export default function IamsarSapTab() {
           ) : (
             <div className="text-[11px] text-slate-500">
               Isi pusat/panjang/lebar/orientasi — sudut dihitung dari worksheet hulu (L-8 baris 14).
+            </div>
+          )}
+          {scene && (
+            <div className="rounded-lg border border-slate-200 bg-white p-2">
+              <IamsarSceneSvg scene={scene} />
             </div>
           )}
         </div>

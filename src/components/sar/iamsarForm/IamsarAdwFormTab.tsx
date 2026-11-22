@@ -8,9 +8,10 @@
  * rekaan) dan jarak glide mengalir ke TPE A.5 (MAP-04).
  *
  * Output visual ADW = geographic_plot saat koordinat akhir dihitung —
- * panel peta mengikuti keputusan media (plotMediaDomain) yang menunggu
- * keputusan basemap (audit A.5); koordinat & vektor sudah tersedia di
- * store untuk disuplai ke plotting pada batch peta.
+ * keputusan media (plotMediaDomain) SUDAH DIPUTUSKAN di Batch 3:
+ * 'vector-computed' (geometri terhitung WGS-84 tanpa basemap pihak ketiga,
+ * atribusi wajib — plotMediaDomain.ts); koordinat & vektor tersedia di
+ * store, panel datum ADW menyusul pada batch peta.
  */
 import IamsarFormChainTab from './IamsarFormChainTab';
 

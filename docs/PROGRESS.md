@@ -992,3 +992,35 @@ akhir (528 uji; sisa kerja: kosong).
   tidak memuat 5-7 karakter pada minimum 8,5 pt (B.5 — ditandai, tidak
   dipotong); panel peta untuk titik datum/sudut SAP menunggu keputusan
   basemap (audit A.5).
+
+## R2-B3 (Batch 3) — mode "area" berlabel Application rule & keputusan media plot (2026-11-22)
+
+- KEPUTUSAN TERCATAT (resolusi audit A.5 — `plotMediaDomain`):
+  `IAMSAR_PLOT_MEDIA_DOMAIN = 'vector-computed'` — panel peta merender HANYA
+  geometri terhitung WGS-84 TANPA basemap pihak ketiga (tidak ada aset chart
+  berlisensi; geometri di atas "peta" generik berisiko dibaca chart resmi);
+  atribusi verbatim wajib di tiap scene (rugi label panjang: chart kertas
+  L-8 baris 15 / L-22 baris 26). Provenance keputusan = `Planner decision`
+  (diuji — bukan default diam-diam). Lapisan geometri tetap Vincenty sehingga
+  basemap berlisensi dapat ditambah kemudian tanpa mengubah scene.
+- MODE "AREA" BARU: `buildIamsarAreaScene` (areaSceneL.ts) — layer area
+  berlabel `Search Area — Application rule: rumus tercetak L-8 baris 13-14`
+  (panjang/lebar dari engine L-8), corner points CP-1…4 (engine sapL23,
+  WGS-84), datum points worksheet, dan layer atribusi media. Penolakan jujur:
+  tanpa datum / area belum lengkap / orientasi bukan keputusan operator
+  (`ea.orientation`) → scene DITOLAK (tanpa koordinat rekaan, tanpa default).
+- Renderer IamsarSceneSvg diperluas kompatibel-mundur: label item area
+  (provenance hijau tengah rect) + layer kind 'label' (anotasi kiri-bawah,
+  tspan multi-baris) — scene 6G lama tanpa layer label tidak berubah.
+- Panel peta: prop `mapBuilder` (render-prop store/results/setStore yang SAMA
+  dengan worksheet — layar = ekspor) di IamsarFormChainTab + section
+  'panel-peta' + navigasi sticky; EA tab = area + CP (orientasi via input
+  keputusan), EA-generalized = datum points saja (sub-area digambar di chart
+  kertas sesuai L-22 baris 26), tab SAP = scene corner-point dari composer.
+- Uji +7 (keputusan media, label Application rule, geometri sudut 63.4°T/
+  11.18 NM golden, pusat tengah dua datum, points-only, 3 penolakan jujur,
+  integrasi Batch 2 → scene 4 sudut) → total 1238 uji 0 fail; tsc 0; build
+  compiled (EXIT=0); baseline aman.
+- Bukti download/bukti-batch3 (gitignored): 3 scene SVG+PNG (flatten putih)
+  + index.html — EA area 55.9×18.7 NM @065°T + CP, SAP corner-point 20×10
+  @090°T, EG datum-only; semua berlabel atribusi media wajib.

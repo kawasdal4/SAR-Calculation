@@ -17,6 +17,7 @@ import IamsarAwaFormTab from './iamsarForm/IamsarAwaFormTab';
 import IamsarAdwFormTab from './iamsarForm/IamsarAdwFormTab';
 import IamsarAswFormTab from './iamsarForm/IamsarAswFormTab';
 import IamsarSapTab from './iamsarForm/IamsarSapTab';
+import IamsarAreaMapPanel from './iamsarForm/IamsarAreaMapPanel';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
@@ -66,6 +67,9 @@ const PANELS: Record<string, () => JSX.Element> = {
       statusBarTitle="IAMSAR · 9. Effort Allocation"
       chain={['iamsar-ea']}
       defaultFormId="iamsar-ea"
+      mapBuilder={(ctx) => (
+        <IamsarAreaMapPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} datumSource="ea" withArea />
+      )}
       applicability={{
         level: 'KONDISIONAL',
         condition:
@@ -79,6 +83,9 @@ const PANELS: Record<string, () => JSX.Element> = {
       statusBarTitle="IAMSAR · 10. EA Generalized"
       chain={['iamsar-ea-gen']}
       defaultFormId="iamsar-ea-gen"
+      mapBuilder={(ctx) => (
+        <IamsarAreaMapPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} datumSource="eg" withArea={false} />
+      )}
       applicability={{
         level: 'KONDISIONAL',
         condition:

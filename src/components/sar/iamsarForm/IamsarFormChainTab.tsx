@@ -12,7 +12,7 @@
  * (iamsarFormState) — MB hanya tampilan vektor dari nilai yang sama.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BookOpen, ClipboardCheck, Download, Layers, MapPin, RotateCcw } from 'lucide-react';
 import type { BoardVector } from '@/lib/sar/maneuveringBoard';
 import ManeuveringBoard from '../ManeuveringBoard';
@@ -23,6 +23,7 @@ import {
   IAMSAR_DATUM_CHAIN,
   IAMSAR_FORM_REGISTRY,
 } from '@/methods/iamsar/forms/registry';
+import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { computeOverlayItems, rawEditText } from '@/methods/iamsar/forms/overlay';
 import { overlayFormItems } from '@/methods/iamsar/forms/exportDatumWorksheet';
 import { iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs } from '@/methods/iamsar/reference';
@@ -63,6 +64,16 @@ export interface IamsarFormChainTabProps {
   passToggle?: boolean;
   /** Teks provenance badge (mis. engine 6C golden App. Q). */
   provenanceSource?: string;
+  /**
+   * Batch 3 — panel peta mode 'area' berlabel Application rule (opsional).
+   * Konten dibangun dari store/results yang SAMA dengan worksheet (layar =
+   * ekspor); atribusi media wajib (plotMediaDomain, keputusan tercatat).
+   */
+  mapBuilder?: (ctx: {
+    store: IamsarFormStore;
+    results: IamsarEngineResults;
+    setStore: (s: IamsarFormStore) => void;
+  }) => ReactNode;
 }
 
 /** Proyeksi store untuk pass ADW aktif: 'adw.pass.*' ← pass terpilih. */
@@ -92,6 +103,7 @@ export default function IamsarFormChainTab({
   mbFor,
   passToggle = false,
   provenanceSource,
+  mapBuilder,
 }: IamsarFormChainTabProps) {
   const [store, setStore] = useState<IamsarFormStore>(loadIamsarFormStore);
   const [activeFormId, setActiveFormId] = useState<string>(defaultFormId);
@@ -399,6 +411,16 @@ export default function IamsarFormChainTab({
         </div>
       ),
     },
+    ...(mapBuilder
+      ? [
+          {
+            id: 'panel-peta',
+            title: 'Peta area (mode area — geometri terhitung, bukan chart resmi)',
+            open: true,
+            content: mapBuilder({ store, results, setStore }),
+          } satisfies AccordionSection,
+        ]
+      : []),
     ...(mbBoards.length
       ? [
           {
@@ -601,6 +623,7 @@ export default function IamsarFormChainTab({
         jumpLinks={[
           { id: 'panel-applicability', label: 'Status' },
           { id: 'panel-hasil', label: 'Hasil antara' },
+          ...(mapBuilder ? [{ id: 'panel-peta', label: 'Peta area' }] : []),
           ...(mbBoards.length ? [{ id: 'panel-mobo', label: 'Papan manuver' }] : []),
           { id: 'panel-peringatan', label: 'Peringatan' },
           { id: 'panel-sumber', label: 'Sumber' },
