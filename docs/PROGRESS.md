@@ -1196,3 +1196,13 @@ akhir (528 uji; sisa kerja: kosong).
   pada fsa 1.0 → 2.0 NM size 6; garis divisions 8 → cell length 3.75 NM;
   area uniform 8 sel → 12.50%; peta garis C ÷ 8 = 40 sel Σ = 100.0% di
   engine B5) + uji-batch6.txt (24 pass / 0 fail).
+- Tambahan B6 (commit fix): tab bar app shell ternyata inline di
+  `src/app/page.tsx` (bukan ProfileSkeletonPage) — TabsTrigger 'mpm'
+  ditambahkan di sana; diverifikasi VISUAL di server produksi: klik tab →
+  panel `iamsar-map-prep-panel` dirender, switcher M-1/M-4 berfungsi
+  (tangkapan download/bukti-batch6/tab13-M1-peta-awal-titik.png +
+  tab13-M4-peta-awal-garis.png). bukti_seed_user.ts dimigrasi ke Prisma
+  (DB dev pindah SQLite→PostgreSQL); scripts/batch6_screenshot.sh = alur
+  login→IAMSAR→tab13 (klik mouse CDP — klik DOM tidak mengganti tab Radix;
+  dev server harus produksi `next start` — `next dev` kena OOM-kill saat
+  berjalan bersama browser).
