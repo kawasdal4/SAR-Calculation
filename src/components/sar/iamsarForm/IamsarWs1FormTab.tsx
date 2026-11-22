@@ -22,6 +22,7 @@ export default function IamsarWs1FormTab() {
       chain={IAMSAR_WS1_SWITCHER}
       defaultFormId="iamsar-k13-datum"
       mbFor={{ 'iamsar-k13-datum': 'datumF', 'iamsar-twc': 'twc' }}
+      mediaWorksheet="ws1"
       applicability={{
         level: 'WAJIB',
         condition:

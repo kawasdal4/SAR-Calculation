@@ -13,6 +13,7 @@ export default function IamsarAwaFormTab() {
       chain={['iamsar-awa']}
       defaultFormId="iamsar-awa"
       mbFor={{ 'iamsar-awa': 'awa' }}
+      mediaWorksheet="awa"
       applicability={{
         level: 'KONDISIONAL',
         condition:

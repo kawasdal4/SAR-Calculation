@@ -36,28 +36,14 @@ import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
 const PANELS: Record<string, () => JSX.Element> = {
   // Batch 1: form asli App. K penuh — AWA (K-10), ADW (K-6/K-7), ASW (K-19)
   // masing-masing satu tab; WS 1 = rantai datum (K-13/K-14 + TWC + WC + LW + E).
-  // Media plot per worksheet (spesifikasi plotting §B): AWA pakai UPS —
-  // seksi media dicopy dari fitur AusSAR, instance mandiri tanpa wiring.
-  awa: () => (
-    <>
-      <IamsarAwaFormTab />
-      <IamsarWorksheetMedia worksheet="awa" />
-    </>
-  ),
-  aero: () => (
-    <>
-      <IamsarAdwFormTab />
-      <IamsarWorksheetMedia worksheet="aero" />
-    </>
-  ),
-  ws1: () => (
-    <>
-      <IamsarWs1FormTab />
-      <IamsarWorksheetMedia worksheet="ws1" />
-    </>
-  ),
-  // ASW (K-19): vektor MB — tanpa seksi media peta (spesifikasi §B ASW:
-  // "bukan plot peta geografis"; MB/MoBo sudah ada di panel).
+  // Media plot (§B) dirender OLEH form tab itu sendiri sebagai SATU KONTAINER
+  // (IamsarWorksheetMedia — sub-tab MoBo/Peta Laut/Darat/ONC/UPS) di bawah
+  // worksheet; MoBo memakai mbBoards dari store/engine yang sama.
+  awa: () => <IamsarAwaFormTab />,
+  aero: () => <IamsarAdwFormTab />,
+  ws1: () => <IamsarWs1FormTab />,
+  // ASW (K-19): vektor MB — kontainer media (sub-tab MoBo) dirender oleh
+  // IamsarAswFormTab; tanpa peta geografis per spesifikasi §B ASW.
   asw: IamsarAswFormTab,
   // Batch 2: perencanaan pencarian App. L — Zta, Datums Diverging,
   // Effort Allocation (L-7/L-8 satu tab), EA Generalized (L-18/L-19 tab
@@ -89,42 +75,38 @@ const PANELS: Record<string, () => JSX.Element> = {
     />
   ),
   ea: () => (
-    <>
-      <IamsarFormChainTab
-        statusBarTitle="IAMSAR · 9. Effort Allocation"
-        chain={['iamsar-ea']}
-        defaultFormId="iamsar-ea"
-        mapBuilder={(ctx) => (
-          <IamsarAreaMapPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} datumSource="ea" withArea />
-        )}
-        applicability={{
-          level: 'KONDISIONAL',
-          condition:
-            'Satu worksheet per datum (titik/leeway divergence/garis) — jenis datum & kondisi kurva fs (ideal/normal) = keputusan operator; fs dari Figure N-5/N-6/N-7 (APPROX baca graf).',
-        }}
-        provenanceSource="engine L-9..L-17 + podEffort (fs N-5/N-6/N-7, App. Q-11 anchor)"
-      />
-      <IamsarWorksheetMedia worksheet="ea" />
-    </>
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 9. Effort Allocation"
+      chain={['iamsar-ea']}
+      defaultFormId="iamsar-ea"
+      mapBuilder={(ctx) => (
+        <IamsarAreaMapPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} datumSource="ea" withArea />
+      )}
+      mediaWorksheet="ea"
+      applicability={{
+        level: 'KONDISIONAL',
+        condition:
+          'Satu worksheet per datum (titik/leeway divergence/garis) — jenis datum & kondisi kurva fs (ideal/normal) = keputusan operator; fs dari Figure N-5/N-6/N-7 (APPROX baca graf).',
+      }}
+      provenanceSource="engine L-9..L-17 + podEffort (fs N-5/N-6/N-7, App. Q-11 anchor)"
+    />
   ),
   'ea-gen': () => (
-    <>
-      <IamsarFormChainTab
-        statusBarTitle="IAMSAR · 10. EA Generalized"
-        chain={['iamsar-ea-gen']}
-        defaultFormId="iamsar-ea-gen"
-        mapBuilder={(ctx) => (
-          <IamsarAreaMapPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} datumSource="eg" withArea={false} />
-        )}
-        applicability={{
-          level: 'KONDISIONAL',
-          condition:
-            'Untuk distribusi probabilitas umum (peta sel) — trial 1/2/3 dengan target C ≈ 1.0/0.5/1.5; kurva POD I/P per trial = keputusan operator; best trial = POS tertinggi (engine) dikonfirmasi operator.',
-        }}
-        provenanceSource="engine L-20 + POD N-10/normal (podEffort terevaluasi)"
-      />
-      <IamsarWorksheetMedia worksheet="ea-gen" />
-    </>
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 10. EA Generalized"
+      chain={['iamsar-ea-gen']}
+      defaultFormId="iamsar-ea-gen"
+      mapBuilder={(ctx) => (
+        <IamsarAreaMapPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} datumSource="eg" withArea={false} />
+      )}
+      mediaWorksheet="ea-gen"
+      applicability={{
+        level: 'KONDISIONAL',
+        condition:
+          'Untuk distribusi probabilitas umum (peta sel) — trial 1/2/3 dengan target C ≈ 1.0/0.5/1.5; kurva POD I/P per trial = keputusan operator; best trial = POS tertinggi (engine) dikonfirmasi operator.',
+      }}
+      provenanceSource="engine L-20 + POD N-10/normal (podEffort terevaluasi)"
+    />
   ),
   sap: () => (
     <>
@@ -133,44 +115,40 @@ const PANELS: Record<string, () => JSX.Element> = {
     </>
   ),
   eval: () => (
-    <>
-      <IamsarFormChainTab
-        statusBarTitle="IAMSAR · 12. Evaluation"
-        chain={['iamsar-eval']}
-        defaultFormId="iamsar-eval"
-        extraPanel={(ctx) => (
-          <IamsarPoscChainPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />
-        )}
-        applicability={{
-          level: 'WAJIB',
-          condition:
-            'Setelah setiap pencarian — pembaruan peta probabilitas: C = W/S, POD (kurva I/P keputusan operator), MPOC = 1 − POD, POS = POCt-old − POCt-new, POSc kumulatif.',
-        }}
-        provenanceSource="engine L-29 (podEffort: C, POD N-10/normal, MPOC)"
-      />
-      <IamsarWorksheetMedia worksheet="eval" />
-    </>
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 12. Evaluation"
+      chain={['iamsar-eval']}
+      defaultFormId="iamsar-eval"
+      extraPanel={(ctx) => (
+        <IamsarPoscChainPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />
+      )}
+      mediaWorksheet="eval"
+      applicability={{
+        level: 'WAJIB',
+        condition:
+          'Setelah setiap pencarian — pembaruan peta probabilitas: C = W/S, POD (kurva I/P keputusan operator), MPOC = 1 − POD, POS = POCt-old − POCt-new, POSc kumulatif.',
+      }}
+      provenanceSource="engine L-29 (podEffort: C, POD N-10/normal, MPOC)"
+    />
   ),
   // Batch 6 — penyiapan peta awal App. M (M-1 titik, M-4 garis, M-7 area
   // uniform, M-8 area generalized) + Table M-1/M-2 + Figure M-13 di panel.
   mpm: () => (
-    <>
-      <IamsarFormChainTab
-        statusBarTitle="IAMSAR · 13. Peta Awal (App. M)"
-        chain={IAMSAR_MAP_PREP_CHAIN}
-        defaultFormId="iamsar-mpm-point"
-        extraPanel={(ctx) => (
-          <IamsarMapPrepPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />
-        )}
-        applicability={{
-          level: 'WAJIB',
-          condition:
-            'Sebelum evaluasi pencarian pertama — peta probabilitas awal: baris 5 dari Table M-1 (fsa nearest), baris 6 cell width dari Table M-2, line datum = cross-section Figure M-13 ÷ divisions.',
-        }}
-        provenanceSource="Table M-1 (M-9) + Table M-2 (M-10) + Figure M-13 (M-21) VERIFIED print; E = Datum H.2, area = EA 14.a/14.b"
-      />
-      <IamsarWorksheetMedia worksheet="mpm" />
-    </>
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 13. Peta Awal (App. M)"
+      chain={IAMSAR_MAP_PREP_CHAIN}
+      defaultFormId="iamsar-mpm-point"
+      extraPanel={(ctx) => (
+        <IamsarMapPrepPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />
+      )}
+      mediaWorksheet="mpm"
+      applicability={{
+        level: 'WAJIB',
+        condition:
+          'Sebelum evaluasi pencarian pertama — peta probabilitas awal: baris 5 dari Table M-1 (fsa nearest), baris 6 cell width dari Table M-2, line datum = cross-section Figure M-13 ÷ divisions.',
+      }}
+      provenanceSource="Table M-1 (M-9) + Table M-2 (M-10) + Figure M-13 (M-21) VERIFIED print; E = Datum H.2, area = EA 14.a/14.b"
+    />
   ),
   ws2: IamsarSweepWidthWorksheet,
   'search-pattern': () => (
@@ -188,7 +166,8 @@ const PANELS: Record<string, () => JSX.Element> = {
   // Darat IAMSAR — pencarian darat via Tabel N-9 (sweep width visual land)
   // + N-10 (koreksi vegetasi/terrain): pengganti tab AusSAR WS 3/WS 4 yang
   // tidak ada di IAMSAR (inventaris §5: IAMSAR inti = laut/udara; darat
-  // memakai App. N darat + App. L). Media: Peta Darat utama + ONC (MAP-18).
+  // memakai App. N darat + App. L). Media: SATU KONTAINER (Peta Laut +
+  // Peta Darat utama + ONC via sub-tab — MAP-18).
   land: () => (
     <>
       <IamsarLandSearchPanel />

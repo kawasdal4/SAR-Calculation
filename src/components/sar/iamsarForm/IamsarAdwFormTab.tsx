@@ -22,6 +22,7 @@ export default function IamsarAdwFormTab() {
       chain={['iamsar-adw']}
       defaultFormId="iamsar-adw"
       passToggle
+      mediaWorksheet="aero"
       applicability={{
         level: 'KONDISIONAL',
         condition:

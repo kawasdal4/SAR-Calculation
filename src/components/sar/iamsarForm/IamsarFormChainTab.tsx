@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BookOpen, ClipboardCheck, Download, Layers, MapPin, RotateCcw, Sparkles } from 'lucide-react';
 import type { BoardVector } from '@/lib/sar/maneuveringBoard';
-import ManeuveringBoard from '../ManeuveringBoard';
+import IamsarWorksheetMedia from '../iamsar/IamsarWorksheetMedia';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from '../ProvenanceBadges';
 import IamsarOriginalFormSheet from './IamsarOriginalFormSheet';
 import IamsarWorksheetLayout, { type AccordionSection } from './IamsarWorksheetLayout';
@@ -59,8 +59,13 @@ export interface IamsarFormChainTabProps {
   defaultFormId: string;
   /** Banner applicability (aturan d — WAJIB/KONDISIONAL + syarat). */
   applicability: { level: 'WAJIB' | 'KONDISIONAL'; condition: string } | null;
-  /** MB tampil untuk form tertentu (di panel perhitungan, BAWAH worksheet). */
+  /** MB tampil untuk form tertentu — vektornya kini di kontainer Media Plot
+   *  (IamsarWorksheetMedia, BAWAH worksheet) bukan di accordion form. */
   mbFor?: Record<string, IamsarMoboKind>;
+  /** Kontainer Media Plot (MoBo/peta/UPS) ditampilkan di bawah worksheet
+   *  untuk tab matriks media ini; MoBo otomatis memakai mbBoards dari
+   *  store/engine yang sama. Kosong = tab tanpa seksi media. */
+  mediaWorksheet?: string;
   /** ADW: part B dipakai 2× (toggle pass pesawat/parasut). */
   passToggle?: boolean;
   /** Teks provenance badge (mis. engine 6C golden App. Q). */
@@ -111,6 +116,7 @@ export default function IamsarFormChainTab({
   defaultFormId,
   applicability,
   mbFor,
+  mediaWorksheet,
   passToggle = false,
   provenanceSource,
   mapBuilder,
@@ -497,28 +503,6 @@ export default function IamsarFormChainTab({
           } satisfies AccordionSection,
         ]
       : []),
-    ...(mbBoards.length
-      ? [
-          {
-            id: 'panel-mobo',
-            title: 'Papan manuver (MB) — tampilan vektor dari nilai yang sama',
-            open: true,
-            content: (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {mbBoards.map((b) => (
-                  <ManeuveringBoard
-                    key={b.target}
-                    title={b.title}
-                    vectors={b.vectors}
-                    unitLabel={b.unit}
-                    printTargetId={b.target}
-                  />
-                ))}
-              </div>
-            ),
-          } satisfies AccordionSection,
-        ]
-      : []),
     {
       id: 'panel-peringatan',
       title: 'Peringatan & status',
@@ -701,7 +685,6 @@ export default function IamsarFormChainTab({
           { id: 'panel-hasil', label: 'Hasil antara' },
           ...(extraPanel ? [{ id: 'panel-kumulatif', label: 'POSc kumulatif' }] : []),
           ...(mapBuilder ? [{ id: 'panel-peta', label: 'Peta area' }] : []),
-          ...(mbBoards.length ? [{ id: 'panel-mobo', label: 'Papan manuver' }] : []),
           { id: 'panel-peringatan', label: 'Peringatan' },
           { id: 'panel-sumber', label: 'Sumber' },
         ]}
@@ -719,6 +702,13 @@ export default function IamsarFormChainTab({
         )}
         sections={sections}
       />
+      {/* Kontainer Media Plot SATU CARD (MoBo/Peta Laut/Darat/ONC/UPS via
+          sub-tab) — MoBo memakai mbBoards dari store/engine yang SAMA dengan
+          form di atas (layar = ekspor). Tab tanpa media: mediaWorksheet
+          kosong → tidak dirender. */}
+      {mediaWorksheet && (
+        <IamsarWorksheetMedia worksheet={mediaWorksheet} mbBoards={mbBoards} />
+      )}
       <IamsarManualDialog open={manualOpen} onOpenChange={setManualOpen} />
     </>
   );

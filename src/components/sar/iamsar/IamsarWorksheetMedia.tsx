@@ -1,17 +1,21 @@
 'use client';
 
 /**
- * IamsarWorksheetMedia — seksi MEDIA PLOT per worksheet profil IAMSAR.
+ * IamsarWorksheetMedia — SATU KONTAINER MEDIA PLOT per worksheet profil
+ * IAMSAR. Semua tampilan plotting (MoBo papan manuver, Peta Laut digital,
+ * Peta Darat, Peta ONC, dan UPS) digabung ke dalam satu Card dengan baris
+ * sub-tab kecil di kepala kontainer — tampil satu media pada satu waktu,
+ * konten media aktif saja yang dimount (Leaflet berat dirender lazy).
  *
- * Memasang fitur Peta Darat, Peta ONC, dan UPS (copy fitur dari profil
- * AusSAR — komponen fork mandiri di folder iamsar/, TANPA wiring ke
- * AusSAR) ke worksheet IAMSAR yang menggunakannya, mengikuti spesifikasi
- * "Worksheet yang Memerlukan Plotting Peta, Chart, UPS & MB" (IAMSAR
- * 2022) bagian A/§B + aturan MAP-16/17/18:
- *  - Media utama mengikuti LOKASI LKP (laut → Peta Laut — sudah ada panel
- *    geometri IAMSAR; darat → Peta Darat), bukan jenis SRU.
- *  - Peta Darat + ONC bersama bila LKP darat & SRU udara (ONC hanya
- *    referensi navigasi udara — tidak menggantikan Peta Darat).
+ * Matriks media per worksheet mengikuti spesifikasi "Worksheet yang
+ * Memerlukan Plotting Peta, Chart, UPS & MB" (IAMSAR 2022) bagian A/§B
+ * + aturan MAP-16/17/18/19:
+ *  - MoBo = papan manuver vektor dari store/engine worksheet yang SAMA
+ *    (AWA, ASW, TWC, Datum bagian F) — dipindah dari accordion form ke
+ *    kontainer ini (diterima via prop mbBoards dari IamsarFormChainTab).
+ *  - Peta Laut = Leaflet digital (OSM + OpenSeaMap) — media utama LKP
+ *    laut (MAP-16), tampilan sama dengan kartu Peta Laut bawah halaman.
+ *  - Peta Darat + ONC bersama bila LKP darat & SRU udara (MAP-17/18).
  *  - UPS = lembar plotting vektor/posisi lokal (AWA, Marine Datum).
  *
  * Keputusan provenance: 'Planner decision' (aturan plotMediaDomain.ts —
@@ -19,17 +23,30 @@
  */
 
 import dynamic from 'next/dynamic';
+import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Map as MapIcon, Plane, Mountain, Info } from 'lucide-react';
+import type { BoardVector } from '@/lib/sar/maneuveringBoard';
 import { IAMSAR_PLOT_MEDIA_PROVENANCE } from '@/methods/iamsar/plotMediaDomain';
+import ManeuveringBoard from '../ManeuveringBoard';
 
-// Leaflet butuh window → semua media didaftarkan dynamic ssr:false
+// Leaflet butuh window → semua media peta didaftarkan dynamic ssr:false
 // (pola yang sama dengan pemakaian fitur peta di profil AusSAR).
+const SeaMapMount = dynamic(() => import('../SeaMapMount'), { ssr: false });
 const IamsarLandMap = dynamic(() => import('./IamsarLandMap'), { ssr: false });
 const IamsarOncMap = dynamic(() => import('./IamsarOncMap'), { ssr: false });
 const IamsarUpsSheet = dynamic(() => import('./IamsarUpsSheet'), { ssr: false });
 
-type MediaKind = 'darat' | 'onc' | 'ups';
+type MediaKind = 'mobo' | 'laut' | 'darat' | 'onc' | 'ups';
+
+/** Satu papan manuver (vektor dari store/engine worksheet yang sama). */
+export interface IamsarMbBoard {
+  title: string;
+  vectors: BoardVector[];
+  unit: string;
+  target: string;
+}
 
 interface MediaSpec {
   media: MediaKind[];
@@ -40,118 +57,178 @@ interface MediaSpec {
 /** Matriks media per tab IAMSAR — turunan langsung spesifikasi §B. */
 export const WORKSHEET_MEDIA: Record<string, MediaSpec> = {
   awa: {
-    media: ['ups'],
+    media: ['mobo', 'ups'],
     alasan:
       'AWA (K-10): Manoeuvring Board atau UPS untuk plot vektor kontribusi angin per interval — chart/calculator juga diperbolehkan instruksi (spesifikasi §B baris AWA; K-10–K-11).',
   },
   ws1: {
-    media: ['ups'],
+    media: ['mobo', 'ups'],
     alasan:
-      'Marine Datum (K-13/K-14): UPS atau chart untuk memplot starting position, drift, datum kiri/kanan dan mengukur jarak DD (spesifikasi §B Marine Datum; K-12–K-18).',
+      'Marine Datum (K-13/K-14): UPS atau chart untuk memplot starting position, drift, datum kiri/kanan dan mengukur jarak DD (spesifikasi §B Marine Datum; K-12–K-18); papan manuver bagian F (TWC ⊕ LW kiri/kanan) dari nilai rantai yang sama.',
+  },
+  asw: {
+    media: ['mobo'],
+    alasan:
+      'ASW (K-19): vektor kontribusi per interval di Manoeuvring Board — "bukan plot peta geografis" (spesifikasi §B baris ASW); resultan E/F digambar dari nilai worksheet yang sama.',
   },
   aero: {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Aeronautical Drift (K-6/K-7): media mengikuti domain LKP — Peta Darat bila LKP darat; bila SRU udara dikerahkan, ONC menjadi referensi tambahan BERSAMA Peta Darat (MAP-17); LKP laut tetap Peta Laut (MAP-16).',
+      'Aeronautical Drift (K-6/K-7): media mengikuti domain LKP — Peta Laut bila LKP laut (MAP-16); Peta Darat bila LKP darat; bila SRU udara dikerahkan, ONC menjadi referensi tambahan BERSAMA Peta Darat (MAP-17).',
   },
   land: {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Pencarian darat: Peta Darat/topografi adalah peta utama (Vol III §12 — fasilitas darat dibekali peta skala besar dengan area ditandai); ONC hanya referensi navigasi udara, bukan pengganti (MAP-18).',
+      'Pencarian darat: Peta Darat/topografi adalah peta utama (Vol III §12 — fasilitas darat dibekali peta skala besar dengan area ditandai); Peta Laut tersedia untuk konteks pantai/laut terdekat; ONC referensi navigasi udara, bukan pengganti (MAP-18).',
   },
   ea: {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Effort Allocation (L-7/L-8): plot circle/adjusted search area/corner points pada suitable chart — Peta Darat untuk area darat; ONC referensi udara bila SRU udara; UPS hanya alat plot manual lokal.',
+      'Effort Allocation (L-7/L-8): plot circle/adjusted search area/corner points pada suitable chart — Peta Laut untuk area laut (MAP-16), Peta Darat untuk area darat; ONC referensi udara bila SRU udara; UPS hanya alat plot manual lokal.',
   },
   'ea-gen': {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Generalized EA (L-18/L-19): tiga trial area digambar di probability map sesuai domain — Peta Darat untuk probability area darat; ONC referensi udara tambahan.',
+      'Generalized EA (L-18/L-19): tiga trial area digambar di probability map sesuai domain — Peta Laut untuk probability area laut; Peta Darat untuk area darat; ONC referensi udara tambahan.',
   },
   mpm: {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Peta Awal App. M: probability grid digambar pada chart/map overlay — Peta Darat bila LKP/domain darat; ONC mendampingi untuk gambaran navigasi udara (bukan media detail).',
+      'Peta Awal App. M: probability grid digambar pada chart/map overlay — Peta Laut bila LKP/domain laut; Peta Darat bila darat; ONC mendampingi untuk gambaran navigasi udara (bukan media detail).',
   },
   sap: {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Search Action Plan (L-23/24): boundary, corner points, CSP, creep pada media sesuai LKP — Peta Darat bila LKP darat; bila SRU udara, Peta Darat BERSAMA ONC.',
+      'Search Action Plan (L-23/24): boundary, corner points, CSP, creep pada media sesuai LKP — Peta Laut bila LKP laut; Peta Darat bila LKP darat; bila SRU udara, Peta Darat BERSAMA ONC.',
   },
   'search-pattern': {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Pola & Rute (Vol II §5.5 / Vol III §12): CSP, leg, turn points, track spacing digambar pada media sesuai tugas yang dinavigasi — Peta Darat untuk operasi darat, ONC perspektif udara.',
+      'Pola & Rute (Vol II §5.5 / Vol III §12): CSP, leg, turn points, track spacing digambar pada media sesuai tugas yang dinavigasi — Peta Laut untuk operasi laut, Peta Darat untuk operasi darat, ONC perspektif udara.',
   },
   eval: {
-    media: ['darat', 'onc'],
+    media: ['laut', 'darat', 'onc'],
     alasan:
-      'Search Evaluation (L-28): sub-area diplot pada probability map media yang sama dengan awal — Peta Darat bila domain darat; ONC hanya konteks/rute udara (evaluasi tetap Peta Darat).',
+      'Search Evaluation (L-28): sub-area diplot pada probability map media yang sama dengan awal — Peta Laut bila domain laut; Peta Darat bila domain darat; ONC hanya konteks/rute udara.',
   },
 };
 
+/** Urutan kanonik sub-tab di kepala kontainer. */
+const MEDIA_ORDER: MediaKind[] = ['mobo', 'laut', 'darat', 'onc', 'ups'];
+
+/** Label pendek sub-tab. */
+const MEDIA_TAB_LABEL: Record<MediaKind, string> = {
+  mobo: 'MoBo',
+  laut: 'Peta Laut',
+  darat: 'Peta Darat',
+  onc: 'Peta ONC',
+  ups: 'UPS',
+};
+
+/** Label panjang deskriptif (ditampilkan di kotak info mengikuti media aktif). */
 const MEDIA_LABEL: Record<MediaKind, string> = {
+  mobo: 'MoBo (Manoeuvring Board) — papan manuver vektor dari nilai worksheet yang sama',
+  laut: 'Peta Laut — media utama LKP laut (Leaflet digital OSM + OpenSeaMap, MAP-16)',
   darat: 'Peta Darat — media utama area pencarian (LKP darat)',
-  onc: 'Peta ONC — referensi navigasi udara (bersama Peta Darat)',
+  onc: 'Peta ONC — referensi navigasi udara (bersama media utama)',
   ups: 'UPS — lembar plotting vektor & posisi (alat bantu lokal)',
 };
 
-export default function IamsarWorksheetMedia({ worksheet }: { worksheet: string }) {
+export default function IamsarWorksheetMedia({
+  worksheet,
+  mbBoards = [],
+}: {
+  worksheet: string;
+  /** Papan manuver dari IamsarFormChainTab (store/engine yang sama). */
+  mbBoards?: IamsarMbBoard[];
+}) {
   const spec = WORKSHEET_MEDIA[worksheet];
-  if (!spec) return null; // tab tanpa media per matriks (Zta, ASW, TWC, …) — tidak dipasang
-
-  const has = (k: MediaKind) => spec.media.includes(k);
-  const pairGrid = has('darat') && has('onc');
+  const available = spec ? MEDIA_ORDER.filter((k) => spec.media.includes(k)) : [];
+  const [active, setActive] = useState<MediaKind>(available[0] ?? 'laut');
+  if (!spec || available.length === 0) return null; // tab tanpa media per matriks (Zta, WDD, WS2, …)
 
   return (
     <Card data-sar-component="iamsar-worksheet-media">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-          <MapIcon className="h-4 w-4 text-slate-500" /> Media Plot Worksheet
-          <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-            {IAMSAR_PLOT_MEDIA_PROVENANCE} · spesifikasi plotting IAMSAR 2022
-          </span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <p>
-            {spec.alasan}{' '}
-            <span className="text-sky-700">
-              Fitur media dicopy dari profil AusSAR sebagai instance mandiri IAMSAR — tanpa wiring
-              state/worksheet antar-profil.
+      {/* SATU KONTAINER — semua media plot worksheet dalam Card ini, pindah
+          media lewat sub-tab kecil di kepala kontainer. */}
+      <Tabs value={active} onValueChange={(v) => setActive(v as MediaKind)} className="gap-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            <MapIcon className="h-4 w-4 text-slate-500" /> Media Plot Worksheet
+            <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+              {IAMSAR_PLOT_MEDIA_PROVENANCE} · spesifikasi plotting IAMSAR 2022
             </span>
-          </p>
-        </div>
-
-        {pairGrid ? (
-          <div className="grid gap-3 xl:grid-cols-2">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                <Mountain className="h-3.5 w-3.5 text-amber-600" /> {MEDIA_LABEL.darat}
-              </div>
-              <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height="420px" />
-            </div>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                <Plane className="h-3.5 w-3.5 text-sky-600" /> {MEDIA_LABEL.onc}
-              </div>
-              <IamsarOncMap height="420px" />
-            </div>
+          </CardTitle>
+          <TabsList className="mt-2 h-8 w-fit flex-wrap justify-start rounded-lg bg-slate-100 p-0.5">
+            {available.map((k) => (
+              <TabsTrigger
+                key={k}
+                value={k}
+                className="h-7 flex-none px-2.5 text-xs font-semibold"
+              >
+                {MEDIA_TAB_LABEL[k]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <p>
+              <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
+              <span className="text-sky-700">
+                Fitur media dicopy dari profil AusSAR sebagai instance mandiri IAMSAR — tanpa wiring
+                state/worksheet antar-profil.
+              </span>
+            </p>
           </div>
-        ) : null}
 
-        {has('ups') ? (
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-              <MapIcon className="h-3.5 w-3.5 text-slate-500" /> {MEDIA_LABEL.ups}
-            </div>
+          {/* MoBo — vektor dari IamsarFormChainTab (MB = form = store = ekspor). */}
+          <TabsContent value="mobo" className="mt-0">
+            {mbBoards.length ? (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {mbBoards.map((b) => (
+                  <ManeuveringBoard
+                    key={b.target}
+                    title={b.title}
+                    vectors={b.vectors}
+                    unitLabel={b.unit}
+                    printTargetId={b.target}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                Papan manuver menunggu hasil perhitungan worksheet — vektor digambar otomatis dari
+                nilai form/engine yang sama (tanpa nilai rekaan).
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Peta Laut digital — tampilan sama dengan kartu Peta Laut bawah
+              halaman (OSM + OpenSeaMap), instance mandiri tanpa wiring. */}
+          <TabsContent value="laut" className="mt-0">
+            <SeaMapMount
+              center={{ lat: -2.5, lng: 118 }}
+              zoom={5}
+              height="420px"
+              preferenceKey="iamsar-media-laut"
+            />
+          </TabsContent>
+
+          <TabsContent value="darat" className="mt-0">
+            <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height="420px" />
+          </TabsContent>
+
+          <TabsContent value="onc" className="mt-0">
+            <IamsarOncMap height="420px" />
+          </TabsContent>
+
+          <TabsContent value="ups" className="mt-0">
             <IamsarUpsSheet />
-          </div>
-        ) : null}
-      </CardContent>
+          </TabsContent>
+        </CardContent>
+      </Tabs>
     </Card>
   );
 }
