@@ -3260,6 +3260,9 @@ export default function Home() {
                   <TabsTrigger value="eval" className="text-xs px-2 py-1.5" data-tab-value="eval">
                     <Layers className="h-3.5 w-3.5 mr-1" /> 12. Evaluation (L-28){aiBadgeDot('eval')}
                   </TabsTrigger>
+                  <TabsTrigger value="mpm" className="text-xs px-2 py-1.5" data-tab-value="mpm">
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 13. Peta Awal (M-1..M-21){aiBadgeDot('mpm')}
+                  </TabsTrigger>
                   <TabsTrigger value="intercept-laut" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-laut">
                     <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{aiBadgeDot('intercept-laut')}
                   </TabsTrigger>

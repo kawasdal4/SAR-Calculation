@@ -1,20 +1,29 @@
 /**
- * Akun uji LOKAL untuk pengambilan bukti tampilan (dev db custom.db saja).
- * Password acak → ditulis ke /tmp/bukti_pw (0600) — TIDAK pernah masuk repo.
+ * Akun uji LOKAL untuk pengambilan bukti tampilan (DB dev yang
+ * dikonfigurasi .env saja). Password acak → ditulis ke /tmp/bukti_pw
+ * (0600) — TIDAK pernah masuk repo.
  * Pemakaian: bun scripts/bukti_seed_user.ts
+ *
+ * 2026-11-22: DB migrasi SQLite (db/custom.db) → PostgreSQL Prisma
+ * (`@/lib/db`); skema/hash scrypt "salt:hash" tidak berubah.
  */
-import { Database } from 'bun:sqlite';
-import { randomBytes, scryptSync } from 'crypto';
+import { randomBytes } from 'crypto';
+import { PrismaClient } from '@prisma/client';
+import { hashPassword } from '../src/lib/auth';
 
 const pw = randomBytes(12).toString('base64url');
-const salt = randomBytes(16).toString('hex');
-const hash = scryptSync(pw, salt, 64).toString('hex');
 
-const dbh = new Database('/home/z/my-project/db/custom.db');
-dbh.run(
-  `INSERT OR REPLACE INTO Account (id, identifier, name, role, passwordHash, createdAt, updatedAt)
-   VALUES ('bukti-local-001', 'bukti-iamsar@local.test', 'Akun Bukti Lokal', 'operator', ?, datetime('now'), datetime('now'))`,
-  [`${salt}:${hash}`],
-);
+const dbh = new PrismaClient();
+await dbh.account.upsert({
+  where: { identifier: 'bukti-iamsar@local.test' },
+  update: { passwordHash: hashPassword(pw) },
+  create: {
+    identifier: 'bukti-iamsar@local.test',
+    name: 'Akun Bukti Lokal',
+    role: 'operator',
+    passwordHash: hashPassword(pw),
+  },
+});
+await dbh.$disconnect();
 await Bun.write('/tmp/bukti_pw', pw);
 console.log('akun bukti siap — identifier: bukti-iamsar@local.test (password di /tmp/bukti_pw)');
