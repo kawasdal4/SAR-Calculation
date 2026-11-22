@@ -111,3 +111,7 @@ server.log
 # Hasil kerja untuk pengguna (termasuk rasterisasi halaman IAMSAR berhak cipta)
 # — JANGAN pernah masuk repo (aturan 4)
 /download/
+
+# artefak kalibrasi R1 (angka koordinat saja — tetap lokal)
+/scripts/k13*.json
+/scripts/k13Evidence.ts
