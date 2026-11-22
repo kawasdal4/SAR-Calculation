@@ -290,11 +290,26 @@ Average wind aloft (AWA) worksheet (352, label cetak K-10? — terverifikasi
 judul) + instruksi K-11 (353); Wind current (WC) worksheet K-26 (368) +
 instruksi K-27 (369); instruksi datum K-15–K-18 (357–360); instruksi ASW
 K-20/K-21 (362–363); instruksi TWC K-23–K-25 (365–367); instruksi LW
-K-29/K-30 (371–372); instruksi E K-33+ (375+); K-34–K-37 (376–379) perlu
-inspeksi judul lanjut. Prioritas batch berikut: ADW/AWA (rantai udara) +
-WC (input TWC) — menunggu persetujuan.
+K-29/K-30 (371–372); instruksi E K-33+ (375+). **[Inspeksi K-34–K-37 —
+Batch 5, 2026-11-22]** K-34 (376) = instruksi E lanjutan bagian C
+"Probable search facility position error (Y)" (navigational fix error →
+Tabel N-1/N-2 [sudah terdigitisasi 6C], DR error rate — tanpa form baru);
+K-35 (377) = **WORKSHEET BARU** "Determining datum, estimating range and
+bearing of pyrotechnic distress signals" (bagian A jenis flare: parachute /
+meteor / hand-held; 44 objek gambar = garis form, BELUM terkalibrasi —
+kandidat batch berikut) + instruksi K-36/K-37 (378–379: pelaporan bearing
+jam "o'clock", flare balik/bawah horizon, bagian D). Prioritas lama
+(ADW/AWA rantai udara + WC) ✅ tuntas di Batch 1.
 
-**Menunggu keputusan (bukan pekerjaan teknis):** store v2 (field identitas
-kasus + observasi internal worksheet) dan pengikatan engine ASW/TWC/WC/LW
-(6C: "engine menyusul") — keduanya mengubah state/behavior, wajib persetujuan
-per aturan PROGRESS; purge sejarah `download/` (keputusan R1 masih terbuka).
+**Menunggu keputusan (bukan pekerjaan teknis):** purge sejarah `download/`
+(keputusan R1 masih terbuka). *[Ditutup di Batch 1: store v2 + pengikatan
+engine ASW/TWC/WC/LW terikat & diuji; field identitas kasus header tetap
+`unbound` sesuai kebijakan.]*
+
+**Appendix M status (Batch 5):** grid standar A–J (M-11..M-20, Figure
+M-3..M-12) TERIKAT registry `forms/probMap.ts` — POC per sel VERIFIED dari
+cetakan, Σ cetak 99.80–100.08% tercatat tanpa penormalan; dipakai engine
+`probMapChain.ts` (baris 13 L-28 per sel) + panel evaluasi. Worksheet
+penyiapan peta M-1 (point), M-4 (line), M-7/M-8 (area uniform/generalized)
++ Grid finder M-9 + matching cell widths M-10 + cross-sections line datum
+M-21 BELUM dipetakan — kandidat batch berikut.

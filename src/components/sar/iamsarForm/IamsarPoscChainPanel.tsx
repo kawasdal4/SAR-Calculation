@@ -15,13 +15,19 @@
  *  - `ev.chain.nK.pod.cJ` — POD per sub-area hari K (kosong + K aktif →
  *    POD dari L-28; kosong di hari lain = sub-area tidak dicari, POC tetap).
  *
- * Peta probabilitas = distribusi POC per sub-area antar hari (BUKAN grid
- * A–J penuh — menunggu registry peta standar; keputusan tercatat Batch 4).
+ * BATCH 5 — peta standar A–J per sel (baris 13 L-28 pada grid Appendix M,
+ * registry `forms/probMap.ts`): `ev.chain.map.grid` (huruf A–J, eksplisit),
+ * `ev.chain.map.assign.rRcC` (sel → kolom c1..c5) & `ev.chain.map.frac.rRcC`
+ * (fraksi parsial 0..1, catatan L-30) = keputusan operator; hasil
+ * `results.evGrid` (computeIamsarProbMapChain — POC per sel berantai, Σ
+ * diperiksa silang dengan POCt-new baris 14).
  */
 
+import { useState } from 'react';
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { IAMSAR_CHAIN_MAX } from '@/lib/sar/iamsarFormState';
+import { IAMSAR_PROB_MAP_GRIDS } from '@/methods/iamsar/forms/probMap';
 import { IamsarEditionLine, ProvenanceBadge } from '../ProvenanceBadges';
 
 export interface IamsarPoscChainPanelProps {
@@ -40,12 +46,14 @@ const pctWidth = (v: number | null | undefined): string =>
 
 export default function IamsarPoscChainPanel({ store, results, setStore }: IamsarPoscChainPanelProps) {
   const chain = results.evChain;
+  const evGrid = results.evGrid;
   const countRaw = store.values['ev.chain.count'] ?? '';
   const count = parseInt(countRaw.trim(), 10);
   const countOk = Number.isFinite(count) && count >= 1;
   const feedOn = (store.values['ev.chain.feed'] ?? '') === 'ya';
   const activeRaw = store.values['ev.chain.active'] ?? '';
   const active = parseInt(activeRaw.trim(), 10);
+  const [viewDayRaw, setViewDayRaw] = useState(1);
 
   const set = (key: string) => (value: string) =>
     setStore({ ...store, values: { ...store.values, [key]: value } });
@@ -56,6 +64,12 @@ export default function IamsarPoscChainPanel({ store, results, setStore }: Iamsa
   };
 
   const ks = countOk ? Array.from({ length: Math.min(count, IAMSAR_CHAIN_MAX) }, (_, i) => i + 1) : [];
+  const viewDay = Math.min(Math.max(1, viewDayRaw), Math.max(1, ks.length));
+  const mapLetterRaw = (store.values['ev.chain.map.grid'] ?? '').trim().toUpperCase();
+  const gd = evGrid?.grid ?? null;
+  const gCells = evGrid?.cells ?? [];
+  const gDays = evGrid?.days ?? [];
+  const gDefects = evGrid?.defects ?? [];
 
   return (
     <div className="space-y-3">
@@ -275,6 +289,150 @@ export default function IamsarPoscChainPanel({ store, results, setStore }: Iamsa
             )}
           </div>
 
+          {/* Peta standar A–J per sel (Batch 5 — baris 13 L-28 pada grid App. M) */}
+          <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-bold text-slate-600">
+                Peta standar (A–J) per sel — baris 13 L-28 pada grid Appendix M:
+              </span>
+              <select
+                value={mapLetterRaw}
+                onChange={(e) => set('ev.chain.map.grid')(e.target.value)}
+                className="rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+              >
+                <option value="">— tidak dipakai —</option>
+                {IAMSAR_PROB_MAP_GRIDS.map((g) => (
+                  <option key={g.letter} value={g.letter}>
+                    {g.letter} — {g.printedLabel} / Fig {g.figure} ({g.size} × {g.size})
+                  </option>
+                ))}
+              </select>
+              {gd && (
+                <label className="flex items-center gap-1">
+                  <span className="text-[10px] font-semibold text-slate-500">Lihat hari</span>
+                  <select
+                    value={String(viewDay)}
+                    onChange={(e) => setViewDayRaw(parseInt(e.target.value, 10))}
+                    className="rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                  >
+                    {ks.map((k) => (
+                      <option key={k} value={String(k)}>{k}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {gd ? (
+              <>
+                <div className="mb-2 text-[10px] leading-relaxed text-slate-500">
+                  POC awal per sel = nilai tercetak VERIFIED ({gd.figure}, {gd.printedLabel}; Σ init{' '}
+                  {gd.printedTotalPct}% — pembulatan cetak, tanpa penormalan). POC baru = POC lama ×
+                  (1 − f × POD) sub-area yang mengandung sel; sel tanpa pencarian → POC tetap. Penugasan sel →
+                  sub-area &amp; fraksi parsial f = keputusan operator (catatan akhir L-30).
+                </div>
+                {gDefects.length > 0 && (
+                  <div className="mb-2 space-y-1">
+                    {gDefects.map((d) => (
+                      <div key={d} className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] text-amber-800">
+                        Peta standar — <b>{d}</b>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {gDays[viewDay - 1] && (
+                  <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
+                    <span className="text-slate-600">
+                      Σ peta hari {viewDay}: <b className="font-mono">{pctFmt(gDays[viewDay - 1].totalOut, 4)}</b>
+                    </span>
+                    <span className="text-slate-600">
+                      vs POCt-new (baris 14):{' '}
+                      {gDays[viewDay - 1].mapMismatch ? (
+                        <b className="text-amber-700">≠ — PERIKSA</b>
+                      ) : (
+                        <b className="text-emerald-700">cocok ✓</b>
+                      )}
+                    </span>
+                    <span className="text-slate-500">
+                      sel diperbarui {gDays[viewDay - 1].updatedCells} · tetap {gDays[viewDay - 1].unchangedCells}
+                    </span>
+                  </div>
+                )}
+                <div className="overflow-x-auto">
+                  <table className="border-collapse text-[10px]" style={{ minWidth: gd.size * 118 + 48 }}>
+                    <thead>
+                      <tr className="bg-slate-100 text-[9px] font-bold text-slate-600">
+                        <th className="border border-slate-200 px-1 py-0.5">#</th>
+                        {Array.from({ length: gd.size }, (_, c) => (
+                          <th key={c} className="border border-slate-200 px-1 py-0.5">k{c + 1}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Array.from({ length: gd.size }, (_, r) => (
+                        <tr key={r}>
+                          <td className="border border-slate-200 bg-slate-50 px-1 py-0.5 font-bold text-slate-600">b{r + 1}</td>
+                          {Array.from({ length: gd.size }, (_, c) => {
+                            const idx = r * gd.size + c;
+                            const cellRes = gCells[idx];
+                            const aKey = `ev.chain.map.assign.r${r + 1}c${c + 1}`;
+                            const fKey = `ev.chain.map.frac.r${r + 1}c${c + 1}`;
+                            const val = cellRes?.values[viewDay - 1] ?? null;
+                            const kept = cellRes?.unchangedDays.includes(viewDay) ?? false;
+                            return (
+                              <td key={c} className="border border-slate-200 px-1 py-0.5 align-top">
+                                <div className="flex items-center gap-1">
+                                  <div className="h-1.5 w-8 rounded-sm bg-emerald-200">
+                                    <div className="h-1.5 rounded-sm bg-emerald-600" style={{ width: pctWidth(val) }} />
+                                  </div>
+                                  <span className={`font-mono ${kept ? 'text-slate-400' : 'font-bold text-slate-800'}`}>
+                                    {pctFmt(val, 4)}{kept ? ' •' : ''}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-0.5">
+                                  <span className="w-9 text-[8px] text-slate-400">
+                                    {cellRes ? cellRes.initial.toFixed(2) : ''}
+                                  </span>
+                                  <select
+                                    value={store.values[aKey] ?? ''}
+                                    onChange={(e) => set(aKey)(e.target.value)}
+                                    title={`Penugasan sel b${r + 1}k${c + 1} → sub-area (keputusan operator)`}
+                                    className="w-11 rounded border border-slate-200 px-0.5 py-0 text-[9px]"
+                                  >
+                                    <option value="">—</option>
+                                    {[1, 2, 3, 4, 5].map((j) => (
+                                      <option key={j} value={`c${j}`}>c{j}</option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={store.values[fKey] ?? ''}
+                                    onChange={(e) => set(fKey)(e.target.value)}
+                                    placeholder="f=1"
+                                    title={`Fraksi cakupan sel b${r + 1}k${c + 1} (0..1, kosong = utuh) — catatan parsial L-30`}
+                                    className="w-9 rounded border border-slate-200 px-0.5 py-0 text-center font-mono text-[9px]"
+                                  />
+                                </div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-1 text-[9px] text-slate-400">
+                  Nilai kecil abu-abu = POC awal tercetak (%); • = POC tetap hari itu; f = fraksi cakupan sel
+                  (kosong = utuh).
+                </div>
+              </>
+            ) : (
+              <div className="text-[11px] text-slate-500">
+                Peta standar tidak dipakai — pilih huruf peta A–J (baris 3 L-28, Appendix M) untuk
+                pembaruan POC per sel pada grid standar.
+              </div>
+            )}
+          </div>
+
           {/* Peringatan chain */}
           {(chain?.chronologyMismatches.length || chain?.mapMismatch) && (
             <div className="space-y-1.5">
@@ -296,12 +454,14 @@ export default function IamsarPoscChainPanel({ store, results, setStore }: Iamsa
 
       <div className="flex flex-wrap items-center gap-1.5">
         <ProvenanceBadge status="VERIFIED" source="engine baris 15/16 L-28 + §4.6.16 (updatePocAfterUnsuccessfulSearch)" />
-        <IamsarEditionLine source="Vol II 2022 · L-28/L-29 (chain kumulatif Batch 4)" />
+        <ProvenanceBadge status="VERIFIED" source="peta standar: nilai tercetak Figure M-3..M-12 (App. M-11..M-20, hlm 429-438) + baris 13 L-28" />
+        <IamsarEditionLine source="Vol II 2022 · L-28/L-29 (chain kumulatif Batch 4) · App. M peta standar A–J (Batch 5)" />
       </div>
       <div className="text-[10px] leading-relaxed text-slate-500">
         Nilai feed, peta, dan tabel berasal dari satu store &amp; engine yang sama dengan worksheet
-        L-28 (layar = ekspor). Grid peta standar A–J per sel belum terikat registry — Batch 4
-        memakai distribusi per sub-area (keputusan tercatat).
+        L-28 (layar = ekspor). Peta standar A–J per sel terikat registry Figure M-3..M-12 (Batch 5);
+        penugasan sel → sub-area &amp; fraksi parsial = keputusan operator tercatat. Worksheet Appendix M
+        lain (M-1/M-4/M-7/M-8 menyiapkan peta awal) belum diikat — tercatat di inventaris §11.
       </div>
     </div>
   );

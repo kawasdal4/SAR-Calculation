@@ -1068,3 +1068,73 @@ akhir (528 uji; sisa kerja: kosong).
 - Bukti download/bukti-batch4: demo-posc-chain.json (engine aktual, skenario
   3 hari: POSc final 0.69465893, feed L-28 aktif n2 → POSc 0.66432748,
   mismatch peta hari 1 tercatat) + uji-batch4.txt (1255 pass / 0 fail).
+
+## R2-B5 (Batch 5) — registry peta standar A–J per sel (App. M) + chain baris 13 L-28 per sel + penutupan keputusan kalibrasi (2026-11-22)
+
+- REGISTRY BARU `forms/probMap.ts` — 10 peta probabilitas standar A–J
+  (point datum grids, Figure M-3..M-12 = hlm fisik 429–438 / M-11..M-20
+  Vol II 2022): grid 3×3 (A) sampai 12×12 (J), 645 sel total. Geometri sel
+  dari garis grid vektor seragam (langkah 108/81/64.8/.../27 pt, y-naik —
+  konvensi koordinat registry dikoreksi dari PyMuPDF y-turun); POC awal per
+  sel = NILAI TER CETAK VERIFIED (A: sudut 1.42 / tepi 9.08 / pusat 57.91;
+  Σ cetak per grid 99.80–100.08% — pembulatan cetak TERCATAT per grid,
+  keputusan B5: TANPA penormalan, konsisten pola kejujuran B4). Generator
+  `scripts/batch5_gen.py` + verifikasi independen `scripts/batch5_golden.py`
+  (ekstraksi jalur terpisah, memvalidasi ulang registry).
+- KEPUTUSAN TERCATAT B4 terbuka kini tertutup: peta B4 = distribusi per
+  sub-area (tetap hidup); Batch 5 menambah LAPIS peta standar per sel —
+  baris 3 L-28 "Standard probability map (A–J)" = huruf desig peta
+  (L-29 line 3: datum titik/garis dari baris 5 worksheet Appendix M; datum
+  area = kosong), baris 13 = update POC per sel grid. Engine murni baru
+  `engine/probMapChain.ts`: POCnew = POCold × (1 − f × POD) sub-area yang
+  mengandung sel (f = fraksi parsial sel, catatan akhir instruksi L-30,
+  default 1 = sel utuh); sel/kolom tanpa POD hari itu → POC TETAP
+  (`unchangedDays`, pola B4); carry ANTAR HARI per sel absolut (tanpa
+  redistribusi — lebih ketat dari chain sub-area); Σ sel per hari vs
+  POCt-new baris 14 → `mapMismatch` toleransi 5e-3 TERCATAT (mencakup
+  pembulatan cetak Σ init 99.80–100.08% + 3 desimal form), tanpa penimpaan;
+  POD/penugasan/fraksi invalid → defect + null (tanpa nilai karangan);
+  kolom dicari tapi tak ada sel ditugaskan → `columnsWithoutCells` +
+  defect (tidak memblokir POSc level chain — konsisten pemisahan
+  mapDefects B4).
+- STORE: kunci `ev.chain.map.grid` (huruf A–J EKSPLISIT, kosong = fitur
+  tidak aktif), `ev.chain.map.assign.rRcC` ('c1'..'c5' = keputusan operator
+  sel→sub-area), `ev.chain.map.frac.rRcC` (0..1, kosong = 1) —
+  `buildIamsarProbMapInput` membaca grid registry; POD per hari SAMA dengan
+  chain B4 (satu sumber, dua lapis peta); hasil `results.evGrid` di
+  `buildIamsarResults` langkah 14; proyeksi staleness 'iamsar-eval'
+  otomatis mencakup kunci peta (prefix 'ev.') — diuji baru kunci → STALE.
+- UI: section "Peta standar (A–J) per sel" di `IamsarPoscChainPanel` —
+  pemilih huruf peta (label M-x / Figure / ukuran), pemilih hari (n1..nK),
+  tabel grid N×N per sel: POC hari terpilih + bar intensitas + marker
+  "tetap", POC awal tercetak abu-abu, penugasan c1..c5 (select) + fraksi
+  parsial f (input, placeholder 1) per sel; ringkasan Σ hari vs POCt-new
+  (cocok ✓ / ≠ PERIKSA) + hitungan sel diperbarui/tetap; peringatan defect
+  & kolom tanpa sel; provenance VERIFIED (nilai cetakan Figure M-3..M-12 +
+  baris 13 L-28); halaman asli M-11..M-20 TIDAK diubah (grid hidup di
+  panel, layar=ekspor tetap via worksheet L-28).
+- KALIBRASI TERTUNDA B1/B2 ditutup dengan keputusan tercatat (gap cetak
+  kosong diverifikasi skrip `batch5_calib.py` — konvensi koordinat
+  y-naik/y-turun dikoreksi dulu): AWA intTo 187.18..207.50 → 187.18..227.00
+  (+19,5 pt, margin 4,5 pt ke kolom (A); 5 digit muat ≥ 8,5 pt floor),
+  Zta facility c2 454.10..477.10 → 450.10..483.10 (gap kiri+kanan kosong
+  untuk seluruh 13 baris; ≤6 karakter muat), L-18 datum-time 347.12 →
+  358.00 (gap 4,1 pt ke kotak E; DTG DDHHMM 6 digit muat). Uji terkunci
+  lebar kotak + fitFillText muat (dan bukti lebar lama TIDAK muat).
+- INSPEKSI K-34–K-37 (hlm 376–379) → inventaris §11 diperbarui: K-34 =
+  instruksi E bagian C (Y — fix error N-1/N-2 sudah tercakup 6C); K-35 =
+  WORKSHEET BARU pyrotechnic flare datum (belum terkalibrasi, kandidat
+  batch berikut); K-36/K-37 = instruksinya (bearing jam, flare horizon).
+  Status Appendix M dicatat: M-1/M-4/M-7/M-8 + Grid finder M-9 + matching
+  M-10 + cross-sections M-21 belum dipetakan.
+- Uji +18 (registry A–J terkunci: Σ cetak & geometri y-naik & penolahan
+  K/huruf kecil; golden chain grid C 3 hari — Σ 0.723435 / 0.47729945 /
+  0.47681945, pusat 0.121725→0.03286575, sudut f=0.5 → 0.00018, sel tetap
+  0.0038; updated/unchanged per hari; mismatch 0.700 & toleransi tepi
+  0.72/0.718; POD 1.5 → null berantai; penugasan/fraksi invalid; kolom
+  tanpa sel; grid null → penolakan jujur; store ev.chain.map.* → evGrid;
+  staleness; kalibrasi AWA/Zta/L-18) → total 1273 uji 0 fail, tsc 0,
+  build EXIT=0, baseline AusSAR aman.
+- Bukti download/bukti-batch5: demo-probmap.json (matriks grid C + chain
+  3 hari + mismatch demo + fakta registry 10 grid) + uji-batch5.txt
+  (1273 pass / 0 fail).

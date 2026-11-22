@@ -50,7 +50,11 @@ function awaRowFields(): IamsarFormField[] {
   const cols = {
     alt: [70.87, 127.18],
     intFrom: [151.18, 176.10],
-    intTo: [187.18, 207.50],
+    // Keputusan kalibrasi B5: intTo diperlebar +19,5 pt (207.50 → 227.00) ke gap
+    // cetak kosong — terverifikasi hlm 352 tidak ada kata/garis cetak pada
+    // x 207.5..227.0 di seluruh band 8 baris (skrip batch5_calib.py); margin
+    // 4,5 pt ke kolom (A) kft (231.50). 5 digit kini muat ≥ 8,5 pt floor.
+    intTo: [187.18, 227.00],
     kft: [231.50, 287.81],
     dir: [311.81, 355.17],
     spd: [392.13, 432.83],

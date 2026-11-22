@@ -118,6 +118,8 @@ export interface IamsarEngineResults {
   ev: import('@/methods/iamsar/engine/evL28').IamsarEvResult | null;
   /** Batch 4 — chain POSc kumulatif multi-pencarian (L-28 berantai). */
   evChain: import('@/methods/iamsar/engine/evPoscChain').IamsarPoscChainResult | null;
+  /** Batch 5 — peta standar A–J per sel (App. M; baris 13 L-28 per sel). */
+  evGrid: import('@/methods/iamsar/engine/probMapChain').IamsarProbMapChainResult | null;
 }
 
 /**

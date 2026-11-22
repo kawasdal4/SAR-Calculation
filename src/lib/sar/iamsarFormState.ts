@@ -38,6 +38,12 @@ import {
   type IamsarChainSearchInput,
   type IamsarPoscChainResult,
 } from '@/methods/iamsar/engine/evPoscChain';
+import {
+  computeIamsarProbMapChain,
+  type IamsarProbMapChainInput,
+  type IamsarProbMapChainResult,
+} from '@/methods/iamsar/engine/probMapChain';
+import { iamsarProbMapGrid } from '@/methods/iamsar/forms/probMap';
 
 // ============================================================================
 // State & persistensi
@@ -166,6 +172,7 @@ export function resultsWithDatum(datum: MarineDatumResult | null): IamsarEngineR
     eg: null,
     ev: null,
     evChain: null,
+    evGrid: null,
   };
 }
 
@@ -192,6 +199,8 @@ export interface IamsarEngineResults {
   ev: IamsarEvResult | null;
   /** Batch 4 — chain POSc kumulatif multi-pencarian (L-28 berantai). */
   evChain: IamsarPoscChainResult | null;
+  /** Batch 5 — peta standar A–J per sel (App. M; baris 13 L-28 per sel). */
+  evGrid: IamsarProbMapChainResult | null;
 }
 
 const num = (raw: string): number | null => {
@@ -303,6 +312,38 @@ function readIamsarChainSearches(
 /** Distribusi POC awal per sub-area (%, hari 1) — keputusan operator. */
 function readIamsarChainDist(store: IamsarFormStore): string[] {
   return Array.from({ length: 5 }, (_, j) => lookupValue(store, `ev.chain.dist.c${j + 1}`));
+}
+
+/**
+ * Input peta standar A–J (Batch 5) dari store — huruf peta
+ * `ev.chain.map.grid` EKSPLISIT (kosong = fitur tidak aktif; pola keputusan
+ * tercatat Batch 4). Penugasan sel → kolom `ev.chain.map.assign.rRcC`
+ * ('c1'..'c5') dan fraksi parsial sel `ev.chain.map.frac.rRcC` (0..1,
+ * kosong = 1 — catatan parsial L-30) = keputusan operator. POD per hari
+ * SAMA dengan chain sub-area (readIamsarChainSearches).
+ */
+function buildIamsarProbMapInput(
+  store: IamsarFormStore,
+  searches: IamsarChainSearchInput[],
+): IamsarProbMapChainInput {
+  const letter = lookupValue(store, 'ev.chain.map.grid').trim().toUpperCase();
+  const grid = letter ? iamsarProbMapGrid(letter) : null;
+  const podByDay = searches.map((s) => s.podByColumn ?? []);
+  const pocNewByDay = searches.map((s) => num(s.pocNew));
+  if (!grid) {
+    return { grid: null, podByDay, pocNewByDay, assigns: [], fracs: [] };
+  }
+  const assigns = grid.cells.map((cell) => {
+    const raw = lookupValue(store, `ev.chain.map.assign.r${cell.r + 1}c${cell.c + 1}`).trim();
+    if (raw === '') return null;
+    const m = /^c([1-5])$/.exec(raw);
+    return m ? parseInt(m[1], 10) : -1; // -1 → defect engine (tanpa nilai karangan)
+  });
+  const fracs = grid.cells.map((cell) => {
+    const raw = lookupValue(store, `ev.chain.map.frac.r${cell.r + 1}c${cell.c + 1}`).trim();
+    return raw === '' ? null : num(raw);
+  });
+  return { grid, podByDay, pocNewByDay, assigns, fracs };
 }
 
 export interface IamsarChainFeed {
@@ -529,12 +570,18 @@ export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults 
 
   // 13) POSc chain multi-pencarian (Batch 4) — pass 2 dengan POD hari aktif
   //     dari hasil L-28 (peta probabilitas per sub-area antar hari).
+  const chainSearches = readIamsarChainSearches(store, ev);
   const evChain = computeIamsarPoscChain({
-    searches: readIamsarChainSearches(store, ev),
+    searches: chainSearches,
     initialDistPercent: readIamsarChainDist(store),
   });
 
-  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC, zta, wdd, ea, eg, ev, evChain };
+  // 14) Peta standar A–J per sel (Batch 5) — baris 13 L-28 pada grid standar
+  //     Appendix M (registry probMap); penugasan sel → kolom & fraksi parsial
+  //     = keputusan operator tercatat; POD per hari sama dengan chain B4.
+  const evGrid = computeIamsarProbMapChain(buildIamsarProbMapInput(store, chainSearches));
+
+  return { datum, datumInput, asw, awa, twc, wc, lw, adwPass1, adwPass2, adwC, zta, wdd, ea, eg, ev, evChain, evGrid };
 }
 
 interface DatumFeedResults {

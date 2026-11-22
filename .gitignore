@@ -61,6 +61,9 @@ server.log
 !scripts/measure_figN23.py
 !scripts/build_transport_facilities.py
 !scripts/build_sar_offices.py
+!scripts/batch5_gen.py
+!scripts/batch5_golden.py
+!scripts/batch5_calib.py
 !build_mef.py
 !test_build_mef.py
 .mef_cache/

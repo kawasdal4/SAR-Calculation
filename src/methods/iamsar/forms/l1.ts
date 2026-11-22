@@ -51,7 +51,11 @@ function ztaColumnFields(): IamsarFormField[] {
     ['r11', 332.35], ['r12', 315.65], ['r13', 298.95],
   ];
   const cols: Array<[number, number]> = [
-    [421.10, 444.10], [454.10, 477.10], [487.10, 510.10], [520.10, 543.10], [553.10, 576.10],
+    // Keputusan kalibrasi B5: kolom c2 (facility, r2) diperlebar −4 pt kiri /
+    // +6 pt kanan (454.10..477.10 → 450.10..483.10) — gap cetak x 444..487
+    // kosong untuk seluruh 13 baris (skrip batch5_calib.py); margin 4 pt ke
+    // kolom c1 (444.10) & c3 (487.10). Entri ≤ 6 karakter muat ≥ 8,5 pt floor.
+    [421.10, 444.10], [450.10, 483.10], [487.10, 510.10], [520.10, 543.10], [553.10, 576.10],
   ];
   const labels: Record<string, string> = {
     r1: 'Search sub-area designation (teks)',
