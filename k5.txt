@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/home/z/my-project/scripts/aussar_extract.py", line 13, in <module>
+    doc = fitz.open(DIR + fname)
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/z/.venv/lib/python3.12/site-packages/pymupdf/__init__.py", line 3006, in __init__
+    raise FileNotFoundError(f"no such file: '{filename}'")
+pymupdf.FileNotFoundError: no such file: '/home/z/my-project/r2-templates//home/z/my-project/r2-templates/WORKSHEET.pdf'
