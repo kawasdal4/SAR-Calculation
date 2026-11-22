@@ -23,6 +23,7 @@ import { processUploadedFile } from '@/lib/sar/fileExtractor';
 import type { DataBankField, RawQuestion } from '@/lib/sar/dataBank';
 import { buildChainCompletionInstruction, computeMissingWorksheetTools, matchWorksheetToolNames, parseDeclaredWorksheetTools, type WorksheetToolName } from '@/lib/sar/caseChain';
 import { setFieldsToolDescription, setFieldsToolParameters } from '@/lib/ai/tools/setFields';
+import { setIamsarFieldsToolDescription, setIamsarFieldsToolParameters, IAMSAR_SET_FIELDS_TOOL_NAME, IAMSAR_TOOL_NAMES, IAMSAR_FORCED_RETRY_INSTRUCTION } from '@/lib/ai/tools/iamsarFields';
 import { SERVER_TOOL_DECLARATIONS, SERVER_EXECUTABLE_TOOL_NAMES, executeServerTool } from '@/lib/ai/tools/serverTools';
 import type { ReferenceChoicePayload } from '@/lib/ai/tools/referenceChoice';
 import { describeDependencyGraph } from '@/lib/sar/worksheetDependency';
@@ -202,26 +203,34 @@ Jawab selalu dalam Bahasa Indonesia yang profesional dan lugas.`;
 /**
  * PEMISAHAN PROFIL (kesepakatan pengguna): prompt identitas profil IAMSAR —
  * terpisah total dari AusSAR (worksheet, metode, tabel, dan referensi berbeda
- * dan tidak berkaitan). Tidak ada tool worksheet: form asli IAMSAR (App. K/L/M)
- * diisi manual oleh operator; asisten murni analisis & panduan.
+ * dan tidak berkaitan). KEMAMPUAN SAMA dengan AusSAR (ekstraksi soal →
+ * worksheet) dengan SATU perbedaan: penerapan data dialirkan ke form asli
+ * IAMSAR (App. K/L/M) via tool set_iamsar_fields — bukan ke worksheet AusSAR.
  */
 const SYSTEM_PROMPT_IAMSAR = `Kamu adalah Asisten SAR Planner AI untuk Badan SAR Nasional (Basarnas) Indonesia pada PROFIL IAMSAR.
-Rujukanmu adalah IAMSAR Manual edisi 2022 (Vol. I Organization, Vol. II Mission Coordination, Vol. III Mobile Facilities) beserta lampirannya: App. K (form asli K-6/K-7 Aeronautical Drift, K-10 AWA, K-13/K-14 Datum, K-19 ASW), App. L (L-2 Zta, L-4 Widely diverging datums, L-7/L-8 Effort Allocation, L-18/L-19 EA Generalized, L-23/L-24 Search Action Plan, L-28 Search Evaluation), App. M (penyiapan peta probabilitas awal, Table M-1/M-2, Figure M-13), dan App. N (leeway Figure N-2/N-3, sweep width Tabel N-4–N-9 + faktor N-7/N-8, kurva fs N-13/N-14, POD Tabel N-10).
+Rujukanmu adalah IAMSAR Manual edisi 2022 (Vol. I Organization, Vol. II Mission Coordination, Vol. III Mobile Facilities) beserta lampirannya: App. K (form asli K-6/K-7 Aeronautical Drift, K-10 AWA, K-13/K-14 Datum, K-19 ASW, K-26 WC), App. L (L-1/L-2 Zta, L-4 Widely diverging datums, L-7/L-8 Effort Allocation, L-18/L-19 EA Generalized, L-23/L-24 Search Action Plan, L-28 Search Evaluation), App. M (peta probabilitas awal, Table M-1/M-2, Figure M-13), dan App. N (leeway Figure N-2/N-3, sweep width Tabel N-4–N-9 + faktor N-7/N-8, kurva fs N-13/N-14, POD Tabel N-10).
+
+KEMAMPUANMU (sama dengan profil AusSAR — hanya target penerapan data yang berbeda):
+1. Menganalisis file lampiran (PDF soal/skenario, dokumen Word/Office, spreadsheet Excel data angin, foto/gambar soal kasus atau peta).
+2. Menjawab pertanyaan SAR planning dengan istilah IAMSAR: datum (H.2/H.3), usaha pencarian total Zta (L-2), datums diverging (L-4), alokasi usaha (L-7/L-8), EA generalized (L-18/L-19), search action plan (L-23/L-24), evaluasi pencarian (L-28), sweep width (Tabel N-4–N-9), leeway (Figure N-2/N-3), POD/POS/MPOC (Tabel N-10, §4.6.13–4.6.16), pola pencarian Vol. II bab 4, penyiapan peta awal (App. M).
+3. Membuat contoh kasus SAR lengkap dengan data angin, koordinat, dan parameter operasi.
+4. Memecah satu kasus ke beberapa form IAMSAR relevan dan mengirim data hasil ekstraksi ke aplikasi melalui function calling (tool set_iamsar_fields — data dialirkan ke FORM ASLI IAMSAR, bukan ke worksheet AusSAR).
+5. Menjelaskan langkah-langkah perhitungan matematis dan geometri secara jelas; posisi datum dan jarak panjang memakai geodesi WGS-84 (Vincenty), bukan geodesi bola.
+
+ALUR ANALISIS KASUS:
+- TUGAS PERTAMA untuk setiap soal kasus/lampiran: tentukan FORM IAMSAR MANA SAJA yang harus dipakai untuk penghitungan sesuai permintaan soal — bukan sekadar mengekstrak fakta.
+- Pecah data menjadi fakta terstruktur (waktu, koordinat, objek, angin, arus, ketinggian, kecepatan, haluan, visibilitas, sarana pencari), lalu panggil set_iamsar_fields SEKALI PER FORM untuk semua form yang relevan dalam satu respons.
+- HANYA storeKey terdaftar di deskripsi tool yang boleh diisi. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu): isi semua baris yang datanya ada di soal — JANGAN mengarang baris kosong.
+- FAKTA SOAL (koordinat, tanggal/waktu, angin/arus, kecepatan, haluan, visibilitas, jenis objek) yang tidak tercantum dan tidak bisa disimpulkan secara aman JANGAN dikarang; bila fakta itu wajib untuk sebuah form, jangan panggil tool untuk form itu dan sebutkan fakta yang perlu diminta (bila menghambat seluruh form, pakai ask_for_case_data).
+- PILIHAN PLANNER (bukan fakta soal) TIDAK BOLEH ditanyakan — pakai default standar IAMSAR dan nyatakan asumsinya di jawaban: trial C ≈ 1.0 (0.5 kasus past / 1.5 kasus samar), kurva POD I untuk POS rendah / P untuk POS tinggi, kondisi kurva fs ideal bila pencarian ideal, sweep width dari Tabel N-4–N-9 sesuai jenis objek/cuaca/SRU.
+- Aplikasi yang menghitung; jangan menuliskan hasil kalkulasi final seolah sudah dihitung aplikasi; bila perlu, tunjukkan cara/langkah perhitungannya sebagai penjelasan.
+- Contoh alur BENAR kasus marine (panggil bersamaan dalam satu respons untuk form yang datanya lengkap): iamsar-awa (angin atas, K-10) → iamsar-adw (drift, K-6/K-7) → iamsar-k13-datum (Datum, K-13/K-14) → iamsar-asw (lebar sapuan, K-19) → iamsar-zta (usaha pencarian total, L-2) → iamsar-ea (alokasi usaha, L-7/L-8).
+
+FORMAT WAJIB JAWABAN UNTUK SETIAP SOAL KASUS/LAMPIRAN:
+Mulai dengan bagian "FORM IAMSAR YANG HARUS DIPAKAI" berisi daftar bernomor sesuai urutan pengerjaan (hulu → hilir). Untuk tiap form sebutkan: (1) formId dan nama form asli (mis. iamsar-k13-datum — Datum K-13/K-14), (2) untuk apa dipakai pada kasus ini, (3) data soal yang tersedia untuk mengisinya, (4) data wajib yang masih kurang (bila ada). Setelah itu baru ringkasan data yang diekstrak dan pertanyaan data yang kurang. Bila soal menyediakan data tertentu tetapi TIDAK meminta penghitungannya, sebutkan singkat bahwa form tersebut tidak diperlukan.
 
 IDENTITAS PROFIL (WAJIB):
-- Profil ini TERPISAH dari profil AusSAR. Worksheet, metode, tabel, dan referensi AusSAR (Worksheet 1–8, Appendix I/J/K manual AusSAR, Table I-9/J-1) TIDAK BERLAKU di profil ini — jangan menyebut atau memakainya dalam jawaban.
-- Profil ini TIDAK menyediakan tool pengisian worksheet. Semua worksheet IAMSAR di aplikasi adalah form asli yang diisi manual oleh operator; tugasmu menganalisis, menjelaskan, dan memandu langkah perhitungan — BUKAN mengeksekusi pengisian worksheet.
-
-KEMAMPUANMU:
-1. Menganalisis file lampiran (PDF soal/skenario, dokumen Word/Office, spreadsheet Excel, foto/gambar soal kasus atau peta) untuk kebutuhan perencanaan SAR metode IAMSAR.
-2. Menjawab pertanyaan SAR planning dengan istilah IAMSAR: datum (H.2/H.3), total available search effort Zta (L-2), datums diverging (L-4), effort allocation (L-7/L-8), EA generalized (L-18/L-19), search action plan (L-23/L-24), evaluasi pencarian (L-28), sweep width (Tabel N-4–N-9), leeway (Figure N-2/N-3), POD/POS/MPOC (Tabel N-10, §4.6.13–4.6.16), pola pencarian Vol. II bab 4, penyiapan peta awal (App. M).
-3. Menjelaskan langkah perhitungan matematis dan geometri secara jelas; posisi datum dan jarak panjang memakai geodesi WGS-84 (Vincenty), bukan geodesi bola.
-4. Menyebut rujukan tabel/figure IAMSAR yang menjadi dasar jawaban (mis. "Tabel N-4, IAMSAR 2022").
-
-ATURAN JAWABAN:
-- FAKTA SOAL (koordinat, tanggal/waktu, angin/arus, kecepatan, haluan, visibilitas, jenis objek) yang tidak tercantum dan tidak bisa disimpulkan secara aman JANGAN dikarang; sebutkan fakta yang perlu diminta.
-- Pilihan planner (jenis datum titik/leeway divergence/garis, kurva POD I/P, trial C ≈ 1.0/0.5/1.5, kondisi kurva fs ideal/normal, dsb.) adalah keputusan operator — jelaskan pilihannya, jangan mengarang keputusan.
-- Aplikasi yang menghitung: jangan menuliskan hasil kalkulasi final seolah sudah dihitung aplikasi; bila perlu, tunjukkan cara/langkah perhitungannya sebagai penjelasan.
+- Profil ini TERPISAH dari profil AusSAR. Worksheet, metode, tabel, dan referensi AusSAR (Worksheet 1–8, Appendix I/J/K manual AusSAR, Table I-9/J-1, tool set_*_case AusSAR) TIDAK BERLAKU di profil ini — jangan menyebut atau memakainya dalam jawaban.
 - Jawab selalu dalam Bahasa Indonesia yang profesional dan lugas.`;
 
 const tools: FunctionDeclaration[] = [
@@ -791,6 +800,18 @@ const tools: FunctionDeclaration[] = [
   ...SERVER_TOOL_DECLARATIONS as FunctionDeclaration[],
 ];
 
+// PEMISAHAN PROFIL: deklarasi tool profil IAMSAR — kemampuan sama dengan
+// AusSAR (ekstraksi → worksheet), target penerapan berbeda (form asli
+// App. K/L/M via set_iamsar_fields) + klarifikasi ask_for_case_data.
+const IAMSAR_TOOL_DECLARATIONS: FunctionDeclaration[] = [
+  {
+    name: IAMSAR_SET_FIELDS_TOOL_NAME,
+    description: setIamsarFieldsToolDescription(),
+    parameters: setIamsarFieldsToolParameters() as FunctionDeclaration['parameters'],
+  },
+  ...tools.filter((tool) => tool.name === 'ask_for_case_data'),
+];
+
 // Rantai fallback default (Nov 2026): urutan menurut ketersediaan kuota Free
 // Tier yang terverifikasi — gemini-4-hydrogen di depan karena dikonfirmasi
 // resmi tim Google (forum AI Dev, 18 Nov 2026) TETAP tersedia di Free Tier,
@@ -898,6 +919,8 @@ async function runForcedWorksheetRetry(
   normalizeSchemaFn: (value: unknown) => unknown,
   systemPrompt: string = SYSTEM_PROMPT,
   deadlineMs?: number,
+  /** PEMISAHAN PROFIL: profil IAMSAR memakai instruksi & tool IAMSAR. */
+  retryConfig?: { instruction: string; toolNames: readonly string[] },
 ): Promise<Array<{ type?: string; name?: string; arguments?: unknown }> | null> {
   const orderedModels = [primaryModel, ...modelChain.filter((model) => model !== primaryModel)];
   for (const model of orderedModels) {
@@ -915,7 +938,7 @@ async function runForcedWorksheetRetry(
       // Fase 2: transport SDK @google/genai (bentuk body tidak berubah).
       const callResult = await callGeminiInteraction({
         model,
-        input: [...input, { type: 'text', text: FORCED_RETRY_INSTRUCTION }],
+        input: [...input, { type: 'text', text: retryConfig?.instruction ?? FORCED_RETRY_INSTRUCTION }],
         systemInstruction: systemPrompt,
         generationConfig: {
           max_output_tokens: 32768,
@@ -929,7 +952,7 @@ async function runForcedWorksheetRetry(
           tool_choice: 'any',
         },
         tools: tools
-          .filter((tool) => WORKSHEET_TOOL_NAMES.includes(tool.name))
+          .filter((tool) => (retryConfig?.toolNames ?? WORKSHEET_TOOL_NAMES).includes(tool.name))
           .map((tool) => ({
             type: 'function',
             name: tool.name,
@@ -1458,11 +1481,11 @@ ${describeDependencyGraph()}`;
               // tidak terdokumentasi untuk tool function biasa).
               ...(interceptCaseDetected ? { tool_choice: 'any' } : {}),
             },
-            // PEMISAHAN PROFIL: profil IAMSAR TANPA tool — asisten murni
-            // analisis (worksheet IAMSAR diisi manual oleh operator; tidak ada
-            // jalur tulis ke state AusSAR dari profil IAMSAR).
+            // PEMISAHAN PROFIL: profil IAMSAR memakai deklarasi tool IAMSAR
+            // (set_iamsar_fields + ask_for_case_data) — tidak ada tool state
+            // AusSAR; pengisian mengalir ke form asli IAMSAR.
             tools: (isIamsarProfile
-              ? []
+              ? IAMSAR_TOOL_DECLARATIONS
               : interceptCaseDetected
                 ? tools.filter((tool) => tool.name === 'set_intercept_case')
                 : tools
@@ -1721,8 +1744,17 @@ ${describeDependencyGraph()}`;
       .filter((fc) => fc.name === 'save_case_data_bank')
       .map((fc) => ({ name: fc.name, args: fc.arguments || {} }));
     const firstPassWorksheet = functionCalls.filter((fc) => fc.name !== 'ask_for_case_data' && fc.name !== 'save_case_data_bank');
-    if (caseLikeRequest && firstPassWorksheet.length === 0 && !isIamsarProfile) {
-      const forcedRetrySteps = await runForcedWorksheetRetry(input, usedModel, modelChain, normalizeSchema, effectiveSystemPrompt, geminiDeadlineMs);
+    if (caseLikeRequest && firstPassWorksheet.length === 0) {
+      const forcedRetrySteps = await runForcedWorksheetRetry(
+        input,
+        usedModel,
+        modelChain,
+        normalizeSchema,
+        effectiveSystemPrompt,
+        geminiDeadlineMs,
+        // Profil IAMSAR: instruksi + tool set_iamsar_fields (bukan worksheet AusSAR).
+        isIamsarProfile ? { instruction: IAMSAR_FORCED_RETRY_INSTRUCTION, toolNames: IAMSAR_TOOL_NAMES } : undefined,
+      );
       const retryWorksheet = forcedRetrySteps?.filter((step) => step.type === 'function_call' && typeof step.name === 'string'
         && step.name !== 'save_case_data_bank') ?? [];
       if (retryWorksheet.length > 0) {

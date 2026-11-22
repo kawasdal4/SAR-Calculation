@@ -119,6 +119,7 @@ import { PrintScopeController } from '@/components/sar/SheetPrintMenu';
 import AeronauticalDriftWorksheet from '@/components/sar/AeronauticalDriftWorksheet';
 import type { AeroDriftResult } from '@/lib/sar/aeroDriftCalculations';
 import type { SetFieldsApplied, SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
+import { emitIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
 import type { CaseApplyStep } from '@/lib/ai/parseCase';
 import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
 import InterceptWorksheet from '@/components/sar/InterceptWorksheet';
@@ -1866,6 +1867,15 @@ export default function Home() {
   // setter state yang SAMA dengan handler apply AI lain (tidak ada jalur kedua).
   // Validasi nama field/tipe/enum sudah dilakukan parseSetFieldsArgs di client
   // (registry src/lib/ai/tools/setFields.ts); di sini cukup merge + guard tipis.
+  // Profil IAMSAR: hasil ekstraksi AI (set_iamsar_fields) dialirkan ke form
+  // asli IAMSAR lewat bridge — persist localStorage + broadcast ke form yang
+  // ter-mount. TIDAK menyentuh state AusSAR (pemisahan profil tetap total).
+  const handleApplyIamsarFields = useCallback((applied: { formId: string; values: Record<string, string> }): boolean => {
+    if (!applied.values || Object.keys(applied.values).length === 0) return false;
+    emitIamsarAiFieldUpdate(applied);
+    return true;
+  }, []);
+
   const handleApplySetFields = useCallback((applied: SetFieldsApplied): boolean => {
     const { worksheet, sruName, values } = applied;
     if (!values || Object.keys(values).length === 0) return false;
@@ -4606,6 +4616,7 @@ export default function Home() {
         onApplySearchPattern={handleApplySearchPattern}
         onApplyIntercept={handleApplyIntercept}
         onApplySetFields={handleApplySetFields}
+        onApplyIamsarFields={handleApplyIamsarFields}
         stateSnapshot={aiStateSnapshot}
         onAiBatchStart={handleAiBatchStart}
         onAiBatchEnd={handleAiBatchEnd}

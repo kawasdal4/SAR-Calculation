@@ -39,6 +39,7 @@ import {
   saveIamsarFormStore,
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
+import { onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
 import { adwActivePass } from '@/methods/iamsar/forms/adw';
 import {
   buildIamsarAswVectors,
@@ -128,6 +129,14 @@ export default function IamsarFormChainTab({
   useEffect(() => {
     saveIamsarFormStore(store);
   }, [store]);
+
+  // AI asisten (profil IAMSAR): hasil ekstraksi AI dialirkan ke store form
+  // asli lewat bridge — merge ke state React (effect persist di atas yang
+  // menyimpan). Bila tab ini tidak terbuka, bridge sudah memperbarui
+  // localStorage sehingga nilai dimuat saat form dibuka.
+  useEffect(() => onIamsarAiFieldUpdate((upd) => {
+    setStore((prev) => ({ ...prev, values: { ...prev.values, ...upd.values } }));
+  }), []);
 
   const results = useMemo(() => buildIamsarResults(store), [store]);
   const registered = IAMSAR_FORM_REGISTRY[activeFormId] ?? IAMSAR_FORM_REGISTRY[chain[0]];

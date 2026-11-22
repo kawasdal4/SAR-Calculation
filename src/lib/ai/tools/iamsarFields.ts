@@ -1,0 +1,165 @@
+/**
+ * TOOL `set_iamsar_fields` (profil IAMSAR) — kemampuan yang sama dengan
+ * `set_fields` AusSAR (ekstraksi soal dialirkan ke worksheet); yang berbeda
+ * HANYA target penerapannya: form asli IAMSAR (App. K/L/M, IAMSAR Manual
+ * 2022), bukan state worksheet AusSAR.
+ *
+ * ATURAN MUTLAK:
+ * 1. Satu sumber aturan: registry form asli (src/methods/iamsar/forms/registry)
+ *    — server (deklarasi tool) dan client (validasi sebelum apply) memakai
+ *    modul ini, tanpa daftar kunci yang di-hardcode terpisah.
+ * 2. HANYA storeKey terdaftar (kind='input') yang boleh diisi — kunci computed/
+ *    unbound dilarang (itu milik engine, bukan isian).
+ * 3. Penerapan di client lewat onApplyIamsarFields (page.tsx) → bridge
+ *    (src/lib/sar/iamsarAiBridge) → IamsarFormStore (values, localStorage
+ *    sar.iamsar.forms.v2). TIDAK ada jalur tulis ke state AusSAR.
+ */
+import { IAMSAR_FORM_REGISTRY } from '@/methods/iamsar/forms/registry';
+
+export const IAMSAR_SET_FIELDS_TOOL_NAME = 'set_iamsar_fields';
+
+interface FormIndexEntry {
+  formId: string;
+  shortLabel: string;
+  inputKeys: string[];
+}
+
+/** Indeks form input — dibangun sekali dari registry (server & client sama). */
+const FORM_INDEX: FormIndexEntry[] = Object.entries(IAMSAR_FORM_REGISTRY).map(([formId, entry]) => ({
+  formId,
+  shortLabel: entry.shortLabel || entry.def.title,
+  inputKeys: entry.def.fields
+    .filter((f) => f.kind === 'input' && f.storeKey)
+    .map((f) => f.storeKey as string),
+}));
+
+export const IAMSAR_FORM_IDS: string[] = FORM_INDEX.map((f) => f.formId);
+const VALID_KEYS = new Set(FORM_INDEX.flatMap((f) => f.inputKeys));
+const MAX_FIELDS_PER_CALL = 80;
+const MAX_VALUE_LENGTH = 120;
+
+/**
+ * Kompres kunci baris beruntun menjadi pola {r1..rN} agar deskripsi tool
+ * terbaca (mis. awa.A.1-r1-dir … r12 → awa.A.1-r{1..12}-dir). Kunci tak
+ * beruntun tetap ditulis apa adanya.
+ */
+function compressKeys(keys: string[]): string {
+  const groups = new Map<string, Set<number>>();
+  const scalars: string[] = [];
+  for (const key of keys) {
+    const m = key.match(/^(.*-r)(\d+)(-.*)$/);
+    if (m) {
+      const gk = `${m[1]}|${m[3]}`;
+      if (!groups.has(gk)) groups.set(gk, new Set());
+      groups.get(gk)!.add(Number(m[2]));
+    } else {
+      scalars.push(key);
+    }
+  }
+  const parts: string[] = [...scalars];
+  for (const [gk, nums] of groups) {
+    const [base, suffix] = gk.split('|');
+    const sorted = [...nums].sort((a, b) => a - b);
+    const contiguous = sorted.length > 1 && sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
+    if (contiguous) parts.push(`${base}r{${sorted[0]}..${sorted[sorted.length - 1]}}${suffix}`);
+    else for (const n of sorted) parts.push(`${base}r${n}${suffix}`);
+  }
+  return parts.join(', ');
+}
+
+/** Ringkasan kunci per form (dipakai deskripsi tool + pesan error). */
+export function iamsarFormKeysSummary(): string {
+  return FORM_INDEX.map((f) => `${f.formId}: ${compressKeys(f.inputKeys) || '(tidak ada field input)'}`).join('\n');
+}
+
+/** Deskripsi tool set_iamsar_fields — dibangun dari registry, bukan hardcode. */
+export function setIamsarFieldsToolDescription(): string {
+  return `Isi field form IAMSAR (form asli App. K/L/M — IAMSAR Manual 2022) — SATU form per panggilan. ATURAN: formId wajib salah satu dari ${IAMSAR_FORM_IDS.join(', ')}; values = objek {storeKey: nilai string} — HANYA storeKey terdaftar di bawah. Angka ditulis apa adanya tanpa satuan bila kolomnya sudah bersatuan (mis. "250", "14", "0.8"); arah angin/arus dalam derajat True. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu) — isi semua baris yang datanya ada di soal, JANGAN mengarang baris kosong. Satu kasus dengan beberapa form → panggil tool SEKALI PER FORM, semua panggilan dalam satu respons. Daftar form & kunci:\n${iamsarFormKeysSummary()}`;
+}
+
+/** Parameter JSON Schema (subset OpenAPI — tipe UPPERCASE, dinormalisasi server). */
+export function setIamsarFieldsToolParameters(): Record<string, unknown> {
+  return {
+    type: 'OBJECT',
+    properties: {
+      formId: {
+        type: 'STRING',
+        description: `Form IAMSAR tujuan. Nilai: ${IAMSAR_FORM_IDS.join(', ')}.`,
+        enum: [...IAMSAR_FORM_IDS],
+      },
+      values: {
+        type: 'OBJECT',
+        description: `Pasangan storeKey → nilai (string). HANYA storeKey terdaftar per form:\n${iamsarFormKeysSummary()}`,
+        additionalProperties: { type: 'STRING' },
+      },
+    },
+    required: ['formId', 'values'],
+  };
+}
+
+export interface IamsarFieldsApplied {
+  formId: string;
+  /** storeKey → nilai string, siap merge ke IamsarFormStore.values. */
+  values: Record<string, string>;
+}
+
+export type IamsarFieldsParseResult =
+  | { ok: true; applied: IamsarFieldsApplied }
+  | { ok: false; errors: string[] };
+
+/**
+ * Parse & validasi argumen set_iamsar_fields — dipakai SERVER (ringkasan/log)
+ * dan CLIENT (sebelum apply) satu sumber aturan. TIDAK pernah melempar;
+ * semua kegagalan dikembalikan sebagai pesan terbaca.
+ */
+export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult {
+  const errors: string[] = [];
+  const args = (rawArgs ?? {}) as Record<string, unknown>;
+  const formId = typeof args.formId === 'string' ? args.formId.trim().toLowerCase() : '';
+  if (!IAMSAR_FORM_IDS.includes(formId)) {
+    return { ok: false, errors: [`formId "${formId || '(kosong)'}" tidak dikenal. Gunakan salah satu: ${IAMSAR_FORM_IDS.join(', ')}.`] };
+  }
+  const rawValues = args.values;
+  if (typeof rawValues !== 'object' || rawValues === null || Array.isArray(rawValues)) {
+    return { ok: false, errors: ['values wajib objek {storeKey: nilai string}.'] };
+  }
+  const entries = Object.entries(rawValues as Record<string, unknown>);
+  if (entries.length === 0) {
+    return { ok: false, errors: ['values kosong — sediakan minimal satu storeKey.'] };
+  }
+  if (entries.length > MAX_FIELDS_PER_CALL) {
+    errors.push(`values berisi ${entries.length} storeKey — maksimal ${MAX_FIELDS_PER_CALL} per panggilan; pecah ke beberapa panggilan per form.`);
+  }
+  const values: Record<string, string> = {};
+  for (const [rawKey, raw] of entries) {
+    const key = rawKey.trim();
+    if (!VALID_KEYS.has(key)) {
+      errors.push(`storeKey "${key}" tidak terdaftar — gunakan daftar kunci pada deskripsi tool (formId ${formId}).`);
+      continue;
+    }
+    const value = typeof raw === 'string'
+      ? raw
+      : typeof raw === 'number' || typeof raw === 'boolean'
+        ? String(raw)
+        : '';
+    if (!value.trim()) {
+      errors.push(`values["${key}"]: nilai wajib string/angka yang tidak kosong.`);
+      continue;
+    }
+    values[key] = value.trim().slice(0, MAX_VALUE_LENGTH);
+  }
+  if (errors.length > 0) return { ok: false, errors };
+  if (Object.keys(values).length === 0) {
+    return { ok: false, errors: ['tidak ada nilai valid untuk diterapkan.'] };
+  }
+  return { ok: true, applied: { formId, values } };
+}
+
+/** Nama tool profil IAMSAR (deklarasi = set_iamsar_fields + klarifikasi). */
+export const IAMSAR_TOOL_NAMES = [IAMSAR_SET_FIELDS_TOOL_NAME, 'ask_for_case_data'] as const;
+
+/**
+ * Instruksi paksa (jaring pengaman soal kasus tanpa panggilan tool) profil
+ * IAMSAR — pasangan FORCED_RETRY_INSTRUCTION AusSAR.
+ */
+export const IAMSAR_FORCED_RETRY_INSTRUCTION = 'PENTING: ini soal kasus perencanaan SAR metode IAMSAR. Panggil SEKARANG, pada respons ini, tool set_iamsar_fields untuk SETIAP form IAMSAR yang relevan dengan data dari soal — satu panggilan per form, SEMUA dalam SATU respons (mis. iamsar-awa untuk angin atas K-10, iamsar-adw untuk drift K-6/K-7, iamsar-k13-datum untuk Datum K-13/K-14, iamsar-asw untuk lebar sapuan K-19, iamsar-zta untuk usaha pencarian total L-2, iamsar-ea untuk alokasi usaha L-7/L-8). HANYA storeKey terdaftar yang boleh diisi. FAKTA soal yang wajib dan benar-benar tidak ada JANGAN dikarang: sebutkan di jawaban dan tanyakan via ask_for_case_data; form lain yang datanya lengkap tetap dipanggil. Pilihan planner (trial C, kurva POD, kondisi kurva fs) pakai default standar IAMSAR tanpa bertanya dan nyatakan sebagai asumsi.';

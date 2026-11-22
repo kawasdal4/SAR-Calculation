@@ -48,6 +48,7 @@ import { resolveDatumTimeValue } from '@/lib/ai/caseTextEnrich';
 import type { SarCaseSchema } from '@/lib/sar/caseSchema';
 import type { DocumentSnapshot } from '@/lib/sar/dataBank';
 import type { SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
+import { parseIamsarFieldsArgs } from '@/lib/ai/tools/iamsarFields';
 import type { ReferenceChoicePayload } from '@/lib/ai/tools/referenceChoice';
 import ReferenceChoiceCard, { type ReferenceSelectionResult } from '@/components/sar/ReferenceChoiceCard';
 
@@ -136,6 +137,9 @@ interface AIChatPanelProps {
   /** Profil aktif aplikasi — asisten TERPISAH per profil (AusSAR/IAMSAR):
    *  prompt, data konteks, dan fitur yang tersedia berbeda. */
   profileId?: 'aussar' | 'iamsar';
+  /** Profil IAMSAR: terapkan hasil ekstraksi AI ke form asli IAMSAR (bridge →
+   *  IamsarFormStore). Return true = berhasil (laporan applied/failed chat). */
+  onApplyIamsarFields?: (applied: { formId: string; values: Record<string, string> }) => boolean;
   onApplyASW?: (data: {
     distressTime: string;
     datumTime: string;
@@ -430,6 +434,7 @@ export default function AIChatPanel({
   onApplySearchPattern,
   onApplyIntercept,
   onApplySetFields,
+  onApplyIamsarFields,
   onApplyCaseSteps,
   stateSnapshot,
   documentSnapshot,
@@ -519,6 +524,25 @@ export default function AIChatPanel({
             appliedWorksheets.push(parsed.applied.worksheet);
           } else {
             failedWorksheets.push(parsed.applied.worksheet);
+          }
+          break;
+        }
+        case 'set_iamsar_fields': {
+          // Profil IAMSAR: kemampuan sama dengan set_fields — validasi registry
+          // (satu sumber aturan dengan server), penerapan ke form asli IAMSAR
+          // via bridge (IamsarFormStore), BUKAN ke state worksheet AusSAR.
+          attempted = true;
+          const parsedIamsar = parseIamsarFieldsArgs(args);
+          if (!parsedIamsar.ok) {
+            failedWorksheets.push(`set_iamsar_fields: ${parsedIamsar.errors[0] ?? 'argumen tidak valid'}`);
+            break;
+          }
+          const appliedIamsarOk = onApplyIamsarFields?.(parsedIamsar.applied) ?? false;
+          if (appliedIamsarOk) {
+            applied = true;
+            appliedWorksheets.push(parsedIamsar.applied.formId);
+          } else {
+            failedWorksheets.push(parsedIamsar.applied.formId);
           }
           break;
         }
@@ -839,7 +863,7 @@ export default function AIChatPanel({
           : appliedWorksheets.includes('asw') ? 'asw' : '';
     if (preferredWorksheet) onFocusWorksheet?.(preferredWorksheet);
     return { applied, invalidIntercept, attempted, appliedWorksheetNames: appliedWorksheets, failedWorksheets, incompleteWorksheetNames: incompleteWorksheets, preferredWorksheet };
-  }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplySearchPattern, onApplyIntercept, onApplySetFields, onFocusWorksheet]);
+  }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplySearchPattern, onApplyIntercept, onApplySetFields, onApplyIamsarFields, onFocusWorksheet]);
 
   // Load session ID & chat history from localStorage — PER PROFIL (AusSAR dan
   // IAMSAR masing-masing punya sesi & riwayat sendiri; kunci lama tanpa sufiks
@@ -1149,9 +1173,13 @@ export default function AIChatPanel({
    *  Tidak ada state worksheet yang berubah sampai pengguna konfirmasi. */
   const sendParseCase = useCallback(async () => {
     if (isLoading) return;
-    // Alur ekstraksi menulis ke worksheet/Bank Data AusSAR — tidak tersedia
-    // pada profil IAMSAR (dua profil terpisah total).
-    if (profileId === 'iamsar') return;
+    // Profil IAMSAR: endpoint parse-case menulis ke worksheet/Bank Data AusSAR
+    // — arahkan ke alur chat IAMSAR (analisis + set_iamsar_fields ke form
+    // asli App. K/L/M). Kemampuan ekstraksi sama, target penerapan berbeda.
+    if (profileId === 'iamsar') {
+      await sendMessage('Ekstrak seluruh data kasus dari soal terlampir lalu isi form IAMSAR yang relevan (set_iamsar_fields, satu panggilan per form).');
+      return;
+    }
     const filesToSend = [...attachedFiles];
     const note = input.trim();
     if (filesToSend.length === 0 && !note) return;
@@ -1240,7 +1268,7 @@ export default function AIChatPanel({
     } finally {
       setIsLoading(false);
     }
-  }, [activeWorkspace, attachedFiles, input, isLoading, messages, sessionId, onLogConversation]);
+  }, [activeWorkspace, attachedFiles, input, isLoading, messages, sessionId, onLogConversation, profileId, sendMessage]);
 
   /** Isi nilai field HILANG: validasi + merge ke kasus → rencana penerapan
    *  dihitung ULANG oleh lib yang sama (deterministik) — tidak ada re-fetch. */
@@ -1826,10 +1854,9 @@ export default function AIChatPanel({
                     Upload soal latihan/kasus (PDF, Office, Gambar) atau ketik pertanyaan SAR.
                   </p>
                 </div>
-                {/* Fase 3: pintasan alur Ekstrak → Konfirmasi → Terapkan → Hitung →
-                    Review — fitur alur worksheet AusSAR; disembunyikan di profil
-                    IAMSAR (worksheet IAMSAR diisi manual oleh operator). */}
-                {profileId !== 'iamsar' && (
+                {/* Pintasan Ekstrak → Terapkan: alur parse-case (AusSAR) di
+                    profil AusSAR; di profil IAMSAR diarahkan ke alur chat
+                    set_iamsar_fields (lihat sendParseCase). */}
                 <button
                   type="button"
                   onClick={() => sendParseCase()}
@@ -1839,7 +1866,6 @@ export default function AIChatPanel({
                 >
                   <ClipboardList className="h-4 w-4" /> Ekstrak Soal Kasus ke Worksheet
                 </button>
-                )}
                 <div className="grid grid-cols-2 gap-2 px-1 text-left">
                   {QUICK_PROMPTS.map((qp) => (
                     <button
@@ -2184,9 +2210,8 @@ export default function AIChatPanel({
                   </div>
                 ))}
               </div>
-              {/* Fase 3: aksi ekstraksi langsung dari lampiran soal kasus —
-                  fitur AusSAR; disembunyikan di profil IAMSAR */}
-              {profileId !== 'iamsar' && (
+              {/* Aksi ekstraksi langsung dari lampiran soal kasus (AusSAR:
+                  parse-case; IAMSAR: alur chat set_iamsar_fields) */}
               <button
                 type="button"
                 onClick={() => sendParseCase()}
@@ -2196,7 +2221,6 @@ export default function AIChatPanel({
               >
                 <ClipboardList className="h-3.5 w-3.5" /> Ekstrak Soal Kasus ke Worksheet
               </button>
-              )}
             </div>
           )}
 
