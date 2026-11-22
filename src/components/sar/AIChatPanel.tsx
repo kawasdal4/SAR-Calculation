@@ -222,8 +222,14 @@ interface AIChatPanelProps {
 // Fase 2 (keputusan no.1): API key tidak lagi disimpan/dikirim dari browser —
 // hanya env server-side GEMINI_API_KEY. Yang disimpan lokal: ID sesi percakapan
 // (untuk AiSessionLog + previous_interaction_id server-side).
-const SESSION_KEY = 'sar-ai-chat-session';
-const CHAT_HISTORY_KEY = 'sar-ai-chat-history';
+// PEMISAHAN PROFIL: sesi & riwayat chat per profil — AusSAR dan IAMSAR
+// terpisah total (toggle profil mengganti asisten beserta riwayatnya).
+// Kunci lama TANPA sufiks dipertahankan untuk profil AusSAR agar riwayat
+// pengguna lama tidak hilang (dianggap milik profil AusSAR).
+const sessionKeyFor = (profileId: 'aussar' | 'iamsar'): string =>
+  profileId === 'iamsar' ? 'sar-ai-chat-session-iamsar' : 'sar-ai-chat-session';
+const chatHistoryKeyFor = (profileId: 'aussar' | 'iamsar'): string =>
+  profileId === 'iamsar' ? 'sar-ai-chat-history-iamsar' : 'sar-ai-chat-history';
 
 /** Fase 3: prompt review pasca-apply — AI menjalankan run_pipeline +
  *  validate_plan (tool server Fase 2) lalu MENYAMPAIKAN catatan/peringatan;
@@ -449,9 +455,21 @@ export default function AIChatPanel({
   };
 
   const [showSettings, setShowSettings] = useState(false);
-  // ID sesi percakapan (UUID) — dikirim ke server untuk log & riwayat interaksi.
-  const [sessionId, setSessionId] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // PEMISAHAN PROFIL: sessionId & riwayat percakapan PER PROFIL — toggle
+  // AusSAR/IAMSAR mengganti sesi chat sepenuhnya (riwayat & rantai interaksi
+  // Gemini tidak terbawa antar profil).
+  const [sessionIdByProfile, setSessionIdByProfile] = useState<Record<'aussar' | 'iamsar', string>>({ aussar: '', iamsar: '' });
+  const sessionId = sessionIdByProfile[profileId];
+  const setSessionId = (value: string) => setSessionIdByProfile((prev) => ({ ...prev, [profileId]: value }));
+  const [messagesByProfile, setMessagesByProfile] = useState<Record<'aussar' | 'iamsar', ChatMessage[]>>({ aussar: [], iamsar: [] });
+  const messages = messagesByProfile[profileId];
+  const setMessages = (value: ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])) =>
+    setMessagesByProfile((prev) => ({
+      ...prev,
+      [profileId]: typeof value === 'function'
+        ? (value as (p: ChatMessage[]) => ChatMessage[])(prev[profileId])
+        : value,
+    }));
   const [input, setInput] = useState('');
   // Jawaban pengguna atas kartu klarifikasi datum time (key: `clarify-<msgIdx>-<fi>`).
   const [clarifyAnswers, setClarifyAnswers] = useState<Record<string, string>>({});
@@ -823,21 +841,25 @@ export default function AIChatPanel({
     return { applied, invalidIntercept, attempted, appliedWorksheetNames: appliedWorksheets, failedWorksheets, incompleteWorksheetNames: incompleteWorksheets, preferredWorksheet };
   }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplySearchPattern, onApplyIntercept, onApplySetFields, onFocusWorksheet]);
 
-  // Load session ID & chat history from localStorage
+  // Load session ID & chat history from localStorage — PER PROFIL (AusSAR dan
+  // IAMSAR masing-masing punya sesi & riwayat sendiri; kunci lama tanpa sufiks
+  // = milik profil AusSAR).
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      let saved = localStorage.getItem(SESSION_KEY);
-      if (!saved || !/^[\w\-]{8,64}$/.test(saved)) {
-        saved = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+    if (typeof window === 'undefined') return;
+    for (const pid of ['aussar', 'iamsar'] as const) {
+      const existing = localStorage.getItem(sessionKeyFor(pid));
+      const sid = existing && /^[\w\-]{8,64}$/.test(existing)
+        ? existing
+        : ((typeof crypto !== 'undefined' && 'randomUUID' in crypto)
           ? crypto.randomUUID()
-          : `ses-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-        localStorage.setItem(SESSION_KEY, saved);
-      }
-      setSessionId(saved);
-      const history = localStorage.getItem(CHAT_HISTORY_KEY);
+          : `ses-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+      localStorage.setItem(sessionKeyFor(pid), sid);
+      setSessionIdByProfile((prev) => ({ ...prev, [pid]: sid }));
+      const history = localStorage.getItem(chatHistoryKeyFor(pid));
       if (history) {
         try {
-          setMessages(JSON.parse(history));
+          const parsed = JSON.parse(history) as ChatMessage[];
+          setMessagesByProfile((prev) => ({ ...prev, [pid]: parsed }));
         } catch {
           /* ignore */
         }
@@ -845,7 +867,16 @@ export default function AIChatPanel({
     }
   }, []);
 
-  // Save chat history (without base64 payloads to save storage quota)
+  // Toggle profil: draft input, lampiran, dan jawaban klarifikasi milik profil
+  // lain tidak dibawa — setiap profil mulai dari keadaannya sendiri.
+  useEffect(() => {
+    setInput('');
+    setAttachedFiles([]);
+    setClarifyAnswers({});
+  }, [profileId]);
+
+  // Save chat history (without base64 payloads to save storage quota) — ke
+  // kunci milik profil aktif.
   useEffect(() => {
     if (typeof window !== 'undefined' && messages.length > 0) {
       const sanitized = messages.slice(-50).map((m) => ({
@@ -856,9 +887,9 @@ export default function AIChatPanel({
         applied: m.applied,
         dismissed: m.dismissed,
       }));
-      localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(sanitized));
+      localStorage.setItem(chatHistoryKeyFor(profileId), JSON.stringify(sanitized));
     }
-  }, [messages]);
+  }, [messages, profileId]);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -1504,19 +1535,18 @@ export default function AIChatPanel({
 
   const clearHistory = useCallback(() => {
     setMessages([]);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(CHAT_HISTORY_KEY);
-    }
     // Sesi baru: riwayat interaksi server-side (previous_interaction_id) tidak
     // boleh terbawa ke percakapan yang dihapus (mencegah konteks basi).
+    // Per profil: hanya sesi & riwayat profil aktif yang dihapus.
     if (typeof window !== 'undefined') {
+      localStorage.removeItem(chatHistoryKeyFor(profileId));
       const fresh = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
         ? crypto.randomUUID()
         : `ses-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      localStorage.setItem(SESSION_KEY, fresh);
+      localStorage.setItem(sessionKeyFor(profileId), fresh);
       setSessionId(fresh);
     }
-  }, []);
+  }, [profileId]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
