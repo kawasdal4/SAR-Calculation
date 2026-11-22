@@ -378,8 +378,9 @@ export default function IamsarFormChainTab({
       )}
       <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:block" />
       {/* Isi field dua jalur: (1) AI asisten menganalisa soal kasus → tool
-          set_iamsar_fields → bridge → form ini; (2) sunting manual di sheet.
-          Provenance: field yang diisi AI bertanda aiFilled (chip di bawah). */}
+          set_iamsar_fields → bridge → form ini, atau Generator Soal IAMSAR
+          (tab Generator); (2) sunting manual di sheet.
+          Provenance: field yang diisi asisten bertanda aiFilled (chip di bawah). */}
       <button
         type="button"
         onClick={() => window.dispatchEvent(new CustomEvent('sar:open-ai-assistant'))}
@@ -391,9 +392,9 @@ export default function IamsarFormChainTab({
       {aiFilledCount > 0 && (
         <span
           className="inline-flex items-center gap-1 rounded-md border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
-          title={`Field diisi AI asisten (soal kasus): ${aiFilledKeys.join(', ')} — sunting manual mengganti sumbernya`}
+          title={`Field diisi asisten (AI soal kasus / Generator Soal IAMSAR): ${aiFilledKeys.join(', ')} — sunting manual mengganti sumbernya`}
         >
-          <Sparkles className="h-3 w-3" /> {aiFilledCount} diisi AI
+          <Sparkles className="h-3 w-3" /> {aiFilledCount} diisi asisten
         </span>
       )}
       <button

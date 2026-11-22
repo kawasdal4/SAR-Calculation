@@ -26,6 +26,7 @@ import IamsarFormsWorksheet from './IamsarFormsWorksheet';
 import IamsarChainSummary from './IamsarChainSummary';
 import UPSPlotter from './UPSPlotter';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
+import IamsarScenarioGeneratorPanel from './IamsarScenarioGeneratorPanel';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
@@ -137,6 +138,10 @@ const PANELS: Record<string, () => JSX.Element> = {
   'search-pattern': IamsarPatternWorksheet,
   'briefing-debrief': IamsarFormsWorksheet,
   'all-worksheets': IamsarChainSummary,
+  // Generator soal versi IAMSAR (deterministik ber-seed) — trigger oleh
+  // toggle profil: hanya dirender di dispatcher ini; terapkan plan → form
+  // asli IAMSAR via bridge (provenance 'diisi asisten').
+  generator: IamsarScenarioGeneratorPanel,
   // UPS (spesifikasi plotting bagian A/§8): alat plotting vektor manual untuk
   // AWA/Marine Datum/ukur DD — di profil IAMSAR berdiri sendiri (tanpa state
   // AusSAR; semua prop opsional, leg manual di dalam komponen). UPS bukan
