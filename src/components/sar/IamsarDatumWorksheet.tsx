@@ -24,6 +24,7 @@ import {
   type Ws1Snapshot,
 } from '@/lib/sar/iamsarWs1State';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from './ProvenanceBadges';
+import IamsarOriginalFormPanel from './IamsarOriginalFormPanel';
 import { cn } from '@/lib/utils';
 
 const STORAGE_KEY = 'sar.iamsar.ws1.v1';
@@ -277,6 +278,12 @@ export default function IamsarDatumWorksheet() {
             tidak menyentuh lembar kerja AusSAR.
           </div>
         </div>
+      </div>
+
+      {/* FORM ASLI IAMSAR — halaman PDF asli App. K-13/K-14 dari R2 (bukan replika),
+          pemetaan lewat iamsarProfile.reference.worksheetRefs → registry (pdf:a-b) */}
+      <div className="border-t border-slate-200 p-4">
+        <IamsarOriginalFormPanel wsId="ws1" />
       </div>
     </div>
   );

@@ -27,7 +27,7 @@
  *    (pola referenceTables.ts) dan wajib berlabel edisi pada output/ekspor.
  */
 import type { SarProfile } from '../profile';
-import { iamsarReferenceBaseUrl, iamsarReferenceDocs } from './reference';
+import { IAMSAR_WORKSHEET_REFS, iamsarReferenceBaseUrl, iamsarReferenceDocs } from './reference';
 import {
   computeDVe,
   computeDe,
@@ -206,7 +206,6 @@ export const iamsarProfile: SarProfile = {
     // 2022 telah diterima, terverifikasi, dan diunggah pengguna ke R2 →
     // DOCS_TEMPLATE dipromosikan menjadi docs aktif via
     // iamsarReferenceDocs() ([] bila env kosong — tanpa silent default).
-    // worksheetRefs diisi di Tahap 6.
     // Getter (bukan nilai beku saat import): baseUrl/docs dievaluasi ulang
     // setiap akses — lingkungan dengan .env.local produksi (NEXT_PUBLIC_*)
     // dan CI tanpa env sama-sama deterministik di uji kontrak.
@@ -216,7 +215,11 @@ export const iamsarProfile: SarProfile = {
     get docs() {
       return iamsarReferenceDocs();
     },
-    worksheetRefs: [],
+    // worksheetRefs TERISI (percontohan W1/W2, 2026-11-22): pemetaan tab →
+    // halaman PDF ASLI di R2 (IAMSAR_WORKSHEET_REFS; konvensi (pdf:a-b) di
+    // reference.ts). Panel form asli dipasang di ws1 dulu (percontohan),
+    // tab lain menyusul satu per satu.
+    worksheetRefs: IAMSAR_WORKSHEET_REFS,
   },
   // 6C+6D+6E+6F: datum marine, sweep width N-4…N-9, POD/effort/alokasi App. L,
   // leeway N-2/N-3 & kurva lingkungan N-13/N-14.

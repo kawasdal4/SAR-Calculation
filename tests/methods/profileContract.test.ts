@@ -24,7 +24,7 @@ import {
 } from '../../src/methods/activeProfile';
 import { ausSarProfile } from '../../src/methods/aussar';
 import { iamsarProfile } from '../../src/methods/iamsar';
-import { DOCS_TEMPLATE, iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs, R2_IAMSAR_BASE_ENV_KEY } from '../../src/methods/iamsar/reference';
+import { DOCS_TEMPLATE, IAMSAR_WORKSHEET_REFS, iamsarDocUrl, iamsarFormPageUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs, parseIamsarFormPages, R2_IAMSAR_BASE_ENV_KEY } from '../../src/methods/iamsar/reference';
 import { canonical, loadGolden } from '../baseline/helpers';
 import {
   computeW2Row as shimComputeW2Row,
@@ -125,12 +125,16 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
     // checklist §8 (2026-11-21) docs aktif = iamsarReferenceDocs() — [] bila
     // env baseUrl tidak diset (pastikan env bersih di sini agar kontrak
     // deterministik di CI maupun lokal yang memakai .env.local).
+    // worksheetRefs: sejak percontohan W1 (2026-11-22) TERISI — registry
+    // statis IAMSAR_WORKSHEET_REFS (tak tergantung env), lihat describe di
+    // akhir file; docs tetap [] di lingkungan tanpa env.
     const prevBase = process.env[R2_IAMSAR_BASE_ENV_KEY];
     delete process.env[R2_IAMSAR_BASE_ENV_KEY];
     try {
       expect(iamsarProfile.worksheets).toEqual([]);
       expect(iamsarProfile.reference.docs).toEqual([]);
-      expect(iamsarProfile.reference.worksheetRefs).toEqual([]);
+      expect(iamsarProfile.reference.worksheetRefs).toBe(IAMSAR_WORKSHEET_REFS);
+      expect(iamsarProfile.reference.worksheetRefs.map((r) => r.ws)).toEqual(['ws1', 'ws2']);
       // TAHAP 5: baseUrl dari env (null pada lingkungan tanpa env) — konsisten
       // dengan helper iamsarReferenceBaseUrl().
       expect(iamsarProfile.reference.baseUrl).toBe(iamsarReferenceBaseUrl());
@@ -254,6 +258,53 @@ describe('Referensi IAMSAR — env & template (TAHAP 5)', () => {
       expect(iamsarReferenceDocs()).toEqual([]);
       expect(iamsarProfile.reference.docs).toEqual([]);
       expect(iamsarProfile.reference.baseUrl).toBeNull();
+    } finally {
+      if (prev === undefined) delete process.env[R2_IAMSAR_BASE_ENV_KEY];
+      else process.env[R2_IAMSAR_BASE_ENV_KEY] = prev;
+    }
+  });
+});
+
+describe('worksheetRefs IAMSAR → form asli (percontohan W1, 2026-11-22)', () => {
+  test('registry: ws1 → Lampiran K hlm PDF 355–356 Vol II; ws2 → tabel N-4…N-9 (PDF 447–451)', () => {
+    const ws1 = IAMSAR_WORKSHEET_REFS.find((r) => r.ws === 'ws1');
+    expect(ws1).toBeDefined();
+    if (!ws1) throw new Error('ws1 hilang dari registry worksheetRefs');
+    expect(ws1.docIds).toEqual(['iamsar-vol-ii']);
+    expect(ws1.refs).toContain('K-13');
+    expect(parseIamsarFormPages(ws1.refs)).toEqual([355, 356]);
+    const ws2 = IAMSAR_WORKSHEET_REFS.find((r) => r.ws === 'ws2');
+    expect(ws2).toBeDefined();
+    if (!ws2) throw new Error('ws2 hilang dari registry worksheetRefs');
+    expect(parseIamsarFormPages(ws2.refs)).toEqual([447, 448, 449, 450, 451]);
+    // Profil memakai registry yang sama persis (bukan salinan beku).
+    expect(iamsarProfile.reference.worksheetRefs).toBe(IAMSAR_WORKSHEET_REFS);
+  });
+
+  test('tanpa penanda (pdf:…) / format salah → [] (tab tanpa form asli tak merender panel)', () => {
+    expect(parseIamsarFormPages('Tabel I-1/I-2 (leeway)')).toEqual([]);
+    expect(parseIamsarFormPages('salah format (pdf:abc)')).toEqual([]);
+    expect(parseIamsarFormPages('terbalik (pdf:356-355)')).toEqual([]);
+  });
+
+  test('iamsarFormPageUrl: nama file ter-encode + fragment #page&view (iframe — tanpa CORS)', () => {
+    expect(iamsarFormPageUrl('https://pub-x.r2.dev/SAR-Calc', 'iamsar 2022 vol 2.pdf', 355)).toBe(
+      'https://pub-x.r2.dev/SAR-Calc/iamsar%202022%20vol%202.pdf#page=355&view=FitH',
+    );
+    expect(iamsarFormPageUrl('https://pub-x.r2.dev/SAR-Calc/', 'iamsar 2022 vol 2.pdf', 451)).toBe(
+      'https://pub-x.r2.dev/SAR-Calc/iamsar%202022%20vol%202.pdf#page=451&view=FitH',
+    );
+  });
+
+  test('docIds ws1 mengacu dokumen Vol II aktual yang aktif saat env diset', () => {
+    const prev = process.env[R2_IAMSAR_BASE_ENV_KEY];
+    try {
+      process.env[R2_IAMSAR_BASE_ENV_KEY] = 'https://pub-x.r2.dev/SAR-Calc';
+      const docs = iamsarReferenceDocs();
+      const ws1 = IAMSAR_WORKSHEET_REFS.find((r) => r.ws === 'ws1');
+      expect(ws1).toBeDefined();
+      const doc = ws1 ? docs.find((d) => ws1.docIds.includes(d.id)) : undefined;
+      expect(doc?.file).toBe('iamsar 2022 vol 2.pdf');
     } finally {
       if (prev === undefined) delete process.env[R2_IAMSAR_BASE_ENV_KEY];
       else process.env[R2_IAMSAR_BASE_ENV_KEY] = prev;

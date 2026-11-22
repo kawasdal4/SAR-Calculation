@@ -101,3 +101,56 @@ export function iamsarReferenceDocs(): ProfileDoc[] {
     detail,
   }));
 }
+
+/**
+ * REGISTRY WORKSHEET → FORM ASLI (percontohan W1/W2, 2026-11-22):
+ * pemetaan tab worksheet profil IAMSAR ke halaman PDF ASLI di R2 —
+ * komponen UI merender halaman itu langsung (iframe #page=), tanpa replika.
+ *
+ * Konvensi `refs`: teks rujukan terbaca manusia + penanda mesin
+ * `(pdf:<dari>[-<sampai>])` = nomor halaman FISIK PDF Vol II 2022
+ * (bukan halaman cetak) — diverifikasi dari PDF yang diunggah ke R2
+ * (K-13 → PDF 355, K-14 → 356; tabel N-4…N-9 → PDF 447–451).
+ * Halaman cetak K-x/N-x dicantumkan di teks agar cocok dengan manual.
+ */
+export const IAMSAR_WORKSHEET_REFS: Array<{
+  ws: string;
+  refs: string;
+  docIds: string[];
+}> = [
+  {
+    ws: 'ws1',
+    refs: 'Lampiran K — Datum worksheet marine (App. K-13/K-14) (pdf:355-356)',
+    docIds: ['iamsar-vol-ii'],
+  },
+  {
+    ws: 'ws2',
+    refs: 'Lampiran N — Tabel sweep width N-4…N-9 (hal. N-4…N-8) (pdf:447-451)',
+    docIds: ['iamsar-vol-ii'],
+  },
+];
+
+/**
+ * Parse penanda mesin `(pdf:355-356)` → daftar halaman PDF fisik
+ * (inklusif). Tanpa penanda → [] (tab tanpa halaman form asli).
+ */
+export function parseIamsarFormPages(refs: string): number[] {
+  const m = refs.match(/\(pdf:(\d+)(?:-(\d+))?\)/);
+  if (!m) return [];
+  const from = Number(m[1]);
+  const to = m[2] === undefined ? from : Number(m[2]);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return [];
+  const pages: number[] = [];
+  for (let p = from; p <= to; p += 1) pages.push(p);
+  return pages;
+}
+
+/**
+ * URL halaman asli untuk viewer PDF bawaan browser (iframe — TIDAK butuh
+ * CORS, berbeda dari fetch bytes/pdf.js). Fragment `#page=N&view=FitH`
+ * didukung Chrome/Edge/Firefox; Safari mengabaikannya (PDF tetap terbuka
+ * dari awal — tombol "Tab baru" tetap tersedia di panel).
+ */
+export function iamsarFormPageUrl(baseUrl: string, file: string, page: number): string {
+  return `${iamsarDocUrl(baseUrl, file)}#page=${page}&view=FitH`;
+}
