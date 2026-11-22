@@ -186,6 +186,14 @@ import WorksheetMindMap, { type WorksheetDataFlow } from '@/components/sar/Works
 
 const DEFAULT_CENTER: LatLng = { lat: 0, lng: 0 };
 
+/** Tab default per profil — dua profil TERPISAH TOTAL (tidak ada wiring
+ *  antar tab bar), sehingga saat toggle berpindah, tab aktif ikut di-reset.
+ *  Konstanta modul (stabil) — dipakai handleProfileSwitch tanpa deps. */
+const PROFILE_DEFAULT_TAB: Record<ProfileId, string> = {
+  aussar: 'all-worksheets',
+  iamsar: 'all-worksheets',
+};
+
 /**
  * PETA ALUR DATA WORKSHEET (mind map) — dirangkum dari WORKSHEET_DATA_EDGES
  * (worksheetDependency.ts) ke nilai tab baru: tab sumber (produsen data)
@@ -284,18 +292,10 @@ export default function Home() {
     initializeActiveProfile();
     setProfileVersion((v) => v + 1);
   }, []);
-  // Tab default per profil — dua profil TERPISAH TOTAL (tidak ada wiring
-  // antar tab bar), sehingga saat toggle berpindah, tab aktif ikut di-reset.
-  const PROFILE_DEFAULT_TAB: Record<ProfileId, string> = {
-    aussar: 'all-worksheets',
-    iamsar: 'all-worksheets',
-  };
-  const handleProfileSwitch = useCallback((id: ProfileId) => {
-    if (id === getActiveProfileId()) return;
-    setActiveProfileId(id);
-    setActiveTab(PROFILE_DEFAULT_TAB[id]);
-    setProfileVersion((v) => v + 1);
-  }, []);
+  // handleProfileSwitch didefinisikan di bawah (setelah resetWorkspaceState):
+  // toggle profil = pemisahan total antar profil — SELURUH hasil worksheet &
+  // penggambaran peta profil sebelumnya di-reset (permintaan pemilik: peta
+  // tidak membawa gambar dari profil lain).
   // Layar penuh kartu Peta Laut & Alokasi Vektor (kolom kanan).
   const { ref: petaLautFsRef, isFullscreen: petaLautFullscreen, toggle: togglePetaLautFullscreen } = useFullscreen<HTMLDivElement>();
 
@@ -1160,23 +1160,33 @@ export default function Home() {
     }).catch(() => { /* pencatatan percakapan opsional */ });
   }, [activeSarCase]);
 
-  /** Clear all worksheets and reset entire state to clean initial condition */
-  const handleClearAll = useCallback(() => {
+  /** Reset SELURUH state worksheet & peta ke kondisi awal (persis kondisi
+   *  mount): hasil hitungan, lembar per-SRU, pola pencarian, aset, titik
+   *  jatuh peta, override cuaca, snapshot kasus, dan batch AI.
+   *  DIPAKAI DUA TEMPAT: toggle profil (pemisahan total antar profil —
+   *  penggambaran & hasil profil sebelumnya tidak boleh terbawa ke peta
+   *  profil baru) dan tombol "Bersihkan Semua".
+   *  Catatan nilai reset = nilai useState awal: worksheet1Fs 1.1 (bukan 0)
+   *  dan driftIntervalForWeather 6 — sebelumnya handleClearAll men-set 0,
+   *  menyimpang dari kondisi mount. */
+  const resetWorkspaceState = useCallback(() => {
     // Reset AWA & ASW
-    setAwaWorksheet({ aswDirFrom: 0, aswSpeed: 0 });
+    setAwaWorksheet({ aswDirFrom: 0, aswSpeed: 0, isValid: false });
     setAswLive({ aswDirFrom: 0, aswSpeed: 0, aswErr: 0, aswdve: 0, totalHours: 0, distressTime: '' });
     setAswState({ observations: [], aswErr: 0 });
     setAwaObservations([]);
     setAwaContext({ distressAltFt: 0 });
-    setAswState({ observations: [], aswErr: 0 });
 
     // Reset Datum & Search
     setDatumData(null);
     setDatumResults(null);
+    setDatumDisplay(null);
     setSearchResults(null);
     setWorksheet1Ao(0);
-    setWorksheet1Fs(0);
+    setWorksheet1Fs(1.1);
     setWs1Measured(null);
+    setSearchPlanCase('A');
+    setCaseSearchNumber(1);
     // Lembar per-SRU kembali ke satu lembar default kosong
     setWs2Sheets([{ key: 'default', label: 'SRU 1', assetId: null, data: {} }]);
     setWs3Sheets([{ key: 'default', label: 'SRU 1', assetId: null, data: {} }]);
@@ -1200,18 +1210,21 @@ export default function Home() {
     setAeroResults(null);
     setAeroDraft(null); // PHASE 3: bersihkan draf ADW juga
     setAdwSyncLkp(true);
+    setAdwDerivedDistressTime(null);
     setFocusUpsOnAeroValid(false);
     setPickMode(false);
     setPickSruMode(false);
     setMainMapToolMode('pan');
     setMainMapDroppedPoints([]);
     setSelectedMainMapPointId(null);
+    setDatumSelectionCmd(null);
+    leewayUserPickRef.current = null;
 
     // Reset overrides
     setWindOverride(null);
     setSeaCurrentOverride(null);
     setVisibilityOverride(null);
-    setDriftIntervalForWeather(0);
+    setDriftIntervalForWeather(6);
 
     // Explicitly set clean empty initialState so worksheets won't fall back to example datasets!
     setLoadedInitialState({
@@ -1240,11 +1253,34 @@ export default function Home() {
     setAssets([]);
     setAiInterceptInput(null);
 
+    // Reset batch AI (change-log/undo) — workspace baru, riwayat batch lama
+    // tidak relevan lagi.
+    setAiBatches([]);
+    setAiFilledWorksheets({});
+    setAiBatchUiTick((t) => t + 1);
+
     // Increment caseVersion to force re-mount of all keyed worksheets
     setCaseVersion((v) => v + 1);
+  }, []);
+
+  /** Toggle profil — pemisahan total antar profil: tab kembali ke default
+   *  profil, SELURUH state worksheet & peta profil sebelumnya di-reset
+   *  (tidak ada penggambaran/hasil yang terbawa), dan semua worksheet
+   *  di-remount via caseVersion. */
+  const handleProfileSwitch = useCallback((id: ProfileId) => {
+    if (id === getActiveProfileId()) return;
+    setActiveProfileId(id);
+    setActiveTab(PROFILE_DEFAULT_TAB[id]);
+    resetWorkspaceState();
+    setProfileVersion((v) => v + 1);
+  }, [resetWorkspaceState]);
+
+  /** Clear all worksheets and reset entire state to clean initial condition */
+  const handleClearAll = useCallback(() => {
+    resetWorkspaceState();
     setIsClearConfirmOpen(false);
     toast.success('Seluruh lembar kerja berhasil dikosongkan!');
-  }, []);
+  }, [resetWorkspaceState]);
 
   const handleClearActiveTab = useCallback(() => {
     if (activeTab === 'all-worksheets') {
@@ -2435,14 +2471,18 @@ export default function Home() {
   // Label permanen dibuat singkat (permintaan pengguna); rincian koordinat
   // tetap tersedia pada tooltip hover & kotak koordinat cetak peta A3.
   const markers: MapMarker[] = useMemo(() => {
-    const list: MapMarker[] = [
-      {
+    const list: MapMarker[] = [];
+    // LKP — hanya saat benar-benar ditetapkan (isLkpSet): sebelumnya marker
+    // LKP & Datum selalu digambar di (0,0) walau tanpa data — terlihat seperti
+    // sisa gambaran yang terbawa saat peta di-reset (ganti profil/clear all).
+    if (isLkpSet) {
+      list.push({
         position: lkp,
         label: 'LKP',
         color: '#0ea5e9',
         isStart: true,
-      },
-    ];
+      });
+    }
 
     if (datumResults) {
       list.push({
@@ -2461,8 +2501,9 @@ export default function Home() {
 
     // Datum B — penanda silang merah menonjol di titik tengah garis L–R.
     // Label permanen di peta cukup "Datum" (permintaan pengguna); rincian
-    // koordinat tetap tersedia pada tooltip saat hover.
-    if (ws1Map) {
+    // koordinat tetap tersedia pada tooltip saat hover. Digambar hanya bila
+    // ada hasil hitungan (datumResults) atau LKP aktif — bukan selalu.
+    if (ws1Map && (isLkpSet || datumResults)) {
       list.push({
         position: ws1Map.datumB,
         label: 'Datum',
@@ -2508,7 +2549,7 @@ export default function Home() {
     }
 
     return list;
-  }, [lkp, datumResults, ws1Map, assets, csp, exitPoint, searchPatternResult.waypoints, searchPatternResult.segments.length, patternType]);
+  }, [lkp, isLkpSet, datumResults, ws1Map, assets, csp, exitPoint, searchPatternResult.waypoints, searchPatternResult.segments.length, patternType]);
 
   const interactiveMapMarkers: MapMarker[] = useMemo(() => [
     ...markers,
@@ -3188,7 +3229,7 @@ export default function Home() {
                     <span
                       data-mm-badge="umum"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-slate-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Tab komando lintas domain: ringkasan, pola & rute, briefing & de-briefing, generator soal, UPS plotting (semua grup di bar ini lintas domain udara/laut/darat)"
+                      title="Tab komando lintas domain: ringkasan, pola & rute, briefing & de-briefing, generator soal, UPS plotting, hitung dasar (semua grup di bar ini lintas domain udara/laut/darat)"
                     >
                       <Flag className="h-3 w-3" /> Komando
                     </span>
@@ -3230,13 +3271,23 @@ export default function Home() {
                   >
                     <MapIcon className="h-3.5 w-3.5 mr-1" /> UPS Plotter{aiBadgeDot('ups')}
                   </TabsTrigger>
+                  {/* Hitung Dasar — alat bantu konversi (jarak, kecepatan,
+                      waktu, zona waktu, S·V·T) dicopy dari AusSAR; komponen
+                      mandiri tanpa state profil (BasicCalculation). */}
+                  <TabsTrigger
+                    value="basic-calc"
+                    className={NAV_TAB_BASE}
+                    data-tab-value="basic-calc"
+                  >
+                    <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
+                  </TabsTrigger>
                   </div>
                 </div>
 
                 {/* KELOMPOK 1 — DOMAIN UDARA — worksheet udara IAMSAR Vol II
                     App. K: AWA (K-10) + Aero Drift (K-6/K-7). Alat lintas
-                    domain (UPS) pindah ke Komando; Intercept/Alokasi Aset/
-                    Hitung Dasar/Renops TIDAK ada worksheet-nya di IAMSAR
+                    domain (UPS, Hitung Dasar) ada di Komando; Intercept/
+                    Alokasi Aset/Renops TIDAK ada worksheet-nya di IAMSAR
                     (inventaris §5) → dihapus dari bar IAMSAR. */}
                 <div data-mm-group="udara" className="px-1 py-1.5">
                   {/* Section heading kategori — badge berwarna + garis halus,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { normalizeCaseProfile } from '@/lib/sar/caseProfile';
+import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
 
 /** GET /api/sar-cases?profile=aussar|iamsar — daftar kasus (terbaru dulu).
  *  PEMISAHAN PROFIL: dengan param = hanya kasus profil tersebut (save/load
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ cases });
   } catch (e) {
     return NextResponse.json(
-      { error: (e as Error).message },
+      { error: conciseRouteError(e) },
       { status: 500 },
     );
   }
@@ -36,30 +37,29 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    if (!body.title || !body.state) {
+    if (!body?.title || !body?.state) {
       return NextResponse.json(
         { error: 'title and state are required' },
         { status: 400 },
       );
     }
+    // Normalisasi tipe: field yang salah tipe (mis. phase angka) dulunya
+    // lolos sampai Prisma → 500 dump panjang; kini dijaga di sini.
+    const fields = normalizeCaseFields(body);
     // PEMISAHAN PROFIL: profil kasus divalidasi server-side (default aussar
     // agar payload lama tanpa profil tetap diterima).
     const profile = normalizeCaseProfile(body.profile) ?? 'aussar';
     const created = await db.sarCase.create({
       data: {
-        title: String(body.title),
-        caseNumber: body.caseNumber ?? null,
-        searchObject: body.searchObject ?? null,
-        phase: body.phase ?? 'DISTRESS',
+        ...fields,
         profile,
         state: typeof body.state === 'string' ? body.state : JSON.stringify(body.state),
-        notes: body.notes ?? null,
       },
     });
     return NextResponse.json({ case: created }, { status: 201 });
   } catch (e) {
     return NextResponse.json(
-      { error: (e as Error).message },
+      { error: conciseRouteError(e) },
       { status: 500 },
     );
   }

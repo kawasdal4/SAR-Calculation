@@ -29,6 +29,8 @@ import IamsarWorksheetMedia from './iamsar/IamsarWorksheetMedia';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import IamsarScenarioGeneratorPanel from './IamsarScenarioGeneratorPanel';
 import IamsarLandSearchPanel from './IamsarLandSearchPanel';
+import BasicCalculation from './BasicCalculation';
+import ChartDistanceGuide from './chart-distance/ChartDistanceGuide';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
@@ -163,6 +165,16 @@ const PANELS: Record<string, () => JSX.Element> = {
   // toggle profil: hanya dirender di dispatcher ini; terapkan plan → form
   // asli IAMSAR via bridge (provenance 'diisi asisten').
   generator: IamsarScenarioGeneratorPanel,
+  // Hitung Dasar — COPY FITUR dari profil AusSAR: konversi tanggal/waktu,
+  // zona waktu (UTC/WIB/WITA/WIT), jarak, kecepatan, kalkulator S·V·T &
+  // A·T·V·S + bank latihan. Komponen mandiri (tanpa state profil) sehingga
+  // instance IAMSAR dan AusSAR tidak saling memengaruhi.
+  'basic-calc': () => (
+    <>
+      <BasicCalculation />
+      <ChartDistanceGuide />
+    </>
+  ),
   // Darat IAMSAR — pencarian darat via Tabel N-9 (sweep width visual land)
   // + N-10 (koreksi vegetasi/terrain): pengganti tab AusSAR WS 3/WS 4 yang
   // tidak ada di IAMSAR (inventaris §5: IAMSAR inti = laut/udara; darat

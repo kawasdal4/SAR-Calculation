@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,7 +17,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ case: found });
   } catch (e) {
     return NextResponse.json(
-      { error: (e as Error).message },
+      { error: conciseRouteError(e) },
       { status: 500 },
     );
   }
@@ -27,23 +28,26 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
   try {
     const { id } = await params;
     const body = await req.json();
+    // Normalisasi tipe field case (title/caseNumber/searchObject/phase/notes)
+    // — phase di luar enum/tipe salah dulunya menyebabkan 500 Prisma mentah.
+    const fields = normalizeCaseFields({ ...body, title: body.title ?? 'x' });
     const updated = await db.sarCase.update({
       where: { id },
       data: {
-        ...(body.title != null && { title: String(body.title) }),
-        ...(body.caseNumber != null && { caseNumber: body.caseNumber }),
-        ...(body.searchObject != null && { searchObject: body.searchObject }),
-        ...(body.phase != null && { phase: body.phase }),
+        ...(body.title != null && { title: fields.title }),
+        ...(body.caseNumber != null && { caseNumber: fields.caseNumber }),
+        ...(body.searchObject != null && { searchObject: fields.searchObject }),
+        ...(body.phase != null && { phase: fields.phase }),
         ...(body.state != null && {
           state: typeof body.state === 'string' ? body.state : JSON.stringify(body.state),
         }),
-        ...(body.notes != null && { notes: body.notes }),
+        ...(body.notes != null && { notes: fields.notes }),
       },
     });
     return NextResponse.json({ case: updated });
   } catch (e) {
     return NextResponse.json(
-      { error: (e as Error).message },
+      { error: conciseRouteError(e) },
       { status: 500 },
     );
   }
@@ -57,7 +61,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json(
-      { error: (e as Error).message },
+      { error: conciseRouteError(e) },
       { status: 500 },
     );
   }

@@ -45,6 +45,19 @@ export interface SarCaseSummary {
   updatedAt: string;
 }
 
+/** Ambil pesan error server dari respons non-OK: body {error} bila JSON,
+ *  selain itu status HTTP — supaya toast menampilkan PENYEBAB (mis. skema
+ *  database usang) bukan cuma "HTTP 500". */
+async function responseError(res: Response): Promise<string> {
+  try {
+    const data = await res.json();
+    if (data?.error) return String(data.error);
+  } catch {
+    /* body bukan JSON — pakai status */
+  }
+  return `HTTP ${res.status}`;
+}
+
 interface SarStatePayload {
   title?: string;
   caseNumber?: string;
@@ -100,6 +113,7 @@ export default function CaseManager({
       // PEMISAHAN PROFIL: daftar kasus hanya milik profil aktif — AusSAR dan
       // IAMSAR terpisah total (server difilter via query param).
       const res = await fetch(`/api/sar-cases?profile=${profileId}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(await responseError(res));
       const data = await res.json();
       setCases(data.cases ?? []);
     } catch (e) {
@@ -140,7 +154,7 @@ export default function CaseManager({
           state: payload.state,
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await responseError(res));
       const data = await res.json();
       // SAR Workflow Memory: kasus baru = workspace aktif.
       if (data?.case?.id) onActiveCaseChange?.({ id: data.case.id, title: title.trim() });
@@ -160,7 +174,7 @@ export default function CaseManager({
   const handleLoad = async (id: string) => {
     try {
       const res = await fetch(`/api/sar-cases/${id}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await responseError(res));
       const data = await res.json();
       const state =
         typeof data.case.state === 'string'
@@ -196,7 +210,7 @@ export default function CaseManager({
       const res = await fetch(`/api/sar-cases/${deleteTarget.id}`, {
         method: 'DELETE',
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await responseError(res));
       toast.success(`Deleted "${deleteTarget.title}"`);
       // SAR Workflow Memory: hapus kasus aktif → workspace aktif dikosongkan
       // (proteksi antar-workspace: konteks tidak menggantung).
