@@ -328,12 +328,22 @@ export default function DatumWorksheet({
           </div>
           <div>
             <Label className="text-xs">Drift Interval (hours)</Label>
-            <NumberInput value={driftInterval} onChange={setDriftInterval} />
+            <NumberInput
+              value={driftInterval}
+              onChange={setDriftInterval}
+              tipTitle="Drift Interval (jam)"
+              tip="Asal angka: otomatis = Total Hours (D) worksheet ASW (K-19); dapat dikoreksi manual di sini. Rumus hanyut: D_drift = kecepatan drift × interval (LKP time → commence search time). Perubahan ikut disinkronkan ke worksheet Cuaca."
+            />
             <p className="text-[10px] text-slate-400 mt-1">Otomatis = Total Hours (D) worksheet ASW; LKP time → commence search time</p>
           </div>
           <div>
             <Label className="text-xs">|Latitude| for WC divergence (°)</Label>
-            <NumberInput value={latitude} onChange={setLatitude} />
+            <NumberInput
+              value={latitude}
+              onChange={setLatitude}
+              tipTitle="|Latitude| untuk divergensi WC"
+              tip="Absis latitude dipakai rumus divergensi arus (WC K-26/aturan Australia Manual): divergensi ditambah di utara, dikurangi di selatan (pilih hemisphere di baris berikutnya)."
+            />
             <p className="text-[10px] text-slate-400 mt-1">
               <TableRefText
                 request={{
@@ -394,15 +404,30 @@ export default function DatumWorksheet({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
           <div>
             <Label className="text-xs">Sea Current Set (°T) — arah KE mana arus bergerak</Label>
-            <NumberInput value={seaCurrentDir} onChange={setSeaCurrentDir} />
+            <NumberInput
+              value={seaCurrentDir}
+              onChange={setSeaCurrentDir}
+              tipTitle="Sea Current Set (°T)"
+              tip="Arah KE mana arus bergerak (bukan arah asal) — dari data arus/prediksi pasang surut atau hasil Weather Panel. Dipakai rumus TWC: TWC = TC ⊕ SC."
+            />
           </div>
           <div>
             <Label className="text-xs">Sea Current Drift (kts)</Label>
-            <NumberInput value={seaCurrentSpeed} onChange={setSeaCurrentSpeed} />
+            <NumberInput
+              value={seaCurrentSpeed}
+              onChange={setSeaCurrentSpeed}
+              tipTitle="Sea Current Drift (kts)"
+              tip="Kecepatan arus permukaan (knot) — sumber: data arus/talik, Weather Panel, atau laporan. Dipakai vektor SC pada TWC dan hanyutan datum."
+            />
           </div>
           <div>
             <Label className="text-xs">Sea Current Error (kts)</Label>
-            <NumberInput value={seaCurrentErr} onChange={setSeaCurrentErr} />
+            <NumberInput
+              value={seaCurrentErr}
+              onChange={setSeaCurrentErr}
+              tipTitle="Sea Current Error (kts)"
+              tip="Galat arus untuk rumus galat total E (K-18) — dari ketidakpastian sumber arus; masuk kuadrat galat bersama navigasi (Table J-1/J-2) dan galat leeway."
+            />
           </div>
           <StatBox
             label="TWC Set/Drift"
@@ -564,7 +589,12 @@ export default function DatumWorksheet({
               </SelectContent>
             </Select>
             <div className="flex items-center gap-2 mt-1">
-              <NumberInput value={X} onChange={setX} />
+              <NumberInput
+                value={X}
+                onChange={setX}
+                tipTitle="X — Fix error (NM)"
+                tip="Galat posisi (fix) distressed craft — dari Table J-1 (galat navigasi visual/radio) atau Table J-2 (galat navigasi elektronik/GNSS); komponen kuadrat galat total E = √(X² + Y² + LE²)."
+              />
               <TableValue
                 request={{
                   docId: 'appendix-j',
@@ -625,7 +655,12 @@ export default function DatumWorksheet({
               </SelectContent>
             </Select>
             <div className="flex items-center gap-2 mt-1">
-              <NumberInput value={Y} onChange={setY} />
+              <NumberInput
+                value={Y}
+                onChange={setY}
+                tipTitle="Y — Dead-reckoning error (NM)"
+                tip="Galat dead-reckoning hanyutan target — dari Table J-1/J-2 (kelas DR); komponen kuadrat galat total E = √(X² + Y² + LE²)."
+              />
               <TableValue
                 request={{
                   docId: 'appendix-j',

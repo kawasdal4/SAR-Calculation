@@ -253,7 +253,8 @@ export default function AWAWorksheet({
                 spellCheck={false}
                 data-ms-editor="true"
                 onChange={(e) => setDistressAltFt(Number(e.target.value) || 0)}
-                className="w-24 text-center font-bold text-blue-900 bg-white border border-sky-300 rounded px-1.5 py-0.5 shadow-2xs"
+                title="Asal angka: laporan pilot/ATC — ketinggian bail out/mesin mati (feet). Menentukan lapisan angin mana yang dipotong target: interval dihitung dari Surface/0 ft sampai level pengamatan di atau di atas target."
+                className="w-24 text-center font-bold text-blue-900 bg-white border border-sky-300 rounded px-1.5 py-0.5 shadow-2xs cursor-help"
               />
               <span className="font-sans text-sky-900 font-semibold">feet</span>
             </div>
@@ -500,7 +501,8 @@ export default function AWAWorksheet({
                         data-ms-editor="true"
                         onChange={(e) => update(row.inputIndex, 'altObs', e.target.value)}
                         placeholder="3000"
-                        className="w-16 text-center font-bold text-blue-900 bg-white border-b border-dotted border-slate-600 px-1 font-mono"
+                        title="Ketinggian pengamatan angin (feet) — satu ketinggian per baris: 0 (Surface), 3000, 6000, dst. Sumber: winds aloft briefing/forecast meteorologi. Interval (A) dihitung engine dari titik tengah antar level yang dipotong target."
+                        className="w-16 text-center font-bold text-blue-900 bg-white border-b border-dotted border-slate-600 px-1 font-mono cursor-help"
                       />
                     )}
                   </td>
@@ -538,7 +540,8 @@ export default function AWAWorksheet({
                           spellCheck={false}
                           data-ms-editor="true"
                           onChange={(e) => update(row.inputIndex, 'windDirFrom', e.target.value === '' ? Number.NaN : Number(e.target.value))}
-                          className="w-14 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600"
+                          title="Kolom B — arah angin FROM (True, derajat) pada lapisan ini; dipakai langsung sebagai vektor (aplikasi TIDAK menambah 180°). Kontribusi vektor = kft × kecepatan (Appendix K-10)."
+                          className="w-14 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600 cursor-help"
                         />
                         <span className="text-slate-600 font-sans">°T</span>
                       </div>
@@ -559,7 +562,8 @@ export default function AWAWorksheet({
                           spellCheck={false}
                           data-ms-editor="true"
                           onChange={(e) => update(row.inputIndex, 'windSpeed', e.target.value === '' ? Number.NaN : Number(e.target.value))}
-                          className="w-12 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600"
+                          title="Kolom C — kecepatan angin (kts) pada lapisan ini; dari winds aloft briefing. Kontribusi vektor baris = kft × kecepatan ini (Appendix K-10); resultan E/F → AWA arah & laju."
+                          className="w-12 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600 cursor-help"
                         />
                         <span className="text-slate-600 font-sans">kts</span>
                       </div>

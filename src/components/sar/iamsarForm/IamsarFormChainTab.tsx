@@ -19,6 +19,11 @@ import IamsarWorksheetMedia from '../iamsar/IamsarWorksheetMedia';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from '../ProvenanceBadges';
 import IamsarOriginalFormSheet from './IamsarOriginalFormSheet';
 import IamsarWorksheetLayout, { type AccordionSection } from './IamsarWorksheetLayout';
+import EditableValue from '../provenance/EditableValue';
+import {
+  computedOverrideKey,
+  iamsarComputedTip,
+} from '@/methods/iamsar/forms/provenanceTips';
 import {
   IAMSAR_DATUM_CHAIN,
   IAMSAR_FORM_REGISTRY,
@@ -98,16 +103,6 @@ function projectAdwPass(store: IamsarFormStore, pass: 'p1' | 'p2'): IamsarFormSt
     values[`adw.pass.${id}`] = store.values[`adw.${pass}.${id}`] ?? '';
   }
   return { ...store, values };
-}
-
-function NumRow2({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="rounded-lg border border-slate-100 bg-slate-50/60 px-2.5 py-2">
-      <div className="text-[10px] font-semibold text-slate-500">{label}</div>
-      <div className="font-mono text-xs font-bold text-slate-800">{value || '—'}</div>
-      {hint && <div className="text-[9px] text-slate-400">{hint}</div>}
-    </div>
-  );
 }
 
 export default function IamsarFormChainTab({
@@ -473,13 +468,31 @@ export default function IamsarFormChainTab({
     },
     {
       id: 'panel-hasil',
-      title: 'Hasil antara (identik form/MB/ekspor)',
+      title: 'Hasil antara (identik form/MB/ekspor) — input manual + tooltip provenance',
       open: true,
       content: (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {computedRows.map((r) => (
-            <NumRow2 key={r.id} label={r.id} value={r.value} hint={r.note} />
-          ))}
+          {computedRows.map((r) => {
+            const field = form.fields.find((f) => f.id === r.id);
+            if (!field) return null;
+            // Kunci override = kunci yang DIPAKAI resolver (probe sentinel —
+            // asw memakai field.id, twc/wc/k13/... memakai '<prefix>.<id>').
+            const ovrKey = computedOverrideKey(activeFormId, field, registered.resolve, results);
+            const ovr = store.overrides.find((o) => o.key === ovrKey) ?? null;
+            return (
+              <EditableValue
+                key={r.id}
+                label={r.id}
+                value={r.value}
+                spec={iamsarComputedTip(activeFormId, field, r.value, provenanceSource, ovr)}
+                override={ovr}
+                onCommit={(value, reason) =>
+                  setStore((prev) => addOverride(prev, { key: ovrKey, value, reason }))
+                }
+                onRemove={() => setStore((prev) => removeOverride(prev, ovrKey))}
+              />
+            );
+          })}
         </div>
       ),
     },

@@ -764,6 +764,46 @@
   }
 }
 
+/* ==========================================================================
+   CETAK MEDIA PLOT WORKSHEET (IAMSAR) — A3/A4 full peta (MediaPrintDialog)
+   Saat <html data-media-print> aktif: hanya portal dialog (peta live) yang
+   tercetak; chrome dialog, kontrol Leaflet, dan UI aplikasi disembunyikan.
+   Tile = <img> sungguhan dari Leaflet → warna persis layar.
+   ========================================================================== */
+@media print {
+  html[data-media-print] body > *:not(.media-print-overlay) {
+    display: none !important;
+  }
+  .media-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .media-print-no,
+  html[data-media-print] .leaflet-control-container {
+    display: none !important;
+  }
+  .media-print-portal {
+    border: 0 !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  .media-print-overlay *,
+  .media-print-portal * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
 
 
 /* ===== Layar penuh peta & lembar (Peta Laut, Peta ONC, MOBO, UPS) =====

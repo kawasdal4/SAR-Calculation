@@ -628,7 +628,8 @@ export default function ASWWorksheet({
                             spellCheck={false}
                             data-ms-editor="true"
                             onChange={(e) => updateRow(i, 'windDirFrom', Number(e.target.value) || 0)}
-                            className="w-12 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600"
+                            title="Kolom B — arah angin FROM (True, derajat) pada interval ini; dari laporan cuaca/AI asisten. Kontribusi vektor = jam (A) × kecepatan (C) — Appendix K-19; resultan E/F → ASW arah & laju."
+                            className="w-12 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600 cursor-help"
                           />
                           <span className="text-slate-600 font-sans">°T</span>
                         </div>
@@ -649,7 +650,8 @@ export default function ASWWorksheet({
                             spellCheck={false}
                             data-ms-editor="true"
                             onChange={(e) => updateRow(i, 'windSpeed', Number(e.target.value) || 0)}
-                            className="w-12 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600"
+                            title="Kolom C — kecepatan angin permukaan (kts) pada interval ini; dari laporan cuaca/observasi. Kontribusi vektor = jam × kecepatan (Appendix K-19); hasilnya masuk Datum C.1, WC, dan LW."
+                            className="w-12 text-center font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-600 cursor-help"
                           />
                           <span className="text-slate-600 font-sans">kts</span>
                         </div>

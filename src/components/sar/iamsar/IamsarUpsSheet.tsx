@@ -37,6 +37,7 @@ import SheetPrintMenu from '../SheetPrintMenu';
 import { FullscreenToggleButton } from '../FullscreenToggleButton';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { usePrintScope, paperContentMm } from '@/lib/sar/printSheets';
+import type { EscortPlotPoint, EscortPlotSeg } from '@/methods/iamsar/engine/escortI19';
 
 /* ===== Kalibrasi scan asli VP-OS (ukuran px pada scan native 4252x3898) ===== */
 const VB_WIDTH = 4252;
@@ -136,6 +137,14 @@ interface IamsarUpsSheetProps {
   aeroParachuteGlideVector?: Vector;
   aeroParachuteWindVector?: Vector;
   aeroParachuteResultVector?: Vector;
+  /** Titik eksternal (mis. hasil engine Escort Sec. 19) — digabung ke lembar. */
+  externalPoints?: EscortPlotPoint[];
+  /** Segmen vektor eksternal (garis konstruksi/track/intercept) — digabung. */
+  externalSegs?: EscortPlotSeg[];
+  /** Pusat lembar eksplisit (mis. titik tengah A–B escort). */
+  externalCenter?: LatLng;
+  /** false = jangan gambar titik LKP default (mis. tab Escort punya titik A/B sendiri). */
+  showDefaultLkp?: boolean;
   width?: number;
   height?: number;
   className?: string;
@@ -158,10 +167,15 @@ export default function IamsarUpsSheet({
   aeroParachuteGlideVector,
   aeroParachuteWindVector,
   aeroParachuteResultVector,
+  externalPoints = [],
+  externalSegs = [],
+  externalCenter,
+  showDefaultLkp = true,
   className = '',
 }: IamsarUpsSheetProps) {
   // Pusat koordinat = titik tengah posisi yang relevan
   const centerLat = useMemo(() => {
+    if (externalCenter) return externalCenter.lat;
     if (aeroIncidentPos && aeroLandingPos) {
       return (aeroIncidentPos.lat + aeroLandingPos.lat) / 2;
     }
@@ -169,9 +183,10 @@ export default function IamsarUpsSheet({
       return (lkp.lat + datumLeft.lat + datumRight.lat) / 3;
     }
     return lkp.lat;
-  }, [lkp, datumLeft, datumRight, aeroIncidentPos, aeroLandingPos]);
+  }, [lkp, datumLeft, datumRight, aeroIncidentPos, aeroLandingPos, externalCenter]);
 
   const centerLon = useMemo(() => {
+    if (externalCenter) return externalCenter.lng;
     if (aeroIncidentPos && aeroLandingPos) {
       return (aeroIncidentPos.lng + aeroLandingPos.lng) / 2;
     }
@@ -179,7 +194,7 @@ export default function IamsarUpsSheet({
       return (lkp.lng + datumLeft.lng + datumRight.lng) / 3;
     }
     return lkp.lng;
-  }, [lkp, datumLeft, datumRight, aeroIncidentPos, aeroLandingPos]);
+  }, [lkp, datumLeft, datumRight, aeroIncidentPos, aeroLandingPos, externalCenter]);
 
   const aeroPlotPositions = useMemo(() => {
     const aircraftGlideTip = aeroIncidentPos && aeroAircraftGlideVector
@@ -244,7 +259,7 @@ export default function IamsarUpsSheet({
     }
     if (aeroLandingPos) {
       list.push({ id: 'aero-land', label: 'Posisi Mendarat (LKP SAR)', short: 'LKP SAR', desc: 'Menjadi LKP Operasi Maritim', pos: aeroLandingPos, color: '#0284c7', fill: '#e0f2fe' });
-    } else {
+    } else if (showDefaultLkp) {
       list.push({ id: 'lkp', label: 'LKP (Last Known Position)', short: 'LKP', desc: 'Posisi Terakhir Diketahui', pos: lkp, color: '#0284c7', fill: '#e0f2fe' });
     }
 
@@ -257,11 +272,18 @@ export default function IamsarUpsSheet({
     if (searchAreaCenter) {
       list.push({ id: 'sac', label: 'Pusat Area Pencarian', short: 'Pusat SA', desc: 'Datum Pusat Search Area', pos: searchAreaCenter, color: '#16a34a', fill: '#dcfce7' });
     }
+    // Titik eksternal (mis. escort/intercept Sec. 19) — digabung tanpa duplikasi id
+    const knownIds = new Set(list.map((p) => p.id));
+    for (const p of externalPoints) {
+      if (knownIds.has(p.id)) continue;
+      list.push({ id: p.id, label: p.label, short: p.short, desc: p.desc, pos: p.pos, color: p.color, fill: p.fill });
+    }
     return list;
   }, [
     lkp, datumLeft, datumRight, searchAreaCenter, aeroIncidentPos, aeroEndGlidePos,
     aeroLandingPos, aeroPlotPositions, aeroAircraftGlideVector, aeroAircraftWindVector,
     aeroParachuteGlideVector, aeroParachuteWindVector, aeroParachuteResultVector,
+    externalPoints, showDefaultLkp,
   ]);
 
   const [manualPoints, setManualPoints] = useState<UserPlotPoint[]>([]);
@@ -360,12 +382,26 @@ export default function IamsarUpsSheet({
       segs.push({ key: `route-${point.id}`, name: point.short ?? point.label, from: from.pos, to: point.pos, color: '#0369a1', width: 4, marker: 'cyan' });
     });
 
+    // Segmen eksternal (mis. escort/intercept Sec. 19) — geometri IAMSAR dari engine
+    for (const seg of externalSegs) {
+      segs.push({
+        key: `ext-${seg.key}`,
+        name: seg.name,
+        from: seg.from,
+        to: seg.to,
+        color: seg.color,
+        width: seg.width ?? 4,
+        dash: seg.dash,
+        marker: 'cyan',
+      });
+    }
+
     return segs;
   }, [
     lkp, aeroLandingPos, aeroIncidentPos, aeroEndGlidePos, aeroPlotPositions,
     aeroAircraftGlideVector, aeroAircraftWindVector, aeroParachuteGlideVector,
     aeroParachuteWindVector, aeroParachuteResultVector, datumLeft, datumRight,
-    manualPoints, displayPoints,
+    manualPoints, displayPoints, externalSegs,
   ]);
 
   const searchArea = useMemo<UpsSearchArea | null>(() => {

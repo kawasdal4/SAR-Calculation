@@ -29,6 +29,7 @@ import IamsarWorksheetMedia from './iamsar/IamsarWorksheetMedia';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import IamsarScenarioGeneratorPanel from './IamsarScenarioGeneratorPanel';
 import IamsarLandSearchPanel from './IamsarLandSearchPanel';
+import IamsarEscortTab from './iamsar/IamsarEscortTab';
 import BasicCalculation from './BasicCalculation';
 import ChartDistanceGuide from './chart-distance/ChartDistanceGuide';
 import { TabsContent } from '@/components/ui/tabs';
@@ -47,6 +48,12 @@ const PANELS: Record<string, () => JSX.Element> = {
   // ASW (K-19): vektor MB — kontainer media (sub-tab MoBo) dirender oleh
   // IamsarAswFormTab; tanpa peta geografis per spesifikasi §B ASW.
   asw: IamsarAswFormTab,
+  // Escort Pesawat — Aircraft Intercept & Escort (Vol III 2022 Sec. 19):
+  // metode head-on/overtaking/offset m1-m2/DF m3/MTTSI + escort plan
+  // (ETA & fuel terpisah). Hasil digambar ke UPS sebagai VEKTOR berlabel
+  // (panduan §15) via IamsarUpsSheet props eksternal — tab ini menyematkan
+  // UPS sendiri sehingga tidak masuk matriks WORKSHEET_MEDIA (§B).
+  escort: () => <IamsarEscortTab />,
   // Batch 2: perencanaan pencarian App. L — Zta, Datums Diverging,
   // Effort Allocation (L-7/L-8 satu tab), EA Generalized (L-18/L-19 tab
   // terpisah), Action Plan (template pesan + corner-point), Evaluation.

@@ -3309,6 +3309,12 @@ export default function Home() {
                   <TabsTrigger value="aero" className={NAV_TAB_BASE} data-tab-value="aero">
                     <Plane className="h-3.5 w-3.5 mr-1" /> 2. ADW (K-6/K-7){aiBadgeDot('aero')}
                   </TabsTrigger>
+                  {/* Escort Pesawat — Aircraft Intercept & Escort (IAMSAR Vol III
+                      2022 Sec. 19, hlm. 19-1..19-10): head-on/overtaking/offset/
+                      DF/MTTSI + hasil digambar ke UPS sebagai vektor berlabel. */}
+                  <TabsTrigger value="escort" className={NAV_TAB_BASE} data-tab-value="escort">
+                    <Target className="h-3.5 w-3.5 mr-1" /> 3. Escort Pesawat (Sec. 19){aiBadgeDot('escort')}
+                  </TabsTrigger>
                   </div>
                 </div>
 
@@ -4306,7 +4312,11 @@ export default function Home() {
 
           {/* Interactive Sea Chart Card — layar penuh hanya menampilkan peta
               beserta fitur & vektornya (header, alat, chip titik, banner mode,
-              legenda, dan koordinat sudut disembunyikan). */}
+              legenda, dan koordinat sudut disembunyikan).
+              TAB ADW (IAMSAR) menyembunyikan kartu ini — kontainer "Media Plot
+              Worksheet" sudah memuat ketiga peta (Peta Laut + Darat + ONC),
+              sehingga HANYA SATU peta laut yang muncul (permintaan operator). */}
+          {!(activeProfile.id !== 'aussar' && activeTab === 'aero') && (
           <div
             ref={petaLautFsRef}
             className={`fs-target ${petaLautFullscreen ? 'flex flex-col' : ''}`}
@@ -4524,6 +4534,7 @@ export default function Home() {
             </CardContent>
           </Card>
           </div>
+          )}
 
           {/* Mission Summary Panel */}
           <Card className="border-slate-200 shadow-sm">

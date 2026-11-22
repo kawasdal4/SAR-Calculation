@@ -282,7 +282,10 @@ export default function IamsarOriginalFormSheet({
                         onFocus={() => setFocusedId(it.fieldId)}
                         onBlur={() => setFocusedId(null)}
                         aria-label={field.note}
-                        className="absolute border-0 bg-transparent p-0 text-center outline-none"
+                        /* Tooltip provenance (aturan operator): hover isian
+                           teks → keterangan APA yang harus diisi + sumber. */
+                        title={`${field.note}${field.storeKey ? ` · kunci store: ${field.storeKey}` : ''}`}
+                        className="absolute border-0 bg-transparent p-0 text-center outline-none cursor-help"
                         style={{
                           left: css.left,
                           top: css.top,

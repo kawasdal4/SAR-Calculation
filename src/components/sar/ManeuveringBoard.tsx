@@ -57,6 +57,12 @@ export interface ManeuveringBoardProps {
   autoFitOrigin?: boolean; // Translate titik O to keep a long vector chain inside the plotting circle.
   /** ID target cetak (scope), unik per instance: 'mobo-awa' | 'mobo-asw' | ... */
   printTargetId?: string;
+  /**
+   * Mode embedded (kontainer Media Plot Worksheet IAMSAR): TANPA chrome Card
+   * sendiri — papan & toolbar menyatu dengan Card kontainer media sehingga
+   * MoBo tampil sebagai SATU KONTAINER, bukan card-dalam-card.
+   */
+  embedded?: boolean;
   width?: number;
   height?: number;
   className?: string;
@@ -87,6 +93,7 @@ export default function ManeuveringBoard({
   chainVectors = true,
   autoFitOrigin = false,
   printTargetId = 'mobo',
+  embedded = false,
   className = '',
 }: ManeuveringBoardProps) {
   const cx = MOBO_CX;
@@ -353,15 +360,15 @@ export default function ManeuveringBoard({
         ref={fsRef}
         className={`fs-target ${isFullscreen ? 'flex flex-col' : ''} ${className}`}
       >
-      <Card className={`border-slate-300 shadow-sm bg-white overflow-hidden ${isFullscreen ? 'flex-1 min-h-0 py-0 gap-0' : ''}`}>
+      <Card className={`${embedded ? 'border-0 shadow-none bg-transparent' : 'border-slate-300 shadow-sm bg-white'} overflow-hidden ${isFullscreen ? 'flex-1 min-h-0 py-0 gap-0' : ''}`}>
         {/* Header Bar — disembunyikan saat layar penuh (hanya papan yang tampil) */}
-        <CardHeader className={`bg-slate-100/95 border-b border-slate-300 py-3 px-4 print:hidden ${isFullscreen ? 'hidden' : ''}`}>
+        <CardHeader className={`${embedded ? 'bg-transparent border-b border-slate-200 py-2 px-1' : 'bg-slate-100/95 border-b border-slate-300 py-3 px-4'} print:hidden ${isFullscreen ? 'hidden' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900">
-                <Compass className="h-4 w-4 text-emerald-700" /> {title}
+              <CardTitle className={`${embedded ? 'text-xs' : 'text-sm sm:text-base'} font-bold flex items-center gap-2 text-slate-900`}>
+                <Compass className={`${embedded ? 'h-3.5 w-3.5' : 'h-4 w-4'} text-emerald-700`} /> {title}
               </CardTitle>
-              <p className="text-xs text-slate-500 font-mono mt-0.5">{subtitle}</p>
+              {!embedded && <p className="text-xs text-slate-500 font-mono mt-0.5">{subtitle}</p>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -471,7 +478,7 @@ export default function ManeuveringBoard({
           </div>
         </CardHeader>
 
-        <CardContent className={`flex flex-col xl:flex-row items-center gap-6 justify-center ${isFullscreen ? 'flex-1 min-h-0 w-full p-0' : 'p-3 sm:p-5'}`}>
+        <CardContent className={`flex flex-col xl:flex-row items-center gap-6 justify-center ${isFullscreen ? 'flex-1 min-h-0 w-full p-0' : embedded ? 'p-1.5' : 'p-3 sm:p-5'}`}>
           {/* Maneuvering Board interaktif (screen) — saat layar penuh memenuhi
               viewport tanpa rasio terkunci; SVG viewBox (xMidYMid meet) yang
               menjaga proporsi papan sehingga selalu maksimal dan tidak gepeng. */}
@@ -484,7 +491,9 @@ export default function ManeuveringBoard({
             className={`screen-only relative bg-white overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center ${
               isFullscreen
                 ? 'w-full h-full flex-1 min-h-0 max-w-none rounded-none'
-                : 'rounded-xl border border-slate-400 shadow-inner w-full max-w-[640px]'
+                : embedded
+                  ? 'rounded-lg w-full max-w-[640px]'
+                  : 'rounded-xl border border-slate-400 shadow-inner w-full max-w-[640px]'
             }`}
             style={isFullscreen ? undefined : { aspectRatio: `${VB_WIDTH} / ${VB_HEIGHT}` }}
           >

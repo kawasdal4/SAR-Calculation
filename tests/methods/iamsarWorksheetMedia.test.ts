@@ -17,7 +17,7 @@ import { WORKSHEET_MEDIA } from '../../src/components/sar/iamsar/IamsarWorksheet
 /** Semua trigger bar tab IAMSAR (page.tsx grup Komando/Udara/Laut/Darat/App. L/M). */
 const IAMSAR_TABS = [
   'all-worksheets', 'search-pattern', 'briefing-debrief', 'generator', 'ups',
-  'awa', 'aero', 'asw', 'ws2', 'ws1', 'land',
+  'awa', 'aero', 'escort', 'asw', 'ws2', 'ws1', 'land',
   'zta', 'wdd', 'ea', 'ea-gen', 'sap', 'eval', 'mpm',
 ] as const;
 

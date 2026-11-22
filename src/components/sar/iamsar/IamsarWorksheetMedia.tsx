@@ -7,6 +7,15 @@
  * sub-tab kecil di kepala kontainer — tampil satu media pada satu waktu,
  * konten media aktif saja yang dimount (Leaflet berat dirender lazy).
  *
+ * Fitur kontainer disetarakan dengan kartu peta Leaflet profil AusSAR
+ * (permintaan operator): LAYAR PENUH seluruh kontainer (media aktif memenuhi
+ * viewport) dan CETAK A3/A4 full peta untuk media peta Leaflet (laut/darat/
+ * onc) via MediaPrintDialog — UPS & MoBo punya menu cetak vektor sendiri
+ * (SheetPrintMenu) di toolbarnya masing-masing.
+ *
+ * MoBo dirender mode `embedded` — TANPA Card sendiri sehingga papan manuver
+ * menyatu dengan kontainer ini (satu kontainer, bukan card-dalam-card).
+ *
  * Matriks media per worksheet mengikuti spesifikasi "Worksheet yang
  * Memerlukan Plotting Peta, Chart, UPS & MB" (IAMSAR 2022) bagian A/§B
  * + aturan MAP-16/17/18/19:
@@ -26,10 +35,13 @@ import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Map as MapIcon, Plane, Mountain, Info } from 'lucide-react';
+import { Map as MapIcon, Printer, Info } from 'lucide-react';
 import type { BoardVector } from '@/lib/sar/maneuveringBoard';
 import { IAMSAR_PLOT_MEDIA_PROVENANCE } from '@/methods/iamsar/plotMediaDomain';
 import ManeuveringBoard from '../ManeuveringBoard';
+import { FullscreenToggleButton } from '../FullscreenToggleButton';
+import { useFullscreen } from '@/hooks/use-fullscreen';
+import MediaPrintDialog, { type MediaPrintKind } from './MediaPrintDialog';
 
 // Leaflet butuh window → semua media peta didaftarkan dynamic ssr:false
 // (pola yang sama dengan pemakaian fitur peta di profil AusSAR).
@@ -145,90 +157,129 @@ export default function IamsarWorksheetMedia({
   const spec = WORKSHEET_MEDIA[worksheet];
   const available = spec ? MEDIA_ORDER.filter((k) => spec.media.includes(k)) : [];
   const [active, setActive] = useState<MediaKind>(available[0] ?? 'laut');
+  const [printKind, setPrintKind] = useState<MediaPrintKind | null>(null);
+  // Layar penuh kontainer: seluruh Card media memenuhi viewport (fitur
+  // disetarakan dengan kartu Peta Laut AusSAR). Ref menempel pada wrapper
+  // Card (fs-target) — media aktif memenuhi tinggi wrapper saat fullscreen.
+  const { ref: cardFsRef, isFullscreen: cardFs, toggle: toggleCardFs } = useFullscreen<HTMLDivElement>();
   if (!spec || available.length === 0) return null; // tab tanpa media per matriks (Zta, WDD, WS2, …)
 
+  const leafletActive = active === 'laut' || active === 'darat' || active === 'onc';
+  const mediaHeight = cardFs ? '100%' : '420px';
+
   return (
-    <Card data-sar-component="iamsar-worksheet-media">
-      {/* SATU KONTAINER — semua media plot worksheet dalam Card ini, pindah
-          media lewat sub-tab kecil di kepala kontainer. */}
-      <Tabs value={active} onValueChange={(v) => setActive(v as MediaKind)} className="gap-0">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-            <MapIcon className="h-4 w-4 text-slate-500" /> Media Plot Worksheet
-            <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-              {IAMSAR_PLOT_MEDIA_PROVENANCE} · spesifikasi plotting IAMSAR 2022
-            </span>
-          </CardTitle>
-          <TabsList className="mt-2 h-8 w-fit flex-wrap justify-start rounded-lg bg-slate-100 p-0.5">
-            {available.map((k) => (
-              <TabsTrigger
-                key={k}
-                value={k}
-                className="h-7 flex-none px-2.5 text-xs font-semibold"
-              >
-                {MEDIA_TAB_LABEL[k]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <p>
-              <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
-              <span className="text-sky-700">
-                Fitur media dicopy dari profil AusSAR sebagai instance mandiri IAMSAR — tanpa wiring
-                state/worksheet antar-profil.
-              </span>
-            </p>
-          </div>
-
-          {/* MoBo — vektor dari IamsarFormChainTab (MB = form = store = ekspor). */}
-          <TabsContent value="mobo" className="mt-0">
-            {mbBoards.length ? (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {mbBoards.map((b) => (
-                  <ManeuveringBoard
-                    key={b.target}
-                    title={b.title}
-                    vectors={b.vectors}
-                    unitLabel={b.unit}
-                    printTargetId={b.target}
-                  />
+    <>
+      <div ref={cardFsRef} className={`fs-target ${cardFs ? 'flex flex-col' : ''}`}>
+        <Card
+          data-sar-component="iamsar-worksheet-media"
+          className={`overflow-hidden ${cardFs ? 'flex flex-1 min-h-0 flex-col' : ''}`}
+        >
+          {/* SATU KONTAINER — semua media plot worksheet dalam Card ini, pindah
+              media lewat sub-tab kecil di kepala kontainer. */}
+          <Tabs value={active} onValueChange={(v) => setActive(v as MediaKind)} className={`gap-0 ${cardFs ? 'flex flex-col flex-1 min-h-0' : ''}`}>
+            <CardHeader className={`pb-2 ${cardFs ? 'shrink-0' : ''}`}>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                <MapIcon className="h-4 w-4 text-slate-500" /> Media Plot Worksheet
+                <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                  {IAMSAR_PLOT_MEDIA_PROVENANCE} · spesifikasi plotting IAMSAR 2022
+                </span>
+                {/* Fitur disetarakan dengan kartu peta Leaflet: cetak A3/A4
+                    full peta + layar penuh kontainer. */}
+                {leafletActive && (
+                  <button
+                    type="button"
+                    onClick={() => setPrintKind(active as MediaPrintKind)}
+                    title="Cetak peta aktif full-page (A3/A4 Landscape)"
+                    className="print:hidden inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <Printer className="h-3 w-3" /> Cetak A3/A4
+                  </button>
+                )}
+                <FullscreenToggleButton isFullscreen={cardFs} onToggle={toggleCardFs} label="Layar Penuh Kontainer" />
+              </CardTitle>
+              <TabsList className="mt-2 h-8 w-fit flex-wrap justify-start rounded-lg bg-slate-100 p-0.5">
+                {available.map((k) => (
+                  <TabsTrigger
+                    key={k}
+                    value={k}
+                    className="h-7 flex-none px-2.5 text-xs font-semibold"
+                  >
+                    {MEDIA_TAB_LABEL[k]}
+                  </TabsTrigger>
                 ))}
+              </TabsList>
+            </CardHeader>
+            <CardContent className={`space-y-3 ${cardFs ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
+              <div className={`flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900 ${cardFs ? 'shrink-0' : ''}`}>
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <p>
+                  <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
+                  <span className="text-sky-700">
+                    Fitur media dicopy dari profil AusSAR sebagai instance mandiri IAMSAR — tanpa wiring
+                    state/worksheet antar-profil.
+                  </span>
+                </p>
               </div>
-            ) : (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                Papan manuver menunggu hasil perhitungan worksheet — vektor digambar otomatis dari
-                nilai form/engine yang sama (tanpa nilai rekaan).
-              </div>
-            )}
-          </TabsContent>
 
-          {/* Peta Laut digital — tampilan sama dengan kartu Peta Laut bawah
-              halaman (OSM + OpenSeaMap), instance mandiri tanpa wiring. */}
-          <TabsContent value="laut" className="mt-0">
-            <SeaMapMount
-              center={{ lat: -2.5, lng: 118 }}
-              zoom={5}
-              height="420px"
-              preferenceKey="iamsar-media-laut"
-            />
-          </TabsContent>
+              {/* MoBo — vektor dari IamsarFormChainTab (MB = form = store = ekspor).
+                  Mode embedded: TANPA Card sendiri → SATU KONTAINER dengan media. */}
+              <TabsContent value="mobo" className={`mt-0 ${cardFs ? 'flex-1 min-h-0 overflow-y-auto' : ''}`}>
+                {mbBoards.length ? (
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    {mbBoards.map((b) => (
+                      <ManeuveringBoard
+                        key={b.target}
+                        title={b.title}
+                        vectors={b.vectors}
+                        unitLabel={b.unit}
+                        printTargetId={b.target}
+                        embedded
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    Papan manuver menunggu hasil perhitungan worksheet — vektor digambar otomatis dari
+                    nilai form/engine yang sama (tanpa nilai rekaan).
+                  </div>
+                )}
+              </TabsContent>
 
-          <TabsContent value="darat" className="mt-0">
-            <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height="420px" />
-          </TabsContent>
+              {/* Peta Laut digital — tampilan sama dengan kartu Peta Laut bawah
+                  halaman (OSM + OpenSeaMap), instance mandiri tanpa wiring. */}
+              <TabsContent value="laut" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
+                <SeaMapMount
+                  center={{ lat: -2.5, lng: 118 }}
+                  zoom={5}
+                  height={mediaHeight}
+                  preferenceKey="iamsar-media-laut"
+                />
+              </TabsContent>
 
-          <TabsContent value="onc" className="mt-0">
-            <IamsarOncMap height="420px" />
-          </TabsContent>
+              <TabsContent value="darat" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
+                <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height={mediaHeight} />
+              </TabsContent>
 
-          <TabsContent value="ups" className="mt-0">
-            <IamsarUpsSheet />
-          </TabsContent>
-        </CardContent>
-      </Tabs>
-    </Card>
+              <TabsContent value="onc" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
+                <IamsarOncMap height={mediaHeight} />
+              </TabsContent>
+
+              <TabsContent value="ups" className={`mt-0 ${cardFs ? 'flex-1 min-h-0 overflow-y-auto' : ''}`}>
+                <IamsarUpsSheet />
+              </TabsContent>
+            </CardContent>
+          </Tabs>
+        </Card>
+      </div>
+
+      {/* Dialog cetak A3/A4 full peta — live map (tile sungguhan), chrome disembunyikan saat cetak */}
+      {printKind && (
+        <MediaPrintDialog
+          kind={printKind}
+          title={`${MEDIA_TAB_LABEL[printKind]} · Media Plot Worksheet (spesifikasi IAMSAR 2022)`}
+          onClose={() => setPrintKind(null)}
+        />
+      )}
+    </>
   );
 }

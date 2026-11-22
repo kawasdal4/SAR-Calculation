@@ -859,7 +859,7 @@ export default function AeronauticalDriftWorksheet({
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
                   <div className="flex items-center gap-1 font-mono w-36 justify-end">
                     {formData.parachuteType === 'steerable' ? (
-                      <input type="number" min="0" step="0.1" value={formData.parachuteGlideRatio ?? 0} onChange={(e) => updateField('parachuteGlideRatio', Number(e.target.value) || 0)} className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none" aria-label="Parachute glide ratio" />
+                      <input type="number" min="0" step="0.1" value={formData.parachuteGlideRatio ?? 0} onChange={(e) => updateField('parachuteGlideRatio', Number(e.target.value) || 0)} className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none cursor-help" aria-label="Parachute glide ratio" title="Glide ratio parasut — dari performa parasut/POH (mis. 1:1, 2:1). Dipakai vektor B.8 glide parasut: jarak horizontal = tinggi × glide ratio." />
                     ) : <span className="w-20 text-right text-slate-500">-</span>}
                     <span className="text-slate-400 font-sans text-xs w-4"></span>
                   </div>
@@ -891,7 +891,7 @@ export default function AeronauticalDriftWorksheet({
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
                   <div className="flex items-center gap-1 font-mono w-36 justify-end">
                     {formData.parachuteType === 'steerable' ? (
-                      <input type="number" min="0" step="1" value={formData.parachuteTASgKts ?? 0} onChange={(e) => updateField('parachuteTASgKts', Number(e.target.value) || 0)} className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none" aria-label="Parachute glide TAS" />
+                      <input type="number" min="0" step="1" value={formData.parachuteTASgKts ?? 0} onChange={(e) => updateField('parachuteTASgKts', Number(e.target.value) || 0)} className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none cursor-help" aria-label="Parachute glide TAS" title="TAS turun parasut (kts) — dari performa parasut; dipakai durasi turun B.9 dan vektor drift angin B.11 (Appendix K-6/K-7)." />
                     ) : <span className="w-20 text-right text-slate-500">-</span>}
                     <span className="text-slate-600 font-sans text-xs">kts</span>
                   </div>

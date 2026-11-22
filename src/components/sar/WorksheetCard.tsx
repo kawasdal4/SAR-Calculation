@@ -14,16 +14,24 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDir, formatNumber } from '@/lib/sar/sarCalculations';
+import { ProvenanceTip } from './provenance/ProvenanceTip';
 
 interface NumberInputProps {
   value: number;
   onChange: (val: number) => void;
   placeholder?: string;
   step?: string;
+  /**
+   * Tooltip provenance hover (permintaan operator, kedua profil): asal angka,
+   * rumus/tabel sumber, atau keterangan isian. Tanpa tip = perilaku lama.
+   */
+  tip?: string;
+  /** Judul tooltip (default: placeholder). */
+  tipTitle?: string;
 }
 
-function NumberInput({ value, onChange, placeholder, step = 'any' }: NumberInputProps) {
-  return (
+function NumberInput({ value, onChange, placeholder, step = 'any', tip, tipTitle }: NumberInputProps) {
+  const input = (
     <Input
       type="number"
       value={Number.isFinite(value) ? value : ''}
@@ -32,6 +40,12 @@ function NumberInput({ value, onChange, placeholder, step = 'any' }: NumberInput
       step={step}
       className="h-8 w-full"
     />
+  );
+  if (!tip) return input;
+  return (
+    <ProvenanceTip spec={{ kind: 'text', title: tipTitle ?? placeholder ?? 'Isian worksheet', text: tip }}>
+      {input}
+    </ProvenanceTip>
   );
 }
 
