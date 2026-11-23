@@ -1279,7 +1279,7 @@ ${describeDependencyGraph()}`;
           const anchorSections: string[] = [];
           if (facts.windLayers?.value.length) {
             anchorSections.push(
-              'TABEL ANGIN PER KETINGGIAN (hasil parse teks soal — WAJIB dipakai PERSIS di set_awa_case; DILARANG mengganti/mengarang nilai):\n'
+              'TABEL ANGIN PER KETINGGIAN (hasil parse teks soal — WAJIB dipakai PERSIS di set_awa_case atau set_iamsar_fields form "iamsar-awa"; DILARANG mengganti/mengarang nilai):\n'
               + formatWindLayersAnchor(facts.windLayers.value),
             );
             const distressAltFt = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
@@ -1289,7 +1289,7 @@ ${describeDependencyGraph()}`;
             const alt = facts.flightLevelFt
               ? `FL${facts.flightLevelFt.value} (= ${facts.flightLevelFt.value * 100} ft)`
               : `${facts.altitudeFt!.value} ft`;
-            anchorSections.push(`KETINGGIAN INSIDEN (hasil parse teks soal — WAJIB dipakai di set_awa_case/set_aero_drift_case): ${alt}. Kutipan: "${facts.flightLevelFt?.source ?? facts.altitudeFt?.source ?? ''}"`);
+            anchorSections.push(`KETINGGIAN INSIDEN (hasil parse teks soal — WAJIB dipakai di set_awa_case/set_aero_drift_case atau set_iamsar_fields): ${alt}. Kutipan: "${facts.flightLevelFt?.source ?? facts.altitudeFt?.source ?? ''}"`);
           }
           const incidentAnchor = formatIncidentDateTimeAnchor({
             caseDate: facts.caseDate,

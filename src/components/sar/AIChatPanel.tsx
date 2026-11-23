@@ -881,10 +881,10 @@ export default function AIChatPanel({
         : appliedWorksheets.includes('ws4') ? 'ws4'
         : appliedWorksheets.includes('ws2') ? 'ws2'
         : appliedWorksheets.includes('ws8') ? 'ws8'
-      : appliedWorksheets.includes('aero') ? 'aero'
-      : appliedWorksheets.includes('datum') ? 'datum'
-        : appliedWorksheets.includes('awa') ? 'awa'
-          : appliedWorksheets.includes('asw') ? 'asw' : '';
+      : appliedWorksheets.includes('aero') || appliedWorksheets.includes('iamsar-adw') ? 'aero'
+      : appliedWorksheets.includes('datum') || appliedWorksheets.includes('iamsar-k13-datum') ? 'datum'
+        : appliedWorksheets.includes('awa') || appliedWorksheets.includes('iamsar-awa') ? 'awa'
+          : appliedWorksheets.includes('asw') || appliedWorksheets.includes('iamsar-asw') ? 'asw' : '';
     if (preferredWorksheet) onFocusWorksheet?.(preferredWorksheet);
     return { applied, invalidIntercept, attempted, appliedWorksheetNames: appliedWorksheets, failedWorksheets, incompleteWorksheetNames: incompleteWorksheets, preferredWorksheet };
   }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplySearchPattern, onApplyIntercept, onApplySetFields, onApplyIamsarFields, onFocusWorksheet]);

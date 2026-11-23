@@ -47,7 +47,7 @@ function compressKeys(keys: string[]): string {
   const groups = new Map<string, Set<number>>();
   const scalars: string[] = [];
   for (const key of keys) {
-    const m = key.match(/^(.*-r)(\d+)(-.*)$/);
+    const m = key.match(/^(.*)-r(\d+)(-.*)$/);
     if (m) {
       const gk = `${m[1]}|${m[3]}`;
       if (!groups.has(gk)) groups.set(gk, new Set());
@@ -61,8 +61,8 @@ function compressKeys(keys: string[]): string {
     const [base, suffix] = gk.split('|');
     const sorted = [...nums].sort((a, b) => a - b);
     const contiguous = sorted.length > 1 && sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
-    if (contiguous) parts.push(`${base}r{${sorted[0]}..${sorted[sorted.length - 1]}}${suffix}`);
-    else for (const n of sorted) parts.push(`${base}r${n}${suffix}`);
+    if (contiguous) parts.push(`${base}-r{${sorted[0]}..${sorted[sorted.length - 1]}}${suffix}`);
+    else for (const n of sorted) parts.push(`${base}-r${n}${suffix}`);
   }
   return parts.join(', ');
 }
@@ -132,7 +132,9 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
   }
   const values: Record<string, string> = {};
   for (const [rawKey, raw] of entries) {
-    const key = rawKey.trim();
+    let key = rawKey.trim();
+    // Normalisasi bila model/riwayat menghasilkan format double-r (mis. awa.A.1-rr1-dir -> awa.A.1-r1-dir)
+    key = key.replace(/-rr(\d+)-/, '-r$1-');
     if (!VALID_KEYS.has(key)) {
       errors.push(`storeKey "${key}" tidak terdaftar — gunakan daftar kunci pada deskripsi tool (formId ${formId}).`);
       continue;

@@ -1481,6 +1481,33 @@ export default function Home() {
     // tetap mengalir walau tab AWA tidak sempat dirender (TabsContent meng-unmount tab non-aktif).
     setAwaObservations(windData);
     setAwaContext({ distressAltFt: data.distressAltFt, forecastSource: '', forecastValidTime: '' });
+
+    // SINKRONISASI KE PROFIL IAMSAR: Form asli iamsar-awa (K-10) diisi baris observasi +
+    // interval midpoint (intFrom/intTo/kft) dan arah/laju angin, sehingga bila pengguna
+    // berada di profil IAMSAR (atau beralih ke IAMSAR), tabel AWA langsung terisi & terhitung.
+    const awaIamsarValues: Record<string, string> = {};
+    const summary = computeAWA(windData, data.distressAltFt);
+    windData.slice(0, 8).forEach((obs, i) => {
+      const r = i + 1;
+      const row = summary.rows.find((item) => item.inputIndex === i);
+      const altStr = obs.altObs ?? (Number.isFinite(obs.altitudeFt) ? (obs.altitudeFt === 0 ? 'Surface' : String(obs.altitudeFt)) : '');
+      if (altStr) awaIamsarValues[`awa.A.1-r${r}-alt`] = altStr;
+      if (row && row.intervalHighFt !== null && row.intervalLowFt !== null) {
+        awaIamsarValues[`awa.A.1-r${r}-intFrom`] = String(Math.round(row.intervalHighFt));
+        awaIamsarValues[`awa.A.1-r${r}-intTo`] = String(Math.round(row.intervalLowFt));
+        awaIamsarValues[`awa.A.1-r${r}-kft`] = Number.isInteger(row.altitudeKft) ? String(row.altitudeKft) : row.altitudeKft.toFixed(1);
+      }
+      if (Number.isFinite(obs.windDirFrom)) {
+        awaIamsarValues[`awa.A.1-r${r}-dir`] = String(Math.round(obs.windDirFrom)).padStart(3, '0');
+      }
+      if (Number.isFinite(obs.windSpeed)) {
+        awaIamsarValues[`awa.A.1-r${r}-spd`] = String(obs.windSpeed);
+      }
+    });
+    if (Object.keys(awaIamsarValues).length > 0) {
+      emitIamsarAiFieldUpdate({ formId: 'iamsar-awa', values: awaIamsarValues });
+    }
+
     setCaseVersion((v) => v + 1);
     setActiveTab('awa');
   }, []);

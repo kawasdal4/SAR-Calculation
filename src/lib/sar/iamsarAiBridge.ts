@@ -42,6 +42,86 @@ export function onIamsarAiFieldUpdate(listener: IamsarAiListener): () => void {
   };
 }
 
+function parseAltString(altStr: string): number | null {
+  const s = altStr.trim().toLowerCase();
+  if (!s) return null;
+  if (s === 'surface' || s === 'sfc' || s === 'permukaan' || s === '0') return 0;
+  const flMatch = s.match(/^fl\s*(\d+)$/);
+  if (flMatch) return parseInt(flMatch[1], 10) * 100;
+  const clean = s.replace(/ft|feet|\s/g, '').replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(clean);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Otomatis melengkapi interval midpoint (intFrom, intTo, kft) untuk form iamsar-awa
+ * jika baris observasi ketinggian ada namun kolom interval/kft belum diisi.
+ * Mengikuti instruksi resmi IAMSAR Vol II App. K-11 (midpoint antar level).
+ */
+export function autoEnrichIamsarAwaIntervals(
+  inputValues: Record<string, string>,
+  existingValues: Record<string, string> = {},
+): Record<string, string> {
+  const result = { ...inputValues };
+
+  interface RowMeta {
+    r: number;
+    altFt: number;
+  }
+  const rows: RowMeta[] = [];
+  for (let r = 1; r <= 8; r++) {
+    const altStr = result[`awa.A.1-r${r}-alt`] ?? existingValues[`awa.A.1-r${r}-alt`] ?? '';
+    const dirStr = result[`awa.A.1-r${r}-dir`] ?? existingValues[`awa.A.1-r${r}-dir`] ?? '';
+    const spdStr = result[`awa.A.1-r${r}-spd`] ?? existingValues[`awa.A.1-r${r}-spd`] ?? '';
+    if (!altStr && !dirStr && !spdStr) continue;
+    const parsedAlt = parseAltString(altStr);
+    if (parsedAlt !== null) {
+      rows.push({ r, altFt: parsedAlt });
+    }
+  }
+
+  if (rows.length < 2) return result;
+
+  rows.sort((a, b) => a.altFt - b.altFt);
+
+  for (let i = 0; i < rows.length; i++) {
+    const { r, altFt } = rows[i];
+    const existingFrom = result[`awa.A.1-r${r}-intFrom`] ?? existingValues[`awa.A.1-r${r}-intFrom`];
+    const existingTo = result[`awa.A.1-r${r}-intTo`] ?? existingValues[`awa.A.1-r${r}-intTo`];
+    const existingKft = result[`awa.A.1-r${r}-kft`] ?? existingValues[`awa.A.1-r${r}-kft`];
+
+    // Bila interval atau kft sudah diisi eksplisit, pertahankan
+    if ((existingFrom && existingTo) || existingKft) continue;
+
+    let lowFt = altFt;
+    let highFt = altFt;
+
+    if (i === 0) {
+      const nextAlt = rows[i + 1].altFt;
+      lowFt = altFt;
+      highFt = (altFt + nextAlt) / 2;
+    } else if (i === rows.length - 1) {
+      const prevAlt = rows[i - 1].altFt;
+      lowFt = (prevAlt + altFt) / 2;
+      highFt = altFt;
+    } else {
+      const prevAlt = rows[i - 1].altFt;
+      const nextAlt = rows[i + 1].altFt;
+      lowFt = (prevAlt + altFt) / 2;
+      highFt = (altFt + nextAlt) / 2;
+    }
+
+    const kft = (highFt - lowFt) / 1000;
+    if (kft > 0) {
+      result[`awa.A.1-r${r}-intFrom`] = String(Math.round(highFt));
+      result[`awa.A.1-r${r}-intTo`] = String(Math.round(lowFt));
+      result[`awa.A.1-r${r}-kft`] = Number.isInteger(kft) ? String(kft) : kft.toFixed(1);
+    }
+  }
+
+  return result;
+}
+
 /**
  * Terapkan nilai hasil ekstraksi AI ke store form IAMSAR: persist ke
  * localStorage lebih dulu (aman bila tidak ada form ter-mount), lalu
@@ -52,15 +132,19 @@ export function onIamsarAiFieldUpdate(listener: IamsarAiListener): () => void {
 export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   if (!update.values || Object.keys(update.values).length === 0) return;
   const store = loadIamsarFormStore();
+  const valuesToMerge = update.formId === 'iamsar-awa' || Object.keys(update.values).some((k) => k.startsWith('awa.A.1-'))
+    ? autoEnrichIamsarAwaIntervals(update.values, store.values)
+    : update.values;
+
   const now = new Date().toISOString();
   const filledAt: Record<string, string> = {};
-  for (const key of Object.keys(update.values)) filledAt[key] = now;
+  for (const key of Object.keys(valuesToMerge)) filledAt[key] = now;
   saveIamsarFormStore({
     ...store,
-    values: { ...store.values, ...update.values },
+    values: { ...store.values, ...valuesToMerge },
     aiFilled: { ...(store.aiFilled ?? {}), ...filledAt },
   });
-  const payload: IamsarAiUpdate = { kind: 'merge', formId: update.formId, values: update.values, filledAt };
+  const payload: IamsarAiUpdate = { kind: 'merge', formId: update.formId, values: valuesToMerge, filledAt };
   for (const listener of [...listeners]) listener(payload);
 }
 

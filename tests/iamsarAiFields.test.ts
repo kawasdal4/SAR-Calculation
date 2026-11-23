@@ -16,7 +16,10 @@ import {
   IAMSAR_FORM_IDS,
   IAMSAR_TOOL_NAMES,
 } from '../src/lib/ai/tools/iamsarFields';
+import { autoEnrichIamsarAwaIntervals } from '../src/lib/sar/iamsarAiBridge';
 import { IAMSAR_FORM_REGISTRY } from '../src/methods/iamsar/forms/registry';
+import { buildIamsarResults, type IamsarFormStore } from '../src/lib/sar/iamsarFormState';
+import { resolveAwaFieldValue, IAMSAR_AWA_FORM } from '../src/methods/iamsar/forms/awa';
 
 /** Ambil satu storeKey input nyata dari form registry (kunci legacy W1 di K-13). */
 function firstInputKey(formId: string): string {
@@ -68,11 +71,109 @@ describe('set_iamsar_fields (profil IAMSAR)', () => {
     const desc = setIamsarFieldsToolDescription();
     for (const id of IAMSAR_FORM_IDS) expect(desc).toContain(id);
     expect(IAMSAR_FORM_IDS.length).toBe(Object.keys(IAMSAR_FORM_REGISTRY).length);
+    // Verifikasi kompresi kunci baris: tunggal -r, bukan ganda -rr
+    expect(desc).toContain('awa.A.1-r{1..8}-alt');
+    expect(desc).not.toContain('awa.A.1-rr');
+    expect(desc).toContain('asw.A.1-r{1..8}-dir');
+    expect(desc).not.toContain('asw.A.1-rr');
+  });
+
+  it('normalisasi key dengan double-r (-rr1- -> -r1-) agar toleran terhadap variasi LLM', () => {
+    const parsed = parseIamsarFieldsArgs({
+      formId: 'iamsar-awa',
+      values: {
+        'awa.A.1-rr1-alt': 'Surface',
+        'awa.A.1-rr1-dir': '280',
+        'awa.A.1-rr1-spd': '10',
+      },
+    });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.applied.values['awa.A.1-r1-alt']).toBe('Surface');
+      expect(parsed.applied.values['awa.A.1-r1-dir']).toBe('280');
+      expect(parsed.applied.values['awa.A.1-r1-spd']).toBe('10');
+    }
   });
 
   it('deklarasi tool profil IAMSAR = set_iamsar_fields + ask_for_case_data', () => {
     expect(IAMSAR_TOOL_NAMES).toContain('set_iamsar_fields');
     expect(IAMSAR_TOOL_NAMES).toContain('ask_for_case_data');
     expect(IAMSAR_TOOL_NAMES.length).toBe(2);
+  });
+
+  it('autoEnrichIamsarAwaIntervals mengisi interval midpoint dan kft otomatis dari baris altitude', () => {
+    const rawAwaValues = {
+      'awa.A.1-r1-alt': 'Surface',
+      'awa.A.1-r1-dir': '280',
+      'awa.A.1-r1-spd': '10',
+      'awa.A.1-r2-alt': '3000',
+      'awa.A.1-r2-dir': '270',
+      'awa.A.1-r2-spd': '15',
+      'awa.A.1-r3-alt': '6000',
+      'awa.A.1-r3-dir': '260',
+      'awa.A.1-r3-spd': '20',
+      'awa.A.1-r4-alt': '9000',
+      'awa.A.1-r4-dir': '250',
+      'awa.A.1-r4-spd': '25',
+    };
+    const enriched = autoEnrichIamsarAwaIntervals(rawAwaValues);
+
+    // Row 1: Surface (0) -> midpoint ke 3000 adalah 1500; interval 1500 - 0; kft 1.5
+    expect(enriched['awa.A.1-r1-intFrom']).toBe('1500');
+    expect(enriched['awa.A.1-r1-intTo']).toBe('0');
+    expect(enriched['awa.A.1-r1-kft']).toBe('1.5');
+
+    // Row 2: 3000 -> interval (0+3000)/2 = 1500 s.d. (3000+6000)/2 = 4500; kft 3
+    expect(enriched['awa.A.1-r2-intFrom']).toBe('4500');
+    expect(enriched['awa.A.1-r2-intTo']).toBe('1500');
+    expect(enriched['awa.A.1-r2-kft']).toBe('3');
+
+    // Row 3: 6000 -> interval 4500 s.d. 7500; kft 3
+    expect(enriched['awa.A.1-r3-intFrom']).toBe('7500');
+    expect(enriched['awa.A.1-r3-intTo']).toBe('4500');
+    expect(enriched['awa.A.1-r3-kft']).toBe('3');
+
+    // Row 4: 9000 -> interval 7500 s.d. 9000; kft 1.5
+    expect(enriched['awa.A.1-r4-intFrom']).toBe('9000');
+    expect(enriched['awa.A.1-r4-intTo']).toBe('7500');
+    expect(enriched['awa.A.1-r4-kft']).toBe('1.5');
+  });
+
+  it('data AWA hasil ekstraksi menghitung total kft, arah resultan, dan laju AWA di form iamsar-awa', () => {
+    const rawAwaValues = {
+      'awa.A.1-r1-alt': 'Surface',
+      'awa.A.1-r1-dir': '280',
+      'awa.A.1-r1-spd': '10',
+      'awa.A.1-r2-alt': '3000',
+      'awa.A.1-r2-dir': '270',
+      'awa.A.1-r2-spd': '15',
+      'awa.A.1-r3-alt': '6000',
+      'awa.A.1-r3-dir': '260',
+      'awa.A.1-r3-spd': '20',
+      'awa.A.1-r4-alt': '9000',
+      'awa.A.1-r4-dir': '250',
+      'awa.A.1-r4-spd': '25',
+    };
+    const enriched = autoEnrichIamsarAwaIntervals(rawAwaValues);
+    const store: IamsarFormStore = {
+      values: enriched,
+      overrides: [],
+      snapshots: {},
+    };
+    const results = buildIamsarResults(store);
+    expect(results.awa).not.toBeNull();
+    expect(results.awa?.totalKft).toBe(9.0);
+    expect(results.awa?.awaDirDegT).toBeGreaterThan(250);
+    expect(results.awa?.awaDirDegT).toBeLessThan(275);
+    expect(results.awa?.awaSpeedKts).toBeGreaterThan(15);
+
+    const ctx = { store, results };
+    const fieldD = IAMSAR_AWA_FORM.fields.find((f) => f.id === 'A.1-D')!;
+    const fieldDir = IAMSAR_AWA_FORM.fields.find((f) => f.id === 'A.2-dir')!;
+    const fieldSpd = IAMSAR_AWA_FORM.fields.find((f) => f.id === 'A.2-spd')!;
+
+    expect(resolveAwaFieldValue(fieldD, ctx)).toBe('9.0');
+    expect(parseFloat(resolveAwaFieldValue(fieldDir, ctx))).toBeGreaterThan(250);
+    expect(parseFloat(resolveAwaFieldValue(fieldSpd, ctx))).toBeGreaterThan(15);
   });
 });

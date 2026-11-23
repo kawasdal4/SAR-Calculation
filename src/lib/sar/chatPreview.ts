@@ -124,6 +124,24 @@ export function buildChatPreviewContract(call: ChatToolCall): MapPreviewContract
       warnings: ['Hanya field terdaftar yang diubah; tipe/angka/enum divalidasi sebelum diterapkan.'],
     };
   }
+  // Profil IAMSAR: tool set_iamsar_fields — ringkas form target + jumlah field.
+  if (call.name === 'set_iamsar_fields') {
+    const formIdRaw = (call.args as { formId?: unknown }).formId;
+    const valuesRaw = (call.args as { values?: unknown }).values;
+    const fieldCount = valuesRaw && typeof valuesRaw === 'object' && !Array.isArray(valuesRaw)
+      ? Object.keys(valuesRaw).length
+      : nFields;
+    const formLabel = typeof formIdRaw === 'string' ? formIdRaw : 'form IAMSAR';
+    return {
+      operation: 'set-iamsar-fields',
+      summary: `Mengisi ${fieldCount} field pada ${formLabel} dengan data ekstraksi AI.`,
+      target: 'state',
+      features: [],
+      requiresUserConfirmation: true,
+      reversible: true,
+      warnings: ['Hanya storeKey terdaftar yang diubah; data diterapkan ke form asli IAMSAR.'],
+    };
+  }
   return {
     operation: capabilityId ?? call.name,
     summary: `Mengisi ${label} dengan data ekstraksi AI (${nFields} field).`,
