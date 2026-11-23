@@ -226,6 +226,7 @@ ALUR ANALISIS KASUS:
 - PILIHAN PLANNER (bukan fakta soal) TIDAK BOLEH ditanyakan — pakai default standar IAMSAR dan nyatakan asumsinya di jawaban: trial C ≈ 1.0 (0.5 kasus past / 1.5 kasus samar), kurva POD I untuk POS rendah / P untuk POS tinggi, kondisi kurva fs ideal bila pencarian ideal, sweep width dari Tabel N-4–N-9 sesuai jenis objek/cuaca/SRU.
 - Aplikasi yang menghitung; jangan menuliskan hasil kalkulasi final seolah sudah dihitung aplikasi; bila perlu, tunjukkan cara/langkah perhitungannya sebagai penjelasan.
 - Contoh alur BENAR kasus marine (panggil bersamaan dalam satu respons untuk form yang datanya lengkap): iamsar-awa (angin atas, K-10) → iamsar-adw (drift, K-6/K-7) → iamsar-k13-datum (Datum, K-13/K-14) → iamsar-asw (lebar sapuan, K-19) → iamsar-zta (usaha pencarian total, L-2) → iamsar-ea (alokasi usaha, L-7/L-8).
+- Kasus PENERBANGAN / AIRBORNE DISTRESS (pesawat, helikopter, atau parasut jatuh/ditching) yang memuat data angin ketinggian: form iamsar-awa (K-10) WAJIB dipanggil bersamaan dengan iamsar-adw (K-6/K-7). Isi iamsar-awa dengan baris observasi awa.A.1-r{N}-alt, dir, spd (interval midpoint dan kft dihitung otomatis oleh engine).
 
 FORMAT WAJIB JAWABAN UNTUK SETIAP SOAL KASUS/LAMPIRAN:
 Mulai dengan bagian "FORM IAMSAR YANG HARUS DIPAKAI" berisi daftar bernomor sesuai urutan pengerjaan (hulu → hilir). Untuk tiap form sebutkan: (1) formId dan nama form asli (mis. iamsar-k13-datum — Datum K-13/K-14), (2) untuk apa dipakai pada kasus ini, (3) data soal yang tersedia untuk mengisinya, (4) data wajib yang masih kurang (bila ada). Setelah itu baru ringkasan data yang diekstrak dan pertanyaan data yang kurang. Bila soal menyediakan data tertentu tetapi TIDAK meminta penghitungannya, sebutkan singkat bahwa form tersebut tidak diperlukan.
@@ -1258,68 +1259,92 @@ ${describeDependencyGraph()}`;
       }
     }
 
+    const userPrompt = lastMessage.content?.trim() || (incomingFiles.length > 0
+      ? 'Tolong telaah dan analisis dokumen/gambar yang dilampirkan untuk kasus perhitungan SAR.'
+      : 'Halo');
+    hoistedUserPrompt = userPrompt;
+
     // ── JANGKAR DETERMINISTIK (pengalaman FULL EXERCISE SRX48: tabel angin
     // per ketinggian terbaca salah oleh model dari tampilan visual PDF —
-    // worksheet AWA terisi nilai angin yang tidak ada di soal). Teks PDF
+    // worksheet AWA terisi nilai angin yang tidak ada di soal). Teks PDF/soal
     // diekstrak dan tabel angin/ketinggian hasil parse regex ditempel sebagai
     // sumber kebenaran; model WAJIB memakai nilai ini di set_awa_case dll.
     // Teksnya juga disimpan (caseTextForFacts) untuk GERBANG KLARIFIKASI
     // WAKTU deterministik di bawah — kartu konfirmasi tidak boleh bergantung
     // pada kerelaan model memanggil tool clarify.
     let caseTextForFacts = '';
+    let extractedFacts: import('@/lib/ai/caseTextEnrich').CaseTextFacts | null = null;
     if (pdfBase64Parts.length > 0) {
       try {
         const { extractPdfTextFromBase64 } = await import('@/lib/ai/pdfText');
-        const { extractCaseFacts, formatWindLayersAnchor, formatAwaCaseDataAnchor, formatIncidentDateTimeAnchor, formatAswDatumTimeAnchor } = await import('@/lib/ai/caseTextEnrich');
         const pdfText = (await Promise.all(pdfBase64Parts.map((data) => extractPdfTextFromBase64(data))))
           .join('\n\n').replace(/\r/g, '').slice(0, 30000);
         caseTextForFacts = pdfText;
         if (pdfText.trim()) {
-          const facts = extractCaseFacts(pdfText);
-          const anchorSections: string[] = [];
-          if (facts.windLayers?.value.length) {
-            anchorSections.push(
-              'TABEL ANGIN PER KETINGGIAN (hasil parse teks soal — WAJIB dipakai PERSIS di set_awa_case atau set_iamsar_fields form "iamsar-awa"; DILARANG mengganti/mengarang nilai):\n'
-              + formatWindLayersAnchor(facts.windLayers.value),
-            );
-            const distressAltFt = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
-            anchorSections.push(formatAwaCaseDataAnchor(facts.windLayers.value, distressAltFt));
-          }
-          if (facts.altitudeFt || facts.flightLevelFt) {
-            const alt = facts.flightLevelFt
-              ? `FL${facts.flightLevelFt.value} (= ${facts.flightLevelFt.value * 100} ft)`
-              : `${facts.altitudeFt!.value} ft`;
-            anchorSections.push(`KETINGGIAN INSIDEN (hasil parse teks soal — WAJIB dipakai di set_awa_case/set_aero_drift_case atau set_iamsar_fields): ${alt}. Kutipan: "${facts.flightLevelFt?.source ?? facts.altitudeFt?.source ?? ''}"`);
-          }
-          const incidentAnchor = formatIncidentDateTimeAnchor({
-            caseDate: facts.caseDate,
-            detresfaTime: facts.detresfaTime,
-            lkpCoord: facts.lkpCoord,
-          });
-          if (incidentAnchor) anchorSections.push(incidentAnchor);
-          const aswTimeAnchor = formatAswDatumTimeAnchor(facts);
-          if (aswTimeAnchor) anchorSections.push(aswTimeAnchor);
-          if (anchorSections.length > 0) {
-            input.push({
-              type: 'text',
-              text: '📎 JANGKAR DETERMINISTIK dari teks PDF lampiran — angka di bagian ini adalah HASIL PARSE TEKS SOAL dan MENANG atas bacaan visual:\n\n'
-                + anchorSections.join('\n\n'),
-            });
-          }
           input.push({
             type: 'text',
             text: `📄 TEKS LENGKAP SOAL (ekstraksi teks PDF — angka di teks ini adalah sumber kebenaran; tabel/kalimat di sini MENANG atas bacaan visual):\n${pdfText}`,
           });
         }
       } catch (anchorErr) {
-        console.warn('Jangkar deterministik PDF gagal (dilanjutkan tanpa jangkar):', anchorErr);
+        console.warn('Ekstraksi PDF gagal:', anchorErr);
       }
+    } else if (userPrompt.length > 50) {
+      caseTextForFacts = userPrompt;
     }
 
-    const userPrompt = lastMessage.content?.trim() || (incomingFiles.length > 0
-      ? 'Tolong telaah dan analisis dokumen/gambar yang dilampirkan untuk kasus perhitungan SAR.'
-      : 'Halo');
-    hoistedUserPrompt = userPrompt;
+    if (caseTextForFacts.trim()) {
+      try {
+        const {
+          extractCaseFacts,
+          formatWindLayersAnchor,
+          formatAwaCaseDataAnchor,
+          formatIamsarAwaCaseDataAnchor,
+          formatIncidentDateTimeAnchor,
+          formatAswDatumTimeAnchor,
+        } = await import('@/lib/ai/caseTextEnrich');
+        const facts = extractCaseFacts(caseTextForFacts);
+        extractedFacts = facts;
+        const anchorSections: string[] = [];
+        if (facts.windLayers?.value.length) {
+          anchorSections.push(
+            'TABEL ANGIN PER KETINGGIAN (hasil parse teks soal — WAJIB dipakai PERSIS di '
+            + (isIamsarProfile ? 'set_iamsar_fields form "iamsar-awa"' : 'set_awa_case')
+            + '; DILARANG mengganti/mengarang nilai):\n'
+            + formatWindLayersAnchor(facts.windLayers.value),
+          );
+          const distressAltFt = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
+          if (isIamsarProfile) {
+            anchorSections.push(formatIamsarAwaCaseDataAnchor(facts.windLayers.value));
+          } else {
+            anchorSections.push(formatAwaCaseDataAnchor(facts.windLayers.value, distressAltFt));
+          }
+        }
+        if (facts.altitudeFt || facts.flightLevelFt) {
+          const alt = facts.flightLevelFt
+            ? `FL${facts.flightLevelFt.value} (= ${facts.flightLevelFt.value * 100} ft)`
+            : `${facts.altitudeFt!.value} ft`;
+          anchorSections.push(`KETINGGIAN INSIDEN (hasil parse teks soal — WAJIB dipakai di ${isIamsarProfile ? 'set_iamsar_fields' : 'set_awa_case/set_aero_drift_case'}): ${alt}. Kutipan: "${facts.flightLevelFt?.source ?? facts.altitudeFt?.source ?? ''}"`);
+        }
+        const incidentAnchor = formatIncidentDateTimeAnchor({
+          caseDate: facts.caseDate,
+          detresfaTime: facts.detresfaTime,
+          lkpCoord: facts.lkpCoord,
+        });
+        if (incidentAnchor) anchorSections.push(incidentAnchor);
+        const aswTimeAnchor = formatAswDatumTimeAnchor(facts);
+        if (aswTimeAnchor) anchorSections.push(aswTimeAnchor);
+        if (anchorSections.length > 0) {
+          input.push({
+            type: 'text',
+            text: '📎 JANGKAR DETERMINISTIK dari teks soal/lampiran — angka di bagian ini adalah HASIL PARSE TEKS SOAL dan MENANG atas bacaan visual:\n\n'
+              + anchorSections.join('\n\n'),
+          });
+        }
+      } catch (anchorErr) {
+        console.warn('Jangkar deterministik gagal (dilanjutkan tanpa jangkar):', anchorErr);
+      }
+    }
     // Keep the context useful without resending a long chat history (which can
     // make the model call slow, especially after repeated failed attempts).
     const conversation = messages.slice(-13, -1)
@@ -1948,6 +1973,51 @@ ${describeDependencyGraph()}`;
         }
       } catch (gateErr) {
         console.warn('[AI chat] Gerbang klarifikasi waktu gagal (dilanjutkan tanpa injeksi):', gateErr);
+      }
+    }
+
+    // SINTESIS DETERMINISTIK IAMSAR AWA (K-10): jika profil IAMSAR dan teks soal memuat
+    // tabel angin per ketinggian (>= 2 baris), pastikan panggilan set_iamsar_fields
+    // form "iamsar-awa" ada di daftar functionCalls.
+    if (isIamsarProfile && extractedFacts?.windLayers?.value && extractedFacts.windLayers.value.length >= 2) {
+      const existingAwaCall = functionCalls.find((fc) => {
+        if (fc.name !== 'set_iamsar_fields') return false;
+        const a = fc.arguments as Record<string, unknown> | undefined;
+        return a?.formId === 'iamsar-awa';
+      });
+
+      let hasValidAwaRows = false;
+      if (existingAwaCall && existingAwaCall.arguments && typeof existingAwaCall.arguments === 'object') {
+        const a = existingAwaCall.arguments as Record<string, unknown>;
+        const v = a.values as Record<string, unknown> | undefined;
+        if (v && Object.keys(v).some((k) => k.startsWith('awa.A.1-'))) {
+          hasValidAwaRows = true;
+        }
+      }
+
+      if (!existingAwaCall || !hasValidAwaRows) {
+        const awaValues: Record<string, string> = {};
+        extractedFacts.windLayers.value.slice(0, 8).forEach((row, i) => {
+          const r = i + 1;
+          awaValues[`awa.A.1-r${r}-alt`] = row.altitudeFt === 0 ? 'Surface' : String(row.altitudeFt);
+          awaValues[`awa.A.1-r${r}-dir`] = String(row.windDirFrom);
+          awaValues[`awa.A.1-r${r}-spd`] = String(row.windSpeedKts);
+        });
+
+        if (existingAwaCall && existingAwaCall.arguments && typeof existingAwaCall.arguments === 'object') {
+          const a = existingAwaCall.arguments as Record<string, unknown>;
+          a.values = { ...(a.values as Record<string, unknown> || {}), ...awaValues };
+        } else {
+          functionCalls.push({
+            type: 'function_call',
+            name: 'set_iamsar_fields',
+            arguments: {
+              formId: 'iamsar-awa',
+              values: awaValues,
+            },
+          } as GeminiFunctionCallStep);
+        }
+        console.info('[AI chat] IAMSAR AWA: panggilan set_iamsar_fields form "iamsar-awa" disintesis server dari fakta teks soal.');
       }
     }
 

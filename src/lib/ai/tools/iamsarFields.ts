@@ -119,7 +119,95 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
   if (!IAMSAR_FORM_IDS.includes(formId)) {
     return { ok: false, errors: [`formId "${formId || '(kosong)'}" tidak dikenal. Gunakan salah satu: ${IAMSAR_FORM_IDS.join(', ')}.`] };
   }
-  const rawValues = args.values;
+  let rawValues = args.values;
+
+  // Normalisasi toleransi variasi LLM: bila model mengirimkan array observasi/windData
+  // pada iamsar-awa atau iamsar-asw, petakan ke storeKey baris terdaftar.
+  if (formId === 'iamsar-awa') {
+    let windList: unknown[] | null = null;
+    if (Array.isArray(rawValues) && rawValues.length > 0) {
+      windList = rawValues;
+    } else if (Array.isArray(args.windData) && args.windData.length > 0) {
+      windList = args.windData;
+    } else if (Array.isArray(args.observations) && args.observations.length > 0) {
+      windList = args.observations;
+    } else if (rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)) {
+      const rec = rawValues as Record<string, unknown>;
+      if (Array.isArray(rec.windData) && rec.windData.length > 0) {
+        windList = rec.windData;
+      } else if (Array.isArray(rec.observations) && rec.observations.length > 0) {
+        windList = rec.observations;
+      }
+    }
+
+    if (windList) {
+      const normalizedMap: Record<string, unknown> =
+        rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)
+          ? { ...(rawValues as Record<string, unknown>) }
+          : {};
+      delete normalizedMap.windData;
+      delete normalizedMap.observations;
+
+      windList.slice(0, 8).forEach((item, idx) => {
+        if (!item || typeof item !== 'object') return;
+        const row = item as Record<string, unknown>;
+        const r = idx + 1;
+        const alt = row.altObs ?? row.altitudeFt ?? row.altitude ?? row.alt;
+        const dir = row.windDirFrom ?? row.dir ?? row.direction ?? row.windDir;
+        const spd = row.windSpeed ?? row.windSpeedKts ?? row.speed ?? row.spd;
+        if (alt !== undefined && alt !== null && alt !== '') {
+          normalizedMap[`awa.A.1-r${r}-alt`] = alt === 0 || alt === '0' ? 'Surface' : String(alt);
+        }
+        if (dir !== undefined && dir !== null && dir !== '') {
+          normalizedMap[`awa.A.1-r${r}-dir`] = String(dir);
+        }
+        if (spd !== undefined && spd !== null && spd !== '') {
+          normalizedMap[`awa.A.1-r${r}-spd`] = String(spd);
+        }
+      });
+      rawValues = normalizedMap;
+    }
+  } else if (formId === 'iamsar-asw') {
+    let windList: unknown[] | null = null;
+    if (Array.isArray(rawValues) && rawValues.length > 0) {
+      windList = rawValues;
+    } else if (Array.isArray(args.windData) && args.windData.length > 0) {
+      windList = args.windData;
+    } else if (rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)) {
+      const rec = rawValues as Record<string, unknown>;
+      if (Array.isArray(rec.windData) && rec.windData.length > 0) {
+        windList = rec.windData;
+      }
+    }
+
+    if (windList) {
+      const normalizedMap: Record<string, unknown> =
+        rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)
+          ? { ...(rawValues as Record<string, unknown>) }
+          : {};
+      delete normalizedMap.windData;
+
+      windList.slice(0, 8).forEach((item, idx) => {
+        if (!item || typeof item !== 'object') return;
+        const row = item as Record<string, unknown>;
+        const r = idx + 1;
+        const time = row.obsTime ?? row.time;
+        const dir = row.windDirFrom ?? row.dir ?? row.direction;
+        const spd = row.windSpeed ?? row.windSpeedKts ?? row.speed ?? row.spd;
+        if (time !== undefined && time !== null && time !== '') {
+          normalizedMap[`asw.A.1-r${r}-time`] = String(time);
+        }
+        if (dir !== undefined && dir !== null && dir !== '') {
+          normalizedMap[`asw.A.1-r${r}-dir`] = String(dir);
+        }
+        if (spd !== undefined && spd !== null && spd !== '') {
+          normalizedMap[`asw.A.1-r${r}-spd`] = String(spd);
+        }
+      });
+      rawValues = normalizedMap;
+    }
+  }
+
   if (typeof rawValues !== 'object' || rawValues === null || Array.isArray(rawValues)) {
     return { ok: false, errors: ['values wajib objek {storeKey: nilai string}.'] };
   }

@@ -1647,6 +1647,39 @@ export default function AIChatPanel({
         };
         return `✈️ AWA: ${a.caseTitle || 'Kasus Penerbangan'}\nAltitude: ${a.distressAltFt} ft, ${a.windData?.length || 0} lapisan angin`;
       }
+      case 'set_iamsar_fields': {
+        const a = fc.args as { formId?: string; values?: Record<string, string> };
+        const formId = a.formId || 'form';
+        const vals = a.values || {};
+        if (formId === 'iamsar-awa') {
+          const rows: string[] = [];
+          for (let r = 1; r <= 8; r++) {
+            const alt = vals[`awa.A.1-r${r}-alt`];
+            const dir = vals[`awa.A.1-r${r}-dir`];
+            const spd = vals[`awa.A.1-r${r}-spd`];
+            if (alt || dir || spd) {
+              rows.push(`  • ${alt ?? '?'}: ${dir ?? '?'}° / ${spd ?? '?'} kts`);
+            }
+          }
+          return `✈️ AWA (K-10): Average Wind Aloft\n${rows.length} level observasi angin:\n${rows.join('\n')}\n(Interval midpoint dan kontribusi dihitung otomatis oleh engine)`;
+        }
+        if (formId === 'iamsar-adw') {
+          return `🪂 ADW (K-6/K-7): Aeronautical Drift Worksheet\n${Object.keys(vals).length} field diisi`;
+        }
+        if (formId === 'iamsar-asw') {
+          const rows: string[] = [];
+          for (let r = 1; r <= 8; r++) {
+            const time = vals[`asw.A.1-r${r}-time`];
+            const dir = vals[`asw.A.1-r${r}-dir`];
+            const spd = vals[`asw.A.1-r${r}-spd`];
+            if (time || dir || spd) {
+              rows.push(`  • ${time ?? '?'}: ${dir ?? '?'}° / ${spd ?? '?'} kts`);
+            }
+          }
+          return `📋 ASW (K-19): Average Surface Wind\n${rows.length} observasi angin permukaan`;
+        }
+        return `📋 Form IAMSAR (${formId}): ${Object.keys(vals).length} field diisi`;
+      }
       case 'set_aero_drift_case': {
         const a = fc.args as AeroDriftInitialState;
         const segments = [

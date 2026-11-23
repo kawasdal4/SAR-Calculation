@@ -1698,6 +1698,28 @@ export function formatAwaCaseDataAnchor(
   ].join('\n');
 }
 
+/**
+ * Anchor argument siap pakai untuk tool set_iamsar_fields form "iamsar-awa" (profil IAMSAR).
+ * Menghasilkan pasangan storeKey -> nilai string untuk kolom altitude, direction, speed.
+ */
+export function formatIamsarAwaCaseDataAnchor(
+  rows: Array<{ altitudeFt: number; windDirFrom: number; windSpeedKts: number }>,
+): string {
+  const values: Record<string, string> = {};
+  rows.slice(0, 8).forEach((row, i) => {
+    const r = i + 1;
+    values[`awa.A.1-r${r}-alt`] = row.altitudeFt === 0 ? 'Surface' : String(row.altitudeFt);
+    values[`awa.A.1-r${r}-dir`] = String(row.windDirFrom);
+    values[`awa.A.1-r${r}-spd`] = String(row.windSpeedKts);
+  });
+  return [
+    'ARGUMEN set_iamsar_fields FORM "iamsar-awa" SIAP PAKAI (salin PERSIS — DILARANG mengubah nilai atau mengganti kunci):',
+    'formId: "iamsar-awa"',
+    `values: ${JSON.stringify(values)}`,
+    'Catatan: kolom interval (intFrom, intTo) dan kft dihitung otomatis oleh sistem bila tidak disertakan. Salin semua baris observasi di atas ke values.',
+  ].join('\n');
+}
+
 export interface IncidentDateTimeAnchorInput {
   caseDate?: CaseDateFact;
   /** Fact terbungkus dari CaseTextFacts.detresfaTime (pakai .value di dalam). */

@@ -16,6 +16,7 @@ import {
   IAMSAR_FORM_IDS,
   IAMSAR_TOOL_NAMES,
 } from '../src/lib/ai/tools/iamsarFields';
+import { formatIamsarAwaCaseDataAnchor } from '../src/lib/ai/caseTextEnrich';
 import { autoEnrichIamsarAwaIntervals } from '../src/lib/sar/iamsarAiBridge';
 import { IAMSAR_FORM_REGISTRY } from '../src/methods/iamsar/forms/registry';
 import { buildIamsarResults, type IamsarFormStore } from '../src/lib/sar/iamsarFormState';
@@ -175,5 +176,83 @@ describe('set_iamsar_fields (profil IAMSAR)', () => {
     expect(resolveAwaFieldValue(fieldD, ctx)).toBe('9.0');
     expect(parseFloat(resolveAwaFieldValue(fieldDir, ctx))).toBeGreaterThan(250);
     expect(parseFloat(resolveAwaFieldValue(fieldSpd, ctx))).toBeGreaterThan(15);
+  });
+
+  it('formatIamsarAwaCaseDataAnchor menghasilkan jangkar set_iamsar_fields iamsar-awa siap pakai', () => {
+    const rows = [
+      { altitudeFt: 0, windDirFrom: 45, windSpeedKts: 5 },
+      { altitudeFt: 3000, windDirFrom: 55, windSpeedKts: 10 },
+      { altitudeFt: 6000, windDirFrom: 65, windSpeedKts: 15 },
+    ];
+    const anchor = formatIamsarAwaCaseDataAnchor(rows);
+    expect(anchor).toContain('set_iamsar_fields FORM "iamsar-awa"');
+    expect(anchor).toContain('"awa.A.1-r1-alt":"Surface"');
+    expect(anchor).toContain('"awa.A.1-r1-dir":"45"');
+    expect(anchor).toContain('"awa.A.1-r1-spd":"5"');
+    expect(anchor).toContain('"awa.A.1-r2-alt":"3000"');
+    expect(anchor).toContain('"awa.A.1-r3-alt":"6000"');
+  });
+
+  it('parseIamsarFieldsArgs toleran terhadap variasi windData array pada iamsar-awa', () => {
+    // Variasi 1: windData di root args
+    const parsed1 = parseIamsarFieldsArgs({
+      formId: 'iamsar-awa',
+      windData: [
+        { altObs: '0', windDirFrom: 45, windSpeed: 5 },
+        { altObs: '3000', windDirFrom: 55, windSpeed: 10 },
+      ],
+    });
+    expect(parsed1.ok).toBe(true);
+    if (parsed1.ok) {
+      expect(parsed1.applied.values['awa.A.1-r1-alt']).toBe('Surface');
+      expect(parsed1.applied.values['awa.A.1-r1-dir']).toBe('45');
+      expect(parsed1.applied.values['awa.A.1-r1-spd']).toBe('5');
+      expect(parsed1.applied.values['awa.A.1-r2-alt']).toBe('3000');
+    }
+
+    // Variasi 2: values berupa array
+    const parsed2 = parseIamsarFieldsArgs({
+      formId: 'iamsar-awa',
+      values: [
+        { altObs: 'Surface', windDirFrom: 45, windSpeed: 5 },
+        { altObs: '3000', windDirFrom: 55, windSpeed: 10 },
+      ],
+    });
+    expect(parsed2.ok).toBe(true);
+    if (parsed2.ok) {
+      expect(parsed2.applied.values['awa.A.1-r1-alt']).toBe('Surface');
+      expect(parsed2.applied.values['awa.A.1-r2-alt']).toBe('3000');
+    }
+
+    // Variasi 3: windData di dalam values objek
+    const parsed3 = parseIamsarFieldsArgs({
+      formId: 'iamsar-awa',
+      values: {
+        windData: [
+          { altObs: '0', windDirFrom: 45, windSpeed: 5 },
+        ],
+      },
+    });
+    expect(parsed3.ok).toBe(true);
+    if (parsed3.ok) {
+      expect(parsed3.applied.values['awa.A.1-r1-alt']).toBe('Surface');
+    }
+  });
+
+  it('parseIamsarFieldsArgs toleran terhadap variasi windData array pada iamsar-asw', () => {
+    const parsed = parseIamsarFieldsArgs({
+      formId: 'iamsar-asw',
+      windData: [
+        { obsTime: '06.00', windDirFrom: 180, windSpeed: 12 },
+        { obsTime: '12.00', windDirFrom: 200, windSpeed: 15 },
+      ],
+    });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.applied.values['asw.A.1-r1-time']).toBe('06.00');
+      expect(parsed.applied.values['asw.A.1-r1-dir']).toBe('180');
+      expect(parsed.applied.values['asw.A.1-r1-spd']).toBe('12');
+      expect(parsed.applied.values['asw.A.1-r2-time']).toBe('12.00');
+    }
   });
 });
