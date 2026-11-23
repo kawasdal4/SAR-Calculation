@@ -38,6 +38,7 @@ import {
 } from '@/lib/ai/parseCase';
 import { enrichCaseFromSourceText, type TimeClarificationCard } from '@/lib/ai/caseTextEnrich';
 import { buildReferenceChoice, type ReferenceChoicePayload } from '@/lib/ai/tools/referenceChoice';
+import { getSession, unauthorized } from '@/lib/auth';
 
 export const maxDuration = 300;
 
@@ -102,6 +103,7 @@ async function logParseCaseTurn(data: {
 }
 
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const startedAt = Date.now();
   try {
     const apiKey = getGeminiApiKey();

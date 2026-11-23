@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import {
+  getSession,
   hashPassword,
   requireDeveloper,
+  unauthorized,
 } from '@/lib/auth';
 
 /**
@@ -18,6 +20,7 @@ const NIP_RE = /^\d{8,20}$/;
 const ROLES = new Set(['developer', 'operator']);
 
 export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const { error } = requireDeveloper(req);
   if (error) return error;
 
@@ -35,6 +38,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const { error } = requireDeveloper(req);
   if (error) return error;
 

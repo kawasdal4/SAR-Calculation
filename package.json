@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "prisma db push --schema prisma/schema.sqlite.prisma --accept-data-loss && next dev -p 3000",
-    "build": "prisma generate --schema prisma/schema.prisma && next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
+    "build": "prisma db push --schema prisma/schema.prisma --accept-data-loss --skip-generate || echo '[build] db push:pg GAGAL — cek DATABASE_URL & DIRECT_URL; skema remote tidak tersinkron'; prisma generate --schema prisma/schema.prisma && next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
     "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
     "lint": "eslint .",
     "test:graticule": "node --test tests/oncGraticule.test.mjs",

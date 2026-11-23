@@ -7,6 +7,7 @@ import {
   type BankEntryApi,
   type BankKind,
 } from '@/lib/sar/scenarioBank';
+import { getSession, unauthorized } from '@/lib/auth';
 
 function rowToApi(row: {
   id: string;
@@ -64,6 +65,7 @@ function entryToDbData(entry: BankEntry) {
 /** GET /api/scenario-bank — daftar entri bank (DB; fallback seed JSON bila DB
  *  kosong/tidak tersedia). Query: ?kind=location|asset&category=... */
 export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const kind = req.nextUrl.searchParams.get('kind') ?? undefined;
   const category = req.nextUrl.searchParams.get('category') ?? undefined;
   try {
@@ -98,6 +100,7 @@ export async function GET(req: NextRequest) {
 /** POST /api/scenario-bank — buat entri baru, atau ?action=seed untuk mengunggah
  *  seluruh seed JSON ke DB (upsert per id, data DB hasil edit tidak hilang). */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const action = req.nextUrl.searchParams.get('action');
   try {
     if (action === 'seed') {

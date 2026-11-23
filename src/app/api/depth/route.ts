@@ -24,6 +24,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { getSession, unauthorized } from '@/lib/auth';
 
 const UPSTREAM_ENDPOINT = 'https://api.opentopodata.org/v1/gebco2020';
 const MAX_LOCATIONS = 100; // upstream API hard limit
@@ -86,6 +87,7 @@ async function fetchUpstream(locsStr: string): Promise<Array<number | null>> {
 }
 
 export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const locsParam = req.nextUrl.searchParams.get('locs') ?? '';
   const parts = locsParam.split('|').filter(Boolean);
 

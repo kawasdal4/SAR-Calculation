@@ -9,6 +9,7 @@ import {
   buildExtractionPrompt,
   questionsToPending,
 } from '@/lib/sar/dataBank';
+import { getSession, unauthorized } from '@/lib/auth';
 
 export const maxDuration = 300;
 
@@ -32,7 +33,8 @@ function extractJsonObject(text: string): Record<string, unknown> | null {
 }
 
 /** GET /api/data-bank — daftar bank data (terbaru dulu). */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const banks = await db.caseDataBank.findMany({
       orderBy: { updatedAt: 'desc' },
@@ -89,6 +91,7 @@ async function geminiExtract(prompt: string): Promise<string> {
 
 /** POST /api/data-bank — analisis Soal Kasus dengan AI lalu simpan sebagai Bank Data. */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const body = await req.json();
     const rawText: string = String(body.rawText ?? '').trim();

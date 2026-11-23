@@ -10,6 +10,7 @@ import {
   type ContextEntry,
   type ContextStatus,
 } from '@/lib/sar/workspaceContext';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /**
  * SAR Workflow Memory — API konteks workspace (SarCase existing = workspace).
@@ -19,6 +20,7 @@ import {
 
 /** GET /api/workspace-context?caseId=… — semua entry konteks (semua versi). */
 export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const caseId = req.nextUrl.searchParams.get('caseId');
   if (!caseId) return NextResponse.json({ error: 'caseId wajib — isolasi workspace.' }, { status: 400 });
   try {
@@ -40,6 +42,7 @@ export async function GET(req: NextRequest) {
  * - action 'recompute'   : hitung ulang satu slot setelah persetujuan pengguna.
  */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const body = (await req.json()) as {
       caseId?: string;
@@ -118,6 +121,7 @@ export async function POST(req: NextRequest) {
 
 /** PATCH — ubah status satu entry (mis. INVALID, NEEDS_REVIEW → CURRENT setelah review). */
 export async function PATCH(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const body = (await req.json()) as { caseId?: string; entryId?: string; status?: ContextStatus };
     if (!body.caseId || !body.entryId || !body.status) {

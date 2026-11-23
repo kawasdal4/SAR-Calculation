@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { bankEntrySchema } from '@/lib/sar/scenarioBank';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /** PUT /api/scenario-bank/[id] — ubah entri (termasuk status approval
  *  DRAFT → APPROVED oleh pengembangan/admin, keputusan no. 7 & 12). */
@@ -8,6 +9,7 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { id } = await params;
     const body = await req.json();
@@ -45,9 +47,10 @@ export async function PUT(
 
 /** DELETE /api/scenario-bank/[id] — hapus entri. */
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { id } = await params;
     await db.caseBankItem.delete({ where: { id } });

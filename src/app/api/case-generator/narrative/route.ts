@@ -10,6 +10,7 @@ import {
 } from '@/lib/sar/caseNarrative';
 import { callGeminiInteraction, type InteractionCallResult } from '@/lib/ai/geminiClient';
 import { getExtractionModel, getModelFallbacks, getThinkingLevel } from '@/lib/ai/config';
+import { getSession, unauthorized } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -46,6 +47,7 @@ function normalizeNumberToken(t: string): string {
  *  3. daftar putih angka (tidak boleh ada angka di luar nilai kasus).
  *  Bila salah satu gagal → HTTP 422 + alasan; UI memakai narasi deterministik. */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   let body: {
     case?: unknown;
     style?: string;

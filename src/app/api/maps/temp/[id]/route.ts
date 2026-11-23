@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { deleteTempMapById, loadTempMap } from '@/lib/sar/tempMapStorage';
+import { getSession, unauthorized } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,10 +21,11 @@ function asciiFallback(name: string): string {
  * variant=original (default) selalu berkas ASLI yang diunggah, tanpa perubahan.
  * Bila kedaluwarsa → 410 Gone dan objeknya dihapus.
  */
-export async function GET(_req: NextRequest, { params }: RouteContext) {
+export async function GET(req: NextRequest, { params }: RouteContext) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { id } = await params;
-    const variant = new URL(_req.url).searchParams.get('variant') === 'raster' ? 'raster' : 'original';
+    const variant = new URL(req.url).searchParams.get('variant') === 'raster' ? 'raster' : 'original';
     const loaded = await loadTempMap(id, variant);
     if (!loaded.ok) {
       const status = loaded.code === 'expired' ? 410 : 404;
@@ -48,7 +50,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 }
 
 /** DELETE /api/maps/temp/[id] — hapus langsung (tombol "Ganti peta"). */
-export async function DELETE(_req: NextRequest, { params }: RouteContext) {
+export async function DELETE(req: NextRequest, { params }: RouteContext) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { id } = await params;
     const deleted = await deleteTempMapById(id);

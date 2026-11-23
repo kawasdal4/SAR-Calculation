@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { getSession, unauthorized } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -12,9 +13,10 @@ function tileError(status: number, message: string, retryAfter?: string): Respon
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ z: string; x: string; y: string }> },
 ): Promise<Response> {
+  if (!getSession(request)) return unauthorized();
   const { z: zText, x: xText, y: yText } = await params;
   const [z, x, y] = [zText, xText.replace(/\.pbf$/i, ''), yText.replace(/\.pbf$/i, '')].map(Number);
   if (![z, x, y].every(Number.isInteger) || z < 0 || z > 14 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) {

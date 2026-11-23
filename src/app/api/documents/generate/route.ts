@@ -7,6 +7,7 @@ import {
   buildDocument,
   pickRenopsType,
 } from '@/lib/sar/dataBank';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /** POST /api/documents/generate — susun draft dokumen resmi dari worksheet/peta + Bank Data.
  *
@@ -15,6 +16,7 @@ import {
  * Deterministik: angka TIDAK dihitung oleh LLM; LLM hanya dipakai saat analisis Soal Kasus.
  */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const body = await req.json();
     const snapshot = (body.snapshot ?? null) as DocumentSnapshot | null;

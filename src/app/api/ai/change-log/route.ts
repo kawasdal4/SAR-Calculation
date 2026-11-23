@@ -13,6 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { CHANGE_LOG_WORKSHEETS, type ChangeLogRow } from '@/lib/ai/changeLog';
+import { getSession, unauthorized } from '@/lib/auth';
 
 const MAX_ROWS = 200;
 const MAX_VALUE_CHARS = 8000;
@@ -62,6 +63,7 @@ function sanitizeRows(raw: unknown): { rows: ChangeLogRow[]; errors: string[] } 
 }
 
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const batchId = typeof body.batchId === 'string' && body.batchId.length > 0 && body.batchId.length <= 64
@@ -103,6 +105,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { searchParams } = new URL(req.url);
     const batchId = searchParams.get('batchId');

@@ -12,10 +12,12 @@ import {
   type IamsarGenStyle,
   type IamsarGenDifficulty,
 } from '@/lib/sar/iamsarCaseGenerator';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /** GET /api/iamsar-case-generator — kapabilitas generator profil IAMSAR
  *  (skenario 3, gaya naskah 3, kesulitan, interval datum, bank) untuk form UI. */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     return NextResponse.json(describeIamsarGeneratorCapabilities());
   } catch (e) {
@@ -28,6 +30,7 @@ export async function GET() {
  *  (storeKey registry form asli IAMSAR) + kelengkapan data + peringatan.
  *  Pemisahan profil §5b: TIDAK menyentuh generator/route AusSAR. */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const body = (await req.json()) as Partial<GenerateIamsarCaseParams> & {
       style?: string;

@@ -4,6 +4,7 @@ import {
   TEMP_MAP_MAX_BYTES,
   createTempMapUpload,
 } from '@/lib/sar/tempMapStorage';
+import { getSession, unauthorized } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,7 @@ export const dynamic = 'force-dynamic';
  * ditambahkan raster PNG halaman pertama hanya untuk tampilan/cetak.
  */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const form = await req.formData();
     const file = form.get('file');

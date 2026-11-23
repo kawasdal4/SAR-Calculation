@@ -27,6 +27,7 @@ import { setIamsarFieldsToolDescription, setIamsarFieldsToolParameters, IAMSAR_S
 import { SERVER_TOOL_DECLARATIONS, SERVER_EXECUTABLE_TOOL_NAMES, executeServerTool } from '@/lib/ai/tools/serverTools';
 import type { ReferenceChoicePayload } from '@/lib/ai/tools/referenceChoice';
 import { describeDependencyGraph } from '@/lib/sar/worksheetDependency';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /** Gabungkan pemakaian token beberapa putaran interaction (penjumlahan aman). */
 function mergeInteractionUsage(
@@ -1112,6 +1113,7 @@ async function logAiSessionTurn(data: {
 }
 
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     // Fase 2 (keputusan no.1): API key HANYA dari env server-side — key dari
     // client (kalau masih dikirim versi lama) DIABAIKAN dan tidak pernah dipakai.

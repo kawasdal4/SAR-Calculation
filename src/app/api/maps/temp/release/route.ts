@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { releaseTempMaps, sweepExpiredTempMaps } from '@/lib/sar/tempMapStorage';
+import { getSession, unauthorized } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
  * Body: { ids: string[] }
  */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const body = await req.json().catch(() => null) as { ids?: unknown } | null;
     const ids = Array.isArray(body?.ids)
@@ -26,7 +28,8 @@ export async function POST(req: NextRequest) {
 }
 
 /** GET /api/maps/temp/release — jalankan sweep kedaluwarsa (6 jam) manual. */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     const swept = await sweepExpiredTempMaps();
     return NextResponse.json({ ok: true, swept });

@@ -3,11 +3,13 @@ import { db } from '@/lib/db';
 import { normalizeCaseProfile } from '@/lib/sar/caseProfile';
 import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
 import { withSchemaHeal } from '@/lib/dbSchema';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /** GET /api/sar-cases?profile=aussar|iamsar — daftar kasus (terbaru dulu).
  *  PEMISAHAN PROFIL: dengan param = hanya kasus profil tersebut (save/load
  *  mengikuti toggle profil); tanpa param = semua (kompatibel pembaca lama). */
 export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     // Self-heal skema: sinkron di awal (memoized); bila query kena drift
     // (tabel/kolom hilang) → push ulang + regenerate klien + retry sekali.
@@ -40,6 +42,7 @@ export async function GET(req: NextRequest) {
 
 /** POST /api/sar-cases — create a new SAR case. */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     return await withSchemaHeal(async () => {
       const body = await req.json();

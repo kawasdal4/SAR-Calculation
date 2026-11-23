@@ -3,13 +3,16 @@ import {
   KANSAR_BOUNDARIES_GEOJSON,
   KANSAR_NAMES,
 } from '@/lib/sar/kansarBoundaries';
+import { getSession, unauthorized } from '@/lib/auth';
+import type { NextRequest } from 'next/server';
 
 export const runtime = 'nodejs';
 
 /** GET /api/kansar-boundaries — FeatureCollection batas wilayah 43 KANSAR
  *  untuk layer peta laut (Leaflet) & ONC (MapLibre). Sumber: upload KMZ batas
  *  KANSAR 9 Okt 2021 (referensi latihan/visualisasi). */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const body = JSON.stringify(KANSAR_BOUNDARIES_GEOJSON);
   return new NextResponse(body, {
     status: 200,

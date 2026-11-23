@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { type DataBankField, CASE_FACT_MAP } from '@/lib/sar/dataBank';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /** GET /api/data-bank/[id] — ambil satu bank data lengkap. */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { id } = await params;
     const bank = await db.caseDataBank.findUnique({ where: { id } });
@@ -22,6 +24,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { id } = await params;
     const body = await req.json();
@@ -88,9 +91,10 @@ export async function PATCH(
 
 /** DELETE /api/data-bank/[id] — hapus bank data. */
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!getSession(req)) return unauthorized();
   try {
     const { id } = await params;
     await db.caseDataBank.delete({ where: { id } });

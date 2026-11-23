@@ -13,10 +13,12 @@ import { buildCaseAnswerKey } from '@/lib/sar/caseAnswerKey';
 import { buildApplyPlan } from '@/lib/ai/parseCase';
 import { validatePlanSnapshot } from '@/lib/sar/validatePlan';
 import { sarCaseSchema } from '@/lib/sar/caseSchema';
+import { getSession, unauthorized } from '@/lib/auth';
 
 /** GET /api/case-generator — kapabilitas generator (jenis kejadian 5, gaya
  *  bahasa, kesulitan + knob, jebakan, wilayah, katalog bank) untuk form UI. */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   try {
     return NextResponse.json({
       ...describeGeneratorCapabilities(),
@@ -43,6 +45,7 @@ function knobNumber(value: unknown, min: number, max: number, label: string, err
  *  penerapan + validasi plan + kunci jawaban (opsional). Tanpa LLM —
  *  variasi narasi LLM lewat POST /api/case-generator/narrative. */
 export async function POST(req: NextRequest) {
+  if (!getSession(req)) return unauthorized();
   const errors: string[] = [];
   try {
     const body = await req.json() as Partial<GenerateCaseParams> & {

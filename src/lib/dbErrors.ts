@@ -11,7 +11,7 @@
 function schemaHint(): string {
   const url = process.env.DATABASE_URL ?? '';
   if (/^postgres/i.test(url)) {
-    return 'Skema database Postgres tidak sinkron — jalankan `bun run db:push:pg`, RESTART server, lalu muat ulang halaman (Postgres tidak di-push otomatis).';
+    return 'Skema database Postgres tidak sinkron — deploy ulang (build Vercel kini menjalankan `prisma db push` otomatis) atau jalankan `bun run db:push:pg`; pastikan DATABASE_URL & DIRECT_URL (session pooler, port 5432) terisi.';
   }
   return 'Skema database tidak sinkron — jalankan `bun run db:push` lalu RESTART server dan muat ulang halaman (SQLite dipulihkan otomatis saat boot / saat query gagal).';
 }

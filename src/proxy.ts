@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Proteksi seluruh aplikasi (Next 16: proxy.ts, pengganti middleware.ts).
+ * Proteksi HALAMAN (Next 16: proxy.ts, pengganti middleware.ts).
  * Cookie sesi `sar_session` ditandatangani HMAC-SHA256 oleh /api/auth/login.
  * Verifikasi di sini memakai Web Crypto (kompatibel edge runtime).
+ *
+ * PENTING: /api TIDAK dilindungi proxy — API memverifikasi sesi sendiri di
+ * dalam tiap handler (getSession + unauthorized, src/lib/auth.ts). Alasan:
+ * middleware/proxy Node.js di Vercel mengonsumsi body POST → handler
+ * req.json() gagal "Body is unusable: Body has already been read" (issue
+ * vercel/next.js #85810/#50846); pola ini juga direkomendasikan dokumentasi
+ * Next (verifikasi auth di dalam route handler).
  */
 
 const COOKIE_NAME = 'sar_session';
@@ -64,12 +71,6 @@ export default async function proxy(req: NextRequest) {
   const session = await getSession(req);
   if (session) return NextResponse.next();
 
-  const { pathname } = req.nextUrl;
-  // Permintaan API (di luar /api/auth/*) → 401 JSON, bukan redirect HTML.
-  if (pathname.startsWith('/api/')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   const url = req.nextUrl.clone();
   url.pathname = '/login';
   url.search = '';
@@ -77,8 +78,8 @@ export default async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Bebaskan: halaman login, API auth, favicon/icon, aset statis & build Next.
+  // Hanya halaman — /api (auth di route handler), login, aset statis & build Next.
   matcher: [
-    '/((?!login|api/auth|_next|images|icon|foe.jpg|logo-sar.png|favicon.ico).*)',
+    '/((?!api|login|_next|images|icon|foe.jpg|logo-sar.png|favicon.ico).*)',
   ],
 };

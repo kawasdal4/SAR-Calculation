@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
 import { withSchemaHeal } from '@/lib/dbSchema';
+import { getSession, unauthorized } from '@/lib/auth';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 /** GET /api/sar-cases/[id] — fetch a single SAR case (including state JSON). */
-export async function GET(_req: NextRequest, { params }: RouteContext) {
+export async function GET(req: NextRequest, { params }: RouteContext) {
+  if (!getSession(req)) return unauthorized();
   try {
     return await withSchemaHeal(async () => {
       const { id } = await params;
@@ -28,6 +30,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 
 /** PUT /api/sar-cases/[id] — update an existing SAR case. */
 export async function PUT(req: NextRequest, { params }: RouteContext) {
+  if (!getSession(req)) return unauthorized();
   try {
     return await withSchemaHeal(async () => {
       const { id } = await params;
@@ -59,7 +62,8 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
 }
 
 /** DELETE /api/sar-cases/[id] — remove a SAR case. */
-export async function DELETE(_req: NextRequest, { params }: RouteContext) {
+export async function DELETE(req: NextRequest, { params }: RouteContext) {
+  if (!getSession(req)) return unauthorized();
   try {
     return await withSchemaHeal(async () => {
       const { id } = await params;
