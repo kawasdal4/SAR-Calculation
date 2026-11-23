@@ -107,7 +107,6 @@ export default function IamsarChainSummary() {
           : { ws2CarriesWs1: null, patternMatchesSo: null },
       };
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh dipicu tombol
     [refresh],
   );
 

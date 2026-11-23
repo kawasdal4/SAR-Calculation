@@ -265,9 +265,7 @@ describe('R2-2 — aturan E.4/E.5: kasus ekstrem (data sintetis uji tampilan)', 
       const field = IAMSAR_K13_FORM.fields.find((f) => f.id === it.fieldId)!;
       expect(it.width).toBeLessThanOrEqual(fillMaxWidth(field.line.x1 - field.line.x0) + 1e-6);
     }
-    // eslint-disable-next-line no-console
     console.log('[E.5] auto-shrink:', shrunk.length ? shrunk.join('; ') : 'tidak ada — semua muat pada 11.5 pt');
-    // eslint-disable-next-line no-console
     console.log('[E.5] perlu kalibrasi:', warnings.length ? warnings.map((w) => w.fieldId).join('; ') : 'tidak ada');
     // setiap field yang terlewati TANPA teks harus kosong-sah (readback C.1
     // tanpa worksheet ASW) atau tercatat di peringatan kalibrasi (B.5)

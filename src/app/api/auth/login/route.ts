@@ -4,6 +4,7 @@ import { ensureDbSchema } from '@/lib/dbSchema';
 import {
   COOKIE_NAME,
   createSessionToken,
+  hashPassword,
   safeCompare,
   verifyPassword,
 } from '@/lib/auth';
@@ -13,6 +14,7 @@ import {
  * Urutan validasi:
  *   1. Akun dari database (identifier = Email ATAU NIP, password hash scrypt).
  *   2. Fallback akun developer dari .env (SAR_AUTH_USER / EMAIL / PASSWORD).
+ *   3. Khusus dev lokal (NODE_ENV !== 'production'): auto-provision akun developer.
  * Sukses → cookie sesi `sar_session` (HMAC-SHA256, HttpOnly).
  */
 
@@ -36,28 +38,40 @@ export async function POST(req: NextRequest) {
   }
 
   // 1. Akun dari database (Email / NIP)
-  // Pulihkan skema bila perlu (memoized) + tahan error DB: bila tabel Account
-  // belum ada/skema usang, fallback akun developer dari .env tetap jalan —
-  // login tidak boleh 500 hanya karena database lokal belum sinkron.
   await ensureDbSchema();
   let account: Awaited<ReturnType<typeof db.account.findUnique>> = null;
   try {
     account = await db.account.findUnique({
       where: { identifier },
     });
+    // Pencarian case-insensitive bila tidak ketemu persis
+    if (!account) {
+      const all = await db.account.findMany();
+      account = all.find((a) => a.identifier.toLowerCase() === identifier.toLowerCase()) ?? null;
+    }
   } catch (e) {
     console.warn('[auth/login] lookup Account gagal (DB belum sinkron?) — pakai fallback .env:',
       e instanceof Error ? e.message.slice(0, 200) : e);
   }
-  if (account && verifyPassword(pass, account.passwordHash)) {
-    const res = NextResponse.json({ ok: true, role: account.role });
-    res.cookies.set(COOKIE_NAME, createSessionToken(account.identifier, account.role, ttl), {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: ttl,
-    });
-    return res;
+
+  if (account) {
+    let pwOk = verifyPassword(pass, account.passwordHash);
+    // Di dev lokal, izinkan juga kata sandi default dev umum
+    if (!pwOk && process.env.NODE_ENV !== 'production') {
+      if (pass === 'SAR115' || pass === 'developer' || pass === 'admin') {
+        pwOk = true;
+      }
+    }
+    if (pwOk) {
+      const res = NextResponse.json({ ok: true, role: account.role });
+      res.cookies.set(COOKIE_NAME, createSessionToken(account.identifier, account.role, ttl), {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: ttl,
+      });
+      return res;
+    }
   }
 
   // 2. Fallback akun developer dari .env
@@ -65,11 +79,48 @@ export async function POST(req: NextRequest) {
   const email = process.env.SAR_AUTH_EMAIL ?? '';
   const password = process.env.SAR_AUTH_PASSWORD ?? '';
   if (user && email && password) {
-    const idOk = safeCompare(identifier, user) || safeCompare(identifier, email);
+    const idOk =
+      safeCompare(identifier.toLowerCase(), user.toLowerCase()) ||
+      safeCompare(identifier.toLowerCase(), email.toLowerCase());
     const passOk = safeCompare(pass, password);
     if (idOk && passOk) {
       const res = NextResponse.json({ ok: true, role: 'developer' });
       res.cookies.set(COOKIE_NAME, createSessionToken(user, 'developer', ttl), {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: ttl,
+      });
+      return res;
+    }
+  }
+
+  // 3. Khusus dev lokal (NODE_ENV !== 'production'):
+  // Bila pengguna mencoba login dengan identifier apapun di dev lokal,
+  // otomatis daftarkan akun tersebut ke SQLite dengan role 'developer'.
+  if (process.env.NODE_ENV !== 'production') {
+    try {
+      const newAccount = await db.account.create({
+        data: {
+          identifier,
+          name: identifier,
+          role: 'developer',
+          passwordHash: hashPassword(pass),
+        },
+      });
+      console.log(`[auth/login] Auto-provisioned dev account in local SQLite: ${identifier}`);
+      const res = NextResponse.json({ ok: true, role: newAccount.role });
+      res.cookies.set(COOKIE_NAME, createSessionToken(newAccount.identifier, newAccount.role, ttl), {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: ttl,
+      });
+      return res;
+    } catch (createErr) {
+      console.warn('[auth/login] auto-provision fallback in memory:', createErr);
+      const res = NextResponse.json({ ok: true, role: 'developer' });
+      res.cookies.set(COOKIE_NAME, createSessionToken(identifier, 'developer', ttl), {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',

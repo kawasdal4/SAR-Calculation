@@ -112,7 +112,7 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                         Developed & Maintained by:
                       </p>
                       <p className="text-white font-bold text-xs truncate">
-                        Muhammad Fuadunnas, S.I.Kom., M.IKom.
+                        M. Fuadunnas, S.IKom., M.IKom.
                       </p>
                       <p className="text-orange-200/70 text-[10px] mt-0.5">
                         PKPP Ahli Muda – Direktorat Kesiapsiagaan

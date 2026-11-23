@@ -84,9 +84,9 @@ export const WORKSHEET_MEDIA: Record<string, MediaSpec> = {
       'ASW (K-19): vektor kontribusi per interval di Manoeuvring Board — "bukan plot peta geografis" (spesifikasi §B baris ASW); resultan E/F digambar dari nilai worksheet yang sama.',
   },
   aero: {
-    media: ['laut', 'darat', 'onc'],
+    media: ['laut', 'darat', 'onc', 'ups'],
     alasan:
-      'Aeronautical Drift (K-6/K-7): media mengikuti domain LKP — Peta Laut bila LKP laut (MAP-16); Peta Darat bila LKP darat; bila SRU udara dikerahkan, ONC menjadi referensi tambahan BERSAMA Peta Darat (MAP-17).',
+      'Aeronautical Drift (K-6/K-7): media mengikuti domain LKP — Peta Laut bila LKP laut (MAP-16); Peta Darat bila LKP darat; bila SRU udara dikerahkan, ONC menjadi referensi tambahan BERSAMA Peta Darat (MAP-17). UPS tersedia sebagai lembar plotting vektor glide/drift ADW (B.8/B.9/B.11/B.12).',
   },
   land: {
     media: ['laut', 'darat', 'onc'],

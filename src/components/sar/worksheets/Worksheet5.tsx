@@ -4,6 +4,7 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Route, Calculator } from 'lucide-react';
 import type { SearchPlanResults } from '@/components/sar/SearchPlanWorksheet';
+import { WsTip } from '@/components/sar/WsTip';
 
 interface Worksheet5Props {
   trackLengthNm?: number;
@@ -71,13 +72,21 @@ export default function Worksheet5({
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Panjang Rute Jalur (L)</td>
                 <td className="py-1.5 px-3 text-slate-600">Jarak rute lintasan antara titik keberangkatan dan tujuan</td>
                 <td className="py-1.5 px-3 text-slate-500">NM</td>
-                <td className="py-1.5 px-3 text-right font-bold text-slate-900">{L.toFixed(1)} NM</td>
+                <td className="py-1.5 px-3 text-right font-bold text-slate-900">
+                  <WsTip kind="number" title="Panjang Rute Jalur (L)" text="Jarak rute lintasan antara titik keberangkatan dan tujuan (NM)">
+                    <span>{L.toFixed(1)} NM</span>
+                  </WsTip>
+                </td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Lateral Probable Error (E)</td>
                 <td className="py-1.5 px-3 text-slate-600">Galat lateral posisi dari jalur rute kapal/pesawat</td>
                 <td className="py-1.5 px-3 text-slate-500">NM</td>
-                <td className="py-1.5 px-3 text-right font-bold text-slate-900">{E.toFixed(1)} NM</td>
+                <td className="py-1.5 px-3 text-right font-bold text-slate-900">
+                  <WsTip kind="number" title="Lateral Probable Error (E)" text="Galat lateral posisi dari jalur rute kapal/pesawat (NM)" emptyHint="Masukkan nilai Lateral Probable Error E (NM) terlebih dahulu.">
+                    <span>{E.toFixed(1)} NM</span>
+                  </WsTip>
+                </td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Line Effort Factor (fZ)</td>
@@ -85,7 +94,11 @@ export default function Worksheet5({
                   fZ = 2 × E × L = 2 × {E.toFixed(1)} × {L.toFixed(1)}
                 </td>
                 <td className="py-1.5 px-3 text-slate-500">NM²</td>
-                <td className="py-1.5 px-3 text-right font-bold text-slate-800">{fZ.toFixed(1)} NM²</td>
+                <td className="py-1.5 px-3 text-right font-bold text-slate-800">
+                  <WsTip kind="formula" title="Line Effort Factor (fZ)" emptyHint="Perlu nilai L (panjang lintasan rute) dan E (lateral error) terlebih dahulu agar Line Effort Factor (fZ = 2×E×L) dapat dihitung." formula={{ expr: "fZ = 2 × E × L", steps: [`2 × ${E.toFixed(1)} × ${L.toFixed(1)} = ${fZ.toFixed(1)} NM²`] }}>
+                    <span>{fZ.toFixed(1)} NM²</span>
+                  </WsTip>
+                </td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Relative Effort (Zr)</td>
@@ -93,7 +106,11 @@ export default function Worksheet5({
                   Zr = Zta / fZ = {availableEffortZta.toFixed(0)} / {fZ.toFixed(1)}
                 </td>
                 <td className="py-1.5 px-3 text-slate-500">Faktor</td>
-                <td className="py-1.5 px-3 text-right font-bold text-teal-700">{Zr.toFixed(2)}</td>
+                <td className="py-1.5 px-3 text-right font-bold text-teal-700">
+                  <WsTip kind="formula" title="Relative Effort (Zr)" emptyHint="Perlu nilai Total Available Effort (Zta) dan fZ terlebih dahulu agar Relative Effort (Zr = Zta/fZ) dapat dihitung." formula={{ expr: "Zr = Zta / fZ", steps: [`${availableEffortZta.toFixed(0)} / ${fZ.toFixed(1)} = ${Zr.toFixed(2)}`] }}>
+                    <span>{Zr.toFixed(2)}</span>
+                  </WsTip>
+                </td>
               </tr>
 
               <tr className="bg-slate-50 font-sans font-bold text-slate-900">
@@ -107,19 +124,31 @@ export default function Worksheet5({
                   Ro = fs × E = {fs} × {E.toFixed(1)} NM (jarak ke kiri & kanan rute)
                 </td>
                 <td className="py-1.5 px-3 text-slate-500">NM</td>
-                <td className="py-1.5 px-3 text-right font-bold text-teal-800">{Ro.toFixed(1)} NM</td>
+                <td className="py-1.5 px-3 text-right font-bold text-teal-800">
+                  <WsTip kind="formula" title="Half-Width Koridor (Ro)" emptyHint="Perlu nilai Lateral Error E dan Safety Factor fs terlebih dahulu agar Ro = fs × E dapat dihitung." formula={{ expr: "Ro = fs × E", steps: [`${fs} × ${E.toFixed(1)} = ${Ro.toFixed(1)} NM`] }}>
+                    <span>{Ro.toFixed(1)} NM</span>
+                  </WsTip>
+                </td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Total Lebar Koridor (W)</td>
                 <td className="py-1.5 px-3 text-slate-600">W = 2 × Ro = 2 × {Ro.toFixed(1)} NM</td>
                 <td className="py-1.5 px-3 text-slate-500">NM</td>
-                <td className="py-1.5 px-3 text-right font-bold text-slate-900">{corridorWidth.toFixed(1)} NM</td>
+                <td className="py-1.5 px-3 text-right font-bold text-slate-900">
+                  <WsTip kind="formula" title="Total Lebar Koridor (W)" emptyHint="Perlu nilai Ro terlebih dahulu agar Total Lebar Koridor W = 2 × Ro dapat dihitung." formula={{ expr: "W = 2 × Ro", steps: [`2 × ${Ro.toFixed(1)} = ${corridorWidth.toFixed(1)} NM`] }}>
+                    <span>{corridorWidth.toFixed(1)} NM</span>
+                  </WsTip>
+                </td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Total Panjang Koridor (L + 2Ro)</td>
                 <td className="py-1.5 px-3 text-slate-600">Termasuk buffer ujung: {L.toFixed(1)} + {(2 * Ro).toFixed(1)}</td>
                 <td className="py-1.5 px-3 text-slate-500">NM</td>
-                <td className="py-1.5 px-3 text-right font-bold text-slate-900">{corridorLength.toFixed(1)} NM</td>
+                <td className="py-1.5 px-3 text-right font-bold text-slate-900">
+                  <WsTip kind="formula" title="Total Panjang Koridor (L + 2Ro)" emptyHint="Perlu nilai L (panjang rute) dan Ro terlebih dahulu agar Total Panjang Koridor dapat dihitung." formula={{ expr: "Length = L + 2Ro", steps: [`${L.toFixed(1)} + ${(2 * Ro).toFixed(1)} = ${corridorLength.toFixed(1)} NM`] }}>
+                    <span>{corridorLength.toFixed(1)} NM</span>
+                  </WsTip>
+                </td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Luas Area Pencarian (Ao)</td>
@@ -127,16 +156,22 @@ export default function Worksheet5({
                   Ao = Panjang × Lebar = {corridorLength.toFixed(1)} × {corridorWidth.toFixed(1)}
                 </td>
                 <td className="py-1.5 px-3 text-slate-500">NM²</td>
-                <td className="py-1.5 px-3 text-right font-bold text-slate-900">{Ao.toFixed(0)} NM²</td>
+                <td className="py-1.5 px-3 text-right font-bold text-slate-900">
+                  <WsTip kind="formula" title="Luas Area Pencarian (Ao)" emptyHint="Perlu nilai Panjang Koridor dan Lebar Koridor terlebih dahulu agar Luas Area Pencarian (Ao) dapat dihitung." formula={{ expr: "Ao = Length × Width", steps: [`${corridorLength.toFixed(1)} × ${corridorWidth.toFixed(1)} = ${Ao.toFixed(0)} NM²`] }}>
+                    <span>{Ao.toFixed(0)} NM²</span>
+                  </WsTip>
+                </td>
               </tr>
-              <tr className="bg-teal-50/50">
-                <td className="py-2 px-3 font-sans text-slate-900 font-bold">Coverage & POD</td>
-                <td className="py-2 px-3 text-slate-700 font-sans">
+              <tr>
+                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Coverage & POD</td>
+                <td className="py-1.5 px-3 text-slate-700 font-sans">
                   C = Zta / Ao = {availableEffortZta} / {Ao.toFixed(0)} | POD kurva N-10
                 </td>
-                <td className="py-2 px-3 text-slate-600 font-bold">Rasio / %</td>
-                <td className="py-2 px-3 text-right font-bold text-base text-teal-900">
-                  C = {C.toFixed(2)} | POD = {(POD * 100).toFixed(2)}%
+                <td className="py-1.5 px-3 text-slate-600 font-bold">Rasio / %</td>
+                <td className="py-1.5 px-3 text-right font-bold text-base text-teal-900">
+                  <WsTip kind="formula" title="Coverage & POD" emptyHint="Perlu nilai Total Available Effort Zta dan Luas Area Ao terlebih dahulu agar Coverage C dan POD dapat dihitung." formula={{ expr: "C = Zta / Ao; POD = 1 - e^(-C)", steps: [`C = ${availableEffortZta} / ${Ao.toFixed(0)} = ${C.toFixed(2)}`, `POD = 1 - e^(-${C.toFixed(2)}) = ${(POD * 100).toFixed(2)}%`] }}>
+                    <span>C = {C.toFixed(2)} | POD = {(POD * 100).toFixed(2)}%</span>
+                  </WsTip>
                 </td>
               </tr>
             </tbody>

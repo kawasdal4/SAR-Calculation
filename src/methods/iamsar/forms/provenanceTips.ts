@@ -93,7 +93,7 @@ export function extractTableRefs(note: string): Array<{ name: string; no?: strin
 
 /** Rumus terkurasi untuk computed key yang paling sering dipakai operator —
  *  key = `${formId}::${field.id}` (A.1-D ASW ≠ A.1-D AWA). */
-const CURATED_FORMULA: Record<string, { expr: string; steps: string[] }> = {
+export const CURATED_FORMULA: Record<string, { expr: string; steps: string[] }> = {
   // ASW (K-19) — kontribusi per interval & resultan
   'iamsar-asw::A.1-D': { expr: 'A.1 (D) = Σ jam per baris (interval perataan ASW)', steps: ['Setiap baris A.1: jam × kecepatan angin → kontribusi (NM)', 'D = jumlah seluruh jam interval'] },
   'iamsar-asw::A.1-E': { expr: 'A.1 (E) = arah resultan Σ vektor kontribusi (°T)', steps: ['Vektor kontribusi per baris dijumlahkan per komponen (E/N)', 'E = atan2(ΣE, ΣN) dinormalisasi 0–360°T'] },

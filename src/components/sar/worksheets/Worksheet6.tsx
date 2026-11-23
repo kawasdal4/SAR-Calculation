@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Grid, Clock, Plane, Ship } from 'lucide-react';
+import { WsTip } from '@/components/sar/WsTip';
 
 interface Worksheet6Props {
   initialSweepWidth?: number;
@@ -108,7 +109,11 @@ export default function Worksheet6({
                 <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Optimal Track Spacing (S)</td>
                 <td className="py-1.5 px-3 text-slate-600">S = W / C = {W.toFixed(1)} / {C.toFixed(2)}</td>
                 <td className="py-1.5 px-3 text-slate-500">NM</td>
-                <td className="py-1.5 px-3 text-right font-bold text-cyan-800">{S_opt.toFixed(2)} NM</td>
+                <td className="py-1.5 px-3 text-right font-bold text-cyan-800">
+                  <WsTip kind="formula" title="Optimal Track Spacing (S)" emptyHint="Perlu Sweep Width W dan Target Coverage C terlebih dahulu agar S = W / C dapat dihitung." formula={{ expr: "S = W / C", steps: [`W = ${W.toFixed(1)} NM`, `C = ${C.toFixed(2)}`, `S = ${W.toFixed(1)} / ${C.toFixed(2)} = ${S_opt.toFixed(2)} NM`] }}>
+                    <span>{S_opt.toFixed(2)} NM</span>
+                  </WsTip>
+                </td>
               </tr>
               <tr className="bg-cyan-50/40">
                 <td className="py-2 px-3 font-sans text-slate-900 font-bold">Spasi Jalur Ditetapkan (Sa)</td>
@@ -117,7 +122,9 @@ export default function Worksheet6({
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">NM</td>
                 <td className="py-2 px-3 text-right font-bold text-base text-cyan-900">
-                  {S_assign.toFixed(1)} NM
+                  <WsTip kind="number" title="Spasi Jalur Ditetapkan (Sa)" emptyHint="Tentukan pembulatan spasi jalur yang ditugaskan ke SRU (Sa) terlebih dahulu." text="Pembulatan spasi lintasan yang realistis dinavigasikan oleh kru SRU">
+                    <span>{S_assign.toFixed(1)} NM</span>
+                  </WsTip>
                 </td>
               </tr>
 
@@ -164,7 +171,9 @@ export default function Worksheet6({
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">Menit (Jam)</td>
                 <td className="py-2 px-3 text-right font-bold text-base text-emerald-800">
-                  {estMins.toFixed(0)} Mins ({estHours.toFixed(2)} Jam)
+                  <WsTip kind="formula" title="Effective Search Time (EST)" emptyHint="Perlu nilai Endurance dan Total Safety Fuel (TSF) terlebih dahulu agar EST = Endurance - TSF dapat dihitung." formula={{ expr: "EST = Endurance - TSF", steps: [`Endurance = ${enduranceMins} menit`, `Transit Berangkat = ${trGoMins.toFixed(1)} menit`, `Transit Kembali = ${trBackMins.toFixed(1)} menit`, `Cadangan = ${reserveMins} menit`, `TSF = ${tsfMins.toFixed(1)} menit`, `EST = ${enduranceMins} - ${tsfMins.toFixed(1)} = ${estMins.toFixed(0)} menit (${estHours.toFixed(2)} jam)`] }}>
+                    <span>{estMins.toFixed(0)} Mins ({estHours.toFixed(2)} Jam)</span>
+                  </WsTip>
                 </td>
               </tr>
               <tr className="bg-emerald-50/50">
@@ -174,7 +183,9 @@ export default function Worksheet6({
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">NM²</td>
                 <td className="py-2 px-3 text-right font-bold text-base text-emerald-800">
-                  {areaCapabilityNm2.toFixed(1)} NM²
+                  <WsTip kind="formula" title="Kemampuan Luas Area Pencarian (A)" emptyHint="Perlu Kecepatan Pencarian (Vsearch), Spasi Jalur (Sa), dan EST terlebih dahulu agar A = V × S × EST dapat dihitung." formula={{ expr: "A = Vsearch × S × EST", steps: [`Vsearch = ${searchSpeedKts} kts`, `S = ${S_assign} NM`, `EST = ${estHours.toFixed(2)} jam`, `A = ${searchSpeedKts} × ${S_assign} × ${estHours.toFixed(2)} = ${areaCapabilityNm2.toFixed(1)} NM²`] }}>
+                    <span>{areaCapabilityNm2.toFixed(1)} NM²</span>
+                  </WsTip>
                 </td>
               </tr>
             </tbody>

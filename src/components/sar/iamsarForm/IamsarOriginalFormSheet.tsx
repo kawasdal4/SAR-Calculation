@@ -35,6 +35,7 @@ import {
   fitScale,
 } from '@/methods/iamsar/forms/styleGuide';
 import type { OverlayItem } from '@/methods/iamsar/forms/overlay';
+import { CURATED_FORMULA } from '@/methods/iamsar/forms/provenanceTips';
 
 export interface IamsarFormSheetProps {
   /** Judul ASLI form (verbatim dari halaman) — untuk identitas & error. */
@@ -51,6 +52,8 @@ export interface IamsarFormSheetProps {
   onFieldInput: (fieldId: string, value: string) => void;
   /** Teks pengeditan mentah saat fokus (hemisfer dibuang — C.1). */
   getEditText: (fieldId: string) => string;
+  /** Provenance isian AI: storeKey -> ISO timestamp (untuk badge 'Dari Soal'). */
+  aiFilled?: Record<string, string>;
 }
 
 type SheetError = { title: string; pages: string; phase: string; cause: string };
@@ -64,6 +67,7 @@ export default function IamsarOriginalFormSheet({
   onScaleChange,
   onFieldInput,
   getEditText,
+  aiFilled,
 }: IamsarFormSheetProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number>(0);
@@ -114,7 +118,6 @@ export default function IamsarOriginalFormSheet({
       cancelled = true;
       (docLocal as unknown as { destroy?: () => Promise<void> })?.destroy?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docUrl]);
 
   const scale = useMemo(() => {
@@ -236,71 +239,123 @@ export default function IamsarOriginalFormSheet({
                     viewBox={`0 0 ${pageSizeDef.w} ${pageSizeDef.h}`}
                     aria-hidden="true"
                   >
-                    {pageItems.map((it) =>
-                      it.kind === 'text' && it.role === 'derived' ? (
-                        <text
-                          key={it.fieldId}
-                          x={it.cx}
-                          y={pageSizeDef.h - it.baselineY}
-                          textAnchor="middle"
-                          fontSize={it.size}
-                          fontWeight={700}
-                          fontFamily={FILL_FONT_STACK}
-                          fill={it.color === 'fill' ? FILL_COLOR : FILL_COLOR_DERIVED}
-                        >
-                          {it.text}
-                        </text>
-                      ) : it.kind === 'circle' ? (
-                        <ellipse
-                          key={it.fieldId}
-                          cx={it.cx}
-                          cy={pageSizeDef.h - it.cy}
-                          rx={it.rx}
-                          ry={it.ry}
-                          fill="none"
-                          stroke={FILL_COLOR}
-                          strokeWidth={CIRCLE_STROKE}
-                        />
-                      ) : null,
-                    )}
+                    {/* Item terhitung yang sudah bernilai */}
+                    {pageItems.map((it) => {
+                      if (it.kind === 'text' && it.role === 'derived') {
+                        const field = fieldById.get(it.fieldId);
+                        const curated = CURATED_FORMULA[`${form.id}::${it.fieldId}`];
+                        const derivedTooltip = curated
+                          ? `Hasil perhitungan: ${curated.expr}\nSubstitusi langkah demi langkah:\n${curated.steps.map((s) => `• ${s}`).join('\n')}\nNilai yang didapat: ${it.text}`
+                          : field?.note
+                            ? `Hasil perhitungan: ${field.note}\nNilai yang didapat: ${it.text}`
+                            : `Hasil perhitungan: ${it.fieldId} = ${it.text}`;
+                        return (
+                          <text
+                            key={it.fieldId}
+                            x={it.cx}
+                            y={pageSizeDef.h - it.baselineY}
+                            textAnchor="middle"
+                            fontSize={it.size}
+                            fontWeight={700}
+                            fontFamily={FILL_FONT_STACK}
+                            fill={it.color === 'fill' ? FILL_COLOR : FILL_COLOR_DERIVED}
+                            className="pointer-events-auto cursor-help"
+                          >
+                            <title>{derivedTooltip}</title>
+                            {it.text}
+                          </text>
+                        );
+                      }
+                      if (it.kind === 'circle') {
+                        return (
+                          <ellipse
+                            key={it.fieldId}
+                            cx={it.cx}
+                            cy={pageSizeDef.h - it.cy}
+                            rx={it.rx}
+                            ry={it.ry}
+                            fill="none"
+                            stroke={FILL_COLOR}
+                            strokeWidth={CIRCLE_STROKE}
+                          />
+                        );
+                      }
+                      return null;
+                    })}
+
+                    {/* Area hover untuk field computed yang BELUM terisi/belum dapat dihitung */}
+                    {form.fields
+                      .filter((f) => f.page === p && f.kind === 'computed')
+                      .filter((f) => !pageItems.some((it) => it.kind === 'text' && it.fieldId === f.id))
+                      .map((field) => {
+                        const boxW = Math.max(16, field.line.x1 - field.line.x0);
+                        const boxH = 14;
+                        const curated = CURATED_FORMULA[`${form.id}::${field.id}`];
+                        const emptyTooltip = `⚠️ Belum Terisi — Nilai hasil perhitungan ini belum dapat dihitung.\nKeterangan: ${field.note}\n${
+                          curated
+                            ? `Rumus: ${curated.expr}\nLangkah: ${curated.steps.join(' · ')}\n`
+                            : ''
+                        }Harus diisi dahulu: masukkan parameter input terkait pada worksheet ini agar angka hasil perhitungan dapat muncul.`;
+                        return (
+                          <rect
+                            key={`empty-computed-${field.id}`}
+                            x={field.line.x0}
+                            y={pageSizeDef.h - (field.line.y + 12)}
+                            width={boxW}
+                            height={boxH}
+                            fill="transparent"
+                            className="pointer-events-auto cursor-help"
+                          >
+                            <title>{emptyTooltip}</title>
+                          </rect>
+                        );
+                      })}
                   </svg>
                 )}
-                {/* Input transparan rata tengah — nilai dari item, tulis mentah */}
+                {/* Input transparan rata tengah untuk SEMUA input field pada halaman ini (berisi maupun kosong) */}
                 {scale > 0 &&
-                  pageItems.map((it) => {
-                    if (it.kind !== 'text' || it.role !== 'input') return null;
-                    const field = fieldById.get(it.fieldId);
-                    if (!field) return null;
-                    const css = fillInputBoxCss(pageSizeDef.h, fillInputBoxPt(field.line, it.size), scale);
-                    const value = focusedId === it.fieldId ? getEditText(it.fieldId) : it.text;
-                    return (
-                      <input
-                        key={it.fieldId}
-                        type="text"
-                        value={value}
-                        onChange={(e) => onFieldInput(it.fieldId, e.target.value)}
-                        onFocus={() => setFocusedId(it.fieldId)}
-                        onBlur={() => setFocusedId(null)}
-                        aria-label={field.note}
-                        /* Tooltip provenance (aturan operator): hover isian
-                           teks → keterangan APA yang harus diisi + sumber. */
-                        title={`${field.note}${field.storeKey ? ` · kunci store: ${field.storeKey}` : ''}`}
-                        className="absolute border-0 bg-transparent p-0 text-center outline-none cursor-help"
-                        style={{
-                          left: css.left,
-                          top: css.top,
-                          width: css.width,
-                          height: css.height,
-                          fontSize: it.size * scale,
-                          lineHeight: `${css.height}px`,
-                          fontFamily: FILL_FONT_STACK,
-                          fontWeight: 700,
-                          color: FILL_COLOR,
-                          caretColor: FILL_COLOR,
-                        }}
-                      />
-                    );
-                  })}
+                  form.fields
+                    .filter((f) => f.page === p && f.kind === 'input')
+                    .map((field) => {
+                      const it = pageItems.find((item) => item.kind === 'text' && item.fieldId === field.id);
+                      const size = it && it.kind === 'text' ? it.size : 10;
+                      const css = fillInputBoxCss(pageSizeDef.h, fillInputBoxPt(field.line, size), scale);
+                      const value = focusedId === field.id
+                        ? getEditText(field.id)
+                        : (it && it.kind === 'text' ? it.text : getEditText(field.id));
+                      const isAiFilled = field.storeKey ? Boolean(aiFilled?.[field.storeKey]) : false;
+                      const isEmpty = !value || value.trim() === '' || value === '-';
+                      const inputTooltip = isEmpty
+                        ? `⚠️ Belum Terisi — Apa yang harus diisi: ${field.note}${field.storeKey ? ` (kunci: ${field.storeKey})` : ''}\n(Klik di sini untuk mengisi nilai langsung)`
+                        : isAiFilled
+                          ? `📋 Dari Soal — ${field.note} · Nilai: ${value}`
+                          : `Asal nilai: Input Operator — ${field.note} · Nilai: ${value}`;
+                      return (
+                        <input
+                          key={field.id}
+                          type="text"
+                          value={value}
+                          onChange={(e) => onFieldInput(field.id, e.target.value)}
+                          onFocus={() => setFocusedId(field.id)}
+                          onBlur={() => setFocusedId(null)}
+                          aria-label={field.note}
+                          title={inputTooltip}
+                          className="absolute border-0 bg-transparent p-0 text-center outline-none cursor-help"
+                          style={{
+                            left: css.left,
+                            top: css.top,
+                            width: css.width,
+                            height: css.height,
+                            fontSize: size * scale,
+                            lineHeight: `${css.height}px`,
+                            fontFamily: FILL_FONT_STACK,
+                            fontWeight: 700,
+                            color: FILL_COLOR,
+                            caretColor: FILL_COLOR,
+                          }}
+                        />
+                      );
+                    })}
               </div>
             </div>
           </div>

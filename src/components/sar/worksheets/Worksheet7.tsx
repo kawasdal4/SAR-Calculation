@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Layers, Plus, Trash2 } from 'lucide-react';
+import { WsTip } from '@/components/sar/WsTip';
 
 interface SubAreaRow {
   id: string;
@@ -178,10 +179,14 @@ export default function Worksheet7({ readOnly = false }: Worksheet7Props) {
                     )}
                   </td>
                   <td className="py-1.5 px-3 text-right font-bold text-blue-700">
-                    {r.C.toFixed(2)}
+                    <WsTip kind="formula" title="Coverage Sub-Area (C)" emptyHint="Perlu nilai Sweep Width (W) dan Track Spacing (S) sub-area terlebih dahulu agar C = W / S dapat dihitung." formula={{ expr: "C = W / S", steps: [`W = ${r.sweepWidthNm} NM`, `S = ${r.trackSpacingNm} NM`, `C = ${r.sweepWidthNm} / ${r.trackSpacingNm} = ${r.C.toFixed(2)}`] }}>
+                      <span>{r.C.toFixed(2)}</span>
+                    </WsTip>
                   </td>
                   <td className="py-1.5 px-3 text-right font-bold text-emerald-700">
-                    {(r.POD * 100).toFixed(2)}%
+                    <WsTip kind="formula" title="POD Sub-Area" emptyHint="Perlu nilai Coverage C terlebih dahulu agar POD = 1 - e^(-C) dapat dihitung." formula={{ expr: "POD = 1 - e^(-C)", steps: [`C = ${r.C.toFixed(2)}`, `POD = 1 - e^(-${r.C.toFixed(2)}) = ${(r.POD * 100).toFixed(2)}%`] }}>
+                      <span>{(r.POD * 100).toFixed(2)}%</span>
+                    </WsTip>
                   </td>
                   {!readOnly && (
                     <td className="py-1.5 px-3 text-center">
@@ -208,10 +213,14 @@ export default function Worksheet7({ readOnly = false }: Worksheet7Props) {
                   Rata-rata tertimbang
                 </td>
                 <td className="py-2 px-3 text-right font-mono text-blue-900">
-                  {weightedCoverage.toFixed(2)}
+                  <WsTip kind="formula" title="Weighted Coverage" emptyHint="Perlu minimal satu sub-area dengan Luas Area dan Coverage terisi agar Weighted Coverage dapat dihitung." formula={{ expr: "C_weighted = Σ(Area_i × C_i) / Total_Area", steps: [`Total Area = ${totalArea.toFixed(0)} NM²`, `C_weighted = ${weightedCoverage.toFixed(2)}`] }}>
+                    <span>{weightedCoverage.toFixed(2)}</span>
+                  </WsTip>
                 </td>
                 <td className="py-2 px-3 text-right font-mono text-base text-emerald-800">
-                  {(compositePOD * 100).toFixed(2)}%
+                  <WsTip kind="formula" title="Composite POD Overall" emptyHint="Perlu minimal satu sub-area dengan Luas Area dan POD terisi agar Composite POD dapat dihitung." formula={{ expr: "POD_composite = Σ(Area_i × POD_i) / Total_Area", steps: [`Total Area = ${totalArea.toFixed(0)} NM²`, `Composite POD = ${(compositePOD * 100).toFixed(2)}%`] }}>
+                    <span>{(compositePOD * 100).toFixed(2)}%</span>
+                  </WsTip>
                 </td>
                 {!readOnly && <td />}
               </tr>

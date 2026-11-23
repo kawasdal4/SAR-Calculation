@@ -18,6 +18,7 @@ import {
 } from '@/lib/sar/landSearchTables';
 import TableValue from '@/components/sar/TableValue';
 import TableRefText from '@/components/sar/TableRefText';
+import { WsTip } from '@/components/sar/WsTip';
 
 export interface Worksheet3InitialState {
   caseTitle?: string;
@@ -323,9 +324,9 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
                 }}
               >{fv === null ? '0' : fv.toFixed(2)}</TableValue></td>)}</tr>
               <tr><td className="py-1.5 px-3 border-r border-slate-300">Fatigue Factor Ff</td>{heights.map((height) => <td key={height} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-900">{ff === null ? '0' : ff.toFixed(2)}</td>)}</tr>
-              <tr className="bg-blue-50/40"><td className="py-1.5 px-3 font-bold border-r border-slate-300">Corrected Sweep Width W = Wu × Fv × Ff</td>{wFactors.map((width, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-950">{renderValue(width, 2, width === null ? undefined : 'NM')}</td>)}</tr>
-              <tr><td className="py-1.5 px-3 border-r border-slate-300">Practical Track Spacing S (Worksheet 3 rule)</td>{trackSpacings.map((spacing, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-slate-800">{renderValue(spacing, 2, spacing === null ? undefined : 'NM')}</td>)}</tr>
-              <tr><td className="py-1.5 px-3 border-r border-slate-300">Coverage Factor C = W/S</td>{coverages.map((coverage, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-indigo-900">{renderValue(coverage)}</td>)}</tr>
+              <tr className="bg-blue-50/40"><td className="py-1.5 px-3 font-bold border-r border-slate-300">Corrected Sweep Width W = Wu × Fv × Ff</td>{wFactors.map((width, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-950"><WsTip kind="formula" title={`Corrected Sweep Width W (${heights[i]} ft)`} emptyHint="Pilih Search Object dan MET Visibility di atas untuk menentukan Wu (Table I-9) agar W dapat dihitung." formula={{ expr: "W = Wu × Fv × Ff", steps: [`Wu = ${wuList[i] ?? '—'} NM (Table I-9)`, `Fv = ${fv ?? '—'} (Table I-10)`, `Ff = ${ff ?? '—'}`, `W = ${renderValue(width, 2)}`] }}><span>{renderValue(width, 2, width === null ? undefined : 'NM')}</span></WsTip></td>)}</tr>
+              <tr><td className="py-1.5 px-3 border-r border-slate-300">Practical Track Spacing S (Worksheet 3 rule)</td>{trackSpacings.map((spacing, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-slate-800"><WsTip kind="formula" title={`Practical Track Spacing S (${heights[i]} ft)`} emptyHint="Pilih Search Platform, Search Object, dan Visibility agar Sweep Width W dan spasi lintasan S dapat dihitung." formula={{ expr: "S = nearest assignable spacing", steps: [`W = ${renderValue(wFactors[i], 2)}`, `S = ${renderValue(spacing, 2)}`] }}><span>{renderValue(spacing, 2, spacing === null ? undefined : 'NM')}</span></WsTip></td>)}</tr>
+              <tr><td className="py-1.5 px-3 border-r border-slate-300">Coverage Factor C = W/S</td>{coverages.map((coverage, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-indigo-900"><WsTip kind="formula" title={`Coverage Factor C (${heights[i]} ft)`} emptyHint="Coverage C = W / S. Nilai Sweep Width W dan Track Spacing S harus terisi terlebih dahulu." formula={{ expr: "C = W / S", steps: [`C = ${renderValue(coverage)}`] }}><span>{renderValue(coverage)}</span></WsTip></td>)}</tr>
               <tr className="bg-emerald-50/50"><td className="py-1.5 px-3 font-bold text-emerald-950 border-r border-slate-300">Probability of Detection (POD) — {'\u200b'}<TableRefText
                 disabled={readOnly}
                 request={{
@@ -335,7 +336,7 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
                   sourceLabel: 'Worksheet 3 — POD (Figure I-12)',
                   currentValueLabel: `POD ${pods[0] === null || pods[0] === undefined ? '—' : pods[0].toFixed(2) + '%'} (C = ${coverages[0] ?? 0})`,
                 }}
-              >Figure I-12</TableRefText></td>{pods.map((pod, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-emerald-900"><TableValue
+              >Figure I-12</TableRefText></td>{pods.map((pod, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-emerald-900"><WsTip kind="table" title={`POD (${heights[i]} ft)`} emptyHint="POD dibaca dari Figure I-12 setelah Coverage C (W/S) terhitung dan Search Number dipilih." text={`POD dibaca dari Figure I-12 untuk Coverage C = ${renderValue(coverages[i])}`} tableRef={{ name: "Figure I-12", no: "Appendix I hal. 11" }}><TableValue
                 disabled={readOnly}
                 request={{
                   docId: 'appendix-i',
@@ -347,9 +348,9 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
                   allowOverride: false,
                 }}
                 title="Klik untuk lihat Figure I-12 (POD) di Appendix"
-              >{pod === null ? (hasBaseInputs ? '—' : '0') : pod.toFixed(2)}</TableValue>{pod === null ? '' : '%'}</td>)}</tr>
-              <tr><td className="py-1.5 px-3 border-r border-slate-300">Search Area A (from Worksheet 4) — NM²</td>{heights.map((height) => <td key={height} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-slate-900">{hasSearchArea ? searchAreaA.toFixed(2) : hasBaseInputs ? '—' : 0}</td>)}</tr>
-              <tr className="bg-slate-100/70 border-b-2 border-slate-900"><td className="py-1.5 px-3 font-bold border-r border-slate-300"><div>Search Hours T Required</div><div className="text-[10px] text-slate-600 font-mono">T = A/(V × S)</div></td>{hoursRequired.map((hours, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-900">{hours === null ? (hasBaseInputs ? '—' : '0') : hours.toFixed(1)}{hours !== null && <span className="ml-1 text-[10px] font-normal text-slate-600">hrs</span>}</td>)}</tr>
+              >{pod === null ? (hasBaseInputs ? '—' : '0') : pod.toFixed(2)}</TableValue>{pod === null ? '' : '%'}</WsTip></td>)}</tr>
+              <tr><td className="py-1.5 px-3 border-r border-slate-300">Search Area A (from Worksheet 4) — NM²</td>{heights.map((height) => <td key={height} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-slate-900"><WsTip kind="number" title="Search Area A (NM²)" emptyHint="Isi Worksheet 4 (Land Search Area) terlebih dahulu agar luas area pencarian darat diwariskan ke baris ini." text="Luas area pencarian darat diwariskan dari Worksheet 4"><span>{hasSearchArea ? searchAreaA.toFixed(2) : hasBaseInputs ? '—' : 0}</span></WsTip></td>)}</tr>
+              <tr className="bg-slate-100/70 border-b-2 border-slate-900"><td className="py-1.5 px-3 font-bold border-r border-slate-300"><div>Search Hours T Required</div><div className="text-[10px] text-slate-600 font-mono">T = A/(V × S)</div></td>{hoursRequired.map((hours, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-900"><WsTip kind="formula" title={`Search Hours Required T (${heights[i]} ft)`} emptyHint="Masukkan True Airspeed (TAS), pilih Search Object & Visibility, dan isi Worksheet 4 (Area A) agar T = A / (V × S) dapat dihitung." formula={{ expr: "T = A / (V × S)", steps: [`T = ${hours !== null ? hours.toFixed(1) : '—'} jam`] }}><span>{hours === null ? (hasBaseInputs ? '—' : '0') : hours.toFixed(1)}{hours !== null && <span className="ml-1 text-[10px] font-normal text-slate-600">hrs</span>}</span></WsTip></td>)}</tr>
             </tbody>
           </table>
 

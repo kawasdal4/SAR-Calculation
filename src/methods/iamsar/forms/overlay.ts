@@ -165,7 +165,6 @@ function hemiOfAxis(
 export function sanitizeWinAnsiText(text: string): string {
   const checked = text.replace(/[✓✔☑]/g, 'v');
   // ASCII tercetak + Latin-1 + tanda baca/ quotation WinAnsi umum.
-  // eslint-disable-next-line no-control-regex
   return checked.replace(/[^\x20-\x7E\u00A0-\u00FF\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u20AC]/g, '?');
 }
 

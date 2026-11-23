@@ -10,6 +10,7 @@ import { Printer } from 'lucide-react';
 import { computeW2Row, readFigureI12, W2_TARGET_OPTIONS, W2_VISIBILITY_LABELS, type W2Target, type SearchNumber } from '@/lib/sar/wscPodTables';
 import TableValue from '@/components/sar/TableValue';
 import TableRefText from '@/components/sar/TableRefText';
+import { WsTip } from '@/components/sar/WsTip';
 
 export interface Worksheet2InitialState {
   caseTitle?: string;
@@ -285,14 +286,16 @@ export default function Worksheet2({
               <span className="font-bold text-slate-700 uppercase tracking-wide text-[11px]">
                 Incident Reference
               </span>
-              <input
-                type="text"
-                value={caseTitle}
-                disabled={readOnly}
-                suppressHydrationWarning
-                onChange={(e) => setCaseTitle(e.target.value)}
-                className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-full mt-1"
-              />
+              <WsTip kind="text" title="Incident Reference (Nama Kasus)" text={caseTitle && caseTitle !== '-' ? "Judul kasus/insiden SAR" : "Harus diisi: Nama kasus/insiden SAR"} fromCase={Boolean(initialState?.caseTitle)}>
+                <input
+                  type="text"
+                  value={caseTitle}
+                  disabled={readOnly}
+                  suppressHydrationWarning
+                  onChange={(e) => setCaseTitle(e.target.value)}
+                  className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-full mt-1"
+                />
+              </WsTip>
             </div>
 
             {/* Center: Search and Rescue - Worksheet No. 2 (Maritime) */}
@@ -345,42 +348,50 @@ export default function Worksheet2({
             </div>
             <div>
               <span className="text-slate-600">Search Platform TAS: </span>
-              <input
-                type="number"
-                value={searchTas}
-                disabled={readOnly}
-                suppressHydrationWarning
-                onChange={(e) => setSearchTas(Number(e.target.value) || 0)}
-                className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-600 px-1 w-16 text-right font-mono"
-              />{' '}
+              <WsTip kind="number" title="True Airspeed (TAS)" text={searchTas > 0 ? `Kecepatan udara sebenarnya: ${searchTas} knots` : "Harus diisi: Kecepatan terbang SRU dalam knots"} emptyHint="Masukkan kecepatan jelajah terbang SRU udara (True Airspeed dalam knots) agar jam pencarian (T = A/(V×S)) dapat dihitung.">
+                <input
+                  type="number"
+                  value={searchTas}
+                  disabled={readOnly}
+                  suppressHydrationWarning
+                  onChange={(e) => setSearchTas(Number(e.target.value) || 0)}
+                  className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-600 px-1 w-16 text-right font-mono"
+                />
+              </WsTip>{' '}
               <span className="font-semibold text-slate-700">Kts</span>
             </div>
             <div>
               <span className="text-slate-600">Search Object: </span>
-              <select
-                value={searchObject}
-                disabled={readOnly}
-                onChange={(e) => setSearchObject(e.target.value as W2Target | '')}
-                className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 w-48"
-              ><option value="">Pilih Search Object</option>{W2_TARGET_OPTIONS.map((target) => <option key={target.id} value={target.id}>{target.label}</option>)}</select>
+              <WsTip kind="text" title="Search Object" text={searchObject ? `Objek sasaran carian: ${searchObject}` : "Harus diisi: Pilih objek pencarian (PIW, Life raft, Kapal, dll.)"} emptyHint="Pilih objek sasaran pencarian (PIW, Life raft, Kapal, dll.) untuk menentukan Uncorrected Sweep Width (Wu) dari Table I-5 atau Table I-6.">
+                <select
+                  value={searchObject}
+                  disabled={readOnly}
+                  onChange={(e) => setSearchObject(e.target.value as W2Target | '')}
+                  className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 w-48"
+                ><option value="">Pilih Search Object</option>{W2_TARGET_OPTIONS.map((target) => <option key={target.id} value={target.id}>{target.label}</option>)}</select>
+              </WsTip>
             </div>
 
             <div>
               <span className="text-slate-600">MET Visibility: </span>
-              <select
-                value={visibilityIndex}
-                disabled={readOnly}
-                onChange={(e) => setVisibilityIndex(Number(e.target.value))}
-                className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 w-20"
-              ><option value={-1}>Pilih km</option>{W2_VISIBILITY_LABELS.map((label, index) => <option key={label} value={index}>{label}</option>)}</select>
+              <WsTip kind="number" title="MET Visibility" text={visibilityIndex >= 0 ? `Jarak pandang meteorologi: ${W2_VISIBILITY_LABELS[visibilityIndex]} km` : "Harus diisi: Pilih jarak pandang cuaca (km)"} emptyHint="Pilih jarak pandang meteorologi (MET Visibility dalam km) untuk menentukan Uncorrected Sweep Width (Wu) dari Table I-5 atau Table I-6.">
+                <select
+                  value={visibilityIndex}
+                  disabled={readOnly}
+                  onChange={(e) => setVisibilityIndex(Number(e.target.value))}
+                  className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 w-20"
+                ><option value={-1}>Pilih km</option>{W2_VISIBILITY_LABELS.map((label, index) => <option key={label} value={index}>{label}</option>)}</select>
+              </WsTip>
               <span className="font-semibold text-slate-700">KM</span>
             </div>
             <div>
               <span className="text-slate-600">Wind: </span>
-              <span className="font-bold text-blue-900 font-mono px-1">
-                {Math.round(headerWindDir).toString().padStart(3, '0')}°
-              </span>{' '}
-              / <span className="font-bold text-blue-900 font-mono">{headerWindKts.toFixed(1)}</span> <span className="font-semibold text-slate-700">Kts ({hasCaseWind ? 'Kasus' : 'ASW'})</span>
+              <WsTip kind="number" title="Kondisi Angin Penentu Fw" text={`Arah: ${Math.round(headerWindDir)}°T / Kecepatan: ${headerWindKts.toFixed(1)} knots. Sumber: ${hasCaseWind ? 'Soal Kasus' : 'Worksheet ASW'}`} fromCase={hasCaseWind}>
+                <span className="font-bold text-blue-900 font-mono px-1">
+                  {Math.round(headerWindDir).toString().padStart(3, '0')}°
+                </span>{' '}
+                / <span className="font-bold text-blue-900 font-mono">{headerWindKts.toFixed(1)}</span> <span className="font-semibold text-slate-700">Kts ({hasCaseWind ? 'Kasus' : 'ASW'})</span>
+              </WsTip>
             </div>
             {(caseWaveHeightM ?? 0) > 0 && (
               <div>
@@ -641,7 +652,9 @@ export default function Worksheet2({
                 </td>
                 {wFactors.map((w, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-950 text-xs">
-                    {w.toFixed(2)} <span className="text-[10px] font-normal text-slate-600">NM</span>
+                    <WsTip kind="formula" title={`Sweep Width Factor W (${heights[i]} ft)`} emptyHint="Pilih Search Object dan MET Visibility di subheader atas untuk menentukan Wu (Table I-5/I-6) agar W dapat dihitung." formula={{ expr: "W = Wu × Fw × Fs × Ff", steps: [`Wu = ${wuList[i]?.toFixed(1) ?? '—'} NM (Table I-5/I-6)`, `Fw = ${fw.toFixed(2)} (Table I-7)`, `Fs = ${fs.toFixed(2)} (Table I-8)`, `Ff = ${ff.toFixed(2)}`, `W = ${w.toFixed(2)} NM`] }}>
+                      <span>{w.toFixed(2)} <span className="text-[10px] font-normal text-slate-600">NM</span></span>
+                    </WsTip>
                   </td>
                 ))}
               </tr>
@@ -653,7 +666,9 @@ export default function Worksheet2({
                 </td>
                 {trackSpacings.map((s, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-slate-800">
-                    {s.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')} <span className="text-[10px] text-slate-500">NM</span>
+                    <WsTip kind="formula" title={`Practical Track Spacing S (${heights[i]} ft)`} emptyHint="Pilih Search Object dan MET Visibility di subheader atas agar Sweep Width W dan rekomendasi spasi lintasan S dapat dihitung." formula={{ expr: "S = W / Coverage_Target", steps: [`W = ${wFactors[i]?.toFixed(2)} NM`, `S rekomendasi = ${s.toFixed(2)} NM`] }}>
+                      <span>{s.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')} <span className="text-[10px] text-slate-500">NM</span></span>
+                    </WsTip>
                   </td>
                 ))}
               </tr>
@@ -665,7 +680,10 @@ export default function Worksheet2({
                 </td>
                 {coverages.map((c, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-indigo-900">
-                    {c.toFixed(2)}{c > 0 && c < 0.5 && <span className="block text-[9px] text-amber-700">C &lt; 0.5</span>}
+                    <WsTip kind="formula" title={`Coverage Factor C (${heights[i]} ft)`} emptyHint="Coverage C = W / S. Nilai Sweep Width W dan Track Spacing S harus terisi terlebih dahulu." formula={{ expr: "C = W / S", steps: [`W = ${wFactors[i]?.toFixed(2)} NM`, `S = ${trackSpacings[i]?.toFixed(2)} NM`, `C = ${wFactors[i]?.toFixed(2)} / ${trackSpacings[i]?.toFixed(2)} = ${c.toFixed(2)}`] }}>
+                      <span>{c.toFixed(2)}</span>
+                    </WsTip>
+                    {c > 0 && c < 0.5 && <span className="block text-[9px] text-amber-700">C &lt; 0.5</span>}
                   </td>
                 ))}
               </tr>
@@ -677,22 +695,24 @@ export default function Worksheet2({
                 </td>
                 {pods.map((p, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-emerald-900">
-                    <TableValue
-                      disabled={readOnly}
-                      request={{
-                        docId: 'appendix-i',
-                        page: 11,
-                        tableId: 'FIG-I-12',
-                        sourceLabel: 'Worksheet 2 — POD (Figure I-12)',
-                        currentValue: p,
-                        currentValueLabel: `${p.toFixed(2)}%`,
-                        allowOverride: false,
-                      }}
-                      title="Klik untuk lihat Figure I-12 (POD) di Appendix"
-                    >
-                      {p.toFixed(2)}
-                    </TableValue>
-                    %
+                    <WsTip kind="table" title={`Probability of Detection POD (${heights[i]} ft)`} emptyHint="POD dibaca dari kurva Figure I-12 setelah Coverage C (W/S) terhitung." text={`POD dihitung dari kurva Figure I-12 untuk Coverage C = ${coverages[i]?.toFixed(2)} pada pencarian ke-${searchNumber || 1}.`} tableRef={{ name: "Figure I-12", no: "Appendix I hal. 11" }}>
+                      <TableValue
+                        disabled={readOnly}
+                        request={{
+                          docId: 'appendix-i',
+                          page: 11,
+                          tableId: 'FIG-I-12',
+                          sourceLabel: 'Worksheet 2 — POD (Figure I-12)',
+                          currentValue: p,
+                          currentValueLabel: `${p.toFixed(2)}%`,
+                          allowOverride: false,
+                        }}
+                        title="Klik untuk lihat Figure I-12 (POD) di Appendix"
+                      >
+                        {p.toFixed(2)}
+                      </TableValue>
+                      %
+                    </WsTip>
                   </td>
                 ))}
               </tr>
@@ -704,7 +724,9 @@ export default function Worksheet2({
                 </td>
                 {heights.map((_, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-slate-900">
-                    {searchAreaAo}
+                    <WsTip kind="number" title="Search Area A (SQ NM)" emptyHint="Isi Worksheet 1 terlebih dahulu hingga Radius R didapat. Search Area Ao = (2R)² akan diwariskan otomatis ke baris ini." text="Luas area pencarian Ao (NM²) — diwariskan dari perhitungan Worksheet 1: Ao = (2R)²">
+                      <span>{searchAreaAo}</span>
+                    </WsTip>
                   </td>
                 ))}
               </tr>
@@ -717,7 +739,9 @@ export default function Worksheet2({
                 </td>
                 {hoursRequired.map((t, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-900 text-xs">
-                    {t.toFixed(1)} <span className="text-[10px] font-normal text-slate-600">hrs</span>
+                    <WsTip kind="formula" title={`Search Hours Required T (${heights[i]} ft)`} emptyHint="Masukkan Search Platform TAS (V), pilih Search Object & MET Visibility di atas, dan pastikan Search Area Ao dari Worksheet 1 sudah ada agar T = A / (V × S) dapat dihitung." formula={{ expr: "T = A / (V × S)", steps: [`A = ${searchAreaAo} NM²`, `V = ${searchTas} kts`, `S = ${trackSpacings[i]?.toFixed(2)} NM`, `V × S = ${(searchTas * (trackSpacings[i] ?? 1)).toFixed(1)} NM²/jam`, `T = ${searchAreaAo} / ${(searchTas * (trackSpacings[i] ?? 1)).toFixed(1)} = ${t.toFixed(1)} jam`] }}>
+                      <span>{t.toFixed(1)} <span className="text-[10px] font-normal text-slate-600">hrs</span></span>
+                    </WsTip>
                   </td>
                 ))}
               </tr>
@@ -760,19 +784,27 @@ export default function Worksheet2({
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
                 <div className="border border-slate-300 p-1 rounded bg-slate-50">
                   <span className="text-slate-500 block text-[10px]">A (SQ. NM)</span>
-                  <span className="font-bold text-blue-900">{optA_Area}</span>
+                  <WsTip kind="number" title="Option A - Area A (SQ. NM)" text="Seluruh luas area pencarian (Ao dari WS1)">
+                    <span className="font-bold text-blue-900">{optA_Area}</span>
+                  </WsTip>
                 </div>
                 <div className="border border-slate-300 p-1 rounded bg-slate-50">
                   <span className="text-slate-500 block text-[10px]">S (NM)</span>
-                  <span className="font-bold text-blue-900">{optA_S.toFixed(1)}</span>
+                  <WsTip kind="number" title="Option A - Track Spacing S (NM)" text="Spasi lintasan terpilih pada ketinggian 1000 ft">
+                    <span className="font-bold text-blue-900">{optA_S.toFixed(1)}</span>
+                  </WsTip>
                 </div>
                 <div className="border border-slate-300 p-1 rounded bg-slate-50">
                   <span className="text-slate-500 block text-[10px]">C</span>
-                  <span className="font-bold text-blue-900">{optA_C.toFixed(2)}</span>
+                  <WsTip kind="formula" title="Option A - Coverage C" formula={{ expr: "C = W / S", steps: [`C = ${optA_C.toFixed(2)}`] }}>
+                    <span className="font-bold text-blue-900">{optA_C.toFixed(2)}</span>
+                  </WsTip>
                 </div>
                 <div className="border border-slate-300 p-1 rounded bg-slate-50">
                   <span className="text-slate-500 block text-[10px]">P (%)</span>
-                  <span className="font-bold text-emerald-800">{optA_P}%</span>
+                  <WsTip kind="table" title="Option A - POD (%)" text={`POD = ${optA_P}% dibaca dari Figure I-12 untuk C = ${optA_C.toFixed(2)}`}>
+                    <span className="font-bold text-emerald-800">{optA_P}%</span>
+                  </WsTip>
                 </div>
                 <div className="border border-slate-300 p-1 rounded bg-slate-50">
                   <span className="text-slate-500 block text-[10px]">FOR SEARCH</span>

@@ -711,6 +711,7 @@ export default function IamsarFormChainTab({
             onScaleChange={onScaleChange}
             onFieldInput={onFieldInput}
             getEditText={getEditText}
+            aiFilled={store.aiFilled}
           />
         )}
         sections={sections}
