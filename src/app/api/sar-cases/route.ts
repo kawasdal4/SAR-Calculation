@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { normalizeCaseProfile } from '@/lib/sar/caseProfile';
 import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
+import { ensureDbSchema } from '@/lib/dbSchema';
 
 /** GET /api/sar-cases?profile=aussar|iamsar — daftar kasus (terbaru dulu).
  *  PEMISAHAN PROFIL: dengan param = hanya kasus profil tersebut (save/load
  *  mengikuti toggle profil); tanpa param = semua (kompatibel pembaca lama). */
 export async function GET(req: NextRequest) {
   try {
+    // Jaring pengaman skema: pulihkan DB lama/klien basi sebelum query
+    // (memoized — hanya berjalan sekali per proses).
+    await ensureDbSchema();
     const profile = normalizeCaseProfile(req.nextUrl.searchParams.get('profile'));
     const cases = await db.sarCase.findMany({
       orderBy: { updatedAt: 'desc' },
@@ -36,6 +40,7 @@ export async function GET(req: NextRequest) {
 /** POST /api/sar-cases — create a new SAR case. */
 export async function POST(req: NextRequest) {
   try {
+    await ensureDbSchema();
     const body = await req.json();
     if (!body?.title || !body?.state) {
       return NextResponse.json(

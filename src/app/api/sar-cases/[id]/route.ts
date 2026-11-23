@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
+import { ensureDbSchema } from '@/lib/dbSchema';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -9,6 +10,7 @@ interface RouteContext {
 /** GET /api/sar-cases/[id] — fetch a single SAR case (including state JSON). */
 export async function GET(_req: NextRequest, { params }: RouteContext) {
   try {
+    await ensureDbSchema();
     const { id } = await params;
     const found = await db.sarCase.findUnique({ where: { id } });
     if (!found) {
@@ -26,6 +28,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 /** PUT /api/sar-cases/[id] — update an existing SAR case. */
 export async function PUT(req: NextRequest, { params }: RouteContext) {
   try {
+    await ensureDbSchema();
     const { id } = await params;
     const body = await req.json();
     // Normalisasi tipe field case (title/caseNumber/searchObject/phase/notes)
@@ -56,6 +59,7 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
 /** DELETE /api/sar-cases/[id] — remove a SAR case. */
 export async function DELETE(_req: NextRequest, { params }: RouteContext) {
   try {
+    await ensureDbSchema();
     const { id } = await params;
     await db.sarCase.delete({ where: { id } });
     return NextResponse.json({ ok: true });

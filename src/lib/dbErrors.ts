@@ -8,7 +8,7 @@
  */
 
 const SCHEMA_HINT =
-  'Skema database tidak sinkron — jalankan `bun run db:push` (dev) atau `prisma db push` sesuai provider, lalu muat ulang halaman.';
+  'Skema database tidak sinkron — jalankan `bun run db:push` lalu RESTART server dan muat ulang halaman (server mulai 16.11 juga memulihkan skema otomatis saat boot).';
 
 export function conciseRouteError(e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e ?? '');

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { ensureDbSchema } from '@/lib/dbSchema';
 import {
   COOKIE_NAME,
   createSessionToken,
@@ -35,9 +36,19 @@ export async function POST(req: NextRequest) {
   }
 
   // 1. Akun dari database (Email / NIP)
-  const account = await db.account.findUnique({
-    where: { identifier },
-  });
+  // Pulihkan skema bila perlu (memoized) + tahan error DB: bila tabel Account
+  // belum ada/skema usang, fallback akun developer dari .env tetap jalan —
+  // login tidak boleh 500 hanya karena database lokal belum sinkron.
+  await ensureDbSchema();
+  let account: Awaited<ReturnType<typeof db.account.findUnique>> = null;
+  try {
+    account = await db.account.findUnique({
+      where: { identifier },
+    });
+  } catch (e) {
+    console.warn('[auth/login] lookup Account gagal (DB belum sinkron?) — pakai fallback .env:',
+      e instanceof Error ? e.message.slice(0, 200) : e);
+  }
   if (account && verifyPassword(pass, account.passwordHash)) {
     const res = NextResponse.json({ ok: true, role: account.role });
     res.cookies.set(COOKIE_NAME, createSessionToken(account.identifier, account.role, ttl), {
