@@ -7,19 +7,39 @@
  * tipe kolom salah) ke pesan singkat + petunjuk perbaikan.
  */
 
-const SCHEMA_HINT =
-  'Skema database tidak sinkron — jalankan `bun run db:push` lalu RESTART server dan muat ulang halaman (server mulai 16.11 juga memulihkan skema otomatis saat boot).';
+/** Hint pemulihan skema — sesuai provider DATABASE_URL aktif. */
+function schemaHint(): string {
+  const url = process.env.DATABASE_URL ?? '';
+  if (/^postgres/i.test(url)) {
+    return 'Skema database Postgres tidak sinkron — jalankan `bun run db:push:pg`, RESTART server, lalu muat ulang halaman (Postgres tidak di-push otomatis).';
+  }
+  return 'Skema database tidak sinkron — jalankan `bun run db:push` lalu RESTART server dan muat ulang halaman (SQLite dipulihkan otomatis saat boot / saat query gagal).';
+}
+
+/** Klien Prisma di proses berjalan basi: skema berubah tapi server belum
+ *  direstart — DMMF lama tetap di memori walau file di disk sudah baru. */
+const STALE_CLIENT_HINT =
+  'Prisma client di proses ini basi (skema berubah tanpa restart) — skema & klien sudah dipulihkan di disk; RESTART server dev (Ctrl+C → bun run dev) lalu muat ulang halaman. Bila tetap muncul setelah restart, laporkan pesan ini.';
+
+/** Deteksi error drift skema (P2021 tabel hilang / P2022 kolom hilang /
+ *  Unknown argument klien basi) — dipakai withSchemaHeal untuk retry. */
+export function isSchemaDriftError(e: unknown): boolean {
+  const code = (e as { code?: string } | null)?.code;
+  if (code === 'P2021' || code === 'P2022') return true;
+  const msg = (e instanceof Error ? e.message : String(e ?? '')).replace(/\s+/g, ' ');
+  return /Unknown argument|Unknown arg|no such table|no such column|does not exist in the current database|relation .* does not exist|The table `.*` does not exist/i.test(msg);
+}
 
 export function conciseRouteError(e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e ?? '');
   const msg = raw.replace(/\s+/g, ' ').trim();
 
-  // Prisma: kolom/argumen tidak dikenal (schema drift, mis. kolom `profile`
-  // belum ada di database lama) → setiap save/update 500.
-  if (/Unknown argument|Unknown arg/i.test(msg)) return SCHEMA_HINT;
+  // Prisma: kolom/argumen tidak dikenal. withSchemaHeal sudah mencoba push+
+  // generate lalu retry — bila masih muncul, DMMF di proses ini basi.
+  if (/Unknown argument|Unknown arg/i.test(msg)) return STALE_CLIENT_HINT;
   // SQLite: tabel/berkas database belum ada; Postgres: relasi hilang.
   if (/no such table|no such column|does not exist in the current database|relation .* does not exist|The table `.*` does not exist/i.test(msg)) {
-    return SCHEMA_HINT;
+    return schemaHint();
   }
   if (/file does not exist|database .* does not exist|SQLITE_CANTOPEN/i.test(msg)) {
     return `Berkas database tidak ditemukan — jalankan \`bun run db:push\`. (${msg})`;

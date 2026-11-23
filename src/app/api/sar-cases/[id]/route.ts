@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
-import { ensureDbSchema } from '@/lib/dbSchema';
+import { withSchemaHeal } from '@/lib/dbSchema';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -10,13 +10,14 @@ interface RouteContext {
 /** GET /api/sar-cases/[id] — fetch a single SAR case (including state JSON). */
 export async function GET(_req: NextRequest, { params }: RouteContext) {
   try {
-    await ensureDbSchema();
-    const { id } = await params;
-    const found = await db.sarCase.findUnique({ where: { id } });
-    if (!found) {
-      return NextResponse.json({ error: 'Case not found' }, { status: 404 });
-    }
-    return NextResponse.json({ case: found });
+    return await withSchemaHeal(async () => {
+      const { id } = await params;
+      const found = await db.sarCase.findUnique({ where: { id } });
+      if (!found) {
+        return NextResponse.json({ error: 'Case not found' }, { status: 404 });
+      }
+      return NextResponse.json({ case: found });
+    });
   } catch (e) {
     return NextResponse.json(
       { error: conciseRouteError(e) },
@@ -28,26 +29,27 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 /** PUT /api/sar-cases/[id] — update an existing SAR case. */
 export async function PUT(req: NextRequest, { params }: RouteContext) {
   try {
-    await ensureDbSchema();
-    const { id } = await params;
-    const body = await req.json();
-    // Normalisasi tipe field case (title/caseNumber/searchObject/phase/notes)
-    // — phase di luar enum/tipe salah dulunya menyebabkan 500 Prisma mentah.
-    const fields = normalizeCaseFields({ ...body, title: body.title ?? 'x' });
-    const updated = await db.sarCase.update({
-      where: { id },
-      data: {
-        ...(body.title != null && { title: fields.title }),
-        ...(body.caseNumber != null && { caseNumber: fields.caseNumber }),
-        ...(body.searchObject != null && { searchObject: fields.searchObject }),
-        ...(body.phase != null && { phase: fields.phase }),
-        ...(body.state != null && {
-          state: typeof body.state === 'string' ? body.state : JSON.stringify(body.state),
-        }),
-        ...(body.notes != null && { notes: fields.notes }),
-      },
+    return await withSchemaHeal(async () => {
+      const { id } = await params;
+      const body = await req.json();
+      // Normalisasi tipe field case (title/caseNumber/searchObject/phase/notes)
+      // — phase di luar enum/tipe salah dulunya menyebabkan 500 Prisma mentah.
+      const fields = normalizeCaseFields({ ...body, title: body.title ?? 'x' });
+      const updated = await db.sarCase.update({
+        where: { id },
+        data: {
+          ...(body.title != null && { title: fields.title }),
+          ...(body.caseNumber != null && { caseNumber: fields.caseNumber }),
+          ...(body.searchObject != null && { searchObject: fields.searchObject }),
+          ...(body.phase != null && { phase: fields.phase }),
+          ...(body.state != null && {
+            state: typeof body.state === 'string' ? body.state : JSON.stringify(body.state),
+          }),
+          ...(body.notes != null && { notes: fields.notes }),
+        },
+      });
+      return NextResponse.json({ case: updated });
     });
-    return NextResponse.json({ case: updated });
   } catch (e) {
     return NextResponse.json(
       { error: conciseRouteError(e) },
@@ -59,10 +61,11 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
 /** DELETE /api/sar-cases/[id] — remove a SAR case. */
 export async function DELETE(_req: NextRequest, { params }: RouteContext) {
   try {
-    await ensureDbSchema();
-    const { id } = await params;
-    await db.sarCase.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
+    return await withSchemaHeal(async () => {
+      const { id } = await params;
+      await db.sarCase.delete({ where: { id } });
+      return NextResponse.json({ ok: true });
+    });
   } catch (e) {
     return NextResponse.json(
       { error: conciseRouteError(e) },

@@ -19,6 +19,7 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isSchemaDriftError } from '@/lib/dbErrors';
 
 export type DbSchemaStatus = 'synced' | 'skipped' | 'failed';
 
@@ -69,30 +70,47 @@ async function runSchemaSync(): Promise<DbSchemaStatus> {
 
   // db push TANPA --skip-generate → skema + klien Prisma dibuat baru,
   // memulihkan juga klien basi di node_modules (akar "Unknown argument").
+  // 2 percobaan: dev server berjalan bisa mengunci SQLite sesaat (SQLITE_BUSY).
   const args = [cli, 'db', 'push', '--schema', schema, '--accept-data-loss'];
-  const ok = await new Promise<boolean>((resolve) => {
-    execFile(
-      process.execPath,
-      args,
-      { env: process.env, cwd: repoRoot, timeout: 120_000 },
-      (err, stdout, stderr) => {
-        if (err) {
-          log('db push GAGAL:', String(stderr || stdout || err.message).slice(0, 500));
-          resolve(false);
-        } else {
-          const tail = String(stdout).split('\n').filter(Boolean).slice(-2).join(' | ');
-          log('db push OK:', tail || 'selesai');
-          resolve(true);
-        }
-      },
-    );
-  });
+  const pushOnce = () =>
+    new Promise<boolean>((resolve) => {
+      execFile(
+        process.execPath,
+        args,
+        { env: process.env, cwd: repoRoot, timeout: 120_000 },
+        (err, stdout, stderr) => {
+          if (err) {
+            log('db push GAGAL:', String(stderr || stdout || err.message).slice(0, 500));
+            resolve(false);
+          } else {
+            const tail = String(stdout).split('\n').filter(Boolean).slice(-2).join(' | ');
+            log('db push OK:', tail || 'selesai');
+            resolve(true);
+          }
+        },
+      );
+    });
+  let ok = await pushOnce();
+  if (!ok) {
+    await new Promise((r) => setTimeout(r, 800));
+    log('mencoba ulang db push…');
+    ok = await pushOnce();
+  }
   return ok ? 'synced' : 'failed';
 }
 
 /** Jalankan sinkronisasi skema sekali per proses (memoized) — aman di-await
- *  dari banyak route; panggilan berikutnya langsung selesai. */
-export function ensureDbSchema(): Promise<DbSchemaStatus> {
+ *  dari banyak route; panggilan berikutnya langsung selesai. `force: true`
+ *  dipakai jalur pemulihan (query gagal karena drift) untuk push ulang. */
+export function ensureDbSchema(opts?: { force?: boolean }): Promise<DbSchemaStatus> {
+  if (opts?.force) {
+    log('db push PAKSA (pemulihan drift)…');
+    globalThis[GLOBAL_KEY] = runSchemaSync().catch((e) => {
+      log('unexpected error:', e);
+      return 'failed' as const;
+    });
+    return globalThis[GLOBAL_KEY];
+  }
   if (!globalThis[GLOBAL_KEY]) {
     log('memeriksa skema SQLite…');
     globalThis[GLOBAL_KEY] = runSchemaSync().catch((e) => {
@@ -101,4 +119,21 @@ export function ensureDbSchema(): Promise<DbSchemaStatus> {
     });
   }
   return globalThis[GLOBAL_KEY];
+}
+
+/** Bungkus handler query DB: sinkron skema dulu (memoized, cepat), lalu
+ *  bila query melempar error drift (tabel/kolom hilang dsb.), push ulang
+ *  skema + regenerate klien dan COBA SEKALI LAGI — pulih TANPA restart.
+ *  Bila tetap gagal setelah pemulihan (klien basi di memori), error dibiarkan
+ *  naik → conciseRouteError memberi petunjuk RESTART. */
+export async function withSchemaHeal<T>(fn: () => Promise<T>): Promise<T> {
+  await ensureDbSchema();
+  try {
+    return await fn();
+  } catch (e) {
+    if (!isSchemaDriftError(e)) throw e;
+    log('query gagal karena drift — paksa push + regenerate, lalu retry…');
+    await ensureDbSchema({ force: true });
+    return await fn();
+  }
 }
