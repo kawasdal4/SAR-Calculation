@@ -767,34 +767,44 @@
 /* ==========================================================================
    CETAK MEDIA PLOT WORKSHEET (IAMSAR) — A3/A4 full peta (MediaPrintDialog)
    Saat <html data-media-print> aktif: hanya portal dialog (peta live) yang
-   tercetak; chrome dialog, kontrol Leaflet, dan UI aplikasi disembunyikan.
-   Tile = <img> sungguhan dari Leaflet → warna persis layar.
+   tercetak; chrome dialog, kontrol Leaflet, panel Tampilan, dan UI aplikasi
+   disembunyikan. Tile = <img> sungguhan dari Leaflet → warna persis layar.
+
+   PENTING (fix "peta tidak ada" saat cetak): JANGAN mengandalkan rantai
+   height:100% di media print — ancestor ber-height auto membuat 100%
+   kolaps jadi 0 (halaman cetak kosong, hanya strip disclaimer). Pola yang
+   benar = PrintMapA3: overlay position:fixed + unit viewport (vw/vh aman
+   di paged media), sedangkan portal peta memakai ukuran px inline yang
+   SAMA dengan di layar (WYSIWYG — tile yang sudah dimuat persis menutup
+   halaman, tidak ada area kosong).
    ========================================================================== */
 @media print {
   html[data-media-print] body > *:not(.media-print-overlay) {
     display: none !important;
   }
-  .media-print-overlay {
-    position: static !important;
-    inset: auto !important;
+  html[data-media-print] .media-print-overlay {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     backdrop-filter: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
     display: block !important;
-    width: 100% !important;
-    height: 100% !important;
+    overflow: hidden !important;
   }
   .media-print-no,
-  html[data-media-print] .leaflet-control-container {
+  html[data-media-print] .leaflet-control-container,
+  html[data-media-print] .seamap-tampilan {
     display: none !important;
   }
+  /* Ukuran portal TIDAK dioverride — inline px per kertas (WYSIWYG). */
   .media-print-portal {
     border: 0 !important;
     border-radius: 0 !important;
     margin: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
     overflow: hidden !important;
   }
   .media-print-overlay *,

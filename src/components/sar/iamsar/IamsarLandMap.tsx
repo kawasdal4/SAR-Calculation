@@ -131,6 +131,14 @@ interface IamsarLandMapProps {
   circles?: MapCircle[];
   pattern?: LandPatternForMap | null;
   height?: string;
+  /**
+   * Mode FILL: peta mengisi PENUH parent ber-tinggi pasti (flex chain:
+   * root h-full → frame flex-1 → body flex-1) — prop `height` diabaikan.
+   * Dipakai kontainer Media Plot Worksheet saat layar penuh kontainer dan
+   * dialog cetak (portal ber-tinggi px kertas). Tanpa fill, rantai
+   * height:100% kolaps karena ancestor ber-height auto → peta hilang.
+   */
+  fill?: boolean;
 }
 
 // ---- Konstanta warna (konsisten dengan peta lain + legenda) --------------
@@ -450,7 +458,7 @@ function createScaleControl(
   return new ScaleControl() as L.Control;
 }
 
-export default function IamsarLandMap({ center, zoom = 12, markers = [], lines = [], polygons = [], circles = [], pattern = null, height = '520px' }: IamsarLandMapProps) {
+export default function IamsarLandMap({ center, zoom = 12, markers = [], lines = [], polygons = [], circles = [], pattern = null, height = '520px', fill = false }: IamsarLandMapProps) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const topStripRef = useRef<HTMLDivElement | null>(null);
   const bottomStripRef = useRef<HTMLDivElement | null>(null);
@@ -501,6 +509,24 @@ export default function IamsarLandMap({ center, zoom = 12, markers = [], lines =
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  // ResizeObserver kontainer peta: invalidateSize pada resize APAPUN —
+  // fullscreen KONTAINER media (bukan fullscreen peta ini), dialog cetak
+  // (portal px berubah saat ganti A3↔A4), dan mount awal di parent flex.
+  useEffect(() => {
+    const host = mapElRef.current;
+    if (!host || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => {
+      const map = mapRef.current;
+      if (!map) return;
+      window.requestAnimationFrame(() => {
+        map.invalidateSize();
+        window.requestAnimationFrame(() => map.invalidateSize());
+      });
+    });
+    ro.observe(host);
+    return () => ro.disconnect();
   }, []);
 
   const flashHideToast = useCallback(() => {
@@ -570,6 +596,7 @@ export default function IamsarLandMap({ center, zoom = 12, markers = [], lines =
     !viewPrefs.north && 'landmap-hide-north',
     !viewPrefs.scale && 'landmap-hide-scale',
     !viewPrefs.edge && 'landmap-hide-edge',
+    fill && 'flex-1 min-h-0 flex flex-col',
   ].filter(Boolean).join(' ');
 
   const selectBasemap = (id: string) => {
@@ -1092,7 +1119,7 @@ export default function IamsarLandMap({ center, zoom = 12, markers = [], lines =
   return (
     <div
       ref={fsRootRef}
-      className={`land-map-root${mapFullscreen ? ' land-map-root--fs' : ''}`}
+      className={`land-map-root${mapFullscreen ? ' land-map-root--fs' : ''}${fill ? ' h-full flex flex-col' : ''}`}
       onMouseEnter={() => { hotZoneRef.current = true; }}
       onMouseLeave={() => { hotZoneRef.current = false; }}
     >
@@ -1137,7 +1164,7 @@ export default function IamsarLandMap({ center, zoom = 12, markers = [], lines =
         <div ref={bottomStripRef} className="land-edge-strip" style={{ bottom: 0, left: MARGIN_X, right: MARGIN_X, height: MARGIN_Y }} />
         <div ref={leftStripRef} className="land-edge-strip" style={{ left: 0, top: MARGIN_Y, bottom: MARGIN_Y, width: MARGIN_X }} />
         <div ref={rightStripRef} className="land-edge-strip" style={{ right: 0, top: MARGIN_Y, bottom: MARGIN_Y, width: MARGIN_X }} />
-        <div className="land-map-body relative" style={{ height }}>
+        <div className={`land-map-body relative${fill ? ' flex-1 min-h-0' : ''}`} style={fill ? undefined : { height }}>
           <div ref={mapElRef} className="land-map-canvas border-2 border-slate-900" style={{ height: '100%' }} />
           {/* Menu Tampilan — parity dengan peta laut: sembunyikan/tampilkan
               panel layer, legenda, panah utara, kontrol skala, dan label tepi

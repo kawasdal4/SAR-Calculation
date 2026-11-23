@@ -1560,6 +1560,23 @@ export default function SeaMap({
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
 
+    // ResizeObserver kontainer peta: menutup kasus resize yang tidak
+    // tercakup event window resize / fullscreenchange — mis. kontainer
+    // induk berubah ukuran saat dialog cetak (portal px berubah saat
+    // operator ganti A3↔A4) atau kontainer media masuk/keluar fullscreen.
+    // Tanpa ini Leaflet menyimpan ukuran internal lama → tile setengah
+    // tergambar. Invalidate dua tahap (setelah layout settle) sekali lagi.
+    let containerResizeObs: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      containerResizeObs = new ResizeObserver(() => {
+        if (disposed || !isMapActive() || mapRef.current !== map) return;
+        window.requestAnimationFrame(() => {
+          if (!disposed && isMapActive() && mapRef.current === map) map.invalidateSize();
+        });
+      });
+      containerResizeObs.observe(containerRef.current);
+    }
+
     setTimeout(() => {
       if (isMapActive()) map.invalidateSize();
     }, 200);
@@ -1567,6 +1584,8 @@ export default function SeaMap({
     return () => {
       disposed = true;
       document.removeEventListener('fullscreenchange', onFullscreenChange);
+      containerResizeObs?.disconnect();
+      containerResizeObs = null;
       if (frameFullscreenHandler) {
         document.removeEventListener('fullscreenchange', frameFullscreenHandler);
         frameFullscreenHandler = null;

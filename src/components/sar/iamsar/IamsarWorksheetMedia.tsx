@@ -225,7 +225,7 @@ export default function IamsarWorksheetMedia({
                   Mode embedded: TANPA Card sendiri → SATU KONTAINER dengan media. */}
               <TabsContent value="mobo" className={`mt-0 ${cardFs ? 'flex-1 min-h-0 overflow-y-auto' : ''}`}>
                 {mbBoards.length ? (
-                  <div className="grid gap-3 lg:grid-cols-2">
+                  <div className={mbBoards.length > 1 ? 'grid gap-3 lg:grid-cols-2' : 'grid'}>
                     {mbBoards.map((b) => (
                       <ManeuveringBoard
                         key={b.target}
@@ -257,11 +257,13 @@ export default function IamsarWorksheetMedia({
               </TabsContent>
 
               <TabsContent value="darat" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
-                <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height={mediaHeight} />
+                {/* fill saat layar penuh kontainer — tanpa fill, height:100%
+                    kolaps (parent auto) → peta hilang di layar penuh. */}
+                <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height={mediaHeight} fill={cardFs} />
               </TabsContent>
 
               <TabsContent value="onc" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
-                <IamsarOncMap height={mediaHeight} />
+                <IamsarOncMap height={mediaHeight} fill={cardFs} />
               </TabsContent>
 
               <TabsContent value="ups" className={`mt-0 ${cardFs ? 'flex-1 min-h-0 overflow-y-auto' : ''}`}>

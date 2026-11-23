@@ -38,14 +38,24 @@ interface IamsarOncMapProps {
   center?: { lat: number; lng: number };
   zoom?: number;
   height?: string;
+  /**
+   * Mode FILL: peta mengisi PENUH parent ber-tinggi pasti (root h-full
+   * flex-col → host flex-1) — prop `height` diabaikan. Dipakai kontainer
+   * Media Plot Worksheet saat layar penuh kontainer dan dialog cetak
+   * (portal ber-tinggi px kertas). Tanpa fill, height:100% kolaps karena
+   * ancestor ber-height auto → peta hilang (bug fullscreen kontainer).
+   */
+  fill?: boolean;
 }
 
 export default function IamsarOncMap({
   center = { lat: -2.5, lng: 118 },
   zoom = 5,
   height = '420px',
+  fill = false,
 }: IamsarOncMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
   const { ref: fsRootRef, isFullscreen: mapFullscreen, toggle: toggleMapFullscreen } = useFullscreen<HTMLDivElement>();
 
   useEffect(() => {
@@ -58,20 +68,59 @@ export default function IamsarOncMap({
       scrollWheelZoom: true,
       attributionControl: true,
     });
+    mapRef.current = map;
     // Layer ONC — fitur yang di-copy (tile + atribusi verbatim SeaMap).
     L.tileLayer(ONC_URL, { attribution: ONC_ATTR, minZoom: 3, maxZoom: 10 }).addTo(map);
     L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
 
     return () => {
       // Remove penuh saat unmount — tanpa kebocoran instance.
+      mapRef.current = null;
       map.remove();
     };
     // Center/zoom hanya nilai awal media bersih — bukan wiring data.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Leaflet meng-cache ukuran internal — invalidateSize dua tahap setelah
+  // transisi fullscreen (masuk ATAU keluar, termasuk fullscreen KONTAINER
+  // media yang membuat host membesar — selaras Peta Laut/Peta Darat).
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      const map = mapRef.current;
+      if (!map) return;
+      window.requestAnimationFrame(() => {
+        map.invalidateSize();
+        window.requestAnimationFrame(() => map.invalidateSize());
+      });
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  // ResizeObserver host: invalidateSize pada resize APAPUN — mount awal
+  // di parent flex (fill), dialog cetak (portal px berubah A3↔A4), dan
+  // fullscreen kontainer. Tanpa ini tile tergambar pada area lama saja.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => {
+      const map = mapRef.current;
+      if (!map) return;
+      window.requestAnimationFrame(() => {
+        map.invalidateSize();
+        window.requestAnimationFrame(() => map.invalidateSize());
+      });
+    });
+    ro.observe(host);
+    return () => ro.disconnect();
   }, []);
 
   return (
-    <div ref={fsRootRef} data-sar-component="iamsar-onc-map" className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div
+      ref={fsRootRef}
+      data-sar-component="iamsar-onc-map"
+      className={`overflow-hidden rounded-lg border border-slate-200 bg-white${fill ? ' h-full flex flex-col' : ''}`}
+    >
       <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5">
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Peta ONC — referensi navigasi udara</span>
         <span className="rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">± 1:1.000.000</span>
@@ -82,7 +131,15 @@ export default function IamsarOncMap({
           className="ml-auto"
         />
       </div>
-      <div ref={hostRef} style={{ height: mapFullscreen ? '80vh' : height }} className="w-full" />
+      {/* className host KONSTAN antar-render — saat fill toggle, React tidak
+          menulis ulang className sehingga kelas internal Leaflet
+          (leaflet-container, …) selamat (pola yang sama dengan SeaMap).
+          flex-1/min-h-0 tanpa parent flex = no-op, aman untuk semua mode. */}
+      <div
+        ref={hostRef}
+        style={{ height: fill ? undefined : mapFullscreen ? '80vh' : height }}
+        className="w-full flex-1 min-h-0"
+      />
       <div className="border-t border-slate-200 bg-amber-50 px-3 py-1.5 text-[10px] leading-snug text-amber-900">
         {ONC_NOTICE}
       </div>

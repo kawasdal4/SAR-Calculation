@@ -478,7 +478,13 @@ export default function ManeuveringBoard({
           </div>
         </CardHeader>
 
-        <CardContent className={`flex flex-col xl:flex-row items-center gap-6 justify-center ${isFullscreen ? 'flex-1 min-h-0 w-full p-0' : embedded ? 'p-1.5' : 'p-3 sm:p-5'}`}>
+        {/* Embedded (kontainer Media Plot Worksheet): SATU KOLOM penuh —
+            papan mengisi lebar kontainer TANPA panel keterangan di samping
+            (daftar vektor/petunjuk tetap ada di ekspor & cetak lembar). */}
+        <CardContent className={embedded
+          ? 'flex flex-col items-stretch gap-2 p-1.5'
+          : `flex flex-col xl:flex-row items-center gap-6 justify-center ${isFullscreen ? 'flex-1 min-h-0 w-full p-0' : 'p-3 sm:p-5'}`}
+        >
           {/* Maneuvering Board interaktif (screen) — saat layar penuh memenuhi
               viewport tanpa rasio terkunci; SVG viewBox (xMidYMid meet) yang
               menjaga proporsi papan sehingga selalu maksimal dan tidak gepeng. */}
@@ -492,7 +498,7 @@ export default function ManeuveringBoard({
               isFullscreen
                 ? 'w-full h-full flex-1 min-h-0 max-w-none rounded-none'
                 : embedded
-                  ? 'rounded-lg w-full max-w-[640px]'
+                  ? 'rounded-lg w-full max-w-none'
                   : 'rounded-xl border border-slate-400 shadow-inner w-full max-w-[640px]'
             }`}
             style={isFullscreen ? undefined : { aspectRatio: `${VB_WIDTH} / ${VB_HEIGHT}` }}
@@ -582,8 +588,12 @@ export default function ManeuveringBoard({
           </div>
 
           {/* Vector Table & Legend (Responsive, no horizontal scroll needed) —
-              disembunyikan saat layar penuh: hanya papan yang tampil. */}
-          <div className={`screen-only w-full xl:w-80 space-y-4 ${isFullscreen ? 'hidden' : ''}`}>
+              disembunyikan saat layar penuh: hanya papan yang tampil. Di mode
+              embedded juga disembunyikan — kontainer Media Plot Worksheet
+              menuntut papan FULL SATU KONTAINER tanpa keterangan di samping
+              (keluhan operator tab AWA/ASW); daftar vektor tetap tercetak di
+              lembar MB (MoboVectorTable) dan blok cetak di bawah. */}
+          <div className={`screen-only w-full xl:w-80 space-y-4 ${isFullscreen || embedded ? 'hidden' : ''}`}>
             <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2.5 flex items-center justify-between">
                 <span>Daftar Vektor (Saling Nyambung)</span>

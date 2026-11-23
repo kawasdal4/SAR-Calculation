@@ -6,14 +6,25 @@
  * profil AusSAR yang punya Cetak A3). Pola = PrintMapA3 (live map di dialog,
  * lalu window.print dengan isolasi CSS) + dukungan kertas A3/A4.
  *
+ * Kunci agar tile TERCEPAT lengkap (WYSIWYG — diperbaiki setelah bug "peta
+ * tidak ada" saat cetak): kotak peta berukuran PIXEL PASTI sesuai kertas
+ * (96dpi, margin @page 6mm) dan ukuran yang SAMA dipakai di layar dan di
+ * media print. Leaflet memuat tile untuk kotak itu saat dialog dibuka;
+ * saat window.print() me-layout ulang halaman, kotak tidak berubah ukuran
+ * sehingga seluruh tile yang sudah dimuat persis menutup halaman — tidak
+ * ada area kosong dan tidak ada race tile baru. (Rantai height:100% yang
+ * lama kolaps di media print karena ancestor ber-height auto → halaman
+ * cetak kosong; pola % hanya aman di layar.)
+ *
  * Cara kerja cetak:
  *  1. Dialog membuka overlay fixed dan MOUNT peta aktif (Leaflet memuat tile
  *     sungguhan sebelum cetak — tidak ada race tile kosong).
  *  2. "Cetak" menyuntikkan @page A3/A4 Landscape (pola printSheets.ts),
  *     menandai <html data-media-print>, lalu window.print().
  *  3. CSS print (globals.css) menyembunyikan seluruh halaman KECUALI portal
- *     `.media-print-portal` — kontrol Leaflet & chrome dialog disembunyikan,
- *     tile <img> tercetak warna persis (print-color-adjust: exact).
+ *     `.media-print-portal` (position:fixed + unit viewport, pola
+ *     PrintMapA3) — kontrol Leaflet, panel Tampilan, dan chrome dialog
+ *     disembunyikan; tile <img> tercetak warna persis (print-color-adjust).
  */
 
 import { useEffect, useState } from 'react';
@@ -30,6 +41,17 @@ export type MediaPrintKind = 'laut' | 'darat' | 'onc';
 const PAPER_MM: Record<'a3' | 'a4', [number, number]> = {
   a3: [420, 297],
   a4: [297, 210],
+};
+
+/**
+ * Ukuran kotak peta dalam piksel CSS (96dpi) = kertas − margin @page 6mm
+ * per sisi. Dipakai di layar DAN cetak (identik → tile WYSIWYG).
+ *  - A3 landscape: 420mm=1587px, 297mm=1123px → −2×22.7px → 1542×1077
+ *  - A4 landscape: 297mm=1123px, 210mm=794px  → −2×22.7px → 1077×748
+ */
+const PAPER_BOX_PX: Record<'a3' | 'a4', [number, number]> = {
+  a3: [1542, 1077],
+  a4: [1077, 748],
 };
 
 const KIND_LABEL: Record<MediaPrintKind, string> = {
@@ -49,6 +71,7 @@ export default function MediaPrintDialog({
 }) {
   const [paper, setPaper] = useState<'a3' | 'a4'>('a3');
   const [printing, setPrinting] = useState(false);
+  const [boxW, boxH] = PAPER_BOX_PX[paper];
 
   const handlePrint = () => {
     setPrinting(true);
@@ -80,9 +103,9 @@ export default function MediaPrintDialog({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="media-print-overlay fixed inset-0 z-[9200] bg-slate-950/80 backdrop-blur-sm flex flex-col">
+    <div className="media-print-overlay fixed inset-0 z-[9200] bg-slate-950/80 backdrop-blur-sm flex flex-col overflow-auto">
       {/* Chrome dialog — disembunyikan saat cetak */}
-      <div className="media-print-no flex items-center justify-between gap-3 bg-slate-900 text-white px-4 py-2.5">
+      <div className="media-print-no sticky top-0 z-10 flex items-center justify-between gap-3 bg-slate-900 text-white px-4 py-2.5">
         <div>
           <p className="text-sm font-bold">Cetak {KIND_LABEL[kind]} — full peta</p>
           <p className="text-[11px] text-slate-300">{title} · pilih kertas lalu cetak (Save as PDF, margin Default)</p>
@@ -120,18 +143,23 @@ export default function MediaPrintDialog({
         </div>
       </div>
 
-      {/* Peta live — SATU-SATUNYA konten yang tercetak */}
-      <div className="media-print-portal flex-1 min-h-0 bg-white m-3 rounded-lg overflow-hidden border border-slate-300">
+      {/* Peta live — SATU-SATUNYA konten yang tercetak. Kotak ber-ukuran px
+          kertas (WYSIWYG): yang dilihat operator di layar = yang tercetak. */}
+      <div
+        className="media-print-portal shrink-0 mx-auto my-3 bg-white rounded-lg overflow-hidden border border-slate-300"
+        style={{ width: boxW, height: boxH }}
+      >
         {kind === 'laut' && (
           <SeaMapMount center={{ lat: -2.5, lng: 118 }} zoom={5} height="100%" preferenceKey="iamsar-media-print" />
         )}
-        {kind === 'darat' && <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height="100%" />}
-        {kind === 'onc' && <IamsarOncMap height="100%" />}
+        {kind === 'darat' && <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} fill />}
+        {kind === 'onc' && <IamsarOncMap fill />}
       </div>
 
-      <p className="media-print-no bg-slate-900 text-slate-300 text-[11px] px-4 py-2 flex items-center gap-1.5">
-        <Maximize2 className="h-3 w-3" />
-        Peta memuat tile live (bukan tangkapan layar) — posisi/zoom saat ini yang dicetak. Gunakan pan/zoom pada peta sebelum mencetak bila area lain diinginkan.
+      <p className="media-print-no sticky bottom-0 z-10 bg-slate-900 text-slate-300 text-[11px] px-4 py-2 flex items-center gap-1.5">
+        <Maximize2 className="h-3 w-3 shrink-0" />
+        Kotak peta berukuran persis lembar {paper.toUpperCase()} Landscape (WYSIWYG) — tile live yang dimuat di kotak inilah yang
+        tercetak. Gunakan pan/zoom pada peta sebelum mencetak bila area lain diinginkan.
       </p>
     </div>,
     document.body,
