@@ -34,6 +34,7 @@ import { formatDmsDisplay, formatDmsPair } from '@/methods/iamsar/forms/overlay'
 import {
   describeBasarnasUtcConversion,
   formatBasarnasDateMmdd,
+  roundHalfUpToMinute,
   shiftBasarnasDateLabel,
   toBasarnasTimeFormat,
 } from '@/methods/aussar/aswTime';
@@ -42,6 +43,29 @@ import IamsarTabLink from '../iamsar/IamsarTabLink';
 
 const fmtNum = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
+
+/** Kaki (ft) dengan pemisah ribuan titik — SAMA dengan worksheet ADW AusSAR. */
+const formatFt = (val: number | null | undefined): string => {
+  if (val === null || val === undefined || !Number.isFinite(val)) return '';
+  return Math.round(val)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+};
+
+/**
+ * Angka hasil hitung dengan maksimal 4 desimal — SAMA dengan worksheet ADW
+ * AusSAR (AeronauticalDriftWorksheet.formatNum4): koma pendek tampil apa
+ * adanya, koma panjang dibulatkan ke 4 desimal dan nol di akhir dipangkas
+ * (4797.5 → "4797.5"; 8.128999… → "8.129"; 25.743333… → "25.7433").
+ * Dipakai penjabaran B.7 (B.3 ÷ B.6) sesuai worksheet AusSAR.
+ */
+const formatNum4 = (val: number | null | undefined): string => {
+  if (val === null || val === undefined || !Number.isFinite(val)) return '';
+  return val
+    .toFixed(4)
+    .replace(/(\.\d*?)0+$/, '$1')
+    .replace(/\.$/, '');
+};
 
 const ROW_LABEL = 'text-slate-700';
 const CELL_INPUT =
@@ -240,7 +264,39 @@ export default function IamsarAdwCalcPanel({
               ['8', 'Glide distance dg = TASg × td / 60 (NM)', 'B.8', 'ro'],
               ['9', 'Descent heading (°T; KOSONG = tidak diketahui)', 'B.9', 'input'],
             ] as const
-          ).map(([n, label, id, kind]) => (
+          ).map(([n, label, id, kind]) => {
+            // B.7 — penjabaran gaya worksheet ADW AusSAR: nilai desimal maks
+            // 4 desimal + hitungan pembulatan inline (B.3 ÷ B.6 → menit utuh
+            // SETENGAH-KE-ATAS) pada satu baris (permintaan operator).
+            if (id === 'B.7') {
+              const td = passResult?.tdMin ?? null;
+              const altLoss = passResult?.altLossFt ?? null;
+              const rated = passResult?.ratedFtMin ?? null;
+              const hasBreakdown =
+                td !== null && Number.isFinite(td) &&
+                altLoss !== null && Number.isFinite(altLoss) &&
+                rated !== null && Number.isFinite(rated) && rated > 0;
+              return (
+                <div key={id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+                  <span className="w-4 font-bold text-slate-900">{n}</span>
+                  <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
+                    {label}
+                    <div className="text-[9px] italic text-slate-500">
+                      (hasil desimal; dibulatkan SETENGAH-KE-ATAS ke menit utuh — nilai bulat dipakai B.13, aturan yang sama dengan worksheet AusSAR)
+                    </div>
+                  </span>
+                  <div className={`${CELL_RO} w-28`} title="B.7 — hasil desimal td (maks 4 desimal)">
+                    {formatNum4(td)}
+                  </div>
+                  {hasBreakdown && (
+                    <span className="text-[9px] leading-none text-slate-600">
+                      ({formatFt(altLoss)} ÷ {formatNum4(rated)} → <b>{roundHalfUpToMinute(td)} min</b>)
+                    </span>
+                  )}
+                </div>
+              );
+            }
+            return (
             <div key={id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
               <span className="w-4 font-bold text-slate-900">{n}</span>
               <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>{label}</span>
@@ -260,15 +316,14 @@ export default function IamsarAdwCalcPanel({
                     ? fmtNum(passResult?.altLossFt, 0)
                     : id === 'B.6'
                       ? fmtNum(passResult?.ratedFtMin)
-                      : id === 'B.7'
-                        ? fmtNum(passResult?.tdMin)
-                        : id === 'B.8'
-                          ? fmtNum(passResult?.dgNm)
-                          : '—'}
+                      : id === 'B.8'
+                        ? fmtNum(passResult?.dgNm)
+                        : '—'}
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">10</span>
             <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
