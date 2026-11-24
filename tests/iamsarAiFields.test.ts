@@ -18,8 +18,13 @@ import {
   IAMSAR_FORM_IDS,
   IAMSAR_TOOL_NAMES,
 } from '../src/lib/ai/tools/iamsarFields';
-import { formatIamsarAwaCaseDataAnchor } from '../src/lib/ai/caseTextEnrich';
+import { formatIamsarAwaCaseDataAnchor, formatIamsarAswCaseDataAnchor } from '../src/lib/ai/caseTextEnrich';
 import { autoEnrichIamsarAwaIntervals } from '../src/lib/sar/iamsarAiBridge';
+import {
+  buildAswWorksheetRows,
+  composeAswTimeText,
+  detectAswWindowMode,
+} from '../src/lib/sar/iamsarAswIntervals';
 import { IAMSAR_FORM_REGISTRY } from '../src/methods/iamsar/forms/registry';
 import { buildIamsarResults, type IamsarFormStore } from '../src/lib/sar/iamsarFormState';
 import { resolveAwaFieldValue, IAMSAR_AWA_FORM } from '../src/methods/iamsar/forms/awa';
@@ -377,5 +382,92 @@ describe('splitIamsarFieldsCall (pemecah panggilan gabungan — bug PK-TAL 283 k
     expect(iamsarStoreKeyOwner('ea.source')).toBe('iamsar-ea');
     expect(iamsarStoreKeyOwner('  awa.A.1-rr1-dir  ')).toBe('iamsar-awa');
     expect(iamsarStoreKeyOwner('tidak.ada')).toBeNull();
+  });
+});
+
+describe('baris worksheet ASW gaya AusSAR (potongan jendela distress→datum)', () => {
+  const series6h = [
+    { obsTime: '18 November 2026 00.00 WIB', windDirFrom: 80, windSpeedKts: 10 },
+    { obsTime: '18 November 2026 06.00 WIB', windDirFrom: 90, windSpeedKts: 12 },
+    { obsTime: '18 November 2026 12.00 WIB', windDirFrom: 100, windSpeedKts: 14 },
+  ];
+
+  it('baris pertama mulai tepat di jam distress; terakhir berakhir tepat di jam datum; Σ jam = rentang', () => {
+    const rows = buildAswWorksheetRows(series6h, '18 November 2026 14.30 WIB', '19 November 2026 02.00 WIB');
+    expect(rows).not.toBeNull();
+    expect(rows!.length).toBe(3);
+    // Baris 1 — jendela 09–15 dipotong di distress 14.30 (jam obs jendela = 12.00);
+    // angin dipasangkan per jam observasi jendela (12.00 → 100°/14 kts).
+    expect(rows![0]!.timeObs).toBe('1200');
+    expect(rows![0]!.intFrom).toBe('1430');
+    expect(rows![0]!.intTo).toBe('1500');
+    expect(rows![0]!.hours).toBeCloseTo(0.5, 5);
+    expect(rows![0]!.windDirFrom).toBe(100);
+    expect(rows![0]!.windSpeedKts).toBe(14);
+    // Baris 2 — jendela 15–21 penuh (jam obs 18.00); angin 18.00 tidak ada di soal → tanpa dir/spd.
+    expect(rows![1]!.timeObs).toBe('1800');
+    expect(rows![1]!.intFrom).toBe('1500');
+    expect(rows![1]!.intTo).toBe('2100');
+    expect(rows![1]!.hours).toBeCloseTo(6, 5);
+    expect(rows![1]!.windDirFrom).toBeNull();
+    expect(rows![1]!.matched).toBe(false);
+    // Baris 3 — jendela 21–03 dipotong di datum 02.00 (jam obs 00.00 19 Nov;
+    // angin 00.00 18 Nov hari sebelumnya TIDAK menempel — pencocokan absolut).
+    expect(rows![2]!.timeObs).toBe('0000');
+    expect(rows![2]!.intFrom).toBe('2100');
+    expect(rows![2]!.intTo).toBe('0200');
+    expect(rows![2]!.hours).toBeCloseTo(5, 5);
+    expect(rows![2]!.windDirFrom).toBeNull();
+    // Σ jam (D) = durasi distress→datum persis (11,5 jam).
+    expect(rows!.reduce((s, r) => s + r.hours, 0)).toBeCloseTo(11.5, 5);
+  });
+
+  it('mode jendela mengikuti kadenza deret angin (observasi 3 jam → jendela 3 jam)', () => {
+    const series3h = [
+      { obsTime: '18 November 2026 00.00 WIB', windDirFrom: 80, windSpeedKts: 10 },
+      { obsTime: '18 November 2026 03.00 WIB', windDirFrom: 85, windSpeedKts: 11 },
+      { obsTime: '18 November 2026 06.00 WIB', windDirFrom: 90, windSpeedKts: 12 },
+    ];
+    expect(detectAswWindowMode(series6h)).toBe('6h');
+    expect(detectAswWindowMode(series3h)).toBe('3h');
+    const rows = buildAswWorksheetRows(series3h, '18 November 2026 05.00 WIB', '18 November 2026 09.00 WIB');
+    expect(rows).not.toBeNull();
+    // Baris 1 — jendela 3 jam 04.30–07.30 dipotong di distress 05.00 (obs 06.00 cocok).
+    expect(rows![0]!.timeObs).toBe('0600');
+    expect(rows![0]!.intFrom).toBe('0500');
+    expect(rows![0]!.intTo).toBe('0730');
+    expect(rows![0]!.hours).toBeCloseTo(2.5, 5);
+    expect(rows![0]!.windDirFrom).toBe(90);
+    // Baris 2 — jendela 07.30–10.30 dipotong di datum 09.00 (obs 09.00 tak ada → tanpa dir/spd).
+    expect(rows![1]!.timeObs).toBe('0900');
+    expect(rows![1]!.intFrom).toBe('0730');
+    expect(rows![1]!.intTo).toBe('0900');
+    expect(rows![1]!.hours).toBeCloseTo(1.5, 5);
+    expect(rows![1]!.windDirFrom).toBeNull();
+    expect(rows!.reduce((s, r) => s + r.hours, 0)).toBeCloseTo(4, 5);
+  });
+
+  it('waktu distress/datum tidak bisa diparse → null (pemanggil memakai fallback)', () => {
+    expect(buildAswWorksheetRows(series6h, null, '19 November 2026 02.00 WIB')).toBeNull();
+    expect(buildAswWorksheetRows(series6h, 'waktu aneh', '19 November 2026 02.00 WIB')).toBeNull();
+  });
+
+  it('composeAswTimeText menghasilkan teks yang bisa diparse ulang generator jendela', () => {
+    expect(composeAswTimeText({ day: 18, month: 11, year: 2026, hour: 14, minute: 30 })).toBe('18 November 2026 14.30');
+  });
+
+  it('anchor ASW memakai potongan jendela bila distress/datum tersedia', () => {
+    const anchor = formatIamsarAswCaseDataAnchor(series6h, {
+      distressText: '18 November 2026 14.30 WIB',
+      datumText: '19 November 2026 02.00 WIB',
+    });
+    expect(anchor).toContain('"asw.A.1-r1-time":"1200"');
+    expect(anchor).toContain('"asw.A.1-r1-intFrom":"1430"');
+    expect(anchor).toContain('"asw.A.1-r1-intTo":"1500"');
+    expect(anchor).toContain('"asw.A.1-r2-intTo":"2100"');
+    expect(anchor).toContain('jendela observasi');
+    // Anchor tanpa waktu tetap jalan (fallback interval antar observasi).
+    const fallback = formatIamsarAswCaseDataAnchor(series6h);
+    expect(fallback).toContain('"asw.A.1-r1-dir":"80"');
   });
 });

@@ -21,7 +21,14 @@
 import type { CaseTextFacts } from './caseTextEnrich';
 import { autoEnrichIamsarAwaIntervals } from '@/lib/sar/iamsarAiBridge';
 import { figureN1Lookup } from '@/lib/sar/iamsarCaseGenerator';
-import { aswObsDisplay, buildAswIntervals, computeAswFromRows } from '@/lib/sar/iamsarAswIntervals';
+import {
+  aswObsDisplay,
+  buildAswIntervals,
+  buildAswWorksheetRows,
+  composeAswTimeText,
+  computeAswFromRows,
+} from '@/lib/sar/iamsarAswIntervals';
+import { computeASW } from '@/lib/sar/sarCalculations';
 import { normalizeAngle } from '@/lib/sar/geo';
 import type { LatLng } from '@/lib/sar/geo';
 
@@ -205,31 +212,65 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
   const surface = facts.surfaceWindSeries?.value ?? [];
   let aswSpeed: number | null = null;
   if (surface.length >= 2) {
-    const intervals = buildAswIntervals(surface);
     const asw: Record<string, string> = {};
-    surface.slice(0, 8).forEach((row, i) => {
-      const r = i + 1;
-      // Time of observation = JAM observasi HHMM (contoh pengisian profil
-      // AusSAR — kolom ini bukan tanggal); teks soal apa pun dinormalkan
-      // di sini supaya rencana = hasil bridge = worksheet.
-      asw[`asw.A.1-r${r}-time`] = aswObsDisplay(row.obsTime ?? '') ?? row.obsTime ?? '';
-      const iv = intervals[i];
-      if (iv) {
-        asw[`asw.A.1-r${r}-intFrom`] = iv.intFrom;
-        asw[`asw.A.1-r${r}-intTo`] = iv.intTo;
+    // Contoh pengisian profil AusSAR (AusSAR Manual §4.7.59 — rata-rata angin
+    // per periode sinkoptik "or part thereof"): rentang distress→datum
+    // dipotong per jendela observasi, baris pertama mulai tepat di jam
+    // distress, baris terakhir berakhir tepat di jam datum (ujung parsial),
+    // dan angin dipasangkan per jam observasi jendela. Σ jam (D) = durasi
+    // distress→datum persis.
+    const distressText = incident ? composeAswTimeText(incident) : null;
+    const datumText = datum ? composeAswTimeText(datum) : null;
+    const winRows = buildAswWorksheetRows(surface, distressText, datumText);
+    if (winRows) {
+      for (const row of winRows) {
+        asw[`asw.A.1-r${row.r}-time`] = row.timeObs;
+        asw[`asw.A.1-r${row.r}-intFrom`] = row.intFrom;
+        asw[`asw.A.1-r${row.r}-intTo`] = row.intTo;
+        if (row.windDirFrom !== null) asw[`asw.A.1-r${row.r}-dir`] = String(row.windDirFrom);
+        if (row.windSpeedKts !== null) asw[`asw.A.1-r${row.r}-spd`] = String(row.windSpeedKts);
       }
-      asw[`asw.A.1-r${r}-dir`] = String(row.windDirFrom);
-      asw[`asw.A.1-r${r}-spd`] = String(row.windSpeedKts);
-    });
+      const res = computeASW(
+        winRows.map((row) => ({
+          timeObs: row.timeObs,
+          timeStart: row.intFrom,
+          timeEnd: row.intTo,
+          hours: row.hours,
+          windDirFrom: row.windDirFrom ?? 0,
+          windSpeed: row.windSpeedKts ?? 0,
+        })),
+      );
+      if (res.totalHours > 0) aswSpeed = res.aswSpeed;
+    } else {
+      // Fallback: waktu distress/datum tidak bisa diparse — interval antar
+      // observasi (blok penuh, perilaku lama).
+      const intervals = buildAswIntervals(surface);
+      surface.slice(0, 8).forEach((row, i) => {
+        const r = i + 1;
+        // Time of observation = JAM observasi HHMM (contoh pengisian profil
+        // AusSAR — kolom ini bukan tanggal); teks soal apa pun dinormalkan
+        // di sini supaya rencana = hasil bridge = worksheet.
+        asw[`asw.A.1-r${r}-time`] = aswObsDisplay(row.obsTime ?? '') ?? row.obsTime ?? '';
+        const iv = intervals[i];
+        if (iv) {
+          asw[`asw.A.1-r${r}-intFrom`] = iv.intFrom;
+          asw[`asw.A.1-r${r}-intTo`] = iv.intTo;
+        }
+        asw[`asw.A.1-r${r}-dir`] = String(row.windDirFrom);
+        asw[`asw.A.1-r${r}-spd`] = String(row.windSpeedKts);
+      });
+      const computed = computeAswFromRows(surface);
+      if (computed) aswSpeed = computed.speedKts;
+    }
     asw['asw.B.1'] = '5';
     asw['aswdVeKts'] = '0.3';
     assumptions.push('ASW B.1 ASWe = 5 kt dan B.2 ASWDVe = 0.3 kt (default instruksi K-20; soal tidak mencantumkan).');
-    const computed = computeAswFromRows(surface);
-    if (computed) aswSpeed = computed.speedKts;
     entries.push({
       formId: 'iamsar-asw',
       values: asw,
-      note: 'Angin permukaan dari teks soal; interval antar observasi dihitung otomatis.',
+      note: winRows
+        ? 'Angin permukaan dari teks soal; rentang distress→datum dipotong per jendela observasi sinkoptik (ujung pertama/terakhir parsial — contoh pengisian AusSAR); angin dipasangkan per jam observasi jendela.'
+        : 'Angin permukaan dari teks soal; interval antar observasi dihitung otomatis.',
     });
   } else {
     missing.push('Deret angin permukaan (≥2 baris) untuk ASW K-19');

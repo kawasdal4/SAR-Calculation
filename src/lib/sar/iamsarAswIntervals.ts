@@ -10,6 +10,8 @@
  * MURNI — tanpa React/state; dipakai bridge AI dan rencana kasus deterministik.
  */
 
+import { buildAswObservationsFromCase } from './aswTime';
+
 export interface AswIntervalRow {
   intFrom: string;
   intTo: string;
@@ -178,4 +180,117 @@ export function computeAswFromRows(
   let dir = (Math.atan2(east, north) * 180) / Math.PI;
   if (dir < 0) dir += 360;
   return { dirDegT: dir, speedKts: Math.sqrt(east * east + north * north) / totalHours, totalHours };
+}
+
+// ── Baris worksheet gaya profil AusSAR: potongan jendela distress→datum ────
+// Contoh pengisian AusSAR (AusSAR Manual §4.7.59): rata-rata angin dihitung
+// per periode sinkoptik "or part thereof" — rentang distress→datum dipotong
+// per jendela observasi (6 jam: 00/06/12/18; 3 jam), baris PERTAMA mulai
+// tepat di jam distress dan baris TERAKHIR berakhir tepat di jam datum
+// (ujungnya parsial), sehingga Σ jam (D) = durasi distress→datum persis.
+
+/** Nama bulan Indonesia — menyusun teks waktu yang bisa diparse aswTime. */
+const IDN_MONTHS = [
+  'januari', 'februari', 'maret', 'april', 'mei', 'juni',
+  'juli', 'agustus', 'september', 'oktober', 'november', 'desember',
+] as const;
+
+/** Komponen tanggal-jam soal → "18 November 2026 14.30" (parseable aswTime). */
+export function composeAswTimeText(d: {
+  day: number;
+  month: number;
+  year: number;
+  hour: number;
+  minute: number;
+}): string {
+  const hh = String(d.hour).padStart(2, '0');
+  const mm = String(d.minute).padStart(2, '0');
+  const monthName = IDN_MONTHS[d.month - 1]!;
+  const cap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+  return `${d.day} ${cap} ${d.year} ${hh}.${mm}`;
+}
+
+/** Mode jendela observasi dari kadenza deret angin: jarak antar-observasi
+ *  ≈3 jam → '3h' (delapan jendela 3 jam), selain itu '6h' (jendela sinkoptik
+ *  00/06/12/18). Default '6h' bila kadenza tidak bisa ditentukan. */
+export function detectAswWindowMode(
+  surface: ReadonlyArray<{ obsTime: string }>,
+): '6h' | '3h' {
+  const mins = surface
+    .map((r) => aswMinutesOfDay(r.obsTime))
+    .filter((v): v is number => v !== null);
+  if (mins.length < 2) return '6h';
+  const gaps: number[] = [];
+  for (let i = 1; i < mins.length; i += 1) {
+    const g = (mins[i]! - mins[i - 1]! + 1440) % 1440;
+    if (g > 0) gaps.push(g);
+  }
+  if (gaps.length === 0) return '6h';
+  gaps.sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length / 2)]! <= 4 * 60 ? '3h' : '6h';
+}
+
+export interface AswWorksheetRow {
+  /** Nomor baris worksheet (1-based, maksimal 8 baris tercetak K-19). */
+  r: number;
+  /** Time of observation — jam observasi standar jendela (HHMM). */
+  timeObs: string;
+  /** Time interval from (HHMM) — ujung pertama bisa parsial di distress. */
+  intFrom: string;
+  /** Time interval to (HHMM) — ujung terakhir bisa parsial di datum. */
+  intTo: string;
+  /** Number of hours (A) — durasi interval jendela ini. */
+  hours: number;
+  /** Wind direction (B, °T FROM) — null bila tak ada angin soal yang cocok. */
+  windDirFrom: number | null;
+  /** Wind speed (C, kts) — null bila tak ada angin soal yang cocok. */
+  windSpeedKts: number | null;
+  /** true bila baris dapat angin dari deret soal. */
+  matched: boolean;
+}
+
+/**
+ * Baris worksheet ASW gaya profil AusSAR: rentang distress→datum dipotong per
+ * jendela observasi sinkoptik; angin (B/C) dipasangkan dari deret soal per
+ * jam observasi jendela (±15 menit, alignment monotone — entri di luar rentang
+ * atau hari lain tidak menempel). Baris tanpa angin yang cocok → dir/spd null
+ * (jam tetap dihitung ke D, kontribusi nol — sama dengan worksheet AusSAR).
+ * Mengembalikan null bila waktu distress/datum tidak bisa diparse (pemanggil
+ * memakai fallback interval antar-observasi).
+ */
+export function buildAswWorksheetRows(
+  surface: ReadonlyArray<{ obsTime: string; windDirFrom: number; windSpeedKts: number }>,
+  distressText: string | null,
+  datumText: string | null,
+): AswWorksheetRow[] | null {
+  if (!distressText || !datumText || surface.length === 0) return null;
+  const mode = detectAswWindowMode(surface);
+  const entries = surface.map((w) => ({
+    obsTime: w.obsTime,
+    windDirFrom: w.windDirFrom,
+    windSpeed: w.windSpeedKts,
+  }));
+  const obs = buildAswObservationsFromCase(distressText, datumText, mode, entries);
+  if (obs.length < 2 || !obs[0]!.timeStart) return null;
+  // Generator jendela AusSAR menulis waktu berformat "HH.MM" (basarnas) —
+  // worksheet K-19 IAMSAR & engine aswK19 memakai HHMM rapat ("1430");
+  // "14.30" mentah akan terbaca engine sebagai desimal 14,3 jam. Normalisasi
+  // DI SINI supaya rencana = anchor = store = engine konsisten satu format.
+  const hhmm = (raw: string): string => aswNormalizeClockText(raw) ?? raw;
+  const rows: AswWorksheetRow[] = [];
+  for (let i = 0; i < obs.length && rows.length < 8; i += 1) {
+    const o = obs[i]!;
+    const matched = !(o.windDirFrom === 0 && o.windSpeed === 0);
+    rows.push({
+      r: rows.length + 1,
+      timeObs: hhmm(o.timeObs ?? ''),
+      intFrom: hhmm(o.timeStart),
+      intTo: hhmm(o.timeEnd),
+      hours: o.hours,
+      windDirFrom: matched ? o.windDirFrom : null,
+      windSpeedKts: matched ? o.windSpeed : null,
+      matched,
+    });
+  }
+  return rows.length >= 2 ? rows : null;
 }

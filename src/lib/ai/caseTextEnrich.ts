@@ -20,7 +20,7 @@
 import type { SarCaseSchema } from '../sar/caseSchema';
 import { parseCoordinate } from '../sar/coordFormat';
 import { parseGlideRatio } from './parseCase';
-import { aswObsDisplay, buildAswIntervals } from '../sar/iamsarAswIntervals';
+import { aswObsDisplay, buildAswIntervals, buildAswWorksheetRows } from '../sar/iamsarAswIntervals';
 
 // ── Primitif teks ───────────────────────────────────────────────────────────
 
@@ -1732,26 +1732,47 @@ export function formatIamsarAwaCaseDataAnchor(
  */
 export function formatIamsarAswCaseDataAnchor(
   series: Array<{ obsTime: string; windDirFrom: number; windSpeedKts: number }>,
+  opts?: { distressText?: string | null; datumText?: string | null },
 ): string | null {
   if (series.length < 2) return null;
-  const intervals = buildAswIntervals(series);
+  // Contoh pengisian profil AusSAR: bila waktu distress→datum tersedia,
+  // baris = potongan jendela observasi sinkoptik (ujung parsial di
+  // distress/datum); kalau tidak, fallback interval antar observasi.
+  const winRows =
+    opts?.distressText && opts?.datumText
+      ? buildAswWorksheetRows(series, opts.distressText, opts.datumText)
+      : null;
   const values: Record<string, string> = {};
-  series.slice(0, 8).forEach((row, i) => {
-    const r = i + 1;
-    values[`asw.A.1-r${r}-time`] = aswObsDisplay(row.obsTime ?? '') ?? row.obsTime ?? '';
-    const interval = intervals[i];
-    if (interval) {
-      values[`asw.A.1-r${r}-intFrom`] = interval.intFrom;
-      values[`asw.A.1-r${r}-intTo`] = interval.intTo;
+  if (winRows) {
+    for (const row of winRows) {
+      const r = row.r;
+      values[`asw.A.1-r${r}-time`] = row.timeObs;
+      values[`asw.A.1-r${r}-intFrom`] = row.intFrom;
+      values[`asw.A.1-r${r}-intTo`] = row.intTo;
+      if (row.windDirFrom !== null) values[`asw.A.1-r${r}-dir`] = String(row.windDirFrom);
+      if (row.windSpeedKts !== null) values[`asw.A.1-r${r}-spd`] = String(row.windSpeedKts);
     }
-    values[`asw.A.1-r${r}-dir`] = String(row.windDirFrom);
-    values[`asw.A.1-r${r}-spd`] = String(row.windSpeedKts);
-  });
+  } else {
+    const intervals = buildAswIntervals(series);
+    series.slice(0, 8).forEach((row, i) => {
+      const r = i + 1;
+      values[`asw.A.1-r${r}-time`] = aswObsDisplay(row.obsTime ?? '') ?? row.obsTime ?? '';
+      const interval = intervals[i];
+      if (interval) {
+        values[`asw.A.1-r${r}-intFrom`] = interval.intFrom;
+        values[`asw.A.1-r${r}-intTo`] = interval.intTo;
+      }
+      values[`asw.A.1-r${r}-dir`] = String(row.windDirFrom);
+      values[`asw.A.1-r${r}-spd`] = String(row.windSpeedKts);
+    });
+  }
   return [
     'ARGUMEN set_iamsar_fields FORM "iamsar-asw" SIAP PAKAI (salin PERSIS — DILARANG mengubah nilai atau mengganti kunci):',
     'formId: "iamsar-asw"',
     `values: ${JSON.stringify(values)}`,
-    'Catatan: kolom "Time of observation" (asw.A.1-r{n}-time) = JAM observasi HHMM seperti "0000", "0600" — BUKAN tanggal (contoh pengisian profil AusSAR); interval antar observasi (intFrom/intTo) sudah dihitung server. Salin SEMUA baris di atas ke values.',
+    winRows
+      ? 'Catatan: baris di atas memotong rentang distress→datum per jendela observasi sinkoptik — baris pertama mulai tepat di jam distress, terakhir berakhir tepat di jam datum (contoh pengisian profil AusSAR). "Time of observation" = jam observasi HHMM, BUKAN tanggal; baris tanpa angin yang cocok dibiarkan tanpa dir/spd (jangan diisi 0). Salin SEMUA baris ke values.'
+      : 'Catatan: kolom "Time of observation" (asw.A.1-r{n}-time) = JAM observasi HHMM seperti "0000", "0600" — BUKAN tanggal (contoh pengisian profil AusSAR); interval antar observasi (intFrom/intTo) sudah dihitung server. Salin SEMUA baris di atas ke values.',
   ].join('\n');
 }
 

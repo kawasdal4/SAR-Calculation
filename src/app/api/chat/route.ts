@@ -1343,7 +1343,16 @@ ${describeDependencyGraph()}`;
           const { formatIamsarAswCaseDataAnchor, formatIamsarCurrentAnchor, formatIndoDateFull } = await import('@/lib/ai/caseTextEnrich');
           const surfaceSeries = facts.surfaceWindSeries?.value ?? [];
           if (surfaceSeries.length >= 2) {
-            const aswAnchor = formatIamsarAswCaseDataAnchor(surfaceSeries);
+            // Contoh pengisian AusSAR: potongan jendela distress→datum —
+            // waktunya dari resolver yang sama dengan rencana deterministik.
+            const { resolveIncidentDateTime, resolveDatumDateTime } = await import('@/lib/ai/iamsarCasePlan');
+            const { composeAswTimeText } = await import('@/lib/sar/iamsarAswIntervals');
+            const aswIncident = resolveIncidentDateTime(facts, caseTextForFacts);
+            const aswDatum = resolveDatumDateTime(facts, caseTextForFacts);
+            const aswAnchor = formatIamsarAswCaseDataAnchor(surfaceSeries, {
+              distressText: aswIncident ? composeAswTimeText(aswIncident) : null,
+              datumText: aswDatum ? composeAswTimeText(aswDatum) : null,
+            });
             if (aswAnchor) anchorSections.push(aswAnchor);
           }
           if (facts.current?.value) {
