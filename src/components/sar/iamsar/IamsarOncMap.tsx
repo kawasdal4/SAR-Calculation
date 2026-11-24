@@ -16,6 +16,11 @@
  * udara dikerahkan — ONC TIDAK menggantikan Peta Darat dan tidak menjadi
  * peta utama. ONC tidak disebut sebagai kewajiban worksheet IAMSAR;
  * rekomendasi pemilihan media aplikasi.
+ *
+ * PELABELAN OVERLAY — TIRUAN CARA SeaMap (Peta Laut) PROFIL AusSAR
+ * (permintaan operator): marker ikon berwarna + label permanen anti-tabrak
+ * + popup DMS, garis berpanah dengan label dirotasi "NAMA - ddd°/d.d nm",
+ * label poligon pusat, tooltip lingkaran — via iamsarOverlayLayers.
  */
 
 import { useEffect, useRef } from 'react';
@@ -23,6 +28,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { FullscreenToggleButton } from '@/components/sar/FullscreenToggleButton';
+import { drawIamsarOverlayLayers } from './iamsarOverlayLayers';
 import type {
   IamsarMapCircle,
   IamsarMapLine,
@@ -107,66 +113,14 @@ export default function IamsarOncMap({
     map.setView([center.lat, center.lng], zoom, { animate: false });
   }, [center.lat, center.lng, zoom]);
 
-  // Overlay kasus (marker/garis/poligon/lingkaran) dari store/engine IAMSAR.
+  // Overlay kasus (marker/garis/poligon/lingkaran) dari store/engine IAMSAR —
+  // PENGGAMBARAN MENIRU SeaMap profil AusSAR: label permanen anti-tabrak,
+  // popup DMS, label vektor dirotasi + panah (iamsarOverlayLayers).
   useEffect(() => {
     const map = mapRef.current;
     const layer = overlayRef.current;
     if (!map || !layer) return;
-    layer.clearLayers();
-    for (const circle of circles) {
-      L.circle([circle.center.lat, circle.center.lng], {
-        radius: Math.max(1, circle.radiusNm * 1852),
-        color: circle.color,
-        fillColor: circle.fillColor ?? circle.color,
-        fillOpacity: circle.fillOpacity ?? 0.1,
-        weight: circle.weight ?? 1.5,
-        dashArray: circle.dashArray === null ? undefined : circle.dashArray ?? '3 3',
-      })
-        .bindTooltip(circle.label ?? '', { direction: 'top' })
-        .addTo(layer);
-    }
-    for (const polygon of polygons) {
-      L.polygon(
-        polygon.points.map((p) => [p.lat, p.lng] as [number, number]),
-        {
-          color: polygon.color,
-          fillColor: polygon.fillColor ?? polygon.color,
-          fillOpacity: polygon.fillOpacity ?? 0.12,
-          weight: 2,
-        },
-      )
-        .bindTooltip(polygon.label ?? '', { direction: 'top' })
-        .addTo(layer);
-    }
-    for (const line of lines) {
-      L.polyline(
-        [
-          [line.from.lat, line.from.lng],
-          [line.to.lat, line.to.lng],
-        ],
-        {
-          color: line.color,
-          weight: line.weight ?? 2,
-          opacity: line.opacity ?? 1,
-          dashArray: line.dashed ? '6 4' : undefined,
-        },
-      )
-        .bindTooltip(line.label ?? '', { direction: 'top' })
-        .addTo(layer);
-    }
-    for (const marker of markers) {
-      const m = L.circleMarker([marker.position.lat, marker.position.lng], {
-        radius: marker.isDatum ? 7 : 6,
-        color: marker.color ?? '#0284c7',
-        fillColor: marker.color ?? '#0284c7',
-        fillOpacity: 0.85,
-        weight: 2,
-      });
-      if (marker.label) {
-        m.bindTooltip(marker.label, { permanent: marker.showLabel !== false, direction: 'top' });
-      }
-      m.addTo(layer);
-    }
+    return drawIamsarOverlayLayers(map, layer, { markers, lines, polygons, circles });
   }, [markers, lines, polygons, circles]);
 
   // Leaflet meng-cache ukuran internal — invalidateSize dua tahap setelah

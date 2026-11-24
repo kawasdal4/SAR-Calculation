@@ -396,21 +396,25 @@ describe('B1 — staleness hulu → hilir per form', () => {
 describe('B1 — MB builder: vektor identik dengan engine', () => {
   const results = buildIamsarResults(chainStore());
   const store = chainStore();
-  test('ASW: rantai kontribusi (dir+180, mag=kontribusi) + resultan E/F', () => {
+  test('ASW: rantai kontribusi (arah FROM seperti AusSAR, mag=kontribusi) + resultan E/F', () => {
     const rows = [1, 2].map((r) => ({
+      time: store.values[`asw.A.1-r${r}-time`],
       dir: store.values[`asw.A.1-r${r}-dir`],
       spd: store.values[`asw.A.1-r${r}-spd`],
       contribNm: results.asw!.rows[r - 1].contribNm,
     }));
     const vectors = buildIamsarAswVectors(rows, results.asw);
     expect(vectors.length).toBe(3);
-    expect(vectors[0].id).toBe('asw-r1');
-    expect(vectors[0].dirDeg).toBeCloseTo(70, 6); // 250+180
+    expect(vectors[0].id).toBe('asw-obs-1');
+    // Label gaya AusSAR: "Obs 1 (jam, kontribusi NM)"
+    expect(vectors[0].label).toBe('Obs 1 (0600, 90.0 NM)');
+    expect(vectors[0].dirDeg).toBeCloseTo(250, 6); // arah FROM — tiruan aswBoardVectors AusSAR
     expect(vectors[0].mag).toBe(90);
     const res = vectors.find((v) => v.id === 'asw-result')!;
-    expect(res.dirDeg).toBeCloseTo(85.836552, 4); // 265.8366+180
+    expect(res.dirDeg).toBeCloseTo(265.836552, 4); // E langsung (arah FROM resultan)
     expect(res.mag).toBeCloseTo(141.326855, 3);
-    expect(res.badge).toContain('266°T');
+    expect(res.label).toContain('Vector Sum');
+    expect(res.label).toContain('265.8');
   });
   test('AWA: resultan = E/F dari engine', () => {
     const awa = computeIamsarAwa({
@@ -421,13 +425,15 @@ describe('B1 — MB builder: vektor identik dengan engine', () => {
     });
     const vectors = buildIamsarAwaVectors(
       [
-        { dir: '270', spd: '50', contribKtFt: awa.rows[0].contribKtFt },
-        { dir: '180', spd: '30', contribKtFt: awa.rows[1].contribKtFt },
+        { alt: '35000', dir: '270', spd: '50', contribKtFt: awa.rows[0].contribKtFt },
+        { alt: '30000', dir: '180', spd: '30', contribKtFt: awa.rows[1].contribKtFt },
       ],
       awa,
     );
+    // Label baris gaya AusSAR: "W1 (35k, 250.0 kts)"
+    expect(vectors[0].label).toBe('W1 (35k, 250.0 kts)');
     const res = vectors.find((v) => v.id === 'awa-result')!;
-    expect(res.dirDeg).toBeCloseTo(39.805571, 4);
+    expect(res.dirDeg).toBeCloseTo(219.805571, 4); // E langsung (arah FROM resultan)
     expect(res.mag).toBeCloseTo(390.512484, 3);
   });
   test('TWC: komponen dirantai, id resultan result-b5; nilai = engine', () => {

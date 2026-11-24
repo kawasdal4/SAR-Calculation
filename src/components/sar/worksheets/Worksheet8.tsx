@@ -564,7 +564,7 @@ export default function Worksheet8({
                 </td>
                 {wFactors.map((w, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-950 text-xs">
-                    <WsTip kind="formula" title={`Sweep Width Factor W (${columns[i].label})`} emptyHint="Pilih Search Object dan MET Visibility di atas untuk menentukan Wu (Table I-3/I-4) agar W dapat dihitung." formula={{ expr: "W = Wu × Fw × Ff", steps: [`Wu = ${wuList[i]?.toFixed(1) ?? '—'} NM (Table I-3/I-4)`, `Fw = ${fw.toFixed(2)} (Table I-7)`, `Ff = ${ff.toFixed(2)}`, `W = ${w.toFixed(2)} NM`] }}>
+                    <WsTip kind="formula" title={`Sweep Width Factor W (${columns[i]})`} emptyHint="Pilih Search Object dan MET Visibility di atas untuk menentukan Wu (Table I-3/I-4) agar W dapat dihitung." formula={{ expr: "W = Wu × Fw × Ff", steps: [`Wu = ${wuList[i]?.toFixed(1) ?? '—'} NM (Table I-3/I-4)`, `Fw = ${fw.toFixed(2)} (Table I-7)`, `Ff = ${ff.toFixed(2)}`, `W = ${w.toFixed(2)} NM`] }}>
                       <span>{w.toFixed(2)} <span className="text-[10px] font-normal text-slate-600">NM</span></span>
                     </WsTip>
                   </td>
@@ -578,7 +578,7 @@ export default function Worksheet8({
                 </td>
                 {trackSpacings.map((s, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-slate-800">
-                    <WsTip kind="formula" title={`Practical Track Spacing S (${columns[i].label})`} emptyHint="Pilih Search Object dan MET Visibility di atas agar Sweep Width W dan rekomendasi spasi lintasan S dapat dihitung." formula={{ expr: "S = W / Coverage_Target", steps: [`W = ${wFactors[i]?.toFixed(2)} NM`, `S rekomendasi = ${s.toFixed(2)} NM`] }}>
+                    <WsTip kind="formula" title={`Practical Track Spacing S (${columns[i]})`} emptyHint="Pilih Search Object dan MET Visibility di atas agar Sweep Width W dan rekomendasi spasi lintasan S dapat dihitung." formula={{ expr: "S = W / Coverage_Target", steps: [`W = ${wFactors[i]?.toFixed(2)} NM`, `S rekomendasi = ${s.toFixed(2)} NM`] }}>
                       <span>{s.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')} <span className="text-[10px] text-slate-500">NM</span></span>
                     </WsTip>
                   </td>
@@ -592,7 +592,7 @@ export default function Worksheet8({
                 </td>
                 {coverages.map((c, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-indigo-900">
-                    <WsTip kind="formula" title={`Coverage Factor C (${columns[i].label})`} emptyHint="Coverage C = W / S. Nilai Sweep Width W dan Track Spacing S harus terisi terlebih dahulu." formula={{ expr: "C = W / S", steps: [`W = ${wFactors[i]?.toFixed(2)} NM`, `S = ${trackSpacings[i]?.toFixed(2)} NM`, `C = ${wFactors[i]?.toFixed(2)} / ${trackSpacings[i]?.toFixed(2)} = ${c.toFixed(2)}`] }}>
+                    <WsTip kind="formula" title={`Coverage Factor C (${columns[i]})`} emptyHint="Coverage C = W / S. Nilai Sweep Width W dan Track Spacing S harus terisi terlebih dahulu." formula={{ expr: "C = W / S", steps: [`W = ${wFactors[i]?.toFixed(2)} NM`, `S = ${trackSpacings[i]?.toFixed(2)} NM`, `C = ${wFactors[i]?.toFixed(2)} / ${trackSpacings[i]?.toFixed(2)} = ${c.toFixed(2)}`] }}>
                       <span>{c.toFixed(2)}</span>
                     </WsTip>
                     {c > 0 && c < 0.5 && <span className="block text-[9px] text-amber-700">C &lt; 0.5</span>}
@@ -607,7 +607,7 @@ export default function Worksheet8({
                 </td>
                 {pods.map((p, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-emerald-900">
-                    <WsTip kind="table" title={`Probability of Detection POD (${columns[i].label})`} emptyHint="POD dibaca dari kurva Figure I-12 setelah Coverage C (W/S) terhitung." text={`POD dihitung dari kurva Figure I-12 untuk Coverage C = ${coverages[i]?.toFixed(2)} pada pencarian ke-${caseSearchNumber || 1}.`} tableRef={{ name: "Figure I-12", no: "Appendix I hal. 11" }}>
+                    <WsTip kind="table" title={`Probability of Detection POD (${columns[i]})`} emptyHint="POD dibaca dari kurva Figure I-12 setelah Coverage C (W/S) terhitung." text={`POD dihitung dari kurva Figure I-12 untuk Coverage C = ${coverages[i]?.toFixed(2)} pada pencarian ke-${caseSearchNumber || 1}.`} tableRef={{ name: "Figure I-12", no: "Appendix I hal. 11" }}>
                       <TableValue
                         disabled={readOnly}
                         request={{
@@ -651,7 +651,7 @@ export default function Worksheet8({
                 </td>
                 {hoursRequired.map((t, i) => (
                   <td key={i} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-900 text-xs">
-                    <WsTip kind="formula" title={`Search Hours Required T (${columns[i].label})`} emptyHint="Masukkan Kecepatan Kapal (V), pilih Objek Carian & Jarak Pandang di atas, dan pastikan Search Area A dari Worksheet 1 sudah ada agar T = A / (V × S) dapat dihitung." formula={{ expr: "T = A / (V × S)", steps: [`A = ${searchAreaA} NM²`, `V = ${vesselSpeedKts} kts`, `S = ${trackSpacings[i]?.toFixed(2)} NM`, `V × S = ${(vesselSpeedKts * (trackSpacings[i] ?? 1)).toFixed(1)} NM²/jam`, `T = ${searchAreaA} / ${(vesselSpeedKts * (trackSpacings[i] ?? 1)).toFixed(1)} = ${t.toFixed(1)} jam`] }}>
+                    <WsTip kind="formula" title={`Search Hours Required T (${columns[i]})`} emptyHint="Masukkan Kecepatan Kapal (V), pilih Objek Carian & Jarak Pandang di atas, dan pastikan Search Area A dari Worksheet 1 sudah ada agar T = A / (V × S) dapat dihitung." formula={{ expr: "T = A / (V × S)", steps: [`A = ${searchAreaA} NM²`, `V = ${vesselSpeedKts} kts`, `S = ${trackSpacings[i]?.toFixed(2)} NM`, `V × S = ${(vesselSpeedKts * (trackSpacings[i] ?? 1)).toFixed(1)} NM²/jam`, `T = ${searchAreaA} / ${(vesselSpeedKts * (trackSpacings[i] ?? 1)).toFixed(1)} = ${t.toFixed(1)} jam`] }}>
                       <span>{t.toFixed(1)} <span className="text-[10px] font-normal text-slate-600">hrs</span></span>
                     </WsTip>
                   </td>

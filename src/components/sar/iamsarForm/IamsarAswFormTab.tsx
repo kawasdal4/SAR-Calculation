@@ -15,6 +15,7 @@ export default function IamsarAswFormTab() {
       defaultFormId="iamsar-asw"
       mbFor={{ 'iamsar-asw': 'asw' }}
       mediaWorksheet="asw"
+      calcPanel="asw"
       applicability={{
         level: 'KONDISIONAL',
         condition:

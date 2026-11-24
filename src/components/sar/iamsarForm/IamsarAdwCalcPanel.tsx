@@ -1,0 +1,443 @@
+'use client';
+
+/**
+ * PANEL PERHITUNGAN ADW (K-6/K-7) GAYA WORKSHEET AusSAR — permintaan
+ * operator: cara penghitungan, FORMAT KOORDINAT, dan FORMAT TANGGAL-WAKTU
+ * meniru AeronauticalDriftWorksheet profil AusSAR:
+ *  - A.1 Date/time (UTC): ketikan format/zona apa pun (mis. "15.56 WIT",
+ *    "171847G NOV 2026") dinormalisasi otomatis via toBasarnasTimeFormat
+ *    (aswTime.ts — satu sumber konversi dengan profil AusSAR) → HHMM Z.
+ *  - A.2 / C.3 Latitude-longitude: KOORDINAT TERSTRUKTUR CoordinateInput
+ *    (DMS °′″ / DM / desimal + pilihan hemisfer N-S/E-W — komponen yang
+ *    sama dipakai ADW AusSAR), disimpan sebagai teks derajat-menit
+ *    ("38-52.0N") pada kunci store yang sama agar form asli PDF, engine,
+ *    peta, dan ekspor tetap sinkron.
+ *  - Part B dua pass (pesawat p1 / parasut p2) + part C parasut zero-glide,
+ *    hasil engine ditampilkan per baris (B.3/B.6/B.7/B.8/B.11/B.12/B.13/
+ *    B.14, C.6/C.7/C.10/C.12).
+ *
+ * Menulis di panel ini = menulis pada kunci store form asli (adw.*) —
+ * sumber tunggal; tidak ada state kedua.
+ */
+import { useMemo, useState } from 'react';
+import { Plane, Umbrella } from 'lucide-react';
+import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
+import { lookupValue } from '@/lib/sar/iamsarFormState';
+import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
+import CoordinateInput from '../CoordinateInput';
+import { parseDegText } from '@/lib/sar/iamsarWs1State';
+import { formatDmDisplay } from '@/methods/iamsar/forms/overlay';
+import {
+  describeBasarnasUtcConversion,
+  toBasarnasTimeFormat,
+} from '@/lib/sar/aswTime';
+import { addMinutesToHhmm } from '@/methods/iamsar/engine/adwK6';
+
+const fmtNum = (v: number | null | undefined, d = 1): string =>
+  v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
+
+const ROW_LABEL = 'text-slate-700';
+const CELL_INPUT =
+  'rounded border border-slate-300 bg-white px-1.5 py-1 text-center font-mono text-xs text-blue-900 focus:border-sky-500 focus:outline-none';
+const CELL_RO =
+  'rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-center font-mono text-xs font-bold text-slate-800';
+const SECTION_TITLE = 'flex items-center gap-2 border-b border-slate-300 pb-1 text-sm font-bold text-slate-950';
+
+export interface IamsarAdwCalcPanelProps {
+  store: IamsarFormStore;
+  results: IamsarEngineResults;
+  setValue: (key: string, value: string) => void;
+  /** Pass aktif part B — sinkron dengan toggle di tab worksheet. */
+  activePass: 'p1' | 'p2';
+}
+
+export default function IamsarAdwCalcPanel({
+  store,
+  results,
+  setValue,
+  activePass,
+}: IamsarAdwCalcPanelProps) {
+  const [timeConverted, setTimeConverted] = useState<string | null>(null);
+  const passResult = activePass === 'p1' ? results.adwPass1 : results.adwPass2;
+  const awa = results.awa;
+
+  const v = (key: string) => lookupValue(store, key);
+  const passKey = (id: string) => `adw.${activePass}.${id}`;
+
+  const setCoord = (key: string, deg: number, axis: 'lat' | 'lng') => {
+    const dm = formatDmDisplay(deg, axis);
+    setValue(key, `${dm.text}${dm.hemi}`);
+  };
+
+  const a1Time = v('adw.A.1-time');
+  const b13Time = useMemo(() => {
+    if (passResult?.tdMin === null || !passResult) return '';
+    const t = addMinutesToHhmm(a1Time, passResult.tdMin);
+    return t ?? '';
+  }, [a1Time, passResult]);
+
+  /** Normalisasi waktu A.1 gaya AusSAR: format/zona apa pun → HHMM Z. */
+  const normalizeA1Time = (raw: string) => {
+    const info = describeBasarnasUtcConversion(raw, v('adw.A.1-date'));
+    const norm = toBasarnasTimeFormat(raw, v('adw.A.1-date'));
+    if (!info || !norm) {
+      setTimeConverted(null);
+      return;
+    }
+    const hhmm = norm.slice(-4);
+    if (hhmm && hhmm !== raw.trim()) setValue('adw.A.1-time', hhmm);
+    setTimeConverted(
+      `Konversi otomatis ke UTC: ${info.utcTimeText} Z → disimpan ${hhmm} Z` +
+        (typeof info.dayShift === 'number' && info.dayShift !== 0
+          ? ` (tanggal menyesuaikan ${info.dayShift > 0 ? '+' : '-'}${Math.abs(info.dayShift)} hari — sesuaikan kolom tanggal)`
+          : ''),
+    );
+  };
+
+  const endPos = passResult?.endPos ?? null;
+
+  return (
+    <div className="space-y-4 text-xs text-slate-900">
+      {/* Banner hasil */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-900 pb-2">
+        <div>
+          <p className="text-sm font-black uppercase tracking-tight text-slate-950">
+            Aeronautical drift worksheet
+          </p>
+          <p className="text-[11px] text-slate-500">
+            Panel perhitungan — cara worksheet AusSAR (koordinat &amp; waktu terstruktur)
+          </p>
+        </div>
+        <span className="rounded border border-sky-300 bg-sky-100 px-3 py-1 font-mono text-xs font-bold text-sky-950">
+          {passResult && passResult.daDirDegT !== null && passResult.daNm !== null
+            ? `B.12 da: ${passResult.daDirDegT.toFixed(1)}°T / ${passResult.daNm.toFixed(1)} NM`
+            : 'belum valid'}
+        </span>
+      </div>
+
+      {/* SECTION A — Estimated incident/bailout position */}
+      <div className="space-y-2">
+        <div className={SECTION_TITLE}>
+          <span className="font-serif text-base">A</span>
+          <span>Estimated incident/bailout position</span>
+        </div>
+        <div className="space-y-1.5 pl-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-4 font-bold text-slate-900">1</span>
+            <span className="w-40 text-slate-700">
+              Date/time (UTC)
+              <div className="text-[9px] italic text-slate-500">format &amp; zona apa pun → HHMM Z</div>
+            </span>
+            <input
+              type="text"
+              value={v('adw.A.1-date')}
+              placeholder="17 Nov 2026"
+              onChange={(e) => setValue('adw.A.1-date', e.target.value)}
+              title="A.1 — tanggal kejadian (Z)"
+              className={`${CELL_INPUT} w-28`}
+            />
+            <input
+              type="text"
+              value={a1Time}
+              placeholder="0656"
+              onBlur={(e) => normalizeA1Time(e.target.value)}
+              onChange={(e) => setValue('adw.A.1-time', e.target.value)}
+              title="A.1 — jam kejadian HHMM (Z); ketik format apa pun (mis. 15.56 WIT) — dinormalisasi otomatis ke UTC"
+              className={`${CELL_INPUT} w-20`}
+            />
+            <span className="font-bold text-slate-900">Z</span>
+          </div>
+          {timeConverted && (
+            <div className="pl-6 text-[9px] italic text-emerald-700">{timeConverted}</div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-4 font-bold text-slate-900">2</span>
+            <span className="w-40 text-slate-700">Latitude, longitude</span>
+            <div className="flex flex-wrap items-center gap-2 font-mono">
+              <CoordinateInput
+                axis="lat"
+                value={parseDegText(v('adw.A.2-lat')) ?? 0}
+                onChange={(lat) => setCoord('adw.A.2-lat', lat, 'lat')}
+                aria-label="A.2 incident latitude"
+                className="w-40"
+              />
+              <CoordinateInput
+                axis="lng"
+                value={parseDegText(v('adw.A.2-lng')) ?? 0}
+                onChange={(lng) => setCoord('adw.A.2-lng', lng, 'lng')}
+                aria-label="A.2 incident longitude"
+                className="w-44"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION B — Aircraft/parachute glide displacement */}
+      <div className="space-y-2">
+        <div className={SECTION_TITLE}>
+          <span className="font-serif text-base">B</span>
+          <span>Aircraft/parachute glide displacement (da/p)</span>
+          {/* Pass toggle — sinkron dengan toggle tab worksheet */}
+          <span className="ml-auto flex items-center overflow-hidden rounded border border-slate-300 text-[10px] font-bold">
+            <span className="flex items-center gap-1 bg-sky-50 px-2 py-1 text-sky-900">
+              <Plane className="h-3 w-3" aria-hidden /> Pass 1 · pesawat
+            </span>
+            <span className="flex items-center gap-1 bg-amber-50 px-2 py-1 text-amber-900">
+              <Umbrella className="h-3 w-3" aria-hidden /> Pass 2 · parasut
+            </span>
+          </span>
+        </div>
+        <p className="pl-4 text-[10px] italic text-slate-500">
+          Part B dipakai dua kali (instruksi tercetak): pass aktif sekarang{' '}
+          <b>{activePass === 'p1' ? '1 — pesawat' : '2 — parasut'}</b> (ganti lewat tombol pass di bilah
+          atas tab worksheet). Hasil di bawah menampilkan pass aktif; kotak form asli PDF juga merender
+          pass aktif.
+        </p>
+
+        <div className="space-y-1.5 pl-4">
+          {(
+            [
+              ['1', 'Incident or bailout/opening altitude (Altmax) ft', 'B.1', 'input'],
+              ['2', 'Terminator altitude (Altmin) ft', 'B.2', 'input'],
+              ['3', 'Alt loss (Altmax − Altmin) ft', 'B.3', 'ro'],
+              ['4', 'Glide ratio (gr; flight manual / Table N-13)', 'B.4', 'input'],
+              ['5', 'Glide TASg (kts)', 'B.5', 'input'],
+              ['6', activePass === 'p1' ? 'Rate of descent (TASg × 101 / gr) ft/min' : 'Rate of descent (Table N-13) ft/min', 'B.6', activePass === 'p1' ? 'ro' : 'input'],
+              ['7', 'Time of descent td = Alt loss / rated (min)', 'B.7', 'ro'],
+              ['8', 'Glide distance dg = TASg × td / 60 (NM)', 'B.8', 'ro'],
+              ['9', 'Descent heading (°T; KOSONG = tidak diketahui)', 'B.9', 'input'],
+            ] as const
+          ).map(([n, label, id, kind]) => (
+            <div key={id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+              <span className="w-4 font-bold text-slate-900">{n}</span>
+              <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>{label}</span>
+              {kind === 'input' ? (
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={v(passKey(id))}
+                  placeholder="—"
+                  onChange={(e) => setValue(passKey(id), e.target.value)}
+                  title={`${id} — ${label} (pass ${activePass === 'p1' ? '1 pesawat' : '2 parasut'})`}
+                  className={`${CELL_INPUT} w-28`}
+                />
+              ) : (
+                <div className={`${CELL_RO} w-28`}>
+                  {id === 'B.3'
+                    ? fmtNum(passResult?.altLossFt, 0)
+                    : id === 'B.6'
+                      ? fmtNum(passResult?.ratedFtMin)
+                      : id === 'B.7'
+                        ? fmtNum(passResult?.tdMin)
+                        : id === 'B.8'
+                          ? fmtNum(passResult?.dgNm)
+                          : '—'}
+                </div>
+              )}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">10</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>AWAg arah / laju (readback worksheet AWA)</span>
+            <div className={`${CELL_RO} w-40`}>
+              {awa && awa.awaDirDegT !== null && awa.awaSpeedKts !== null
+                ? `${awa.awaDirDegT.toFixed(1)}°T / ${awa.awaSpeedKts.toFixed(2)} kts`
+                : '—'}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">11</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>dd — downwind displacement (arah dd = AWA + 180°)</span>
+            <div className={`${CELL_RO} w-40`}>
+              {passResult?.ddDirDegT != null ? `${fmtNum(passResult.ddDirDegT)}°T / ${fmtNum(passResult.ddNm)} NM` : '—'}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">12</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>da — glide displacement (vektor dg ⊕ dd)</span>
+            <div className={`${CELL_RO} w-40`}>
+              {passResult?.daDirDegT != null ? `${fmtNum(passResult.daDirDegT)}°T / ${fmtNum(passResult.daNm)} NM` : '—'}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">13</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Date/time akhir glide (A.1 + td)</span>
+            <div className={`${CELL_RO} w-40`}>
+              {`${v('adw.A.1-date') || '—'} ${b13Time || '—'}`} Z
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 py-1">
+            <span className="w-4 font-bold text-slate-900">14</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
+              Latitude, longitude akhir glide (WGS-84; kosong bila heading tidak diketahui)
+            </span>
+            <div className={`${CELL_RO} w-52`}>
+              {endPos
+                ? `${formatDmDisplay(endPos.lat, 'lat').text} / ${formatDmDisplay(endPos.lng, 'lng').text}`
+                : '— heading tidak diketahui'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION C — Parachute zero-glide (K-7) */}
+      <div className="space-y-2">
+        <div className={SECTION_TITLE}>
+          <span className="font-serif text-base">C</span>
+          <span>Parachute zero-glide displacement (dp)</span>
+        </div>
+        <div className="space-y-1.5 pl-4">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">2</span>
+            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>Date/time (UTC)</span>
+            <input
+              type="text"
+              value={v('adw.C.2-date')}
+              placeholder="17 Nov 2026"
+              onChange={(e) => setValue('adw.C.2-date', e.target.value)}
+              title="C.2 — tanggal (Z)"
+              className={`${CELL_INPUT} w-28`}
+            />
+            <input
+              type="text"
+              value={v('adw.C.2-time')}
+              placeholder="0656"
+              onBlur={(e) => {
+                const norm = toBasarnasTimeFormat(e.target.value, v('adw.C.2-date'));
+                if (norm) setValue('adw.C.2-time', norm.slice(-4));
+              }}
+              onChange={(e) => setValue('adw.C.2-time', e.target.value)}
+              title="C.2 — jam HHMM (Z); format/zona apa pun dinormalisasi otomatis ke UTC"
+              className={`${CELL_INPUT} w-20`}
+            />
+            <span className="font-bold text-slate-900">Z</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">3</span>
+            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>Latitude, longitude</span>
+            <div className="flex flex-wrap items-center gap-2 font-mono">
+              <CoordinateInput
+                axis="lat"
+                value={parseDegText(v('adw.C.3-lat')) ?? 0}
+                onChange={(lat) => setCoord('adw.C.3-lat', lat, 'lat')}
+                aria-label="C.3 latitude"
+                className="w-40"
+              />
+              <CoordinateInput
+                axis="lng"
+                value={parseDegText(v('adw.C.3-lng')) ?? 0}
+                onChange={(lng) => setCoord('adw.C.3-lng', lng, 'lng')}
+                aria-label="C.3 longitude"
+                className="w-44"
+              />
+            </div>
+          </div>
+          {(
+            [
+              ['4', 'Parachute opening altitude Altmax (ft)', 'adw.C.4', 'input'],
+              ['5', 'Terrain altitude Altmin (ft)', 'adw.C.5', 'input'],
+              ['6', 'Alt loss (Altmax − Altmin) ft', 'C.6', 'ro'],
+            ] as const
+          ).map(([n, label, id, kind]) => (
+            <div key={id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+              <span className="w-4 font-bold text-slate-900">{n}</span>
+              <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>{label}</span>
+              {kind === 'input' ? (
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={v(id)}
+                  placeholder="—"
+                  onChange={(e) => setValue(id, e.target.value)}
+                  title={`${id} — ${label}`}
+                  className={`${CELL_INPUT} w-28`}
+                />
+              ) : (
+                <div className={`${CELL_RO} w-28`}>{fmtNum(results.adwC?.altLossFt, 0)}</div>
+              )}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">7</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>AWAp arah / laju (readback worksheet AWA)</span>
+            <div className={`${CELL_RO} w-40`}>
+              {awa && awa.awaDirDegT !== null && awa.awaSpeedKts !== null
+                ? `${awa.awaDirDegT.toFixed(1)}°T / ${awa.awaSpeedKts.toFixed(2)} kts`
+                : '—'}
+            </div>
+          </div>
+          {(
+            [
+              ['8', 'dp1 — drift dari opening altitude (Table N-14, NM)', 'adw.C.8', 'input'],
+              ['9', 'dp2 — drift dari terrain altitude (Table N-14, NM)', 'adw.C.9', 'input'],
+            ] as const
+          ).map(([n, label, id]) => (
+            <div key={id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+              <span className="w-4 font-bold text-slate-900">{n}</span>
+              <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>{label}</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={v(id)}
+                placeholder="—"
+                onChange={(e) => setValue(id, e.target.value)}
+                title={`${id} — ${label}`}
+                className={`${CELL_INPUT} w-28`}
+              />
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">10</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>dp — downwind displacement (dp1 − dp2)</span>
+            <div className={`${CELL_RO} w-40`}>
+              {results.adwC?.dpDirDegT != null
+                ? `${fmtNum(results.adwC.dpDirDegT)}°T / ${fmtNum(results.adwC.dpNm)} NM`
+                : '—'}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
+            <span className="w-4 font-bold text-slate-900">11</span>
+            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>Time of arrival at surface</span>
+            <input
+              type="text"
+              value={v('adw.C.11-date')}
+              placeholder="17 Nov 2026"
+              onChange={(e) => setValue('adw.C.11-date', e.target.value)}
+              title="C.11 — tanggal kedatangan di permukaan (Z)"
+              className={`${CELL_INPUT} w-28`}
+            />
+            <input
+              type="text"
+              value={v('adw.C.11-time')}
+              placeholder="0656"
+              onBlur={(e) => {
+                const norm = toBasarnasTimeFormat(e.target.value, v('adw.C.11-date'));
+                if (norm) setValue('adw.C.11-time', norm.slice(-4));
+              }}
+              onChange={(e) => setValue('adw.C.11-time', e.target.value)}
+              title="C.11 — jam HHMM (Z); format/zona apa pun dinormalisasi otomatis ke UTC"
+              className={`${CELL_INPUT} w-20`}
+            />
+            <span className="font-bold text-slate-900">Z</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 py-1">
+            <span className="w-4 font-bold text-slate-900">12</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Latitude, longitude akhir (WGS-84)</span>
+            <div className={`${CELL_RO} w-52`}>
+              {results.adwC?.endPos
+                ? `${formatDmDisplay(results.adwC.endPos.lat, 'lat').text} / ${formatDmDisplay(results.adwC.endPos.lng, 'lng').text}`
+                : '—'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p className="text-[10px] text-slate-500">
+        Menulis di panel ini = menulis pada form asli K-6/K-7 (kunci adw.*) — perubahan langsung terlihat
+        di form asli, peta (vektor glide B.8/B.11/B.12), UPS, dan ekspor PDF. Bila heading (B.9) tidak
+        diketahui, B.14 dikosongkan dan jarak glide menjadi ketidakpastian TPE A.5 (MAP-04).
+      </p>
+    </div>
+  );
+}

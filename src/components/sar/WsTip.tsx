@@ -121,7 +121,7 @@ export interface WsTipProps {
   children: ReactNode;
 }
 
-function buildSpec(props: WsTipProps, autoEmpty: boolean): ProvenanceSpec {
+function buildSpec(props: Omit<WsTipProps, 'children' | 'className'>, autoEmpty: boolean): ProvenanceSpec {
   const empty = props.isEmpty ?? autoEmpty;
   const prefix = props.fromCase ? '📋 Dari Soal — ' : '';
 

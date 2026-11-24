@@ -318,6 +318,27 @@ describe('overlay peta/UPS dari store+engine (akar masalah peta tidak tergambar)
     expect(overlay.lines.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('rantai drift gaya AusSAR: LKP → P1 (TWC) → datum L/R (LW) berpanah + label "NAMA - ddd°/d.d nm"', () => {
+    // Rantai lengkap hanya bila datumInput tersedia (engine marine datum).
+    const di = results.datumInput;
+    if (di && results.datum) {
+      // TWC dari origin ke P1, LWL/LWR dari P1 ke datum, DD antar datum.
+      const labels = overlay.lines.map((l) => l.label ?? '');
+      expect(labels.some((t) => /^TWC - \d+°\/[\d.]+ nm$/.test(t))).toBe(true);
+      expect(labels.some((t) => /^LWL - \d+°\/[\d.]+ nm$/.test(t))).toBe(true);
+      expect(labels.some((t) => /^LWR - \d+°\/[\d.]+ nm$/.test(t))).toBe(true);
+      expect(labels.some((t) => /^DD - [\d.]+ nm$/.test(t))).toBe(true);
+      // Vektor rantai berpanah (pola SeaMap AusSAR); garis bantu d(L)/d(R) putus-putus.
+      const twcLine = overlay.lines.find((l) => l.label?.startsWith('TWC'))!;
+      expect(twcLine.arrow).toBe(true);
+      const dlLine = overlay.lines.find((l) => l.label?.startsWith('d(L)'));
+      expect(dlLine?.dashed).toBe(true);
+    } else {
+      // Fallback tanpa datumInput: minimal garis drift polos LKP → datum.
+      expect(overlay.lines.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
   it('lingkaran probable error E digambar bila belum ada search area', () => {
     expect(overlay.circles).toHaveLength(1);
     expect(overlay.circles[0]!.radiusNm).toBeGreaterThan(0);

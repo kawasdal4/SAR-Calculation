@@ -1490,7 +1490,10 @@ export default function Home() {
     windData.slice(0, 8).forEach((obs, i) => {
       const r = i + 1;
       const row = summary.rows.find((item) => item.inputIndex === i);
-      const altStr = obs.altObs ?? (Number.isFinite(obs.altitudeFt) ? (obs.altitudeFt === 0 ? 'Surface' : String(obs.altitudeFt)) : '');
+      // normalizeAwaWindRows selalu mengembalikan altObs sebagai string angka
+      // ("0" = permukaan) — 0 dirender "Surface" (pola isian form K-10).
+      const altNum = Number(obs.altObs);
+      const altStr = obs.altObs !== '' ? (Number.isFinite(altNum) && altNum === 0 ? 'Surface' : obs.altObs) : '';
       if (altStr) awaIamsarValues[`awa.A.1-r${r}-alt`] = altStr;
       if (row && row.intervalHighFt !== null && row.intervalLowFt !== null) {
         awaIamsarValues[`awa.A.1-r${r}-intFrom`] = String(Math.round(row.intervalHighFt));

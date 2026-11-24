@@ -111,6 +111,7 @@ import {
   writeCalibration,
   zoomTargetForScale,
 } from '@/lib/sar/landMapScale';
+import { drawIamsarOverlayLayers } from './iamsarOverlayLayers';
 
 export interface LandPatternForMap {
   segments: Array<{ from: LatLng; to: LatLng; legIndex: number; distanceNm: number }>;
@@ -992,53 +993,14 @@ export default function IamsarLandMap({ center, zoom = 12, markers = [], lines =
   }, [flashScaleToast]);
 
   // ---- Adapter hasil worksheet IAMSAR (tipe Map* — logika worksheet tak disentuh) ----
+  // PENGGAMBARAN MENIRU SeaMap profil AusSAR (permintaan operator): label
+  // permanen anti-tabrak + popup DMS, label vektor dirotasi + panah, label
+  // poligon pusat — via iamsarOverlayLayers (tipe identik, dipetakan lurus).
   useEffect(() => {
+    const map = mapRef.current;
     const layer = ws4LayerRef.current;
-    if (!layer) return;
-    layer.clearLayers();
-
-    for (const polygon of polygons) {
-      L.polygon(polygon.points.map((p) => [p.lat, p.lng] as [number, number]), {
-        color: polygon.color || WS4_COLOR,
-        weight: 1.6,
-        fillColor: polygon.fillColor || WS4_COLOR,
-        fillOpacity: polygon.fillOpacity ?? 0.12,
-      }).bindTooltip(polygon.label ?? 'Area pencarian worksheet IAMSAR', { className: 'land-tooltip', direction: 'top' }).addTo(layer);
-    }
-    for (const circle of circles) {
-      L.circle([circle.center.lat, circle.center.lng], {
-        radius: circle.radiusNm * 1852,
-        color: WS4_COLOR,
-        weight: 1.8,
-        fillColor: WS4_COLOR,
-        fillOpacity: 0.08,
-      }).bindTooltip(circle.label ?? 'Radius', { className: 'land-tooltip', direction: 'top' }).addTo(layer);
-    }
-    for (const line of lines) {
-      L.polyline([[line.from.lat, line.from.lng], [line.to.lat, line.to.lng]], {
-        color: line.color || ROUTE_COLOR,
-        weight: line.weight ?? 2,
-        dashArray: line.dashed ? '6 4' : undefined,
-        opacity: line.opacity ?? 0.9,
-      }).bindTooltip(line.label ?? 'Rute', { className: 'land-tooltip', direction: 'top' }).addTo(layer);
-    }
-    for (const marker of markers) {
-      const letter = marker.sequence ? String.fromCharCode(64 + marker.sequence) : '·';
-      const markerLayer = L.marker([marker.position.lat, marker.position.lng], {
-        icon: L.divIcon({
-          className: '',
-          // Warna worksheet IAMSAR teal konsisten dengan legenda (peta embed ONC memakai
-          // warna per titiknya sendiri — tidak diubah).
-          html: `<div class="land-ws4-pin" style="--pin:${WS4_COLOR}">${letter}</div>`,
-          iconSize: [22, 22],
-          iconAnchor: [11, 11],
-        }),
-        title: marker.label,
-      }).addTo(layer);
-      if (marker.showLabel !== false) {
-        markerLayer.bindTooltip(marker.label, { permanent: true, direction: 'right', offset: [12, 0], className: 'land-tooltip' });
-      }
-    }
+    if (!map || !layer) return;
+    return drawIamsarOverlayLayers(map, layer, { markers, lines, polygons, circles });
   }, [markers, lines, polygons, circles]);
 
   // ---- Adapter pola darat WS3 (amber) ----

@@ -23,6 +23,7 @@ export default function IamsarAdwFormTab() {
       defaultFormId="iamsar-adw"
       passToggle
       mediaWorksheet="aero"
+      calcPanel="adw"
       applicability={{
         level: 'KONDISIONAL',
         condition:

@@ -54,6 +54,9 @@ import {
 } from '@/lib/sar/iamsarMobo';
 import IamsarManualDialog from '../IamsarManualDialog';
 import { IAMSAR_LEEWAY_ENTRIES } from '@/methods/iamsar/leewayN';
+import IamsarAwaCalcPanel from './IamsarAwaCalcPanel';
+import IamsarAswCalcPanel from './IamsarAswCalcPanel';
+import IamsarAdwCalcPanel from './IamsarAdwCalcPanel';
 
 export type IamsarMoboKind = 'asw' | 'awa' | 'twc' | 'datumF';
 
@@ -76,6 +79,13 @@ export interface IamsarFormChainTabProps {
   passToggle?: boolean;
   /** Teks provenance badge (mis. engine 6C golden App. Q). */
   provenanceSource?: string;
+  /**
+   * Panel perhitungan gaya worksheet AusSAR (tabel editable — permintaan
+   * operator: cara penghitungan/format koordinat/format waktu/alur pengerjaan
+   * AWA/ASW/ADW tiruan AusSAR). Menulis ke kunci store form asli yang sama
+   * (sumber tunggal): panel = form asli = MB = peta/UPS = ekspor.
+   */
+  calcPanel?: 'awa' | 'asw' | 'adw';
   /**
    * Batch 3 — panel peta mode 'area' berlabel Application rule (opsional).
    * Konten dibangun dari store/results yang SAMA dengan worksheet (layar =
@@ -115,6 +125,7 @@ export default function IamsarFormChainTab({
   mediaWorksheet,
   passToggle = false,
   provenanceSource,
+  calcPanel,
   mapBuilder,
   extraPanel,
 }: IamsarFormChainTabProps) {
@@ -272,13 +283,14 @@ export default function IamsarFormChainTab({
       const rows = form.fields
         .filter((f) => /^A\.1-r\d+-dir$/.test(f.id))
         .map((f, i) => ({
+          time: lookupValue(effectiveStore, `asw.A.1-r${i + 1}-time`),
           dir: lookupValue(effectiveStore, `asw.A.1-r${i + 1}-dir`),
           spd: lookupValue(effectiveStore, `asw.A.1-r${i + 1}-spd`),
           contribNm: results.asw?.rows[i]?.contribNm ?? null,
         }));
       return [
         {
-          title: 'Papan manuver ASW — kontribusi per interval (downwind) & resultan E/F',
+          title: 'Papan Manuver Vektor Permukaan (ASW K-19) — kontribusi per interval & resultan E/F',
           vectors: buildIamsarAswVectors(rows, results.asw),
           unit: 'NM',
           target: 'mobo-iamsar-asw',
@@ -289,15 +301,16 @@ export default function IamsarFormChainTab({
       const rows = form.fields
         .filter((f) => /^A\.1-r\d+-dir$/.test(f.id))
         .map((f, i) => ({
+          alt: lookupValue(effectiveStore, `awa.A.1-r${i + 1}-alt`),
           dir: lookupValue(effectiveStore, `awa.A.1-r${i + 1}-dir`),
           spd: lookupValue(effectiveStore, `awa.A.1-r${i + 1}-spd`),
           contribKtFt: results.awa?.rows[i]?.contribKtFt ?? null,
         }));
       return [
         {
-          title: 'Papan manuver AWA — kontribusi per lapisan (downwind) & resultan E/F',
+          title: 'Papan Manuver Angin Atas (AWA K-10) — kontribusi per lapisan & resultan E/F',
           vectors: buildIamsarAwaVectors(rows, results.awa),
-          unit: 'kts·kft',
+          unit: 'kts',
           target: 'mobo-iamsar-awa',
         },
       ];
@@ -476,6 +489,38 @@ export default function IamsarFormChainTab({
         </div>
       ),
     },
+    // Panel perhitungan gaya worksheet AusSAR (AWA/ASW/ADW): tabel editable
+    // menulis ke kunci store form asli yang sama — alur pengerjaan AusSAR
+    // (isian → hasil kolom terlihat satu pandangan → mengalir ke worksheet
+    // hilir) tanpa menduplikasi state.
+    ...(calcPanel
+      ? [
+          {
+            id: 'panel-calc',
+            title:
+              calcPanel === 'awa'
+                ? 'Perhitungan AWA — cara worksheet AusSAR (tabel editable)'
+                : calcPanel === 'asw'
+                  ? 'Perhitungan ASW — cara worksheet AusSAR (tabel editable)'
+                  : 'Perhitungan ADW — cara worksheet AusSAR (koordinat & waktu terstruktur)',
+            open: true,
+            content: (() => {
+              // setValue langsung ke store (sumber tunggal — sama dengan form
+              // asli; suntingan manual menghapus tanda provenance AI).
+              const setValue = (key: string, value: string) => set(key)(value);
+              if (calcPanel === 'awa') {
+                return <IamsarAwaCalcPanel store={store} results={results} setValue={setValue} />;
+              }
+              if (calcPanel === 'asw') {
+                return <IamsarAswCalcPanel store={store} results={results} setValue={setValue} />;
+              }
+              return (
+                <IamsarAdwCalcPanel store={store} results={results} setValue={setValue} activePass={activePass} />
+              );
+            })(),
+          } satisfies AccordionSection,
+        ]
+      : []),
     {
       id: 'panel-decisions',
       title: 'Keputusan rantai (LW / WC / TWC / ADW / EA)',
@@ -836,6 +881,7 @@ export default function IamsarFormChainTab({
         pageLabels={pageLabels}
         jumpLinks={[
           { id: 'panel-applicability', label: 'Status' },
+          ...(calcPanel ? [{ id: 'panel-calc', label: 'Perhitungan' }] : []),
           { id: 'panel-decisions', label: 'Keputusan rantai' },
           { id: 'panel-hasil', label: 'Hasil antara' },
           ...(extraPanel ? [{ id: 'panel-kumulatif', label: 'POSc kumulatif' }] : []),
