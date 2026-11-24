@@ -12,6 +12,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
   parseIamsarFieldsArgs,
+  splitIamsarFieldsCall,
+  iamsarStoreKeyOwner,
   setIamsarFieldsToolDescription,
   IAMSAR_FORM_IDS,
   IAMSAR_TOOL_NAMES,
@@ -254,5 +256,126 @@ describe('set_iamsar_fields (profil IAMSAR)', () => {
       expect(parsed.applied.values['asw.A.1-r1-spd']).toBe('12');
       expect(parsed.applied.values['asw.A.1-r2-time']).toBe('12.00');
     }
+  });
+});
+
+describe('splitIamsarFieldsCall (pemecah panggilan gabungan — bug PK-TAL 283 kunci)', () => {
+  /** Kumpulkan SEMUA storeKey input registry (mengsimulasi panggilan gabungan model). */
+  function allInputKeysByForm(): Map<string, string[]> {
+    const map = new Map<string, string[]>();
+    for (const [formId, entry] of Object.entries(IAMSAR_FORM_REGISTRY)) {
+      map.set(formId, (entry.def.fields as Array<{ kind?: string; storeKey?: string }>)
+        .filter((f) => f.kind === 'input' && f.storeKey)
+        .map((f) => f.storeKey as string));
+    }
+    return map;
+  }
+
+  it('memecah panggilan gabungan SEMUA form (283 kunci) menjadi panggilan per form, semua lolos parse', () => {
+    const byForm = allInputKeysByForm();
+    const merged: Record<string, string> = {};
+    let totalKeys = 0;
+    for (const [formId, keys] of byForm) {
+      for (const key of keys) {
+        merged[key] = '1';
+        totalKeys += 1;
+      }
+    }
+    // Kunci keputusan rantai ikut gabungan (model menyalin seluruh deskripsi tool)
+    merged['wc.hemi'] = 'south';
+    merged['lw.entry'] = 'n2-aviation-4-6-person-no-drogue';
+    merged['twc.path'] = 'computed';
+    totalKeys += 3;
+
+    // Kasus nyata PK-TAL: 283 kunci dalam SATU panggilan → validasi 80 menolak semua.
+    expect(totalKeys).toBeGreaterThanOrEqual(280);
+    const rejected = parseIamsarFieldsArgs({ formId: 'iamsar-awa', values: merged });
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) expect(rejected.errors[0]).toContain('maksimal 80');
+
+    // Split: satu panggilan per form + semua hasil lolos validasi per form.
+    const parts = splitIamsarFieldsCall({ formId: 'iamsar-awa', values: merged });
+    expect(parts.length).toBeGreaterThan(5);
+    for (const part of parts) {
+      const reparsed = parseIamsarFieldsArgs({ formId: part.formId, values: part.values });
+      expect(reparsed.ok).toBe(true);
+    }
+    const formsCovered = new Set(parts.map((p) => p.formId));
+    for (const formId of byForm.keys()) {
+      if (byForm.get(formId)!.length > 0) expect(formsCovered.has(formId)).toBe(true);
+    }
+    // Kunci keputusan rute ke form pemiliknya
+    expect(parts.find((p) => p.formId === 'iamsar-wc')?.values['wc.hemi']).toBe('south');
+    expect(parts.find((p) => p.formId === 'iamsar-lw')?.values['lw.entry']).toBe('n2-aviation-4-6-person-no-drogue');
+    expect(parts.find((p) => p.formId === 'iamsar-twc')?.values['twc.path']).toBe('computed');
+  });
+
+  it('me-rute kunci form lain keluar dari panggilan form tertentu (formId tetap dihormati bila kuncinya cocok)', () => {
+    const parts = splitIamsarFieldsCall({
+      formId: 'iamsar-k13-datum',
+      values: { lat: '-6.879444', lng: '105.261389', 'asw.A.1-r1-dir': '50', 'asw.A.1-r1-spd': '5' },
+    });
+    const datum = parts.find((p) => p.formId === 'iamsar-k13-datum');
+    const asw = parts.find((p) => p.formId === 'iamsar-asw');
+    expect(datum?.values.lat).toBe('-6.879444');
+    expect(datum?.values.lng).toBe('105.261389');
+    expect(asw?.values['asw.A.1-r1-dir']).toBe('50');
+    expect(datum?.values['asw.A.1-r1-dir']).toBeUndefined();
+  });
+
+  it('formId tidak dikenal berisi kunci satu form tetap rute ke form pemiliknya', () => {
+    const parts = splitIamsarFieldsCall({
+      formId: 'iamsar-datum',
+      values: { 'adw.A.2-lat': '-6.879444', 'adw.A.2-lng': '105.261389', 'adw.pass': 'p1' },
+    });
+    expect(parts.length).toBe(1);
+    expect(parts[0]!.formId).toBe('iamsar-adw');
+    expect(parts[0]!.values['adw.A.2-lat']).toBe('-6.879444');
+    expect(parts[0]!.values['adw.pass']).toBe('p1');
+  });
+
+  it('panggilan per-form normal lolos tanpa perubahan bentuk (jalur cepat)', () => {
+    const parts = splitIamsarFieldsCall({
+      formId: 'iamsar-k13-datum',
+      values: { lat: '-6.879444', lng: '105.261389', 'aswdVeKts': '0.3' },
+    });
+    expect(parts.length).toBe(1);
+    expect(parts[0]!.formId).toBe('iamsar-k13-datum');
+    expect(parts[0]!.values.aswdVeKts).toBe('0.3');
+  });
+
+  it('variasi array windData pada iamsar-asw dinormalisasi lalu rute ke iamsar-asw', () => {
+    const parts = splitIamsarFieldsCall({
+      formId: 'iamsar-asw',
+      values: {
+        windData: [{ obsTime: '06.00', windDirFrom: 69, windSpeed: 10 }],
+      },
+    });
+    expect(parts.length).toBe(1);
+    expect(parts[0]!.formId).toBe('iamsar-asw');
+    expect(parts[0]!.values['asw.A.1-r1-time']).toBe('06.00');
+    expect(parts[0]!.values['asw.A.1-r1-dir']).toBe('69');
+    expect(parts[0]!.values['asw.A.1-r1-spd']).toBe('10');
+  });
+
+  it('kunci tak dikenal dibuang; kunci tak dikenal ALL → [] (original tetap ke validasi)', () => {
+    const dropped = splitIamsarFieldsCall({
+      formId: 'iamsar-k13-datum',
+      values: { lat: '0', 'kunci.ngawur.ai': '999' },
+    });
+    expect(dropped.length).toBe(1);
+    expect(Object.keys(dropped[0]!.values)).toEqual(['lat']);
+
+    expect(splitIamsarFieldsCall({ formId: 'iamsar-k13-datum', values: { 'kunci.ngawur.ai': '999' } })).toEqual([]);
+    // values array pada form non-AWA/ASW → tidak bisa dipecah → []
+    expect(splitIamsarFieldsCall({ formId: 'iamsar-k13-datum', values: [{ lat: '0' }] })).toEqual([]);
+  });
+
+  it('iamsarStoreKeyOwner memetakan kunci input & keputusan, null untuk kunci asing', () => {
+    expect(iamsarStoreKeyOwner('awa.A.1-r1-dir')).toBe('iamsar-awa');
+    expect(iamsarStoreKeyOwner('wc.hemi')).toBe('iamsar-wc');
+    expect(iamsarStoreKeyOwner('ea.source')).toBe('iamsar-ea');
+    expect(iamsarStoreKeyOwner('  awa.A.1-rr1-dir  ')).toBe('iamsar-awa');
+    expect(iamsarStoreKeyOwner('tidak.ada')).toBeNull();
   });
 });
