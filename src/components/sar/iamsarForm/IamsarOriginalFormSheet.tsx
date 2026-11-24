@@ -30,6 +30,7 @@ import {
   FILL_COLOR_DERIVED,
   FILL_FONT_STACK,
   CIRCLE_STROKE,
+  NOTE_COLOR,
   fillInputBoxCss,
   fillInputBoxPt,
   fitScale,
@@ -228,6 +229,8 @@ export default function IamsarOriginalFormSheet({
               <span className="text-[10px] text-slate-400">
                 {pageItems.filter((it) => it.kind === 'text').length} isian ·{' '}
                 {pageItems.filter((it) => it.kind === 'circle').length} lingkaran
+                {pageItems.some((it) => it.kind === 'note') &&
+                  ` · ${pageItems.filter((it) => it.kind === 'note').length} catatan`}
               </span>
             </div>
             {/* pembungkus scroll horizontal untuk zoom besar — halaman tidak terpotong */}
@@ -276,6 +279,29 @@ export default function IamsarOriginalFormSheet({
                             className="pointer-events-auto cursor-help"
                           >
                             <title>{derivedTooltip}</title>
+                            {it.text}
+                          </text>
+                        );
+                      }
+                      if (it.kind === 'note') {
+                        // CATATAN PENJABARAN PEMBULATAN (B.7 ADW) — permintaan
+                        // operator: penjabaran gaya worksheet AusSAR tampil
+                        // JUGA pada template asli di LAYAR, bukan hanya di
+                        // ekspor (overlayFormItems HelveticaOblique). Geometri
+                        // pt identik: jangkar kiri it.x, baseline y-naik →
+                        // SVG y-turun, italic kecil warna catatan (B.1: tanpa
+                        // garis/border/background).
+                        return (
+                          <text
+                            key={`note-${it.fieldId}`}
+                            x={it.x}
+                            y={pageSizeDef.h - it.baselineY}
+                            textAnchor="start"
+                            fontSize={it.size}
+                            fontStyle="italic"
+                            fontFamily={FILL_FONT_STACK}
+                            fill={NOTE_COLOR}
+                          >
                             {it.text}
                           </text>
                         );

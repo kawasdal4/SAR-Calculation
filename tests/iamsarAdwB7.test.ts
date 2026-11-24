@@ -11,9 +11,21 @@
  *     8.499 → 8.
  *  3. Engine tetap presisi penuh — pembulatan hanya pada tampilan
  *     (resolver B.7 & B.13), rantai B.8/B.11/B.12 memakai td desimal.
+ *  4. PENJABARAN pembulatan B.7 tampil JUGA pada TEMPLATE WORKSHEET ASLI
+ *     (overlay layar = ekspor — permintaan operator): item 'note' gaya
+ *     worksheet ADW AusSAR "(Alt loss ÷ rated → X min)" dipancarkan
+ *     computeOverlayItems hanya bila kotak B.7 bernilai (aturan B.8),
+ *     dan overlayFormItems menggambarnya (HelveticaOblique, warna catatan)
+ *     di kanan satuan "min" tercetak hlm 348 (K-6).
  */
 import { describe, expect, test } from 'bun:test';
+import { PDFDocument } from 'pdf-lib';
 import { IAMSAR_ADW_FORM, resolveAdwFieldValue } from '../src/methods/iamsar/forms/adw';
+import {
+  computeOverlayItems,
+  type OverlayItem,
+} from '../src/methods/iamsar/forms/overlay';
+import { overlayFormItems } from '../src/methods/iamsar/forms/exportDatumWorksheet';
 import {
   addMinutesToHhmm,
   computeIamsarAdwPass,
@@ -120,5 +132,81 @@ describe('B.7 ADW IAMSAR — pembulatan sama dengan worksheet AusSAR', () => {
     const ctx = ctxWithPass(passChute, { 'adw.A.1-time': '0123' }, 'p2');
     expect(resolveAdwFieldValue(field('B.7'), ctx)).toBe('14.2857');
     expect(resolveAdwFieldValue(field('B.13-time'), ctx)).toBe('0137'); // 0123 + 14 = 0137
+  });
+});
+
+describe('Penjabaran pembulatan B.7 tampil di TEMPLATE WORKSHEET ASLI (overlay layar = ekspor)', () => {
+  const resolver = (f: IamsarFormField, ctx: IamsarResolveContext): string =>
+    resolveAdwFieldValue(f, ctx);
+
+  const overlayOf = (
+    values: Record<string, string>,
+    pass: IamsarAdwPassResult | null,
+    active: 'p1' | 'p2' = 'p1',
+  ) =>
+    computeOverlayItems(
+      IAMSAR_ADW_FORM,
+      formStoreFromValues({ 'adw.pass': active, ...values }),
+      { ...resultsWithDatum(null), adwPass1: pass, adwPass2: pass },
+      resolver,
+    );
+
+  const noteB7 = (items: readonly OverlayItem[]): Extract<OverlayItem, { kind: 'note' }> | null => {
+    const hit = items.find((it) => it.kind === 'note' && it.fieldId === 'B.7');
+    return hit && hit.kind === 'note' ? hit : null;
+  };
+
+  test('pass 1 pesawat — item note gaya AusSAR dipancarkan di kanan satuan "min" K-6', () => {
+    const { items } = overlayOf({ 'adw.A.1-time': '0650' }, passAircraft);
+    // Kotak B.7 harus sudah bernilai (formatNum4) — catatan hanya mengikuti.
+    const b7 = items.find((it) => it.kind === 'text' && it.fieldId === 'B.7');
+    expect(b7 && b7.kind === 'text' ? b7.text : null).toBe('7.9208');
+    const note = noteB7(items);
+    expect(note).not.toBeNull();
+    // Teks PERSIS gaya worksheet ADW AusSAR; panah → disanitasi ekspor '->'.
+    expect(note!.text).toBe('(12.000 ÷ 1515 -> 8 min)');
+    expect(note!.page).toBe(348); // hlm K-6
+    expect(note!.x).toBeCloseTo(545.87, 2); // kotak B.7 x1 520.87 + 25 pt
+    expect(note!.baselineY).toBeCloseTo(372.49, 2); // garis 369.39 + 3.1 (baseline "min")
+    expect(note!.size).toBeGreaterThan(0);
+    expect(note!.size).toBeLessThanOrEqual(6.5); // NOTE_FONT_MAX — italic kecil
+    expect(note!.width).toBeGreaterThan(0);
+  });
+
+  test('aturan B.8 — tanpa hasil engine pass aktif: B.7 kosong, TIDAK ada catatan', () => {
+    const { items, warnings } = overlayOf({}, null);
+    expect(items.some((it) => it.kind === 'text' && it.fieldId === 'B.7')).toBe(false);
+    expect(noteB7(items)).toBeNull();
+    // Tidak ada peringatan kalibrasi baru akibat catatan.
+    expect(warnings.some((w) => w.fieldId === 'B.7')).toBe(false);
+  });
+
+  test('pass 2 parasut — catatan mengikuti pass AKTIF (Alt loss 10.000 ÷ 700 → 14 min)', () => {
+    const passChute = computeIamsarAdwPass({
+      altMaxFt: '10000',
+      altMinFt: '0',
+      glideRatio: '',
+      tasKts: '',
+      ratedMode: 'table',
+      ratedManual: '700',
+      descentHeadingDegT: '',
+      awaDirDegT: 90,
+      awaSpeedKts: 20,
+      startPos: { lat: -6.513889, lng: 105.0625 },
+      incidentDateTime: { date: '1117', time: '0123' },
+    });
+    const { items } = overlayOf({ 'adw.A.1-time': '0123' }, passChute, 'p2');
+    const note = noteB7(items);
+    expect(note).not.toBeNull();
+    expect(note!.text).toBe('(10.000 ÷ 700 -> 14 min)'); // roundHalfUp(14.2857…) = 14
+  });
+
+  test('ekspor overlayFormItems menggambar catatan pada PDF sintetis (notes = 1)', async () => {
+    const src = await PDFDocument.create();
+    src.addPage([651.968, 898.583]); // ukuran halaman ADW (registry pageSize)
+    const { items } = overlayOf({ 'adw.A.1-time': '0650' }, passAircraft);
+    const exp = await overlayFormItems(await src.save(), items, { 348: 0 });
+    expect(exp.notes).toBe(1); // catatan penjabaran B.7 ikut tergambar
+    expect(exp.drawn).toBeGreaterThanOrEqual(2); // B.7 (+ B.3/B.6/B.8 …) tergambar
   });
 });
