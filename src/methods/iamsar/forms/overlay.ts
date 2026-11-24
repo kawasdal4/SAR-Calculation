@@ -242,10 +242,19 @@ export function computeOverlayItems(
     if (field.kind === 'input') {
       if (!field.storeKey) continue;
       const raw = lookupValue(store, field.storeKey);
-      if (!raw.trim()) continue; // aturan B.8 — kosong tidak menggambar
+      // Nilai efektif = RESOLVER form (manual > fallback engine kolom tertentu)
+      // — layar = template asli = ekspor satu sumber dengan resolver. Kasus
+      // yang diperbaiki: kolom "Number of hours" (A) worksheet ASW K-19
+      // dihitung engine dari interval bila store kosong (contoh pengisian
+      // profil AusSAR), tetapi overlay template asli hanya membaca nilai
+      // mentah store sehingga kolom itu kosong di template/PDF. Nilai mentah
+      // store tetap jadi cadangan bila resolver mengembalikan kosong.
+      const resolved = resolve(field, { store, results }).trim();
+      const effective = resolved || raw.trim();
+      if (!effective) continue; // aturan B.8 — kosong tidak menggambar
       text = isCoordinateField(field)
         ? formatCoordDisplay(raw, coordinateAxis(field)).text
-        : raw;
+        : effective;
     } else {
       text = resolve(field, { store, results });
       if (!text) continue;

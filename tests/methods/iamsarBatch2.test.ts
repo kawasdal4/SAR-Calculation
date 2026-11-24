@@ -353,3 +353,55 @@ describe('B2 — registry form asli L (halaman & jumlah field terkunci)', () => 
     expect(out.getPage(0).getWidth()).toBeCloseTo(651.968, 2);
   });
 });
+
+// ============================================================================
+// Template asli ASW K-19 — kolom "Number of hours" (A) tampil dari engine
+// (permintaan operator: di template worksheet asli kolom itu kosong padahal
+// interval terisi; panel sudah menampilkan fallback engine, template/PDF
+// belum karena overlay input hanya membaca nilai mentah store).
+// ============================================================================
+describe('template asli ASW — kolom Number of hours dari engine', () => {
+  test('overlay template asli menampilkan jam engine bila kunci hours kosong', () => {
+    const store = formStoreFromValues({
+      'asw.A.1-r1-time': '1200',
+      'asw.A.1-r1-intFrom': '1435',
+      'asw.A.1-r1-intTo': '1500',
+      'asw.A.1-r1-dir': '95',
+      'asw.A.1-r1-spd': '12',
+      'asw.A.1-r2-time': '1800',
+      'asw.A.1-r2-intFrom': '1500',
+      'asw.A.1-r2-intTo': '2100',
+      'asw.A.1-r2-dir': '110',
+      'asw.A.1-r2-spd': '15',
+    });
+    const results = buildIamsarResults(store);
+    const reg = IAMSAR_FORM_REGISTRY['iamsar-asw'];
+    const { items } = computeOverlayItems(reg.def, store, results, reg.resolve);
+    const hours = items.filter((it) => it.kind === 'text' && it.fieldId.endsWith('-hours'));
+    expect(hours.length).toBe(2);
+    const r1 = hours.find((it) => it.fieldId === 'A.1-r1-hours');
+    expect(r1 && r1.kind === 'text' && r1.text).toBe('0.4'); // 25 menit
+    const r2 = hours.find((it) => it.fieldId === 'A.1-r2-hours');
+    expect(r2 && r2.kind === 'text' && r2.text).toBe('6.0');
+    // Total (D) ikut tampil di template.
+    const d = items.find((it) => it.kind === 'text' && it.fieldId === 'A.1-D');
+    expect(d && d.kind === 'text' && d.text).toBe('6.4'); // 0.4166 + 6
+    // Isian lain tetap tergambar.
+    for (const id of ['A.1-r1-time', 'A.1-r1-intFrom', 'A.1-r2-intTo', 'A.1-r1-contrib']) {
+      expect(items.some((it) => it.kind === 'text' && it.fieldId === id)).toBe(true);
+    }
+  });
+
+  test('isian manual hours tetap menang atas engine (precedence manual > engine)', () => {
+    const store = formStoreFromValues({
+      'asw.A.1-r1-intFrom': '1435',
+      'asw.A.1-r1-intTo': '1500',
+      'asw.A.1-r1-hours': '1', // manual beda sengaja
+    });
+    const results = buildIamsarResults(store);
+    const reg = IAMSAR_FORM_REGISTRY['iamsar-asw'];
+    const { items } = computeOverlayItems(reg.def, store, results, reg.resolve);
+    const r1 = items.find((it) => it.kind === 'text' && it.fieldId === 'A.1-r1-hours');
+    expect(r1 && r1.kind === 'text' && r1.text).toBe('1');
+  });
+});
