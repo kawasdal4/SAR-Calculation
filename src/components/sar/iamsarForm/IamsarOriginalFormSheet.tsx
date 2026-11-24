@@ -34,7 +34,14 @@ import {
   fillInputBoxPt,
   fitScale,
 } from '@/methods/iamsar/forms/styleGuide';
-import type { OverlayItem } from '@/methods/iamsar/forms/overlay';
+import {
+  coordinateAxis,
+  isCoordinateField,
+  formatDmsDisplay,
+  type OverlayItem,
+} from '@/methods/iamsar/forms/overlay';
+import { parseDegText } from '@/lib/sar/iamsarWs1State';
+import CoordinateFieldPopup from '../CoordinateFieldPopup';
 import { CURATED_FORMULA } from '@/methods/iamsar/forms/provenanceTips';
 
 export interface IamsarFormSheetProps {
@@ -74,6 +81,13 @@ export default function IamsarOriginalFormSheet({
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<SheetError | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  // Popup input koordinat (permintaan operator): klik field koordinat pada
+  // form asli → popup kotak Derajat/Menit/Detik + N-S/E-W (bukan ketik bebas).
+  const [coordPopupFieldId, setCoordPopupFieldId] = useState<string | null>(null);
+  const coordPopupField = useMemo(
+    () => form.fields.find((f) => f.id === coordPopupFieldId) ?? null,
+    [form, coordPopupFieldId],
+  );
   const canvasRefs = useRef(new Map<number, HTMLCanvasElement>());
   const { pageSize: pageSizeDef, printedPageLabels } = form;
   const pagesLabel = form.pages.map((p) => printedPageLabels[p] ?? String(p)).join('/');
@@ -312,7 +326,10 @@ export default function IamsarOriginalFormSheet({
                       })}
                   </svg>
                 )}
-                {/* Input transparan rata tengah untuk SEMUA input field pada halaman ini (berisi maupun kosong) */}
+                {/* Input transparan rata tengah untuk SEMUA input field pada halaman ini (berisi maupun kosong).
+                    FIELD KOORDINAT (permintaan operator): klik → POPUP input koordinat terstruktur
+                    (kotak Derajat°/Menit'/Detik" + N-S/E-W + switch format DMS/DM/derajat) — bukan
+                    ketik bebas; belahan N/S/E/W pada template cukup dilingkari. */}
                 {scale > 0 &&
                   form.fields
                     .filter((f) => f.page === p && f.kind === 'input')
@@ -325,11 +342,42 @@ export default function IamsarOriginalFormSheet({
                         : (it && it.kind === 'text' ? it.text : getEditText(field.id));
                       const isAiFilled = field.storeKey ? Boolean(aiFilled?.[field.storeKey]) : false;
                       const isEmpty = !value || value.trim() === '' || value === '-';
+                      const isCoord = isCoordinateField(field);
                       const inputTooltip = isEmpty
-                        ? `⚠️ Belum Terisi — Apa yang harus diisi: ${field.note}${field.storeKey ? ` (kunci: ${field.storeKey})` : ''}\n(Klik di sini untuk mengisi nilai langsung)`
+                        ? `⚠️ Belum Terisi — Apa yang harus diisi: ${field.note}${field.storeKey ? ` (kunci: ${field.storeKey})` : ''}\n(Klik di sini untuk mengisi nilai${isCoord ? ' — popup Derajat/Menit/Detik' : ' langsung'})`
                         : isAiFilled
                           ? `📋 Dari Soal — ${field.note} · Nilai: ${value}`
                           : `Asal nilai: Input Operator — ${field.note} · Nilai: ${value}`;
+                      if (isCoord) {
+                        const axis = coordinateAxis(field);
+                        return (
+                          <button
+                            key={field.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFocusedId(field.id);
+                              setCoordPopupFieldId(field.id);
+                            }}
+                            aria-label={`${field.note} — klik untuk buka popup input koordinat`}
+                            title={`${inputTooltip}\n(Klik → popup input koordinat Derajat°/Menit'/Detik" + ${axis === 'lat' ? 'N/S' : 'E/W'})`}
+                            className="absolute border-0 bg-transparent p-0 text-center outline-none cursor-pointer"
+                            style={{
+                              left: css.left,
+                              top: css.top,
+                              width: css.width,
+                              height: css.height,
+                              fontSize: size * scale,
+                              lineHeight: `${css.height}px`,
+                              fontFamily: FILL_FONT_STACK,
+                              fontWeight: 700,
+                              color: FILL_COLOR,
+                            }}
+                          >
+                            {value}
+                          </button>
+                        );
+                      }
                       return (
                         <input
                           key={field.id}
@@ -361,6 +409,22 @@ export default function IamsarOriginalFormSheet({
           </div>
         );
       })}
+
+      {/* Popup input koordinat form asli — menulis nilai kanonik DMS + belahan
+          (overlay worksheet menampilkan tanpa huruf — belahan dilingkari). */}
+      {coordPopupField && coordPopupField.kind === 'input' && (
+        <CoordinateFieldPopup
+          axis={coordinateAxis(coordPopupField)}
+          value={parseDegText(getEditText(coordPopupField.id)) ?? 0}
+          onChange={(deg) => {
+            const dms = formatDmsDisplay(deg, coordinateAxis(coordPopupField));
+            onFieldInput(coordPopupField.id, `${dms.text} ${dms.hemi}`);
+            setFocusedId(null);
+          }}
+          label={`${coordPopupField.id} — ${coordPopupField.note}`}
+          aria-label={`${coordPopupField.id} popup input koordinat`}
+        />
+      )}
     </div>
   );
 }

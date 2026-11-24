@@ -50,6 +50,8 @@ const HELVETICA_BOLD_WIDTHS: Record<number, number> = {
   111: 611, 112: 611, 113: 611, 114: 389, 115: 556, 116: 333, 117: 611,
   118: 556, 119: 778, 120: 556, 121: 556, 122: 500, 123: 389, 124: 280,
   125: 389, 126: 584,
+  // WinAnsi tambahan yang dipakai isian worksheet (degree sign DMS).
+  176: 400, // ° degree sign — Helvetica-Bold AFM
 };
 
 /** Lebar teks pada ukuran font tertentu (pt) — metrik Helvetica-Bold. */
@@ -113,14 +115,25 @@ export interface FillTextPlacement {
   baselineY: number;
 }
 
-/** Posisi teks isian pada kotak (aturan B.3/B.4) — pusat dari koordinat kotak. */
-export function fillTextPlacement(line: {
-  x0: number;
-  x1: number;
-  y: number;
-}): FillTextPlacement {
+/** Posisi teks isian pada kotak (aturan B.3/B.4) — pusat dari koordinat kotak.
+ *  Bila lebar teks mendekati lebar kotak penuh (DMS ber-simbol), pusat digeser
+ *  sekecil mungkin agar padding kiri ≥ FILL_PAD_LEFT dan margin kanan (sisi
+ *  satuan) ≥ FILL_UNIT_GAP tetap terjaga — pergeseran maksimum ½ pt. */
+export function fillTextPlacement(
+  line: {
+    x0: number;
+    x1: number;
+    y: number;
+  },
+  width = 0,
+): FillTextPlacement {
+  const center = (line.x0 + line.x1) / 2;
+  const cx = Math.min(
+    Math.max(center, line.x0 + FILL_PAD_LEFT + width / 2),
+    line.x1 - FILL_UNIT_GAP - width / 2,
+  );
   return {
-    cx: (line.x0 + line.x1) / 2,
+    cx,
     baselineY: line.y + FILL_BASELINE_OFFSET,
   };
 }

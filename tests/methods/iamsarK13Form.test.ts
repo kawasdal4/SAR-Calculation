@@ -93,11 +93,11 @@ describe('R1 — resolver nilai overlay (layar = ekspor)', () => {
       const f = IAMSAR_K13_FORM.fields.find((x) => x.id === id)!;
       return resolveK13FieldValue(f, ctx(IAMSAR_WS1_DEFAULTS));
     };
-    expect(val('G.1-lat')).toBe('37-48-44'); // R2-2 + DMS: tanpa huruf belahan — lingkaran pada N tercetak (C.1)
+    expect(val('G.1-lat')).toBe('37° 48\' 44"'); // R2-2 + DMS: tanpa huruf belahan — lingkaran pada N tercetak (C.1)
     // Engine presisi penuh (tanpa pembulatan antar-langkah): menit lng 26.17′
-    // → '065-26-10'. Cetak manual App. Q memakai pembulatan kertas (26.3W) —
+    // → '065° 26\' 10"'. Cetak manual App. Q memakai pembulatan kertas (26.3W) —
     // beda kecil ini perilaku yang disengaja (dokumen §F panel lama).
-    expect(val('G.1-lng')).toBe('065-26-10'); // R2-2 + DMS: tanpa huruf W — lingkaran yang menandai
+    expect(val('G.1-lng')).toBe('065° 26\' 10"'); // R2-2 + DMS: tanpa huruf W — lingkaran yang menandai
     expect(parseFloat(val('G.3'))).toBeCloseTo(GOLDEN_RESULT.ddNm, 2);
     expect(parseFloat(val('H.1'))).toBeCloseTo(GOLDEN_RESULT.e.E ** 2, 1);
     expect(parseFloat(val('H.2'))).toBeCloseTo(GOLDEN_RESULT.e.E, 2);

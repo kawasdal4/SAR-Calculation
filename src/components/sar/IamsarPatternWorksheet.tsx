@@ -139,8 +139,8 @@ export default function IamsarPatternWorksheet() {
               <ProvenanceBadge status="VERIFIED" source="§5.5/§5.6" />
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {field('Datum lat', 'lat')}
-              {field('Datum lng', 'lng')}
+              {field('Datum latitude', 'lat')}
+              {field('Datum longitude', 'lng')}
               <label className="block">
                 <span className="text-[10px] font-semibold text-slate-500">Sumber</span>
                 <select
@@ -148,13 +148,13 @@ export default function IamsarPatternWorksheet() {
                   onChange={(e) => set('mode', e.target.value as 'pattern' | 'trackline')}
                   className={selectCls}
                 >
-                  <option value="pattern">Pola terencana (geometrik)</option>
+                  <option value="pattern">Planned pattern (geometric)</option>
                   <option value="trackline">Track line (TSR/TSN)</option>
                 </select>
               </label>
               {inputs.mode === 'pattern' ? (
                 <label className="block">
-                  <span className="text-[10px] font-semibold text-slate-500">Kode pola</span>
+                  <span className="text-[10px] font-semibold text-slate-500">Pattern code</span>
                   <select
                     value={inputs.code}
                     onChange={(e) => set('code', e.target.value as GeometricCode)}
@@ -169,19 +169,19 @@ export default function IamsarPatternWorksheet() {
                 </label>
               ) : (
                 <label className="block">
-                  <span className="text-[10px] font-semibold text-slate-500">Varian track line</span>
+                  <span className="text-[10px] font-semibold text-slate-500">Track line variant</span>
                   <select
                     value={inputs.variant}
                     onChange={(e) => set('variant', e.target.value as 'TSR' | 'TSN')}
                     className={selectCls}
                   >
-                    <option value="TSR">TSR — kembali ke jalur (½S)</option>
-                    <option value="TSN">TSN — tidak kembali (S)</option>
+                    <option value="TSR">TSR — track line return (½S)</option>
+                    <option value="TSN">TSN — track line non-return (S)</option>
                   </select>
                 </label>
               )}
               {field('Track spacing S (NM)', 'trackSpacingNm')}
-              {field('Laju pencarian (kts)', 'speedKts')}
+              {field('Search speed (kts)', 'speedKts')}
             </div>
           </div>
 
@@ -195,7 +195,7 @@ export default function IamsarPatternWorksheet() {
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 <label className="block">
-                  <span className="text-[10px] font-semibold text-slate-500">Orientasi utama (°)</span>
+                  <span className="text-[10px] font-semibold text-slate-500">Orientation (°)</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -204,22 +204,22 @@ export default function IamsarPatternWorksheet() {
                     className={inputCls}
                   />
                 </label>
-                {inputs.code !== 'VS' && field(inputs.code === 'SS' ? 'Sisi persegi (NM)' : 'Panjang L (NM)', 'lengthNm')}
+                {inputs.code !== 'VS' && field(inputs.code === 'SS' ? 'Side (NM)' : 'Length L (NM)', 'lengthNm')}
                 {(inputs.code === 'PS' || inputs.code === 'CS' || inputs.code === 'CSC') &&
-                  field('Lebar W (NM)', 'widthNm')}
-                {inputs.code === 'VS' && field('Sudut sektor (°)', 'sectorAngleDeg')}
-                {inputs.code === 'VS' && field('Panjang kaki (NM)', 'sectorLegLengthNm')}
-                {inputs.code === 'VS' && field('Jumlah kaki (≥3)', 'sectorLegCount')}
+                  field('Width W (NM)', 'widthNm')}
+                {inputs.code === 'VS' && field('Sector angle (°)', 'sectorAngleDeg')}
+                {inputs.code === 'VS' && field('Leg length (NM)', 'sectorLegLengthNm')}
+                {inputs.code === 'VS' && field('Leg count (≥3)', 'sectorLegCount')}
                 {(inputs.code === 'SS' || inputs.code === 'VS') && (
                   <label className="block">
-                    <span className="text-[10px] font-semibold text-slate-500">Arah putar</span>
+                    <span className="text-[10px] font-semibold text-slate-500">Turn direction</span>
                     <select
                       value={inputs.turnDirection}
                       onChange={(e) => set('turnDirection', e.target.value as 'right' | 'left')}
                       className={selectCls}
                     >
-                      <option value="right">Kanan</option>
-                      <option value="left">Kiri</option>
+                      <option value="right">Right</option>
+                      <option value="left">Left</option>
                     </select>
                   </label>
                 )}
@@ -255,24 +255,24 @@ export default function IamsarPatternWorksheet() {
             <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
               <div className="flex items-center gap-1.5">
                 <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
-                  Jalur pesawat/kapal hilang
+                  Track line (jalur pesawat/kapal hilang)
                 </h3>
                 <ProvenanceBadge status="VERIFIED" source="§5.6 TSR/TSN" />
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                {field('Awal jalur lat', 'tlLatStart')}
-                {field('Awal jalur lng', 'tlLngStart')}
-                {field('Akhir jalur lat', 'tlLatEnd')}
-                {field('Akhir jalur lng', 'tlLngEnd')}
+                {field('Track start latitude', 'tlLatStart')}
+                {field('Track start longitude', 'tlLngStart')}
+                {field('Track end latitude', 'tlLatEnd')}
+                {field('Track end longitude', 'tlLngEnd')}
                 <label className="block">
-                  <span className="text-[10px] font-semibold text-slate-500">Sisi offset</span>
+                  <span className="text-[10px] font-semibold text-slate-500">Offset side</span>
                   <select
                     value={inputs.side}
                     onChange={(e) => set('side', e.target.value as 'right' | 'left')}
                     className={selectCls}
                   >
-                    <option value="right">Kanan jalur</option>
-                    <option value="left">Kiri jalur</option>
+                    <option value="right">Right of track</option>
+                    <option value="left">Left of track</option>
                   </select>
                 </label>
               </div>

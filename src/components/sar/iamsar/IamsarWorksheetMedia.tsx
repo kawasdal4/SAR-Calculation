@@ -72,10 +72,10 @@ type LayerGroup = 'datum' | 'vektor' | 'area' | 'subarea' | 'konstruksi' | 'pola
 
 const LAYER_GROUP_LABEL: Record<LayerGroup, string> = {
   datum: 'Datum & LKP',
-  vektor: 'Vektor drift (TWC/LW/DD/E + ADW)',
+  vektor: 'Drift vectors (TWC/LW/DD/E + ADW)',
   area: 'Adjusted search area',
   subarea: 'Sub-area & CSP',
-  konstruksi: 'Lingkaran konstruksi R',
+  konstruksi: 'Construction circles R',
   pola: 'Search pattern (legs)',
 };
 

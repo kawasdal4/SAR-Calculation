@@ -541,18 +541,18 @@ export default function IamsarFormChainTab({
           <>
           <div className="grid gap-2 text-[11px] sm:grid-cols-2">
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">ADW pass aktif</span>
+              <span className="text-[10px] font-semibold text-slate-500">ADW active pass</span>
               <select
                 value={lookupValue(store, 'adw.pass') || 'p1'}
                 onChange={(e) => setDecision('adw.pass', e.target.value)}
                 className={selectCls}
               >
-                <option value="p1">Pass 1 — pesawat</option>
-                <option value="p2">Pass 2 — parasut</option>
+                <option value="p1">Pass 1 — aircraft</option>
+                <option value="p2">Pass 2 — parachute</option>
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">LW — entri leeway (Figure N-2/N-3)</span>
+              <span className="text-[10px] font-semibold text-slate-500">LW — leeway entry (Figure N-2/N-3)</span>
               <select
                 value={lwEntryId}
                 onChange={(e) => setDecision('lw.entry', e.target.value)}
@@ -568,7 +568,7 @@ export default function IamsarFormChainTab({
             </label>
             {lwSubs.length > 0 && (
               <label className="block">
-                <span className="text-[10px] font-semibold text-slate-500">LW — sub-kasus error</span>
+                <span className="text-[10px] font-semibold text-slate-500">LW — leeway error sub-case</span>
                 <select
                   value={lookupValue(store, 'lw.errSub')}
                   onChange={(e) => setDecision('lw.errSub', e.target.value)}
@@ -584,19 +584,19 @@ export default function IamsarFormChainTab({
               </label>
             )}
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">WC — hemisfer (aturan ± divergence)</span>
+              <span className="text-[10px] font-semibold text-slate-500">WC — hemisphere (divergence ± rule)</span>
               <select
                 value={lookupValue(store, 'wc.hemi')}
                 onChange={(e) => setDecision('wc.hemi', e.target.value)}
                 className={selectCls}
               >
                 <option value="">— pilih hemisfer —</option>
-                <option value="north">Utara (north)</option>
-                <option value="south">Selatan (south)</option>
+                <option value="north">North</option>
+                <option value="south">South</option>
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">TWC — jalur ke Datum D</span>
+              <span className="text-[10px] font-semibold text-slate-500">TWC — path to Datum D</span>
               <select
                 value={lookupValue(store, 'twc.path')}
                 onChange={(e) => setDecision('twc.path', e.target.value)}
@@ -608,7 +608,7 @@ export default function IamsarFormChainTab({
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">EA — sumber Za</span>
+              <span className="text-[10px] font-semibold text-slate-500">EA — Za source</span>
               <select
                 value={lookupValue(store, 'ea.source')}
                 onChange={(e) => setDecision('ea.source', e.target.value)}
@@ -616,25 +616,25 @@ export default function IamsarFormChainTab({
               >
                 <option value="">— Zta (default) —</option>
                 <option value="zta">Zta (L-1)</option>
-                <option value="wdd-left">WDD kiri</option>
-                <option value="wdd-right">WDD kanan</option>
+                <option value="wdd-left">WDD left</option>
+                <option value="wdd-right">WDD right</option>
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">EA — jenis datum</span>
+              <span className="text-[10px] font-semibold text-slate-500">EA — datum kind</span>
               <select
                 value={lookupValue(store, 'ea.datumKind')}
                 onChange={(e) => setDecision('ea.datumKind', e.target.value)}
                 className={selectCls}
               >
                 <option value="">— pilih jenis datum —</option>
-                <option value="point">Titik (point)</option>
+                <option value="point">Point</option>
                 <option value="leeway">Leeway divergence</option>
-                <option value="line">Garis (line)</option>
+                <option value="line">Line</option>
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">EA — kondisi kurva fs</span>
+              <span className="text-[10px] font-semibold text-slate-500">EA — fs curve condition</span>
               <select
                 value={lookupValue(store, 'ea.fsMode')}
                 onChange={(e) => setDecision('ea.fsMode', e.target.value)}
@@ -646,7 +646,7 @@ export default function IamsarFormChainTab({
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">EA — orientasi area (°T)</span>
+              <span className="text-[10px] font-semibold text-slate-500">EA — area orientation (°T)</span>
               <div className="mt-0.5 flex items-center gap-1">
                 <input
                   type="text"
@@ -688,7 +688,7 @@ export default function IamsarFormChainTab({
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">EA — bentuk area leeway (ea.areaShape)</span>
+              <span className="text-[10px] font-semibold text-slate-500">EA — leeway area shape (ea.areaShape)</span>
               <select
                 value={lookupValue(store, 'ea.areaShape')}
                 onChange={(e) => setDecision('ea.areaShape', e.target.value)}
@@ -700,15 +700,15 @@ export default function IamsarFormChainTab({
               </select>
             </label>
             <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">EA — ujung extension garis (ea.extEnd)</span>
+              <span className="text-[10px] font-semibold text-slate-500">EA — line extension end (ea.extEnd)</span>
               <select
                 value={lookupValue(store, 'ea.extEnd')}
                 onChange={(e) => setDecision('ea.extEnd', e.target.value)}
                 className={selectCls}
               >
                 <option value="">— (hanya untuk extension satu ujung) —</option>
-                <option value="a">Ujung A (datum kiri)</option>
-                <option value="b">Ujung B (datum kanan)</option>
+                <option value="a">End A (left datum)</option>
+                <option value="b">End B (right datum)</option>
               </select>
             </label>
             <label className="block">
@@ -726,7 +726,7 @@ export default function IamsarFormChainTab({
           {/* Konfirmasi bentuk leeway + DD/E/SR (prompt §5.3 — tanpa generate
               otomatis; teks/caption vs gambar Fig L-2/L-3 tertukar). */}
           <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
-            <div className="font-bold">Konfirmasi bentuk area leeway divergence (Appendix L-12, Fig L-2/L-3)</div>
+            <div className="font-bold">Konfirmasi bentuk area leeway divergence (Appendix L-12, Fig L-2/L-3 — leeway divergence area shape)</div>
             <div className="mt-1 grid grid-cols-2 gap-1 font-mono sm:grid-cols-4">
               <span>DD: {results.datum?.ddNm != null ? `${results.datum.ddNm.toFixed(1)} NM` : '—'}</span>
               <span>E: {results.datum ? `${results.datum.e.E.toFixed(1)} NM` : '—'}</span>

@@ -27,6 +27,7 @@ import {
   placeAlongLineLabels,
   type LabelPlacement,
 } from '@/lib/sar/labelPlacement';
+import { formatDmsFull } from '@/methods/iamsar/forms/overlay';
 import type {
   IamsarMapCircle,
   IamsarMapLine,
@@ -76,16 +77,10 @@ function makeIamsarMarkerIcon(
   });
 }
 
-/** Format DMS — salinan formatDMS SeaMap (AusSAR). */
+/** Format DMS — satu sumber formatDmsDisplay worksheet IAMSAR
+ *  ("06° 30' 50\" S" — dengan simbol & spasi, contoh operator). */
 function formatDMS(value: number, isLat: boolean): string {
-  const hemi = isLat ? (value >= 0 ? 'N' : 'S') : value >= 0 ? 'E' : 'W';
-  const abs = Math.abs(value);
-  const deg = Math.floor(abs);
-  const minFull = (abs - deg) * 60;
-  const min = Math.floor(minFull);
-  const sec = ((minFull - min) * 60).toFixed(1);
-  const dStr = deg.toString().padStart(isLat ? 2 : 3, '0');
-  return `${dStr}°${min.toString().padStart(2, '0')}'${sec}"${hemi}`;
+  return formatDmsFull(value, isLat ? 'lat' : 'lng');
 }
 
 export interface IamsarOverlayInput {

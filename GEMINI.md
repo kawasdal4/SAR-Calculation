@@ -27,10 +27,14 @@ keputusan `docs/AI_COPILOT_KEPUTUSAN.md`. Pelanggaran = pekerjaan ditolak.
    konversi Basarnas MMDD.HHMM Z hanya via `toBasarnasTimeFormat()` (`aswTime.ts`).
 5. KOORDINAT: derajat desimal bertanda (N/E positif, S/W negatif) + simpan
    string DMS asli bila ada (`dmsLat`/`dmsLng`). TAMPILAN worksheet profil
-   IAMSAR = **DMS derajat-menit-detik** (`formatDmsDisplay`, mis. `6-52-08`)
-   — huruf N/S/E/W tidak diketik (dilingkari template); jam HHMM tanpa huruf
-   Z (huruf Z tercetak di template); tanggal label Basarnas `17 Nov 2026`
-   tanpa jam (`formatBasarnasDateLabel`).
+   IAMSAR = **DMS ber-simbol** (`formatDmsDisplay`, contoh operator
+   `06° 30' 50" S - 105° 03' 45" E`; kotak worksheet TANPA huruf belahan
+   karena cukup DILINGKARI di template) — input manual koordinat IAMSAR via
+   popup (kotak Derajat°/Menit'/Detik" + N-S/E-W, switch DMS/DM/desimal);
+   jam HHMM tanpa huruf Z (huruf Z tercetak di template); tanggal label
+   Basarnas `17 Nov 2026` tanpa jam (`formatBasarnasDateLabel`); istilah
+   IAMSAR TIDAK diterjemahkan (tetap bahasa asli: datum, leeway, sweep
+   width, downwind, dsb.).
 6. SATUAN: jarak NM, kecepatan knots, ketinggian feet, gelombang meter,
    visibility kilometer. Tidak ada konversi diam-diam. FL200 → `flightLevelFt`
    200 (bukan 20000).

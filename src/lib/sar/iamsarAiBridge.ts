@@ -15,7 +15,9 @@
  */
 import { loadIamsarFormStore, saveIamsarFormStore, type IamsarFormStore } from './iamsarFormState';
 import { buildAswIntervals } from './iamsarAswIntervals';
+import { parseDegText } from './iamsarWs1State';
 import { formatBasarnasDateLabel, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
+import { formatDmsDisplay } from '@/methods/iamsar/forms/overlay';
 
 export interface IamsarAiFieldUpdate {
   /** Form tujuan (informasi/log) — nilai ditulis per storeKey global. */
@@ -234,6 +236,43 @@ export function sanitizeIamsarAdwDateTime(
   return out;
 }
 
+/** Kunci store yang berisi KOORDINAT (input worksheet) — lat/lng/varian form L. */
+export function isIamsarCoordinateKey(key: string): boolean {
+  return (
+    key === 'lat' ||
+    key === 'lng' ||
+    /(?:^|-)lat$/i.test(key) ||
+    /(?:^|-)lng$/i.test(key) ||
+    /(?:left|right)(?:Lat|Lng)$/i.test(key) ||
+    /(?:^|\.)lat$/.test(key) ||
+    /(?:^|\.)lng$/.test(key)
+  );
+}
+
+/**
+ * Normalisasi KOORDINAT hasil ekstraksi AI → DMS kanonik worksheet IAMSAR
+ * ("06° 30' 50\" S") — format/zona/apapun dari soal dikonversi memakai parser
+ * koordinat yang sama dengan tab Hitung Dasar (parseDegText menerima desimal,
+ * DM, dan DMS ber-simbol). Huruf belahan ikut tersimpan (overlay worksheet
+ * menampilkan TANPA huruf — belahan cukup dilingkari pada template).
+ */
+export function sanitizeIamsarCoordinates(
+  inputValues: Record<string, string>,
+): Record<string, string> {
+  const out = { ...inputValues };
+  for (const [key, raw] of Object.entries(out)) {
+    if (!isIamsarCoordinateKey(key)) continue;
+    const text = raw?.trim();
+    if (!text) continue;
+    const axis: 'lat' | 'lng' = key.toLowerCase().endsWith('lat') ? 'lat' : 'lng';
+    const deg = parseDegText(text);
+    if (deg === null) continue; // biarkan apa adanya (sedang diketik / tak valid)
+    const dms = formatDmsDisplay(deg, axis);
+    out[key] = `${dms.text} ${dms.hemi}`;
+  }
+  return out;
+}
+
 /**
  * Terapkan nilai hasil ekstraksi AI ke store form IAMSAR: persist ke
  * localStorage lebih dulu (aman bila tidak ada form ter-mount), lalu
@@ -246,6 +285,8 @@ export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   const store = loadIamsarFormStore();
   const keys = Object.keys(update.values);
   let valuesToMerge = sanitizeIamsarAdwDateTime(update.values, store.values);
+  // Koordinat apa pun dari AI → DMS kanonik (konversi = modul Hitung Dasar).
+  valuesToMerge = sanitizeIamsarCoordinates(valuesToMerge);
   if (update.formId === 'iamsar-awa' || keys.some((k) => k.startsWith('awa.A.1-'))) {
     valuesToMerge = autoEnrichIamsarAwaIntervals(valuesToMerge, store.values);
   } else if (update.formId === 'iamsar-asw' || keys.some((k) => k.startsWith('asw.A.1-'))) {

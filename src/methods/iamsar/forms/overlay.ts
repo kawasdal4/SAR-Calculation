@@ -71,11 +71,11 @@ export interface OverlayResult {
 }
 
 /**
- * Derajat desimal → teks DERAJAT-MENIT-DETIK (DMS) TANPA huruf belahan.
- * Format diseragamkan seluruh worksheet profil IAMSAR (permintaan operator:
- * A.2/B.14/C.3/C.12/K-13 dst. semua derajat-menit-detik); huruf N/S/E/W
- * TIDAK diketik — belahan dilingkari pada kotak tercetak template (aturan C.1).
- * Lintang 2 digit derajat, bujur 3 digit; menit & detik 2 digit (detik bulat).
+ * Derajat desimal → teks DMS (derajat-menit-detik) DENGAN SIMBOL, TANPA
+ * huruf belahan — format seragam seluruh worksheet profil IAMSAR (permintaan
+ * operator, contoh "06° 30' 50\" S"): `06° 30' 50"`. Huruf N/S/E/W TIDAK
+ * diketik pada kotak worksheet — belahan dilingkari pada template (aturan
+ * C.1). Lintang 2 digit derajat, bujur 3 digit; menit & detik 2 digit bulat.
  */
 export function formatDmsDisplay(
   deg: number,
@@ -91,8 +91,25 @@ export function formatDmsDisplay(
   let dd = d;
   if (s >= 60) { s = 0; dm += 1; }
   if (dm >= 60) { dm = 0; dd += 1; }
-  const degTxt = axis === 'lng' ? String(dd).padStart(3, '0') : String(dd);
-  return { text: `${degTxt}-${String(dm).padStart(2, '0')}-${String(s).padStart(2, '0')}`, hemi };
+  // Lintang 2 digit derajat ("06°"), bujur 3 digit ("105°") — persis contoh
+  // operator "06° 30' 50\" S - 105° 03' 45\" E".
+  const degTxt = String(dd).padStart(axis === 'lng' ? 3 : 2, '0');
+  return {
+    text: `${degTxt}° ${String(dm).padStart(2, '0')}' ${String(s).padStart(2, '0')}"`,
+    hemi,
+  };
+}
+
+/** Label DMS PENUH dengan huruf belahan — di luar kotak template (peta/UPS/
+ *  panel readout), contoh "06° 30' 50\" S". */
+export function formatDmsFull(deg: number, axis: 'lat' | 'lng'): string {
+  const fmt = formatDmsDisplay(deg, axis);
+  return `${fmt.text} ${fmt.hemi}`;
+}
+
+/** Pasangan lat-lng lengkap, contoh "06° 30' 50\" S - 105° 03' 45\" E". */
+export function formatDmsPair(lat: number, lng: number): string {
+  return `${formatDmsFull(lat, 'lat')} - ${formatDmsFull(lng, 'lng')}`;
 }
 
 /**
@@ -219,7 +236,7 @@ export function computeOverlayItems(
       });
       continue;
     }
-    const place = fillTextPlacement(field.line);
+    const place = fillTextPlacement(field.line, fit.width);
     items.push({
       kind: 'text',
       role: field.kind === 'input' ? 'input' : 'derived',

@@ -25,8 +25,8 @@ import {
 } from 'lucide-react';
 import { type LatLng, type Vector } from '@/lib/sar/sarCalculations';
 import { latLonToUPS } from '@/lib/sar/upsGrid';
-import { formatDMS } from '@/lib/sar/coordFormat';
-import CoordinateInput from '../CoordinateInput';
+import { formatDmsFull, formatDmsPair } from '@/methods/iamsar/forms/overlay';
+import CoordinateFieldPopup from '../CoordinateFieldPopup';
 import { upsDirect, upsInverse } from '@/lib/sar/upsGeodesic';
 import {
   placeAlongLineLabels,
@@ -253,40 +253,40 @@ export default function IamsarUpsSheet({
     }[] = [];
 
     if (aeroIncidentPos) {
-      list.push({ id: 'aero-inc', label: 'Posisi Darurat (Incident)', short: 'Incident', desc: 'Titik awal darurat udara', pos: aeroIncidentPos, color: '#9333ea', fill: '#f3e8ff' });
+      list.push({ id: 'aero-inc', label: 'Incident position', short: 'Incident', desc: 'Titik awal darurat udara (aerial distress initial point)', pos: aeroIncidentPos, color: '#9333ea', fill: '#f3e8ff' });
     }
     if (aeroEndGlidePos) {
-      list.push({ id: 'aero-glide', label: 'Resultan pesawat (B.12)', short: 'B.12 Pesawat', desc: 'Hasil penjumlahan vektor glide dan drift angin pesawat', pos: aeroEndGlidePos, color: '#2563eb', fill: '#dbeafe' });
+      list.push({ id: 'aero-glide', label: 'Aircraft resultant (B.12)', short: 'B.12 Aircraft', desc: 'Vector sum of aircraft glide (dg) dan wind drift (dd)', pos: aeroEndGlidePos, color: '#2563eb', fill: '#dbeafe' });
     }
     if (aeroPlotPositions.aircraftGlideTip && (aeroAircraftGlideVector?.mag ?? 0) > 0) {
-      list.push({ id: 'air-glide-tip', label: 'Ujung glide pesawat (B.8)', short: 'B.8 Pesawat', desc: 'Posisi setelah vektor glide sebelum drift angin', pos: aeroPlotPositions.aircraftGlideTip, color: '#2563eb', fill: '#dbeafe' });
+      list.push({ id: 'air-glide-tip', label: 'Aircraft glide end (B.8)', short: 'B.8 Aircraft', desc: 'Posisi setelah glide vector sebelum wind drift', pos: aeroPlotPositions.aircraftGlideTip, color: '#2563eb', fill: '#dbeafe' });
     }
     if (aeroPlotPositions.aircraftWindTip && (aeroAircraftWindVector?.mag ?? 0) > 0) {
-      list.push({ id: 'air-wind-tip', label: 'Ujung drift pesawat (B.11)', short: 'B.11 Pesawat', desc: 'Posisi setelah vektor angin selama glide', pos: aeroPlotPositions.aircraftWindTip, color: '#f97316', fill: '#ffedd5' });
+      list.push({ id: 'air-wind-tip', label: 'Aircraft drift end (B.11)', short: 'B.11 Aircraft', desc: 'Posisi setelah wind drift vector selama glide', pos: aeroPlotPositions.aircraftWindTip, color: '#f97316', fill: '#ffedd5' });
     }
     if (aeroPlotPositions.parachuteGlideTip && (aeroParachuteGlideVector?.mag ?? 0) > 0) {
-      list.push({ id: 'para-glide-tip', label: 'Ujung glide parasut', short: 'B.8 Parasut', desc: 'Posisi setelah vektor glide parasut', pos: aeroPlotPositions.parachuteGlideTip, color: '#7c3aed', fill: '#ede9fe' });
+      list.push({ id: 'para-glide-tip', label: 'Parachute glide end (B.8)', short: 'B.8 Parachute', desc: 'Posisi setelah parachute glide vector', pos: aeroPlotPositions.parachuteGlideTip, color: '#7c3aed', fill: '#ede9fe' });
     }
     if (aeroPlotPositions.parachuteWindTip && (aeroParachuteWindVector?.mag ?? 0) > 0) {
-      list.push({ id: 'para-wind-tip', label: 'Ujung drift parasut', short: 'B.11 Parasut', desc: 'Posisi setelah vektor angin saat turun', pos: aeroPlotPositions.parachuteWindTip, color: '#0891b2', fill: '#cffafe' });
+      list.push({ id: 'para-wind-tip', label: 'Parachute drift end (B.11)', short: 'B.11 Parachute', desc: 'Posisi setelah wind drift vector saat descent', pos: aeroPlotPositions.parachuteWindTip, color: '#0891b2', fill: '#cffafe' });
     }
     if (aeroPlotPositions.parachuteResult && aeroParachuteResultVector) {
-      list.push({ id: 'para-result', label: 'Resultan parasut (B.12)', short: 'B.12 Parasut', desc: 'Hasil penjumlahan vektor glide dan drift parasut', pos: aeroPlotPositions.parachuteResult, color: '#0f766e', fill: '#ccfbf1' });
+      list.push({ id: 'para-result', label: 'Parachute resultant (B.12)', short: 'B.12 Parachute', desc: 'Vector sum of parachute glide dan wind drift', pos: aeroPlotPositions.parachuteResult, color: '#0f766e', fill: '#ccfbf1' });
     }
     if (aeroLandingPos) {
-      list.push({ id: 'aero-land', label: 'Posisi Mendarat (LKP SAR)', short: 'LKP SAR', desc: 'Menjadi LKP Operasi Maritim', pos: aeroLandingPos, color: '#0284c7', fill: '#e0f2fe' });
+      list.push({ id: 'aero-land', label: 'Landing position (LKP)', short: 'LKP', desc: 'Menjadi LKP operasi maritim (maritime datum)', pos: aeroLandingPos, color: '#0284c7', fill: '#e0f2fe' });
     } else if (showDefaultLkp) {
-      list.push({ id: 'lkp', label: 'LKP (Last Known Position)', short: 'LKP', desc: 'Posisi Terakhir Diketahui', pos: lkp, color: '#0284c7', fill: '#e0f2fe' });
+      list.push({ id: 'lkp', label: 'LKP (Last Known Position)', short: 'LKP', desc: 'Last Known Position — posisi terakhir diketahui', pos: lkp, color: '#0284c7', fill: '#e0f2fe' });
     }
 
     if (datumLeft) {
-      list.push({ id: 'dl', label: 'Datum L (Kiri)', short: 'Datum L', desc: 'Hanyutan Leeway Kiri', pos: datumLeft, color: '#dc2626', fill: '#fee2e2' });
+      list.push({ id: 'dl', label: 'Datum L (left)', short: 'Datum L', desc: 'Leeway drift — left datum', pos: datumLeft, color: '#dc2626', fill: '#fee2e2' });
     }
     if (datumRight) {
-      list.push({ id: 'dr', label: 'Datum R (Kanan)', short: 'Datum R', desc: 'Hanyutan Leeway Kanan', pos: datumRight, color: '#ea580c', fill: '#ffedd5' });
+      list.push({ id: 'dr', label: 'Datum R (right)', short: 'Datum R', desc: 'Leeway drift — right datum', pos: datumRight, color: '#ea580c', fill: '#ffedd5' });
     }
     if (searchAreaCenter) {
-      list.push({ id: 'sac', label: 'Pusat Area Pencarian', short: 'Pusat SA', desc: 'Datum Pusat Search Area', pos: searchAreaCenter, color: '#16a34a', fill: '#dcfce7' });
+      list.push({ id: 'sac', label: 'Search area center', short: 'SA center', desc: 'Datum pusat adjusted search area', pos: searchAreaCenter, color: '#16a34a', fill: '#dcfce7' });
     }
     // Titik eksternal (mis. escort/intercept Sec. 19) — digabung tanpa duplikasi id
     const knownIds = new Set(list.map((p) => p.id));
@@ -577,7 +577,7 @@ export default function IamsarUpsSheet({
                 <MapIcon className="h-4 w-4 text-sky-700" /> {title}
               </CardTitle>
               <p className="text-xs text-slate-500 font-mono mt-0.5">
-                Mid-Latitude: {formatDMS(centerLat, false)} | Central Meridian: {formatDMS(centerLon, true)}
+                Mid-Latitude: {formatDmsFull(centerLat, 'lat')} | Central Meridian: {formatDmsFull(centerLon, 'lng')}
               </p>
               {/* Info kasus (prompt §4.3.1): judul, datum no, waktu Z, environment,
                   tipe titik awal, referensi utara True North — satu blok kecil. */}
@@ -827,9 +827,21 @@ export default function IamsarUpsSheet({
                   ))}
                 </svg>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <CoordinateInput axis="lat" value={startLat} onChange={setStartLat} aria-label="Koordinat lintang titik awal" />
-                <CoordinateInput axis="lng" value={startLng} onChange={setStartLng} aria-label="Koordinat bujur titik awal" />
+              <div className="grid grid-cols-1 gap-2">
+                <CoordinateFieldPopup
+                  axis="lat"
+                  value={startLat}
+                  onChange={setStartLat}
+                  label="Titik awal manual UPS — Latitude"
+                  aria-label="Koordinat lintang titik awal"
+                />
+                <CoordinateFieldPopup
+                  axis="lng"
+                  value={startLng}
+                  onChange={setStartLng}
+                  label="Titik awal manual UPS — Longitude"
+                  aria-label="Koordinat bujur titik awal"
+                />
               </div>
               <button type="button" onClick={plotStart} className="w-full rounded bg-red-700 px-2 py-1.5 text-xs font-semibold text-white hover:bg-red-800">Plot Titik Awal</button>
               <label className="block text-[10px] text-slate-600">Titik asal leg
@@ -888,8 +900,8 @@ export default function IamsarUpsSheet({
                         </div>
                       </div>
                       <div className="mt-1.5 pt-1.5 border-t border-slate-100 flex items-center justify-between font-mono text-[11px] text-slate-700">
-                        <span>{formatDMS(p.pos.lat, false)}</span>
-                        <span>{formatDMS(p.pos.lng, true)}</span>
+                        <span>{formatDmsFull(p.pos.lat, 'lat')}</span>
+                        <span>{formatDmsFull(p.pos.lng, 'lng')}</span>
                       </div>
                       {distNm > 0 && (
                         <div className="mt-0.5 text-right font-mono text-[10px] text-slate-400">
@@ -906,16 +918,16 @@ export default function IamsarUpsSheet({
               {selectedPointId && (() => {
                 const selected = displayPoints.find((point) => point.id === selectedPointId);
                 if (!selected) return null;
-                return <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-[10px] text-slate-700"><strong>{selected.label}</strong><div>{formatDMS(selected.pos.lat, false)} {formatDMS(selected.pos.lng, true)}</div><div>Sumber: {selected.source ?? 'Worksheet'}</div>{selected.leg && <div>Leg dari {displayPoints.find((point) => point.id === selected.leg?.fromId)?.label}: {String(Math.round(selected.leg.bearingDeg) % 360).padStart(3, '0')}°T / {selected.leg.distanceNm} NM</div>}</div>;
+                return <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-[10px] text-slate-700"><strong>{selected.label}</strong><div>{formatDmsPair(selected.pos.lat, selected.pos.lng)}</div><div>Sumber: {selected.source ?? 'Worksheet'}</div>{selected.leg && <div>Leg dari {displayPoints.find((point) => point.id === selected.leg?.fromId)?.label}: {String(Math.round(selected.leg.bearingDeg) % 360).padStart(3, '0')}°T / {selected.leg.distanceNm} NM</div>}</div>;
               })()}
               {aeroIncidentPos && (
                 <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-200 pt-2 text-[10px] text-slate-700">
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-blue-600" /> Glide pesawat (B.8)</div>
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-orange-500" /> Drift angin (B.11)</div>
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-teal-700" /> Resultan (B.12)</div>
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-violet-600" /> Glide parasut</div>
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-cyan-600" /> Drift parasut</div>
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-red-700" /> Resultan total (B.14, bila berbeda)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-blue-600" /> Aircraft glide (B.8)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-orange-500" /> Wind drift (B.11)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-teal-700" /> Resultant (B.12)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-violet-600" /> Parachute glide (B.8)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-cyan-600" /> Parachute wind drift (B.11)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-red-700" /> Resultant total (B.14, jika berbeda)</div>
                 </div>
               )}
             </div>
@@ -1422,7 +1434,7 @@ function UpsPrintHeader({
       <div>
         <p className="text-[13pt] font-bold text-slate-900 leading-tight">{title}</p>
         <p className="text-[8pt] text-slate-600 font-mono">
-          Mid-Latitude {formatDMS(centerLat, false)} · Central Meridian {formatDMS(centerLon, true)}
+          Mid-Latitude {formatDmsFull(centerLat, 'lat')} · Central Meridian {formatDmsFull(centerLon, 'lng')}
         </p>
       </div>
       <p className="text-[8pt] font-mono text-slate-700 text-right">

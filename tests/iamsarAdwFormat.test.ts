@@ -7,31 +7,36 @@
  *     berisi jam → label Basarnas (tanpa jam).
  */
 import { describe, expect, it } from 'bun:test';
-import { formatDmsDisplay, formatCoordDisplay } from '../src/methods/iamsar/forms/overlay';
+import { formatDmsDisplay, formatDmsFull, formatDmsPair, formatCoordDisplay } from '../src/methods/iamsar/forms/overlay';
 import {
   formatBasarnasDateLabel,
   formatBasarnasDateParts,
   shiftBasarnasDateLabel,
   toBasarnasTimeFormat,
 } from '../src/methods/aussar/aswTime';
-import { sanitizeIamsarAdwDateTime } from '../src/lib/sar/iamsarAiBridge';
+import { sanitizeIamsarAdwDateTime, sanitizeIamsarCoordinates } from '../src/lib/sar/iamsarAiBridge';
 
-describe('formatDmsDisplay — DMS seragam worksheet IAMSAR', () => {
-  it('lat tanpa pad derajat; lng pad 3 digit; detik bulat dinormalisasi', () => {
-    expect(formatDmsDisplay(6.8689, 'lat').text).toBe('6-52-08');
-    expect(formatDmsDisplay(6.8689, 'lat').hemi).toBe('N'); // positif
-    expect(formatDmsDisplay(-6.8689, 'lat').text).toBe('6-52-08');
+describe('formatDmsDisplay — DMS ber-simbol seragam worksheet IAMSAR', () => {
+  it('contoh operator “06° 30’ 50” S”: lat pad 2 digit; lng pad 3 digit; detik bulat dinormalisasi', () => {
+    // 6.513889 = 06° 30' 50" — persis contoh operator (S → lintang negatif)
+    expect(formatDmsFull(6.513889, 'lat')).toBe("06° 30' 50\" N");
+    expect(formatDmsFull(-6.513889, 'lat')).toBe("06° 30' 50\" S");
+    expect(formatDmsFull(105.0625, 'lng')).toBe("105° 03' 45\" E");
+    expect(formatDmsPair(-6.513889, 105.0625)).toBe("06° 30' 50\" S - 105° 03' 45\" E");
+    expect(formatDmsDisplay(-6.8689, 'lat').text).toBe("06° 52' 08\"");
     expect(formatDmsDisplay(-6.8689, 'lat').hemi).toBe('S');
-    expect(formatDmsDisplay(-133.89667, 'lng').text).toBe('133-53-48');
+    expect(formatDmsDisplay(-133.89667, 'lng').text).toBe("133° 53' 48\"");
     expect(formatDmsDisplay(-133.89667, 'lng').hemi).toBe('W');
     // pembulatan 59.9″ → menit naik
-    expect(formatDmsDisplay(37 + 10 / 60 + 59.9 / 3600, 'lat').text).toBe('37-11-00');
+    expect(formatDmsDisplay(37 + 10 / 60 + 59.9 / 3600, 'lat').text).toBe("37° 11' 00\"");
   });
 
-  it('formatCoordDisplay: input desimal/DM/DMS → DMS tanpa huruf belahan', () => {
-    expect(formatCoordDisplay('-6.8689S', 'lat')).toEqual({ text: '6-52-08', hemi: 'S' });
-    expect(formatCoordDisplay('065-45', 'lng')).toEqual({ text: '065-45-00', hemi: 'E' });
-    expect(formatCoordDisplay('065-45W', 'lng')).toEqual({ text: '065-45-00', hemi: 'W' });
+  it('formatCoordDisplay: input desimal/DM/DMS → DMS ber-simbol tanpa huruf belahan', () => {
+    expect(formatCoordDisplay('-6.8689S', 'lat')).toEqual({ text: "06° 52' 08\"", hemi: 'S' });
+    expect(formatCoordDisplay('065-45', 'lng')).toEqual({ text: "065° 45' 00\"", hemi: 'E' });
+    expect(formatCoordDisplay('065-45W', 'lng')).toEqual({ text: "065° 45' 00\"", hemi: 'W' });
+    // Format penuh operator (simbol + spasi + belahan) juga di-parse.
+    expect(formatCoordDisplay("06° 30' 50\" S", 'lat')).toEqual({ text: "06° 30' 50\"", hemi: 'S' });
   });
 });
 
@@ -83,5 +88,32 @@ describe('sanitasi bridge A.1 — anti double Z / tanggal tanpa jam', () => {
   });
   it('toBasarnasTimeFormat tetap MMDD.HHMM (sumber konversi Hitung Dasar)', () => {
     expect(toBasarnasTimeFormat('17 Nov 2026 15.56 WIT')).toBe('1117.0656');
+  });
+});
+
+describe('sanitasi koordinat bridge — DMS kanonik worksheet IAMSAR', () => {
+  it('desimal / DM / DMS ber-simbol → "06° 30\' 50\\" S" kanonik', () => {
+    const out = sanitizeIamsarCoordinates({
+      'adw.A.2-lat': '-6.513889',
+      'adw.A.2-lng': '105.0625',
+      lat: '-6.513889',
+      lng: '105.0625E',
+      'eg.lat': '06° 30\' 50" S',
+      'ea.leftLat': '06-30-50S',
+    });
+    expect(out['adw.A.2-lat']).toBe("06° 30' 50\" S");
+    expect(out['adw.A.2-lng']).toBe("105° 03' 45\" E");
+    expect(out.lat).toBe("06° 30' 50\" S");
+    expect(out.lng).toBe("105° 03' 45\" E");
+    expect(out['eg.lat']).toBe("06° 30' 50\" S");
+    expect(out['ea.leftLat']).toBe("06° 30' 50\" S");
+  });
+  it('kunci non-koordinat & teks tak valid tidak disentuh', () => {
+    const out = sanitizeIamsarCoordinates({
+      'adw.pass.B.1': '12000',
+      'adw.A.2-lat': 'sedang mengetik',
+    });
+    expect(out['adw.pass.B.1']).toBe('12000');
+    expect(out['adw.A.2-lat']).toBe('sedang mengetik');
   });
 });

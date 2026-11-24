@@ -28,9 +28,9 @@ import { Plane, Umbrella } from 'lucide-react';
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { lookupValue } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
-import CoordinateInput from '../CoordinateInput';
+import CoordinateFieldPopup from '../CoordinateFieldPopup';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
-import { formatDmsDisplay } from '@/methods/iamsar/forms/overlay';
+import { formatDmsDisplay, formatDmsPair } from '@/methods/iamsar/forms/overlay';
 import {
   describeBasarnasUtcConversion,
   formatBasarnasDateLabel,
@@ -73,7 +73,9 @@ export default function IamsarAdwCalcPanel({
 
   const setCoord = (key: string, deg: number, axis: 'lat' | 'lng') => {
     const dms = formatDmsDisplay(deg, axis);
-    setValue(key, `${dms.text}${dms.hemi}`);
+    // Kanonik store: DMS ber-simbol + spasi + huruf belahan ("06° 30' 50\" S").
+    // Overlay worksheet menampilkan TANPA huruf (belahan dilingkari template).
+    setValue(key, `${dms.text} ${dms.hemi}`);
   };
 
   /** Normalisasi kotak tanggal → label Basarnas "17 Nov 2026" (tanpa jam). */
@@ -179,22 +181,24 @@ export default function IamsarAdwCalcPanel({
             <span className="w-4 font-bold text-slate-900">2</span>
             <span className="w-40 text-slate-700">
               Latitude, longitude
-              <div className="text-[9px] italic text-slate-500">DMS derajat-menit-detik — belahan N/S/E/W dilingkari template (tidak diketik)</div>
+              <div className="text-[9px] italic text-slate-500">
+                klik kotak → popup Derajat°/Menit&apos;/Detik&quot; + N-S/E-W (belahan dilingkari template)
+              </div>
             </span>
-            <div className="flex flex-wrap items-center gap-2 font-mono">
-              <CoordinateInput
+            <div className="flex flex-wrap items-center gap-2">
+              <CoordinateFieldPopup
                 axis="lat"
                 value={parseDegText(v('adw.A.2-lat')) ?? 0}
                 onChange={(lat) => setCoord('adw.A.2-lat', lat, 'lat')}
+                label="A.2 — Latitude insiden/bailout (belahan N/S dilingkari template)"
                 aria-label="A.2 incident latitude"
-                className="w-44"
               />
-              <CoordinateInput
+              <CoordinateFieldPopup
                 axis="lng"
                 value={parseDegText(v('adw.A.2-lng')) ?? 0}
                 onChange={(lng) => setCoord('adw.A.2-lng', lng, 'lng')}
+                label="A.2 — Longitude insiden/bailout (belahan E/W dilingkari template)"
                 aria-label="A.2 incident longitude"
-                className="w-48"
               />
             </div>
           </div>
@@ -209,16 +213,16 @@ export default function IamsarAdwCalcPanel({
           {/* Pass toggle — sinkron dengan toggle tab worksheet */}
           <span className="ml-auto flex items-center overflow-hidden rounded border border-slate-300 text-[10px] font-bold">
             <span className="flex items-center gap-1 bg-sky-50 px-2 py-1 text-sky-900">
-              <Plane className="h-3 w-3" aria-hidden /> Pass 1 · pesawat
+              <Plane className="h-3 w-3" aria-hidden /> Pass 1 · aircraft
             </span>
             <span className="flex items-center gap-1 bg-amber-50 px-2 py-1 text-amber-900">
-              <Umbrella className="h-3 w-3" aria-hidden /> Pass 2 · parasut
+              <Umbrella className="h-3 w-3" aria-hidden /> Pass 2 · parachute
             </span>
           </span>
         </div>
         <p className="pl-4 text-[10px] italic text-slate-500">
           Part B dipakai dua kali (instruksi tercetak): pass aktif sekarang{' '}
-          <b>{activePass === 'p1' ? '1 — pesawat' : '2 — parasut'}</b> (ganti lewat tombol pass di bilah
+          <b>{activePass === 'p1' ? '1 — aircraft' : '2 — parachute'}</b> (ganti lewat tombol pass di bilah
           atas tab worksheet). Hasil di bawah menampilkan pass aktif; kotak form asli PDF juga merender
           pass aktif.
         </p>
@@ -268,7 +272,7 @@ export default function IamsarAdwCalcPanel({
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">10</span>
             <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
-              AWAg arah / laju (readback worksheet AWA){' '}
+              AWAg direction / speed (readback worksheet AWA){' '}
               <IamsarTabLink tab="awa" label="isi di worksheet AWA" />
             </span>
             <div className={`${CELL_RO} w-40`}>
@@ -279,21 +283,21 @@ export default function IamsarAdwCalcPanel({
           </div>
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">11</span>
-            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>dd — downwind displacement (arah dd = AWA + 180°)</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>dd — downwind displacement (dd direction = AWA + 180°)</span>
             <div className={`${CELL_RO} w-40`}>
               {passResult?.ddDirDegT != null ? `${fmtNum(passResult.ddDirDegT)}°T / ${fmtNum(passResult.ddNm)} NM` : '—'}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">12</span>
-            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>da — glide displacement (vektor dg ⊕ dd)</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>da — glide displacement (vector dg ⊕ dd)</span>
             <div className={`${CELL_RO} w-40`}>
               {passResult?.daDirDegT != null ? `${fmtNum(passResult.daDirDegT)}°T / ${fmtNum(passResult.daNm)} NM` : '—'}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">13</span>
-            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Date/time akhir glide (A.1 + td)</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Date/time at end of glide (A.1 + td)</span>
             <div className={`${CELL_RO} w-40`}>
               {`${v('adw.A.1-date') || '—'} ${b13Time || '—'}`}
             </div>
@@ -301,11 +305,11 @@ export default function IamsarAdwCalcPanel({
           <div className="flex flex-wrap items-center gap-2 py-1">
             <span className="w-4 font-bold text-slate-900">14</span>
             <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
-              Latitude, longitude akhir glide (WGS-84, DMS; kosong bila heading tidak diketahui)
+              Latitude, longitude at end of glide (WGS-84, DMS; kosong bila heading tidak diketahui)
             </span>
-            <div className={`${CELL_RO} w-56`}>
+            <div className={`${CELL_RO} w-64`}>
               {endPos
-                ? `${formatDmsDisplay(endPos.lat, 'lat').text} / ${formatDmsDisplay(endPos.lng, 'lng').text}`
+                ? formatDmsPair(endPos.lat, endPos.lng)
                 : '— heading tidak diketahui'}
             </div>
           </div>
@@ -352,22 +356,22 @@ export default function IamsarAdwCalcPanel({
             <span className="w-4 font-bold text-slate-900">3</span>
             <span className={`w-40 shrink-0 ${ROW_LABEL}`}>
               Latitude, longitude
-              <div className="text-[9px] italic text-slate-500">DMS — belahan dilingkari template (tidak diketik)</div>
+              <div className="text-[9px] italic text-slate-500">klik kotak → popup DMS — belahan dilingkari template</div>
             </span>
-            <div className="flex flex-wrap items-center gap-2 font-mono">
-              <CoordinateInput
+            <div className="flex flex-wrap items-center gap-2">
+              <CoordinateFieldPopup
                 axis="lat"
                 value={parseDegText(v('adw.C.3-lat')) ?? 0}
                 onChange={(lat) => setCoord('adw.C.3-lat', lat, 'lat')}
+                label="C.3 — Latitude (posisi = LKP/EIP/GP dilingkari di C.1)"
                 aria-label="C.3 latitude"
-                className="w-44"
               />
-              <CoordinateInput
+              <CoordinateFieldPopup
                 axis="lng"
                 value={parseDegText(v('adw.C.3-lng')) ?? 0}
                 onChange={(lng) => setCoord('adw.C.3-lng', lng, 'lng')}
+                label="C.3 — Longitude"
                 aria-label="C.3 longitude"
-                className="w-48"
               />
             </div>
           </div>
@@ -399,7 +403,7 @@ export default function IamsarAdwCalcPanel({
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">7</span>
             <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
-              AWAp arah / laju (readback worksheet AWA){' '}
+              AWAp direction / speed (readback worksheet AWA){' '}
               <IamsarTabLink tab="awa" label="isi di worksheet AWA" />
             </span>
             <div className={`${CELL_RO} w-40`}>
@@ -410,8 +414,8 @@ export default function IamsarAdwCalcPanel({
           </div>
           {(
             [
-              ['8', 'dp1 — drift dari opening altitude (Table N-14, NM)', 'adw.C.8', 'input'],
-              ['9', 'dp2 — drift dari terrain altitude (Table N-14, NM)', 'adw.C.9', 'input'],
+              ['8', 'dp1 — drift from opening altitude (Table N-14, NM)', 'adw.C.8', 'input'],
+              ['9', 'dp2 — drift from terrain altitude (Table N-14, NM)', 'adw.C.9', 'input'],
             ] as const
           ).map(([n, label, id]) => (
             <div key={id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
@@ -468,10 +472,10 @@ export default function IamsarAdwCalcPanel({
           </div>
           <div className="flex flex-wrap items-center gap-2 py-1">
             <span className="w-4 font-bold text-slate-900">12</span>
-            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Latitude, longitude akhir (WGS-84, DMS)</span>
-            <div className={`${CELL_RO} w-56`}>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Latitude, longitude at end (WGS-84, DMS)</span>
+            <div className={`${CELL_RO} w-64`}>
               {results.adwC?.endPos
-                ? `${formatDmsDisplay(results.adwC.endPos.lat, 'lat').text} / ${formatDmsDisplay(results.adwC.endPos.lng, 'lng').text}`
+                ? formatDmsPair(results.adwC.endPos.lat, results.adwC.endPos.lng)
                 : '—'}
             </div>
           </div>
