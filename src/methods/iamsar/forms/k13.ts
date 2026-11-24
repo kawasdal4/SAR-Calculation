@@ -20,14 +20,23 @@
  *    di worksheet "Total probable error of position (E)" terpisah —
  *    ditampilkan read-only di panel samping hingga form itu dipetakan.
  *
- * A.2 (Position Date/time) dan B.1 (Commence search date/time) SUDAH dipetakan
- * (tanggal/jam terpisah — jam di kotak pertama yang diikuti huruf Z tercetak,
- * tanggal Basarnas MMDD di kotak kedua); diisi dari kartu pilihan waktu AI
- * atau manual.
+ * A.2 (Position Date/time), B.1 (Commence search date/time) dan B.2 (Drift
+ * interval) TERIKAT store + DERIVASI OTOMATIS (permintaan operator —
+ * ./datumAutoFill): kotak yang kosong diisi dari worksheet hulu — A.2/B.1 =
+ * tanggal-waktu Distress Time worksheet ASW (hasil ADW B.13 > kotak
+ * Distress Time ASW), B.2 = Total hours (D) worksheet ASW. A.3 (posisi
+ * LKP) yang kosong diisi hasil ADW point B.14 (posisi akhir glide, pass
+ * aktif; fallback posisi insiden A.2 ADW). Isian operator/AI selalu menang.
  */
 import type { IamsarFormField, IamsarFormDef, IamsarFormLine, IamsarResolveContext } from './types';
 import { formatDmsDisplay } from './overlay';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { deriveAswDistressFromAdwB13 } from './aswDistress';
+import {
+  datumIntervalHoursFromAsw,
+  deriveDatumDistressDateTime,
+  deriveDatumStartPos,
+} from './datumAutoFill';
 
 // Tipe & transformasi layar digeneralisasi ke ./types (batch R2-1) —
 // diekspor ulang di sini demi kompatibilitas pemakaian lama (R1).
@@ -46,19 +55,23 @@ export const IAMSAR_K13_FORM = {
   printedPageLabels: { 355: 'K-13', 356: 'K-14' },
   fields: [
     // ---- halaman 355 (K-13): bagian A–E (input) ----
-    // A.2 Position Date/time — kotak PERTAMA (huruf Z tercetak sesudahnya,
-    // x 444.47) = JAM HHMM; kotak KEDUA = TANGGAL format Basarnas MMDD
-    // (mis. 27 Maret → "0327"). Diisi dari ekstraksi waktu AI (kartu pilihan
-    // waktu di kolom chat) atau manual — konversi zona via Hitung Dasar.
-    { id: 'A.2-time', page: 355, kind: 'input', storeKey: 'datum.A.2-time', line: { x0: 369.21, x1: 439.21, y: 588.39 }, note: 'A.2 — Position Date/time: JAM HHMM pada kotak pertama (Z tercetak sesudahnya; nilai TIDAK menambah Z; zona lain dikonversi ke UTC seperti tab Hitung Dasar; input)' },
-    { id: 'A.2-date', page: 355, kind: 'input', storeKey: 'datum.A.2-date', line: { x0: 479.21, x1: 549.21, y: 588.39 }, note: 'A.2 — Position Date/time: TANGGAL kotak kedua, format Basarnas MMDD (mis. 0327); input' },
-    { id: 'A.3-lat', page: 355, kind: 'input', storeKey: 'lat', line: { x0: 369.21, x1: 439.21, y: 565.89 }, note: 'A.3 — Latitude of position (input pengguna)' },
-    { id: 'A.3-lng', page: 355, kind: 'input', storeKey: 'lng', line: { x0: 479.21, x1: 549.21, y: 565.89 }, note: 'A.3 — Longitude of position (input pengguna)' },
+    // A.2 Position Date/time & B.1 Commence search date/time — kotak PERTAMA
+    // (huruf Z tercetak sesudahnya, x 444.47) = JAM HHMM; kotak KEDUA =
+    // TANGGAL format Basarnas MMDD (mis. 27 Maret → "0327"). Kosong →
+    // DERIVASI OTOMATIS dari Distress Time worksheet ASW (datumAutoFill):
+    // hasil ADW B.13 bila ADW sudah menghitung akhir glide, fallback kotak
+    // Distress Time ASW; isian operator/AI selalu menang.
+    { id: 'A.2-time', page: 355, kind: 'input', storeKey: 'datum.A.2-time', line: { x0: 369.21, x1: 439.21, y: 588.39 }, note: 'A.2 — Position Date/time: JAM HHMM pada kotak pertama (Z tercetak sesudahnya; nilai TIDAK menambah Z; zona lain dikonversi ke UTC seperti tab Hitung Dasar; kosong = otomatis dari Distress Time ASW/ADW B.13; input)' },
+    { id: 'A.2-date', page: 355, kind: 'input', storeKey: 'datum.A.2-date', line: { x0: 479.21, x1: 549.21, y: 588.39 }, note: 'A.2 — Position Date/time: TANGGAL kotak kedua, format Basarnas MMDD (mis. 0327); kosong = otomatis dari Distress Time ASW/ADW B.13; input' },
+    { id: 'A.3-lat', page: 355, kind: 'input', storeKey: 'lat', line: { x0: 369.21, x1: 439.21, y: 565.89 }, note: 'A.3 — Latitude of position (input pengguna; kosong = otomatis hasil ADW B.14 pass aktif, fallback posisi insiden A.2 ADW)' },
+    { id: 'A.3-lng', page: 355, kind: 'input', storeKey: 'lng', line: { x0: 479.21, x1: 549.21, y: 565.89 }, note: 'A.3 — Longitude of position (input pengguna; kosong = otomatis hasil ADW B.14 pass aktif, fallback posisi insiden A.2 ADW)' },
     // B.1 Commence search date/time — layout sama dengan A.2: kotak PERTAMA
     // (Z tercetak di x 444.47) = JAM HHMM, kotak KEDUA = TANGGAL MMDD.
-    { id: 'B.1-time', page: 355, kind: 'input', storeKey: 'datum.B.1-time', line: { x0: 369.21, x1: 439.21, y: 509.39 }, note: 'B.1 — Commence search date/time: JAM HHMM kotak pertama (Z tercetak sesudahnya; input)' },
-    { id: 'B.1-date', page: 355, kind: 'input', storeKey: 'datum.B.1-date', line: { x0: 479.21, x1: 549.21, y: 509.39 }, note: 'B.1 — Commence search date/time: TANGGAL kotak kedua format Basarnas MMDD (input)' },
-    { id: 'B.2', page: 355, kind: 'input', storeKey: 'intervalHours', line: { x0: 479.21, x1: 549.21, y: 486.89 }, note: 'B.2 — Drift interval (jam, input pengguna)' },
+    // Kosong → derivasi otomatis dari Distress Time worksheet ASW (sumber
+    // sama dengan A.2 — datum ber-anchored di distress, lama hanyut di B.2).
+    { id: 'B.1-time', page: 355, kind: 'input', storeKey: 'datum.B.1-time', line: { x0: 369.21, x1: 439.21, y: 509.39 }, note: 'B.1 — Commence search date/time: JAM HHMM kotak pertama (Z tercetak sesudahnya; kosong = otomatis dari Distress Time ASW/ADW B.13; input)' },
+    { id: 'B.1-date', page: 355, kind: 'input', storeKey: 'datum.B.1-date', line: { x0: 479.21, x1: 549.21, y: 509.39 }, note: 'B.1 — Commence search date/time: TANGGAL kotak kedua format Basarnas MMDD (kosong = otomatis dari Distress Time ASW/ADW B.13; input)' },
+    { id: 'B.2', page: 355, kind: 'input', storeKey: 'intervalHours', line: { x0: 479.21, x1: 549.21, y: 486.89 }, note: 'B.2 — Drift interval (jam; kosong = otomatis Total hours (D) worksheet ASW; input pengguna)' },
     { id: 'C.1-dir', page: 355, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 417.89 }, note: 'C.1 — ASW arah (°T, readback worksheet ASW A.2, read-only; override tercatat)' },
     { id: 'C.1-spd', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 417.89 }, note: 'C.1 — ASW laju (kts, readback worksheet ASW A.2, read-only; override tercatat)' },
     { id: 'C.2', page: 355, kind: 'input', storeKey: 'aswdVeKts', line: { x0: 479.21, x1: 549.21, y: 382.89 }, note: 'C.2 — ASWDVe (kts, input dari worksheet ASW)' },
@@ -132,7 +145,37 @@ export function resolveK13FieldValue(
 ): string {
   const { store, results } = ctx;
   if (field.kind === 'input') {
-    return field.storeKey ? lookupValue(store, field.storeKey) : '';
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak kosong (permintaan operator — datumAutoFill;
+    // precedensi aturan b.2: isian operator/AI di atas selalu menang):
+    //   A.2/B.1 = tanggal-waktu Distress Time worksheet ASW
+    //     (hasil ADW B.13 pass aktif > kotak Distress Time ASW);
+    //   A.3     = hasil worksheet ADW point B.14 (posisi akhir glide,
+    //     pass aktif) — fallback posisi insiden A.2 ADW;
+    //   B.2     = Total hours (D) worksheet ASW.
+    const getVal = (key: string): string => lookupValue(store, key);
+    switch (field.id) {
+      case 'A.2-time':
+      case 'B.1-time':
+        return deriveDatumDistressDateTime(getVal, deriveAswDistressFromAdwB13(store, results))?.timeHhmm ?? '';
+      case 'A.2-date':
+      case 'B.1-date':
+        return deriveDatumDistressDateTime(getVal, deriveAswDistressFromAdwB13(store, results))?.dateMmdd ?? '';
+      case 'A.3-lat': {
+        const pos = deriveDatumStartPos(getVal, results.adwPass1, results.adwPass2);
+        return pos ? formatDmsDisplay(pos.lat, 'lat').text : '';
+      }
+      case 'A.3-lng': {
+        const pos = deriveDatumStartPos(getVal, results.adwPass1, results.adwPass2);
+        return pos ? formatDmsDisplay(pos.lng, 'lng').text : '';
+      }
+      case 'B.2': {
+        const hours = datumIntervalHoursFromAsw(results.asw);
+        return hours !== null ? hours.toFixed(2) : '';
+      }
+    }
+    return manual;
   }
   const datumInput = results.datumInput;
   // D/E efektif: override tercatat > worksheet hulu (engine) > manual legacy

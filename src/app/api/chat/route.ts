@@ -2037,7 +2037,9 @@ ${describeDependencyGraph()}`;
               if (fc.name === 'set_asw_case' && fc.arguments && typeof fc.arguments === 'object') {
                 delete (fc.arguments as Record<string, unknown>).datumTime;
               }
-              // Profil IAMSAR: datum time = B.1 Commence search date/time K-13.
+              // Profil IAMSAR: datum time → asw.datumTime (B.1 Datum K-13
+              // diisi OTOMATIS dari Distress Time worksheet ASW/ADW B.13 —
+              // permintaan operator; nilai model tidak dipakai).
               if (fc.name === 'set_iamsar_fields' && fc.arguments && typeof fc.arguments === 'object') {
                 const values = (fc.arguments as Record<string, unknown>).values as Record<string, unknown> | undefined;
                 if (values) {
@@ -2047,7 +2049,7 @@ ${describeDependencyGraph()}`;
               }
             }
             if (isIamsarProfile) iamsarTimeGateDatum = true;
-            clarifyGateNote += '\n\n⏸️ Datum time: kartu pemilihan waktu ditampilkan di atas — pilih dulu jawabannya. Nilai datum time yang diisi otomatis dibersihkan dari pratinjau; worksheet ASW/B.1 K-13 diisi setelah Anda memilih (aturan: waktu datum tidak boleh diasumsikan AI).';
+            clarifyGateNote += '\n\n⏸️ Datum time: kartu pemilihan waktu ditampilkan di atas — pilih dulu jawabannya. Nilai datum time yang diisi otomatis dibersihkan dari pratinjau; worksheet ASW (asw.datumTime) diisi setelah Anda memilih — B.1 Datum K-13 otomatis dari Distress Time ASW (aturan: waktu datum tidak boleh diasumsikan AI).';
           }
           if (gate.incidentTime && !incidentAnswered) {
             if (!functionCalls.some((fc) => fc.name === 'clarify_incident_time')) {
@@ -2063,8 +2065,9 @@ ${describeDependencyGraph()}`;
                 delete aeroArgs['date'];
                 delete aeroArgs['incidentTime'];
               }
-              // Profil IAMSAR: waktu kejadian = A.1 ADW + A.2 Position
-              // Date/time K-13 (posisi awal = LKP/EIP).
+              // Profil IAMSAR: waktu kejadian = A.1 ADW (A.2 Datum Position
+              // Date/time diisi OTOMATIS dari Distress Time worksheet ASW/
+              // ADW B.13 — permintaan operator; nilai model tidak dipakai).
               if (fc.name === 'set_iamsar_fields' && fc.arguments && typeof fc.arguments === 'object') {
                 const values = (fc.arguments as Record<string, unknown>).values as Record<string, unknown> | undefined;
                 if (values) {
@@ -2153,6 +2156,135 @@ ${describeDependencyGraph()}`;
         }
       } catch (planErr) {
         console.warn('[AI chat] Sintesis rencana IAMSAR gagal (dilanjutkan tanpa sintesis penuh):', planErr);
+      }
+    }
+
+    // ROUTING JENIS KASUS (profil AusSAR — permintaan operator):
+    //  - Pesawat/Helikopter Lost Contact/MAYDAY/Distress → alur AWA + ADW
+    //    diawal penghitungan; LKP worksheet Datum = koordinat hasil worksheet
+    //    ADW point B.14 (landing position): set_datum_case DIPAKSA
+    //    lkpSource "adw-landing" TANPA lkp/latitude eksplisit (sinkronisasi
+    //    adwSyncLkp client yang mengisi LKP dari hasil ADW), dan rantai
+    //    AWA → ADW DISINTESIS deterministik dari fakta soal bila model
+    //    tidak memanggil tool-nya.
+    //  - Kapal tenggelam/Tenggelam/mati mesin/Distress/butuh layanan SAR →
+    //    LKP soal LANGSUNG ke worksheet Datum TANPA AWA/ADW: panggilan
+    //    set_awa_case/set_aero_drift_case dibuang, set_datum_case/set_lkp
+    //    dipaksa koordinat LKP eksplisit dari fakta soal.
+    // Angka SELALU dari kode deterministik (aturan GEMINI §1) — nilai model
+    // yang bertentangan dengan routing dibuang/ditimpa di sini.
+    if (!isIamsarProfile && !interceptCaseDetected && caseTextForFacts.trim()) {
+      try {
+        const enrich = await import('@/lib/ai/caseTextEnrich');
+        const facts = extractedFacts ?? enrich.extractCaseFacts(caseTextForFacts);
+        const caseKind = enrich.classifySarCaseKind(facts, caseTextForFacts);
+        if (caseKind === 'aircraft') {
+          // (1) LKP Datum = hasil ADW B.14 — buang LKP eksplisit model.
+          for (const fc of functionCalls) {
+            if (fc.name === 'set_datum_case' && fc.arguments && typeof fc.arguments === 'object') {
+              const a = fc.arguments as Record<string, unknown>;
+              delete a.lkp;
+              delete a.latitude;
+              a.lkpSource = 'adw-landing';
+            }
+          }
+          // (2) Sintesis AWA bila model tidak memanggil padahal data lengkap.
+          const windLayers = facts.windLayers?.value ?? [];
+          const altMax = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
+          const hasAwa = functionCalls.some((fc) => fc.name === 'set_awa_case');
+          if (!hasAwa && windLayers.length >= 2 && altMax !== undefined) {
+            functionCalls.push({
+              type: 'function_call',
+              name: 'set_awa_case',
+              arguments: {
+                distressAltFt: altMax,
+                windData: windLayers.slice(0, 8).map((row) => ({
+                  altObs: row.altitudeFt === 0 ? '0' : String(row.altitudeFt),
+                  windDirFrom: row.windDirFrom,
+                  windSpeed: row.windSpeedKts,
+                })),
+              },
+            } as GeminiFunctionCallStep);
+            console.info('[AI chat] Kasus pesawat: set_awa_case disintesis dari fakta soal (model tidak memanggil).');
+          }
+          // (3) Sintesis ADW bila model tidak memanggil padahal data lengkap
+          //     (LKP + altitude + glide ratio + TAS + heading + variation).
+          const lkpCoord = facts.lkpCoord?.value;
+          const glideRatio = facts.glideRatio?.value?.ratio;
+          const glideTas = facts.glideSpeedKts?.value;
+          const heading = facts.headingDeg?.value;
+          const variation = facts.variationDeg?.value;
+          const hasAero = functionCalls.some((fc) => fc.name === 'set_aero_drift_case');
+          if (
+            !hasAero && lkpCoord && altMax !== undefined
+            && glideRatio != null && glideTas != null && heading && variation
+          ) {
+            const planMod = await import('@/lib/ai/iamsarCasePlan');
+            const incident = planMod.resolveIncidentDateTime(facts, caseTextForFacts);
+            // Gerbang kartu waktu: bila kartu klarifikasi waktu kejadian
+            // masih tampil, TIDAK menyintesis tanggal/jam (dilarang diasumsikan).
+            const incidentTimePending = functionCalls.some((fc) => fc.name === 'clarify_incident_time');
+            const headingTrue = heading.ref === 'true' ? heading.deg : planMod.magneticToTrue(heading.deg, variation);
+            const IDN_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const monthName = IDN_MONTHS[incident ? incident.month - 1 : 0] ?? 'Januari';
+            const aeroArgs: Record<string, unknown> = {
+              incidentPos: { lat: lkpCoord.lat, lng: lkpCoord.lng },
+              useAircraftGlide: true,
+              aircraftAltMaxFt: altMax,
+              aircraftAltMinFt: 0,
+              aircraftGlideRatio: glideRatio,
+              aircraftTASgKts: glideTas,
+              aircraftDescentHeadingDeg: Math.round(headingTrue),
+            };
+            if (incident && !incidentTimePending) {
+              const p2 = (n: number) => String(n).padStart(2, '0');
+              aeroArgs.date = `${incident.day} ${monthName} ${incident.year}`;
+              aeroArgs.incidentTime = `${incident.day} ${monthName} ${incident.year} ${p2(incident.hour)}.${p2(incident.minute)} ${incident.zone}`;
+            }
+            functionCalls.push({
+              type: 'function_call',
+              name: 'set_aero_drift_case',
+              arguments: aeroArgs,
+            } as GeminiFunctionCallStep);
+            console.info('[AI chat] Kasus pesawat: set_aero_drift_case disintesis dari fakta soal (model tidak memanggil).');
+          }
+        } else {
+          // Kasus kapal: buang AWA/ADW (LKP langsung ke Datum — permintaan
+          // operator), paksa LKP eksplisit dari koordinat soal.
+          const beforeCount = functionCalls.length;
+          functionCalls = functionCalls.filter(
+            (fc) => fc.name !== 'set_awa_case' && fc.name !== 'set_aero_drift_case',
+          );
+          if (functionCalls.length !== beforeCount) {
+            console.info('[AI chat] Kasus kapal: panggilan AWA/ADW dibuang — LKP soal langsung ke Datum (permintaan operator).');
+          }
+          const lkpCoord = facts.lkpCoord?.value;
+          if (lkpCoord) {
+            for (const fc of functionCalls) {
+              if (fc.name === 'set_datum_case' && fc.arguments && typeof fc.arguments === 'object') {
+                const a = fc.arguments as Record<string, unknown>;
+                a.lkpSource = 'explicit';
+                a.lkp = { lat: lkpCoord.lat, lng: lkpCoord.lng };
+                a.latitude = Math.abs(lkpCoord.lat);
+              }
+            }
+            const hasLkpDirect = functionCalls.some((fc) => fc.name === 'set_lkp')
+              || functionCalls.some(
+                (fc) => fc.name === 'set_datum_case'
+                  && ((fc.arguments as { lkp?: unknown } | undefined)?.lkp != null),
+              );
+            if (!hasLkpDirect) {
+              functionCalls.push({
+                type: 'function_call',
+                name: 'set_lkp',
+                arguments: { lat: lkpCoord.lat, lng: lkpCoord.lng },
+              } as GeminiFunctionCallStep);
+              console.info('[AI chat] Kasus kapal: set_lkp disintesis dari fakta soal (model tidak memanggil).');
+            }
+          }
+        }
+      } catch (routingErr) {
+        console.warn('[AI chat] Routing jenis kasus AusSAR gagal (dilanjutkan tanpa routing):', routingErr);
       }
     }
 

@@ -435,29 +435,69 @@ function parseDatumTime(text: string): CaseTextFact<string> | undefined {
     if (!match || match.index === undefined) continue;
     // Kalimat spesifik: cari jam TEPAT SETELAH frasa dulu — mencegah jam dari
     // kalimat sebelumnya (mis. "… pukul 05.00. SRU tiba di lokasi pukul 06.30")
-    // ikut terambat. Jendela ke belakang hanya bila frasa mendahului jam.
-    let window = text.slice(match.index, match.index + 260);
-    let timeMatch = window.match(/pukul\s+(\d{1,2})[.:](\d{2})/i)
-      ?? window.match(/\b(\d{1,2})[.:](\d{2})\s*(?:WIB|WITA|WIT|Z|UTC)?\b/i);
-    if (!timeMatch) {
-      window = text.slice(Math.max(0, match.index - 120), match.index + 260);
-      timeMatch = window.match(/pukul\s+(\d{1,2})[.:](\d{2})/i)
-        ?? window.match(/\b(\d{1,2})[.:](\d{2})\s*(?:WIB|WITA|WIT|Z|UTC)?\b/i);
+    // ikut terambat. Pengecualian: frasa yang TIDAK diakhiri "pukul"
+    // (mis. fallback "(Datum Time)" gaya soal Indonesia — label SUFFIX) —
+    // jam terlabel TERDEKAT SEBELUM frasa diutamakan ("pukul 07.00 WIB
+    // (Datum Time)"), baru jendela depan; tanpa ini deret angin/arus yang
+    // menyusul (mis. "1) 06.00 50⁰ / 5 kts") terambat sebagai datum time.
+    const phraseEndsWithPukul = /pukul$/i.test(match[0].trim());
+    const before = text.slice(Math.max(0, match.index - 120), match.index);
+    const after = text.slice(match.index, match.index + 260);
+    const labeled = /pukul\s+(\d{1,2})[.:](\d{2})/i;
+    const loose = /\b(\d{1,2})[.:](\d{2})\s*(?:WIB|WITA|WIT|Z|UTC)?\b/i;
+    const lastIn = (window_: string, re: RegExp): RegExpExecArray | null => {
+      // Salinan global (regex sumber non-global → exec mengulang match yang
+      // sama dan tidak pernah maju) — ambil match TERAKHIR (terdekat frasa).
+      const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+      let out: RegExpExecArray | null = null;
+      for (let m = g.exec(window_); m !== null; m = g.exec(window_)) out = m;
+      return out;
+    };
+    let timeMatch: RegExpExecArray | null;
+    if (phraseEndsWithPukul) {
+      timeMatch = labeled.exec(after) ?? loose.exec(after)
+        ?? labeled.exec(before) ?? loose.exec(before);
+    } else {
+      timeMatch = lastIn(before, labeled) ?? lastIn(before, loose)
+        ?? labeled.exec(after) ?? loose.exec(after);
     }
     if (!timeMatch) continue;
     const hour = Number(timeMatch[1]);
     const minute = Number(timeMatch[2]);
     if (hour > 23 || minute > 59) continue;
-    const zone = (window.match(/\b(WIB|WITA|WIT|UTC|Z)\b/i)?.[1] ?? 'WIB').toUpperCase();
+    const zone = (after.match(/\b(WIB|WITA|WIT|UTC|Z)\b/i)?.[1]
+      ?? before.match(/\b(WIB|WITA|WIT|UTC|Z)\b/i)?.[1]
+      ?? 'WIB').toUpperCase();
     const time = `${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')} ${zone}`;
-    // Tanggal bisa mendahului frasa ("… pada 19 November 2026." di kalimat
-    // sebelumnya) — perluas jendela tanggal ke belakang bila di depan nihil.
-    const date = parseIndoDate(window)
+    // Tanggal mengikuti sisi tempat jam ditemukan — jangan ambil tanggal
+    // kalimat sebelumnya (kasus "SRU tiba di lokasi pukul 06.30 pada
+    // 20 November 2026": tanggal 20 Nov, bukan 18 Nov jam kontak terakhir).
+    //  - jam setelah frasa (frasa berakhir "pukul") → tanggal setelah frasa;
+    //  - jam sebelum frasa (label suffix "(Datum Time)") → tanggal TERAKHIR
+    //    sebelum frasa (paling dekat label);
+    //  - fallback: jendela gabungan (perilaku lama).
+    const date = (phraseEndsWithPukul
+      ? parseIndoDate(after) ?? parseIndoDate(before)
+      : parseIndoDateLast(before) ?? parseIndoDate(after))
       ?? parseIndoDate(text.slice(Math.max(0, match.index - 120), match.index + 260));
     const value = date ? `${formatIndoDateFull(date)} ${time}` : time;
     return { value, source: snippet(text, match.index, 140) };
   }
   return undefined;
+}
+
+/** Tanggal indo TERAKHIR dalam potongan teks (paling dekat ujung akhir). */
+function parseIndoDateLast(text: string): { day: number; month: number; year: number } | null {
+  const re = new RegExp(`(\\d{1,2})\\s+(${MONTH_NAME_PATTERN})\\s+(\\d{4})`, 'gi');
+  let out: RegExpExecArray | null = null;
+  for (let m = re.exec(text); m !== null; m = re.exec(text)) out = m;
+  if (!out) return null;
+  const month = MONTHS[out[2].toLowerCase()];
+  if (!month) return null;
+  const day = Number(out[1]);
+  const year = Number(out[3]);
+  if (day < 1 || day > 31) return null;
+  return { day, month, year };
 }
 
 /** "18 November 2026" → "18 November 2026" (dipakai jangkar server). */
@@ -1314,6 +1354,55 @@ export function extractCaseFacts(text: string): CaseTextFacts {
   const sru = parseSruTable(flat);
   if (sru) facts.sruCandidates = sru;
   return facts;
+}
+
+// ── Klasifikasi jenis kasus (Pesawat/Helikopter vs Kapal) ──────────────────
+
+export type SarCaseKind = 'aircraft' | 'vessel';
+
+/**
+ * Klasifikasi DETERMINISTIK jenis kasus SAR dari teks soal + fakta
+ * (permintaan operator):
+ *  - Pesawat/Helikopter Lost Contact/MAYDAY/Distress → 'aircraft': alur
+ *    AWA + ADW dulu, LKP worksheet Datum = hasil ADW point B.14.
+ *  - Kapal tenggelam/Tenggelam/mati mesin/Distress/butuh layanan SAR
+ *    → 'vessel': LKP langsung ke worksheet Datum TANPA AWA/ADW.
+ *
+ * Prioritas: (1) data penerbangan eksplisit (glide ratio/TAS/FL/altitude)
+ * — data tidak bohong; (2) frasa gawat darurat pesawat (pesawat/helikopter
+ * + lost contact/MAYDAY/ditching/bail out) dalam jendela teks dekat;
+ * (3) kata kerja gawat darurat kapal (tenggelam/karam/mati mesin/…);
+ * (4) default 'vessel' — aman: kasus pesawat tanpa data glide pun tidak
+ * bisa menjalankan ADW, jadi jalur LKP-langsung tetap benar.
+ * Kata "pesawat/helikopter" sebagai ALAT PENCARI (SRU) di kasus kapal
+ * tidak ikut memicu 'aircraft' karena tidak berada dekat frasa distress
+ * pesawat dan kasus itu punya kata kerja tenggelam/mati mesin.
+ */
+export function classifySarCaseKind(facts: CaseTextFacts, text: string): SarCaseKind {
+  // 1) Data penerbangan eksplisit → pesawat.
+  if (
+    facts.glideRatio?.value?.ratio != null ||
+    facts.glideSpeedKts?.value != null ||
+    facts.flightLevelFt?.value != null ||
+    facts.altitudeFt?.value != null
+  ) {
+    return 'aircraft';
+  }
+  const t = (text ?? '').toLowerCase();
+  // 2) Frasa distress pesawat — objek + kata gawat darurat dalam satu jendela.
+  const aircraftDistress =
+    /(pesawat|helikopter|aircraft|helicopter|airplane|aeroplane)[^.\n]{0,120}(lost\s*contact|kehilangan\s*kontak|mayday|detresfa|distress|ditching|bail\s*out|emergency|mengalami\s+kerusakan|jatuh|menghilang)|lost\s*contact[^.\n]{0,80}(pesawat|helikopter|aircraft|helicopter)|mayday[^.\n]{0,80}(pesawat|helikopter|aircraft|helicopter)/i.test(
+      t,
+    );
+  if (aircraftDistress) return 'aircraft';
+  // 3) Kata kerja gawat darurat kapal.
+  const vesselDistress =
+    /\b(kapal|vessel|feri|ferry|tongkang|barge|perahu|boat|speed\s?boat|tug\s?boat)\b[^.\n]{0,120}(tenggelam|tenggelap|karam|sinking|sank|sunk|terbalik|capsiz|mats?\b|mesin\s*(mati|rusak|mats?)|black\s?out|engine\s*(failure|trouble|dead)|butuh(lkan)?\s+(layanan\s+)?sar|membutuhkan\s+(layanan\s+)?sar)|(tenggelam|tenggelap|karam|sinking|sank|sunk|mesin\s*mati|mati\s*mesin|black\s?out)/i.test(
+      t,
+    );
+  if (vesselDistress) return 'vessel';
+  // 4) Kata objek pesawat/kapal polos tanpa frasa distress → default kapal.
+  return 'vessel';
 }
 
 // ── Enrichment kasus ────────────────────────────────────────────────────────

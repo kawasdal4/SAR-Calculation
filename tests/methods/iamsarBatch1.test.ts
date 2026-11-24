@@ -246,6 +246,11 @@ describe('B1 — engine LW (K-28): entri N-2/N-3, divergensi tercetak', () => {
 function chainStore(): IamsarFormStore {
   const store = defaultIamsarFormStore();
   const v = store.values;
+  // Data kasus Datum (golden App. Q) — kini EKSPLISIT (store tidak lagi
+  // men-seed contoh kerja: guard anti-rekaan + derivasi otomatis B.14).
+  v['lat'] = '37-10';
+  v['lng'] = '065-45W';
+  v['intervalHours'] = '18.75';
   // ASW (2 baris terisi)
   v['asw.A.1-r1-time'] = '0600';
   v['asw.A.1-r1-intFrom'] = '0600';

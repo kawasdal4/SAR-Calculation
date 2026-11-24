@@ -19,6 +19,7 @@
  * - Nilai default yang dipakai diberi tanda di `assumptions` (transparan).
  */
 import type { CaseTextFacts } from './caseTextEnrich';
+import { classifySarCaseKind } from './caseTextEnrich';
 import { autoEnrichIamsarAwaIntervals } from '@/lib/sar/iamsarAiBridge';
 import { figureN1Lookup } from '@/lib/sar/iamsarCaseGenerator';
 import {
@@ -190,9 +191,15 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
   const incident = resolveIncidentDateTime(facts, text);
   const datum = resolveDatumDateTime(facts, text);
   const intervalH = driftIntervalHours(incident, datum);
+  // ROUTING JENIS KASUS (permintaan operator):
+  //  - Pesawat/Helikopter Lost Contact/MAYDAY/Distress → alur AWA + ADW,
+  //    LKP worksheet Datum = hasil ADW point B.14 (derivasi otomatis).
+  //  - Kapal tenggelam/mati mesin/Distress/butuh layanan SAR → LKP langsung
+  //    ke worksheet Datum TANPA AWA/ADW.
+  const caseKind = classifySarCaseKind(facts, text);
 
-  // ── AWA (K-10) ──────────────────────────────────────────────────────
-  if (facts.windLayers?.value && facts.windLayers.value.length >= 2) {
+  // ── AWA (K-10) — HANYA kasus pesawat/helikopter ───────────────────
+  if (caseKind === 'aircraft' && facts.windLayers?.value && facts.windLayers.value.length >= 2) {
     const awa: Record<string, string> = {};
     facts.windLayers.value.slice(0, 8).forEach((row, i) => {
       const r = i + 1;
@@ -205,6 +212,10 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
       values: autoEnrichIamsarAwaIntervals(awa),
       note: 'Angin atas per ketinggian dari teks soal; interval midpoint & kft dihitung otomatis.',
     });
+  } else if (caseKind === 'vessel') {
+    // Kasus kapal: worksheet AWA sengaja TIDAK diisi (permintaan operator —
+    // LKP langsung ke Datum tanpa AWA/ADW); bukan data yang hilang.
+    assumptions.push('Kasus kapal: worksheet AWA/ADW dilewati — LKP soal langsung dipakai worksheet Datum.');
   } else {
     missing.push('Tabel angin per ketinggian (≥2 baris) untuk AWA K-10');
   }
@@ -288,12 +299,16 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     missing.push('Deret angin permukaan (≥2 baris) untuk ASW K-19');
   }
 
-  // ── ADW (K-6/K-7) ───────────────────────────────────────────────────
+  // ── ADW (K-6/K-7) — HANYA kasus pesawat/helikopter dengan data glide ─
   const lkp = facts.lkpCoord?.value;
   const glideSpeed = facts.glideSpeedKts?.value;
   const glideRatio = facts.glideRatio?.value.ratio;
   const altMax = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
-  if (lkp && altMax !== undefined && glideSpeed !== undefined && glideRatio !== undefined) {
+  const aeroDataComplete = lkp !== undefined
+    && altMax !== undefined
+    && glideSpeed !== undefined
+    && glideRatio !== undefined;
+  if (caseKind === 'aircraft' && aeroDataComplete) {
     const adw: Record<string, string> = {
       'adw.A.2-lat': coordText(lkp.lat),
       'adw.A.2-lng': coordText(lkp.lng),
@@ -322,37 +337,56 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
       note: 'Posisi insiden = LKP soal; Altmin = 0 ft (ditching di laut); glide ratio & TASg dari soal.',
     });
     assumptions.push('ADW Altmin = 0 ft (ditching ke permukaan laut).');
+  } else if (caseKind === 'vessel') {
+    // Kasus kapal: ADW sengaja dilewati (LKP langsung ke Datum) — bukan data hilang.
+    assumptions.push('Kasus kapal: worksheet ADW tidak dipakai — drift dihitung langsung dari LKP di worksheet Datum.');
   } else {
     missing.push('LKP + ketinggian + glide ratio/TAS untuk ADW K-6/K-7');
   }
 
-  // ── Datum (K-13/K-14) ───────────────────────────────────────────────
+  // ── Datum (K-13/K-14) ──────────────────────────────────────────────
   if (lkp) {
     const k13: Record<string, string> = {
-      lat: coordText(lkp.lat),
-      lng: coordText(lkp.lng),
       aswdVeKts: '0.3',
     };
-    if (intervalH !== null) {
-      k13['intervalHours'] = intervalH.toFixed(2);
+    if (caseKind === 'aircraft' && aeroDataComplete) {
+      // KASUS PESAWAT/HELIKOPTER (permintaan operator): LKP worksheet Datum
+      // = hasil ADW point B.14, A.2/B.1 = Distress Time worksheet ASW
+      // (ADW B.13), B.2 = Total hours ASW — SEMUA diturunkan otomatis di
+      // runtime (resolver K-13 + buildDatumEngineInput — datumAutoFill).
+      // JANGAN isi lat/lng/datum.A.2-*/intervalHours di sini: nilai mentah
+      // soal menimpa derivasi B.14.
+      assumptions.push('Datum K-13: LKP (A.3) = hasil ADW point B.14 otomatis; A.2/B.1 = Distress Time worksheet ASW (ADW B.13); B.2 = Total hours ASW — kotak bisa dioverride manual.');
+      entries.push({
+        formId: 'iamsar-k13-datum',
+        values: k13,
+        note: 'Kasus pesawat: A.3/A.2/B.1/B.2 otomatis dari ADW B.14 + Distress Time ASW + Total hours ASW (runtime); ASWDVe default instruksi.',
+      });
     } else {
-      missing.push('Interval drift (waktu kejadian → datum time) untuk B.2 Datum');
+      // KASUS KAPAL (permintaan operator): LKP soal LANGSUNG dipakai
+      // worksheet Datum — tanpa AWA/ADW. A.2 = waktu kejadian (= distress
+      // untuk kasus kapal); B.1 diisi otomatis dari Distress Time ASW
+      // (runtime); B.2 diisi interval soal, fallback Total hours ASW.
+      k13.lat = coordText(lkp.lat);
+      k13.lng = coordText(lkp.lng);
+      if (intervalH !== null) {
+        k13.intervalHours = intervalH.toFixed(2);
+      } else {
+        missing.push('Interval drift (waktu kejadian → datum time) untuk B.2 Datum (fallback: Total hours ASW)');
+      }
+      if (incident) {
+        const utc = toUtcHhmm(incident);
+        k13['datum.A.2-date'] = utc.mmdd;
+        k13['datum.A.2-time'] = utc.hhmm;
+      } else {
+        missing.push('Tanggal/waktu kejadian untuk A.2 Datum (Position Date/time)');
+      }
+      entries.push({
+        formId: 'iamsar-k13-datum',
+        values: k13,
+        note: 'Kasus kapal: LKP soal langsung ke Datum (tanpa AWA/ADW); A.2 = waktu kejadian; B.1 otomatis dari Distress Time ASW; ASWDVe default instruksi.',
+      });
     }
-    // A.2 Position Date/time = tanggal/waktu posisi awal (LKP/EIP = waktu
-    // kejadian); B.1 Commence search date/time diisi lewat kartu pilihan
-    // waktu di chat (jangan diasumsikan AI).
-    if (incident) {
-      const utc = toUtcHhmm(incident);
-      k13['datum.A.2-date'] = utc.mmdd;
-      k13['datum.A.2-time'] = utc.hhmm;
-    } else {
-      missing.push('Tanggal/waktu kejadian untuk A.2 Datum (Position Date/time)');
-    }
-    entries.push({
-      formId: 'iamsar-k13-datum',
-      values: k13,
-      note: 'LKP + interval drift dari soal; A.2 = waktu kejadian; ASWDVe default instruksi.',
-    });
   }
 
   // ── WC (K-26) ───────────────────────────────────────────────────────

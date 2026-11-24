@@ -60,6 +60,24 @@ const GOLDEN_DATUM = computeMarineDatum(
 function lStore(): IamsarFormStore {
   const store = defaultIamsarFormStore();
   const v = store.values;
+  // Data kasus Datum (golden App. Q) — EKSPLISIT (store tidak men-seed contoh),
+  // termasuk TPE (memengaruhi E → fZ = E² → rantai EA golden).
+  v['lat'] = '37-10';
+  v['lng'] = '065-45W';
+  v['intervalHours'] = '18.75';
+  v['fixErrorNm'] = '2.0';
+  v['drRatePct'] = '15';
+  v['drDistanceNm'] = '184';
+  v['facilityFixErrorNm'] = '0.1';
+  // TWC/LW manual golden App. Q (data terukur — tidak ada fallback rekaan).
+  v['twcDir'] = '57';
+  v['twcSpeed'] = '1.86';
+  v['twcError'] = '0.42';
+  v['lwLeftDir'] = '324';
+  v['lwLeftSpeed'] = '1.3';
+  v['lwRightDir'] = '64';
+  v['lwRightSpeed'] = '1.3';
+  v['lwError'] = '0.3';
   // Zta: 2 kolom terisi (golden python)
   v['zta.c1.r3'] = '90'; v['zta.c1.r4'] = '6'; v['zta.c1.r5'] = '8';
   v['zta.c1.r8'] = '3'; v['zta.c1.r9'] = '0.8'; v['zta.c1.r10'] = '0.9'; v['zta.c1.r11'] = '0.9';

@@ -32,6 +32,7 @@ import {
   FILL_COLOR_DERIVED,
 } from './styleGuide';
 import { activeAdwPassOf, buildAdwB7NoteSeed, fitNoteParts, type AdwNotePart } from './adwNotes';
+import { deriveDatumStartPos } from './datumAutoFill';
 
 export type OverlayColorKey = 'fill' | 'derived';
 
@@ -190,6 +191,15 @@ function computedCoordDeg(
 ): number | null {
   const passResult = store.values['adw.pass'] === 'p2' ? results.adwPass2 : results.adwPass1;
   switch (fieldId) {
+    // A.3 Datum kosong → kotak menampilkan derivasi worksheet hulu (B.14
+    // pass aktif > posisi insiden A.2 ADW — datumAutoFill) → belahan
+    // lingkaran mengikuti nilai yang benar-benar tampil (aturan C.2).
+    case 'A.3-lat':
+    case 'A.3-lng': {
+      const pos = deriveDatumStartPos((k) => lookupValue(store, k), results.adwPass1, results.adwPass2);
+      if (!pos) return null;
+      return fieldId === 'A.3-lat' ? pos.lat : pos.lng;
+    }
     case 'B.14-lat':
       return passResult?.endPos?.lat ?? null;
     case 'B.14-lng':
@@ -219,7 +229,13 @@ function hemiOfAxis(
 ): 'N' | 'S' | 'W' | 'E' | null {
   const axis = coordinateAxis(field);
   if (field.kind === 'input' && field.storeKey) {
-    return formatCoordDisplay(lookupValue(store, field.storeKey), axis).hemi;
+    const hemi = formatCoordDisplay(lookupValue(store, field.storeKey), axis).hemi;
+    if (hemi) return hemi;
+    // Store kosong → kotak A.3 menampilkan derivasi worksheet hulu (hasil
+    // ADW B.14/insiden — datumAutoFill) → belahan mengikuti nilai tampil.
+    const deg = computedCoordDeg(field.id, store, results);
+    if (deg !== null && Number.isFinite(deg)) return formatDmsDisplay(deg, axis).hemi;
+    return null;
   }
   // 1) Teks resolver memuat huruf belahan tercetak (override store yang
   //    menyertakan huruf, mis. "06° 30' 50\" S") → hormati apa adanya.
@@ -267,6 +283,7 @@ export function computeOverlayItems(
   for (const field of form.fields) {
     if (field.kind === 'unbound') continue;
     let text = '';
+    let derivedOnInput = false;
     if (field.kind === 'input') {
       if (!field.storeKey) continue;
       const raw = lookupValue(store, field.storeKey);
@@ -277,11 +294,16 @@ export function computeOverlayItems(
       // profil AusSAR), tetapi overlay template asli hanya membaca nilai
       // mentah store sehingga kolom itu kosong di template/PDF. Nilai mentah
       // store tetap jadi cadangan bila resolver mengembalikan kosong.
+      // Permintaan operator (Datum K-13): kotak A.2/B.1/A.3/B.2 yang kosong
+      // menampilkan derivasi worksheet hulu (Distress Time ASW/ADW B.13,
+      // posisi ADW B.14, Total hours ASW) — warna DERIVED supaya operator
+      // tahu nilainya otomatis; ketikan manual tetap menimpa.
       const resolved = resolve(field, { store, results }).trim();
       const effective = resolved || raw.trim();
+      derivedOnInput = raw.trim() === '' && resolved !== '';
       if (!effective) continue; // aturan B.8 — kosong tidak menggambar
       text = isCoordinateField(field)
-        ? formatCoordDisplay(raw, coordinateAxis(field)).text
+        ? formatCoordDisplay(raw, coordinateAxis(field)).text || effective
         : effective;
     } else {
       text = resolve(field, { store, results });
@@ -305,7 +327,7 @@ export function computeOverlayItems(
     const place = fillTextPlacement(field.line, fit.width);
     items.push({
       kind: 'text',
-      role: field.kind === 'input' ? 'input' : 'derived',
+      role: field.kind === 'input' && !derivedOnInput ? 'input' : 'derived',
       fieldId: field.id,
       storeKey: field.storeKey,
       page: field.page,
@@ -314,7 +336,7 @@ export function computeOverlayItems(
       text,
       size: fit.size,
       width: fit.width,
-      color: field.kind === 'input' ? 'fill' : 'derived',
+      color: field.kind === 'input' && !derivedOnInput ? 'fill' : 'derived',
     });
   }
 

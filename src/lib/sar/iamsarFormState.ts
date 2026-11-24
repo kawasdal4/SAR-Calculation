@@ -45,6 +45,10 @@ import {
 } from '@/methods/iamsar/engine/probMapChain';
 import { computeIamsarMapPrep, type IamsarMapPrepResult } from '@/methods/iamsar/engine/mapPrepM';
 import { iamsarProbMapGrid } from '@/methods/iamsar/forms/probMap';
+import {
+  datumIntervalHoursFromAsw,
+  deriveDatumStartPos,
+} from '@/methods/iamsar/forms/datumAutoFill';
 
 // ============================================================================
 // State & persistensi
@@ -79,10 +83,64 @@ export const IAMSAR_FORMS_STORAGE_KEY = 'sar.iamsar.forms.v2';
 /** Kunci legacy W1 (worksheet Datum K-13/K-14) — tidak berubah dari R1. */
 export const IAMSAR_W1_KEYS = Object.keys(IAMSAR_WS1_DEFAULTS) as Array<keyof IamsarWs1Inputs>;
 
-/** Nilai default store: legacy W1 + kunci baris kosong. */
-export function defaultIamsarFormStore(): IamsarFormStore {
+/**
+ * Kunci DATA KASUS legacy W1 yang TIDAK boleh di-seed dengan contoh kerja
+ * App. Q (37-10N / 065-45W / 18.75 jam — nilai IAMSAR_WS1_DEFAULTS): posisi
+ * awal, drift interval, TWC/LW (data terukur), dan TPE (punya default
+ * panduan K-31 terpisah di buildDatumEngineInput). Contoh kerja hanya untuk
+ * tampilan panel legacy (IamsarDatumWorksheet v1) & fixture uji — store
+ * terpusat mulai KOSONG supaya guard anti-rekaan berlaku dan derivasi
+ * otomatis Datum (permintaan operator: A.3 = hasil ADW B.14, B.2 = Total
+ * hours ASW) tidak tertimpa nilai rekaan (MAP-02).
+ * aswdVeKts TETAP 0.3 — default instruksi K-20 (0.3/0.5 kt), bukan contoh kasus.
+ */
+const IAMSAR_STORE_DATA_CASE_EMPTY_KEYS: ReadonlyArray<keyof IamsarWs1Inputs> = [
+  'lat',
+  'lng',
+  'intervalHours',
+  'twcDir',
+  'twcSpeed',
+  'twcError',
+  'lwLeftDir',
+  'lwLeftSpeed',
+  'lwRightDir',
+  'lwRightSpeed',
+  'lwError',
+  'fixErrorNm',
+  'drRatePct',
+  'drDistanceNm',
+  'facilityFixErrorNm',
+];
+
+/** Nilai store awal: bentuk kunci legacy W1 dengan data kasus KOSONG. */
+function storeValuesFromDefaults(): Record<string, string> {
   const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS };
-  return { values, overrides: [], snapshots: {}, aiFilled: {} };
+  for (const key of IAMSAR_STORE_DATA_CASE_EMPTY_KEYS) values[key] = '';
+  return values;
+}
+
+/**
+ * Gabungkan nilai tersimpan (v2 / migrasi v1) di atas seed kosong — kunci
+ * data kasus yang nilainya PERSIS contoh kerja App. Q dianggap BELUM diisi
+ * (store lama ter-seed defaults, bukan ketikan operator) → dibuang supaya
+ * guard anti-rekaan + derivasi otomatis Datum berlaku pada kasus lama.
+ */
+function mergeStoredValues(stored: Record<string, string> | undefined): Record<string, string> {
+  const values = storeValuesFromDefaults();
+  if (!stored) return values;
+  const emptyKeys = IAMSAR_STORE_DATA_CASE_EMPTY_KEYS as ReadonlyArray<string>;
+  for (const [key, val] of Object.entries(stored)) {
+    if (val === undefined) continue;
+    const untouchedExample =
+      emptyKeys.includes(key) && val === String(IAMSAR_WS1_DEFAULTS[key as keyof IamsarWs1Inputs] ?? '');
+    if (!untouchedExample) values[key] = val;
+  }
+  return values;
+}
+
+/** Nilai default store: legacy W1 (data kasus kosong) + kunci baris kosong. */
+export function defaultIamsarFormStore(): IamsarFormStore {
+  return { values: storeValuesFromDefaults(), overrides: [], snapshots: {}, aiFilled: {} };
 }
 
 export function loadIamsarFormStore(): IamsarFormStore {
@@ -92,18 +150,22 @@ export function loadIamsarFormStore(): IamsarFormStore {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<IamsarFormStore>;
       return {
-        values: { ...IAMSAR_WS1_DEFAULTS, ...(parsed.values ?? {}) },
+        values: mergeStoredValues(parsed.values ?? {}),
         overrides: Array.isArray(parsed.overrides) ? parsed.overrides : [],
         snapshots: parsed.snapshots ?? {},
         aiFilled: parsed.aiFilled ?? {},
       };
     }
-    // migrasi satu arah dari store W1 lama (nilai hulu tetap ada)
+    // migrasi satu arah dari store W1 lama (nilai hulu tetap ada) — kunci
+    // data kasus yang masih contoh kerja App. Q dibuang (belum diisi).
     const old = window.localStorage.getItem('sar.iamsar.ws1.v1');
     if (old) {
       const legacy = JSON.parse(old) as { inputs?: IamsarWs1Inputs };
       if (legacy.inputs) {
-        return { ...defaultIamsarFormStore(), values: { ...IAMSAR_WS1_DEFAULTS, ...legacy.inputs } };
+        return {
+          ...defaultIamsarFormStore(),
+          values: mergeStoredValues(legacy.inputs as unknown as Record<string, string>),
+        };
       }
     }
   } catch {
@@ -660,15 +722,25 @@ export function buildDatumEngineInput(
 ): ReturnType<typeof buildMarineDatumInput> {
   const legacy: IamsarWs1Inputs = { ...IAMSAR_WS1_DEFAULTS, ...store.values } as unknown as IamsarWs1Inputs;
 
-  // GUARD ANTI-REKAAN: posisi awal (A.3) & drift interval (B.2) adalah DATA
-  // KASUS — wajib dari input operator/AI; contoh kerja App. Q di
-  // IAMSAR_WS1_DEFAULTS TIDAK boleh menggambar datum di peta bila store
-  // kosong (MAP-02: "plot satu hasil datum sesuai input"). TPE tetap boleh
-  // default panduan (diizinkan instruksi K-31 — Tabel N-1/N-2/N-3).
+  // GUARD ANTI-REKAAN + DERIVASI HULU (permintaan operator): posisi awal
+  // (A.3) & drift interval (B.2) adalah DATA KASUS. Bila operator/AI belum
+  // mengisi, turunkan dari worksheet hulu — A.3 = hasil ADW point B.14
+  // (LKP Datum kasus Pesawat/Helikopter; fallback posisi insiden A.2 ADW),
+  // B.2 = Total hours (D) worksheet ASW. Contoh kerja App. Q di
+  // IAMSAR_WS1_DEFAULTS TETAP tidak boleh menggambar datum bila keduanya
+  // tidak ada (MAP-02: "plot satu hasil datum sesuai input"). TPE tetap
+  // boleh default panduan (diizinkan instruksi K-31 — Tabel N-1/N-2/N-3).
+  const getVal = (key: string): string => lookupValue(store, key);
+  const storedLat = getVal('lat').trim();
+  const storedLng = getVal('lng').trim();
+  const derivedPos = storedLat === '' || storedLng === ''
+    ? deriveDatumStartPos(getVal, results.adwPass1, results.adwPass2)
+    : null;
+  const storedInterval = getVal('intervalHours').trim();
+  const aswIntervalH = storedInterval === '' ? datumIntervalHoursFromAsw(results.asw) : null;
   if (
-    lookupValue(store, 'lat').trim() === '' ||
-    lookupValue(store, 'lng').trim() === '' ||
-    lookupValue(store, 'intervalHours').trim() === ''
+    ((storedLat === '' || storedLng === '') && derivedPos === null) ||
+    (storedInterval === '' && aswIntervalH === null)
   ) {
     return null;
   }
@@ -717,6 +789,14 @@ export function buildDatumEngineInput(
 
   const merged: IamsarWs1Inputs = {
     ...legacy,
+    // A.3 posisi awal Datum: isian operator/AI > derivasi worksheet hulu
+    // (ADW B.14 pass aktif > posisi insiden A.2 ADW) — LKP Datum kasus
+    // pesawat = hasil ADW B.14, BUKAN koordinat mentah soal.
+    lat: storedLat !== '' ? storedLat : derivedPos ? String(Number(derivedPos.lat.toFixed(6))) : '',
+    lng: storedLng !== '' ? storedLng : derivedPos ? String(Number(derivedPos.lng.toFixed(6))) : '',
+    // B.2 drift interval: isian operator/AI > Total hours (D) worksheet ASW
+    // (Σ jam jendela distress→datum — angka yang sama dengan kolom A.1-D).
+    intervalHours: storedInterval !== '' ? storedInterval : aswIntervalH !== null ? aswIntervalH.toFixed(2) : '',
     twcDir,
     twcSpeed,
     twcError,

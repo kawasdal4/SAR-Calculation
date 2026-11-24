@@ -14,7 +14,7 @@
  *    dari store+engine yang sama dengan worksheet.
  */
 import { describe, expect, it } from 'bun:test';
-import { extractCaseFacts } from '../src/lib/ai/caseTextEnrich';
+import { classifySarCaseKind, extractCaseFacts } from '../src/lib/ai/caseTextEnrich';
 import {
   buildIamsarCasePlan,
   parseIndoDateTime,
@@ -35,12 +35,19 @@ import {
 import { buildAswIntervals, computeAswFromRows } from '../src/lib/sar/iamsarAswIntervals';
 import { buildIamsarMapOverlay } from '../src/lib/sar/iamsarMapOverlay';
 import {
+  buildDatumEngineInput,
   buildIamsarResults,
   formStoreFromValues,
   saveIamsarFormStore,
   type IamsarFormStore,
 } from '../src/lib/sar/iamsarFormState';
 import { IAMSAR_ASW_FORM, resolveAswFieldValue } from '../src/methods/iamsar/forms/asw';
+import { IAMSAR_K13_FORM, resolveK13FieldValue } from '../src/methods/iamsar/forms/k13';
+import { formatDmsDisplay } from '../src/methods/iamsar/forms/overlay';
+import {
+  datumIntervalHoursFromAsw,
+  parseBasarnasDistressText,
+} from '../src/methods/iamsar/forms/datumAutoFill';
 import { IAMSAR_WS1_DEFAULTS } from '../src/lib/sar/iamsarWs1State';
 
 /** Teks inti soal PK-TAL (Final Test XL 2026) — verbatim dari PDF. */
@@ -381,14 +388,17 @@ describe('rencana kasus deterministik PK-TAL (semua form, bukan hanya AWA)', () 
     expect(adw.values['adw.A.2-lng']).toBe('105.261389');
   });
 
-  it('Datum: LKP + interval 17.17 jam (13.50 → 07.00 WIB) + A.2 = waktu kejadian', () => {
+  it('Datum (kasus pesawat): TANPA lat/lng/interval/A.2 mentah — LKP Datum = ADW B.14, A.2/B.1 = Distress ASW, B.2 = Total hours ASW (derivasi runtime)', () => {
     const k13 = plan.entries.find((e) => e.formId === 'iamsar-k13-datum')!;
-    expect(k13.values.lat).toBe('-6.879444');
-    expect(k13.values.lng).toBe('105.261389');
-    expect(k13.values.intervalHours).toBe('17.17');
-    // A.2 Position Date/time diisi waktu kejadian (LKP/EIP)
-    expect(k13.values['datum.A.2-time']).toBe('0650');
-    expect(k13.values['datum.A.2-date']).toBe('1118');
+    // Permintaan operator: nilai mentah soal TIDAK ditulis — derivasi runtime
+    // (resolver K-13 + buildDatumEngineInput) yang mengisi dari worksheet hulu.
+    expect(k13.values.lat).toBeUndefined();
+    expect(k13.values.lng).toBeUndefined();
+    expect(k13.values.intervalHours).toBeUndefined();
+    expect(k13.values['datum.A.2-time']).toBeUndefined();
+    expect(k13.values['datum.A.2-date']).toBeUndefined();
+    expect(k13.values.aswdVeKts).toBe('0.3');
+    expect((plan.assumptions.join(' '))).toContain('B.14');
   });
 
   it('WC: Figure N-1 dari ASW 8.5 kt (0.1 kt / ±45°) + hemisfer selatan', () => {
@@ -547,5 +557,254 @@ describe('overlay peta/UPS dari store+engine (akar masalah peta tidak tergambar)
     const overlay3 = buildIamsarMapOverlay(store3, buildIamsarResults(store3));
     expect(overlay3.lkp).not.toBeNull();
     expect(overlay3.lkp!.lat).toBeCloseTo(-6.88, 6);
+  });
+});
+
+// ============================================================================
+// ROUTING JENIS KASUS (permintaan operator) — Pesawat vs Kapal
+// ============================================================================
+
+describe('classifySarCaseKind — pesawat vs kapal', () => {
+  it('data glide/FL eksplisit → aircraft (data tidak bohong)', () => {
+    const facts = extractCaseFacts('Glide ratio 6:1, TAS 121 knots pada FL200.');
+    expect(classifySarCaseKind(facts, 'Glide ratio 6:1, TAS 121 knots pada FL200.')).toBe('aircraft');
+  });
+
+  it('frasa distress pesawat (lost contact / MAYDAY) → aircraft', () => {
+    const facts = extractCaseFacts(
+      'Pesawat dengan callsign PK-XYZ lost contact dengan ATC. Crew 4 orang.',
+    );
+    expect(classifySarCaseKind(facts, 'Pesawat dengan callsign PK-XYZ lost contact dengan ATC. Crew 4 orang.')).toBe('aircraft');
+    const heli = 'Helikopter H-2251 mengirim MAYDAY kepada ATC sebelum hilang kontak.';
+    expect(classifySarCaseKind(extractCaseFacts(heli), heli)).toBe('aircraft');
+  });
+
+  it('kapal tenggelam/mati mesin (meski menyebut pesawat sebagai SRU) → vessel', () => {
+    const vesselText = [
+      'Kapal Tug Boat Bahari Jaya mengalami mats (mesin mati) dan menghanyut.',
+      'SRU pesawat CN-235 dilepas untuk mencari. POB 8 orang.',
+    ].join(' ');
+    expect(classifySarCaseKind(extractCaseFacts(vesselText), vesselText)).toBe('vessel');
+    const sinking = 'Kapal feri Sinar Bontang tenggelam di perairan Batam, 10 penumpang mengungsi.';
+    expect(classifySarCaseKind(extractCaseFacts(sinking), sinking)).toBe('vessel');
+  });
+
+  it('teks tanpa petunjuk → default vessel (aman: LKP langsung ke Datum)', () => {
+    expect(classifySarCaseKind(extractCaseFacts('Crew 5 orang membutuhkan pertolongan.'), 'Crew 5 orang membutuhkan pertolongan.')).toBe('vessel');
+  });
+});
+
+// ============================================================================
+// RENCANA KASUS KAPAL — LKP langsung ke Datum TANPA AWA/ADW
+// ============================================================================
+
+const VESSEL_TEXT = [
+  'Kapal Tug Boat Bahari Jaya mengalami mats (mesin mati) dan menghanyut di perairan Selat Sunda.',
+  'Koordinat LKP: 05° 30′ 00″ S – 106° 20′ 00″ E',
+  'Waktu kejadian: 18 November 2026 pukul 08.00 WIB. Pencarian dimulai pada 18 November 2026',
+  'pukul 14.00 WIB (Datum Time).',
+  'Arus laut di lokasi : 250° / 0.5 knots',
+  'Data angin dari tanggal 18 November 2026:',
+  '1) 06.00       50⁰ / 5 kts',
+  '2) 12.00       60⁰ / 8 kts',
+  '3) 18.00       70⁰ / 6 kts',
+].join('\n');
+
+describe('rencana kasus KAPAL — LKP langsung ke Datum (tanpa AWA/ADW)', () => {
+  const facts = extractCaseFacts(VESSEL_TEXT);
+  const plan = buildIamsarCasePlan(facts, VESSEL_TEXT);
+
+  it('TIDAK menghasilkan form AWA dan ADW', () => {
+    const ids = plan.entries.map((e) => e.formId);
+    expect(ids).not.toContain('iamsar-awa');
+    expect(ids).not.toContain('iamsar-adw');
+    expect(ids).toContain('iamsar-asw');
+    expect(ids).toContain('iamsar-k13-datum');
+  });
+
+  it('Datum: LKP soal LANGSUNG ke lat/lng + interval drift + A.2 = waktu kejadian', () => {
+    const k13 = plan.entries.find((e) => e.formId === 'iamsar-k13-datum')!;
+    // 05° 30′ S = -5.5; 106° 20′ E = 106.333333…
+    expect(k13.values.lat).toBe('-5.5');
+    expect(k13.values.lng).toBe('106.333333');
+    // 08.00 → 14.00 WIB = 6 jam
+    expect(k13.values.intervalHours).toBe('6.00');
+    // 08.00 WIB − 7 jam = 0100 Z, tanggal 1118 (Basarnas MMDD)
+    expect(k13.values['datum.A.2-time']).toBe('0100');
+    expect(k13.values['datum.A.2-date']).toBe('1118');
+  });
+
+  it('assumptions menjelaskan bahwa AWA/ADW sengaja dilewati', () => {
+    const joined = plan.assumptions.join(' ');
+    expect(joined).toContain('AWA/ADW dilewati');
+    expect(plan.missing.join(' ')).not.toContain('ADW K-6/K-7');
+  });
+});
+
+// ============================================================================
+// DERIVASI OTOMATIS DATUM K-13 (datumAutoFill) — A.2/B.1 = Distress ASW,
+// A.3 = ADW B.14, B.2 = Total hours ASW; engine = resolver = worksheet.
+// ============================================================================
+
+/** Store mini rantai AWA → ADW (pass 1) + ASW: hasil B.13/B.14 & Σ jam terhitung. */
+function storeDenganAdwDanAsw(extra: Record<string, string> = {}): IamsarFormStore {
+  return formStoreFromValues({
+    // ASW: satu jendela 6 jam → Total hours (D) = 6
+    'asw.A.1-r1-time': '0000',
+    'asw.A.1-r1-intFrom': '0000',
+    'asw.A.1-r1-intTo': '0600',
+    'asw.A.1-r1-dir': '50',
+    'asw.A.1-r1-spd': '5',
+    // AWA: dua lapisan angin atas
+    'awa.A.1-r1-alt': '0',
+    'awa.A.1-r1-intFrom': '0000',
+    'awa.A.1-r1-intTo': '0600',
+    'awa.A.1-r1-kft': '3',
+    'awa.A.1-r1-dir': '45',
+    'awa.A.1-r1-spd': '10',
+    'awa.A.1-r2-alt': '3000',
+    'awa.A.1-r2-intFrom': '0600',
+    'awa.A.1-r2-intTo': '1200',
+    'awa.A.1-r2-kft': '3',
+    'awa.A.1-r2-dir': '55',
+    'awa.A.1-r2-spd': '20',
+    // ADW pass 1: A.1 = 0650 Z 1118; A.2 = posisi insiden; B.9 = heading diketahui
+    'adw.pass': 'p1',
+    'adw.A.1-time': '0650',
+    'adw.A.1-date': '1118',
+    'adw.A.2-lat': '-6.879444',
+    'adw.A.2-lng': '105.261389',
+    'adw.p1.B.1': '20000',
+    'adw.p1.B.2': '0',
+    'adw.p1.B.4': '6',
+    'adw.p1.B.5': '121',
+    'adw.p1.B.9': '104',
+    // TWC/LW manual (engine Datum menuntut rantai D/E lengkap — tanpa rekaan
+    // default di engine, data terukur wajib dari worksheet/operator).
+    twcDir: '90',
+    twcSpeed: '0.5',
+    twcError: '0.3',
+    lwLeftDir: '40',
+    lwLeftSpeed: '0.2',
+    lwRightDir: '60',
+    lwRightSpeed: '0.3',
+    lwError: '0.1',
+    aswdVeKts: '0.3',
+    ...extra,
+  });
+}
+
+describe('derivasi otomatis Datum K-13 dari worksheet hulu', () => {
+  it('parseBasarnasDistressText: MMDD.HHMM Z / MMDD HHMM / HHMM', () => {
+    expect(parseBasarnasDistressText('1118.0656 Z')).toEqual({ timeHhmm: '0656', dateMmdd: '1118' });
+    expect(parseBasarnasDistressText('1118 0656')).toEqual({ timeHhmm: '0656', dateMmdd: '1118' });
+    expect(parseBasarnasDistressText('0656')).toEqual({ timeHhmm: '0656', dateMmdd: null });
+    expect(parseBasarnasDistressText('')).toBeNull();
+    expect(parseBasarnasDistressText('2500.9999')).toBeNull();
+  });
+
+  it('datumIntervalHoursFromAsw: Σ jam ASW → B.2; 0/null → null', () => {
+    const results = buildIamsarResults(storeDenganAdwDanAsw());
+    expect(results.asw?.totalHours).toBe(6);
+    expect(datumIntervalHoursFromAsw(results.asw)).toBe(6);
+    expect(datumIntervalHoursFromAsw(null)).toBeNull();
+  });
+
+  it('engine Datum: lat/lng kosong → posisi awal = hasil ADW B.14 (bukan LKP mentah); B.2 kosong → Total hours ASW', () => {
+    const store = storeDenganAdwDanAsw();
+    const results = buildIamsarResults(store);
+    const pass1 = results.adwPass1;
+    expect(pass1?.endPos).not.toBeNull();
+    // Posisi insiden (A.2) ≠ B.14 (glide + downwind displacement menggesernya).
+    const input = buildDatumEngineInput(store, results);
+    expect(input).not.toBeNull();
+    expect(input!.startPos.lat).toBeCloseTo(pass1!.endPos!.lat, 6);
+    expect(input!.startPos.lng).toBeCloseTo(pass1!.endPos!.lng, 6);
+    expect(input!.driftIntervalHours).toBeCloseTo(6, 6);
+  });
+
+  it('engine Datum: isian operator MENANG atas derivasi (precedensi b.2)', () => {
+    const store = storeDenganAdwDanAsw({ lat: '-6.5', lng: '105.9', intervalHours: '8.5' });
+    const results = buildIamsarResults(store);
+    const input = buildDatumEngineInput(store, results);
+    expect(input).not.toBeNull();
+    expect(input!.startPos.lat).toBeCloseTo(-6.5, 6);
+    expect(input!.startPos.lng).toBeCloseTo(105.9, 6);
+    expect(input!.driftIntervalHours).toBeCloseTo(8.5, 6);
+  });
+
+  it('engine Datum: heading tidak diketahui (B.14 kosong) → fallback posisi insiden A.2 ADW', () => {
+    const store = storeDenganAdwDanAsw({ 'adw.p1.B.9': '' });
+    const results = buildIamsarResults(store);
+    expect(results.adwPass1?.endPos).toBeNull();
+    const input = buildDatumEngineInput(store, results);
+    expect(input).not.toBeNull();
+    expect(input!.startPos.lat).toBeCloseTo(-6.879444, 6);
+    expect(input!.startPos.lng).toBeCloseTo(105.261389, 6);
+  });
+
+  it('engine Datum: tanpa ADW & tanpa isian (kasus kapal belum diisi) → null (anti-rekaan)', () => {
+    const store = formStoreFromValues({});
+    const results = buildIamsarResults(store);
+    expect(buildDatumEngineInput(store, results)).toBeNull();
+  });
+
+  it('resolver K-13: A.2/B.1 kosong = Distress Time (ADW B.13 = A.1 + B.7); A.3 = B.14 DMS; B.2 = Total hours ASW', () => {
+    const store = storeDenganAdwDanAsw();
+    const results = buildIamsarResults(store);
+    const ctx = { store, results };
+    const field = (id: string) => IAMSAR_K13_FORM.fields.find((f) => f.id === id)!;
+    // B.13 pass aktif = 0650 + round(td) — samakan dengan kotak B.13 K-6.
+    const td = results.adwPass1!.tdMin!;
+    const totalMin = 6 * 60 + 50 + Math.floor(td + 0.5);
+    const hh = String(Math.floor((totalMin % 1440) / 60)).padStart(2, '0');
+    const mm = String(totalMin % 60).padStart(2, '0');
+    expect(resolveK13FieldValue(field('A.2-time'), ctx)).toBe(`${hh}${mm}`);
+    expect(resolveK13FieldValue(field('B.1-time'), ctx)).toBe(`${hh}${mm}`);
+    expect(resolveK13FieldValue(field('A.2-date'), ctx)).toBe('1118');
+    expect(resolveK13FieldValue(field('B.1-date'), ctx)).toBe('1118');
+    // A.3 = hasil B.14 dalam DMS WGS-84 (format kotak tanpa huruf belahan
+    // — belahan ditandai lingkaran, R2-2).
+    const endPos = results.adwPass1!.endPos!;
+    expect(resolveK13FieldValue(field('A.3-lat'), ctx)).toBe(formatDmsDisplay(endPos.lat, 'lat').text);
+    expect(resolveK13FieldValue(field('A.3-lng'), ctx)).toBe(formatDmsDisplay(endPos.lng, 'lng').text);
+    // B.2 = Total hours (D) ASW.
+    expect(resolveK13FieldValue(field('B.2'), ctx)).toBe('6.00');
+  });
+
+  it('resolver K-13: isian manual datum.A.2-*/datum.B.1-*/lat/lng/intervalHours menang atas derivasi', () => {
+    const store = storeDenganAdwDanAsw({
+      'datum.A.2-time': '0700',
+      'datum.B.1-time': '0900',
+      lat: '-6.5',
+      lng: '105.9',
+      intervalHours: '9',
+    });
+    const results = buildIamsarResults(store);
+    const ctx = { store, results };
+    const field = (id: string) => IAMSAR_K13_FORM.fields.find((f) => f.id === id)!;
+    expect(resolveK13FieldValue(field('A.2-time'), ctx)).toBe('0700');
+    expect(resolveK13FieldValue(field('B.1-time'), ctx)).toBe('0900');
+    expect(resolveK13FieldValue(field('A.3-lat'), ctx)).toBe('-6.5');
+    expect(resolveK13FieldValue(field('B.2'), ctx)).toBe('9');
+  });
+
+  it('resolver K-13: A.2/B.1 fallback kotak Distress Time ASW bila ADW belum menghitung B.13', () => {
+    const store = formStoreFromValues({
+      'asw.distressTime': '1118.0656 Z',
+      'asw.A.1-r1-time': '0000',
+      'asw.A.1-r1-intFrom': '0000',
+      'asw.A.1-r1-intTo': '0600',
+      'asw.A.1-r1-dir': '50',
+      'asw.A.1-r1-spd': '5',
+    });
+    const results = buildIamsarResults(store);
+    const ctx = { store, results };
+    const field = (id: string) => IAMSAR_K13_FORM.fields.find((f) => f.id === id)!;
+    expect(resolveK13FieldValue(field('A.2-time'), ctx)).toBe('0656');
+    expect(resolveK13FieldValue(field('A.2-date'), ctx)).toBe('1118');
+    expect(resolveK13FieldValue(field('B.1-time'), ctx)).toBe('0656');
+    expect(resolveK13FieldValue(field('B.1-date'), ctx)).toBe('1118');
+    expect(resolveK13FieldValue(field('B.2'), ctx)).toBe('6.00');
   });
 });

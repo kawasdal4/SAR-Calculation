@@ -64,9 +64,14 @@ test('kartu klarifikasi waktu kejadian (ADW A.1) dirender di panel chat', () => 
   assert.match(panelSource, /clarify_incident_time/);
   assert.match(panelSource, /Klarifikasi Waktu Kejadian \(ADW A\.1\)/);
   // Jawaban kandidat dikirim ke chat untuk diteruskan ke set_aero_drift_case;
-  // profil IAMSAR juga menulis store langsung (A.1 ADW + A.2/B.1 Datum K-13).
-  assert.match(panelSource, /point A\.1 worksheet ADW dan A\.2 Position Date\/time Datum K-13/);
-  assert.match(panelSource, /'datum\.A\.2-time': time/);
+  // profil IAMSAR menulis store langsung HANYA A.1 ADW — A.2/B.1 Datum K-13
+  // diisi OTOMATIS dari Distress Time worksheet ASW/ADW B.13 (permintaan
+  // operator: Datum A.2/B.1 = Distress Time ASW, bukan ketikan kartu).
+  assert.match(panelSource, /point A\.1 worksheet ADW saja/);
+  assert.match(panelSource, /diisi OTOMATIS dari Distress Time worksheet ASW\/ADW B\.13/);
+  assert.match(panelSource, /'adw\.A\.1-time': time/);
+  // Kartu datum time menulis asw.datumTime (B.1 Datum otomatis dari distress).
+  assert.match(panelSource, /'asw\.datumTime':/);
 });
 
 test('clarify_incident_time terdaftar sebagai tool non-mutating', () => {
