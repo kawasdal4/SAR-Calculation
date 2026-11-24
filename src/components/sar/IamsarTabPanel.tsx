@@ -26,7 +26,9 @@ import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
 import IamsarChainSummary from './IamsarChainSummary';
 import IamsarUpsSheet from './iamsar/IamsarUpsSheet';
+import AdwUpsSheet from './AdwUpsSheet';
 import IamsarWorksheetMedia from './iamsar/IamsarWorksheetMedia';
+import IamsarTabLink from './iamsar/IamsarTabLink';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import IamsarScenarioGeneratorPanel from './IamsarScenarioGeneratorPanel';
 import IamsarLandSearchPanel from './IamsarLandSearchPanel';
@@ -43,25 +45,53 @@ import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 function IamsarCaseUps() {
   const { store, results } = useIamsarFormStoreLive();
   const overlay = useMemo(() => buildIamsarMapOverlay(store, results), [store, results]);
+  // UPS Digital hasil ADW (paritas AusSAR — AdwUpsSheet): digambar di ATAS
+  // lembar scan bila posisi insiden A.2 sudah ada; sebelum itu tampil
+  // peringatan dengan link ke worksheet ADW (tanpa nilai rekaan).
+  const aeroDatum = overlay.aero.incidentPos ?? undefined;
   return (
-    <IamsarUpsSheet
-      lkp={overlay.lkp ?? undefined}
-      datumLeft={overlay.datumLeft ?? undefined}
-      datumRight={overlay.datumRight ?? undefined}
-      searchAreaCenter={overlay.searchArea?.center}
-      searchAreaLength={overlay.searchArea?.lengthNm}
-      searchAreaWidth={overlay.searchArea?.widthNm}
-      searchAreaOrientation={overlay.searchArea?.orientationDegT}
-      aeroIncidentPos={overlay.aero.incidentPos ?? undefined}
-      aeroEndGlidePos={overlay.aero.endGlidePos ?? undefined}
-      aeroLandingPos={overlay.aero.landingPos ?? undefined}
-      aeroAircraftGlideVector={overlay.aero.aircraftGlideVector ?? undefined}
-      aeroAircraftWindVector={overlay.aero.aircraftWindVector ?? undefined}
-      aeroParachuteGlideVector={overlay.aero.parachuteGlideVector ?? undefined}
-      aeroParachuteWindVector={overlay.aero.parachuteWindVector ?? undefined}
-      aeroParachuteResultVector={overlay.aero.parachuteResultVector ?? undefined}
-      showDefaultLkp={Boolean(overlay.lkp)}
-    />
+    <div className="space-y-3">
+      {aeroDatum ? (
+        <AdwUpsSheet
+          datum={aeroDatum}
+          dg={overlay.aero.aircraftGlideVector ?? undefined}
+          dd={overlay.aero.aircraftWindVector ?? undefined}
+          pg={overlay.aero.parachuteGlideVector ?? undefined}
+          pw={overlay.aero.parachuteWindVector ?? undefined}
+          pp={overlay.aero.parachuteResultVector ?? undefined}
+        />
+      ) : (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+          <p className="font-bold">UPS Digital hasil ADW menunggu data</p>
+          <p className="mt-0.5">
+            Lembar digital (dg B.8/B.9, dd B.11, da B.12 — skala otomatis 3′–60′) digambar setelah
+            posisi insiden (A.2) dan hasil ADW tersedia. Lembar UPS scan di bawah tetap dapat dipakai
+            untuk plotting manual.
+          </p>
+          <div className="mt-1.5">
+            <IamsarTabLink tab="aero" label="Buka Worksheet ADW (K-6/K-7)" />
+          </div>
+        </div>
+      )}
+      <IamsarUpsSheet
+        lkp={overlay.lkp ?? undefined}
+        datumLeft={overlay.datumLeft ?? undefined}
+        datumRight={overlay.datumRight ?? undefined}
+        searchAreaCenter={overlay.searchArea?.center}
+        searchAreaLength={overlay.searchArea?.lengthNm}
+        searchAreaWidth={overlay.searchArea?.widthNm}
+        searchAreaOrientation={overlay.searchArea?.orientationDegT}
+        aeroIncidentPos={overlay.aero.incidentPos ?? undefined}
+        aeroEndGlidePos={overlay.aero.endGlidePos ?? undefined}
+        aeroLandingPos={overlay.aero.landingPos ?? undefined}
+        aeroAircraftGlideVector={overlay.aero.aircraftGlideVector ?? undefined}
+        aeroAircraftWindVector={overlay.aero.aircraftWindVector ?? undefined}
+        aeroParachuteGlideVector={overlay.aero.parachuteGlideVector ?? undefined}
+        aeroParachuteWindVector={overlay.aero.parachuteWindVector ?? undefined}
+        aeroParachuteResultVector={overlay.aero.parachuteResultVector ?? undefined}
+        showDefaultLkp={Boolean(overlay.lkp)}
+      />
+    </div>
   );
 }
 
