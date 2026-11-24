@@ -18,11 +18,12 @@
  * Isian manual 'asw.distressTime' hanya dipakai fallback bila B.13
  * belum dapat dihitung (ADW kosong).
  */
+import { useState } from 'react';
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { lookupValue } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { generateAswObservationTimes } from '@/lib/sar/aswTime';
-import { aswNormalizeClockText } from '@/lib/sar/iamsarAswIntervals';
+import { aswNormalizeClockText, toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 import { deriveAswDistressFromAdwB13 } from '@/methods/iamsar/forms/aswDistress';
 
 const ROW_N = 8;
@@ -41,6 +42,53 @@ const normHhmm = (raw: string): string => {
   const m = t.match(/^(\d{1,2})[:.](\d{2})$/);
   return m ? `${m[1].padStart(2, '0')}${m[2]}` : t;
 };
+
+/**
+ * Kotak tanggal-waktu FORMAT BASARNAS "MMDD.HHMM Z" (permintaan operator:
+ * tampilan Datum/Distress Time wajib format tanggal waktu Basarnas).
+ *
+ * - Saat tidak disunting, nilai ditampilkan lewat parser TW/DTG yang SAMA
+ *   dengan tab Penghitungan Dasar (toBasarnasDtgZ → dtg.mjs): ketikan apa
+ *   pun ("18 November 2026 07.20", "171847G NOV 2026", "14.30 WIB") tampil
+ *   sebagai "MMDD.HHMM Z"; bila tidak bisa diparse, teks mentah tampil apa
+ *   adanya agar salah ketik tetap terlihat.
+ * - Saat difokus, planner menyunting teks Basarnas itu langsung; saat blur
+ *   nilai dinormalkan ke "MMDD.HHMM Z" dan ditulis ke store (sumber tunggal
+ *   generator jendela, engine, dan ekspor).
+ */
+function BasarnasTimeInput({
+  value,
+  onCommit,
+  placeholder,
+  title,
+  className,
+}: {
+  value: string;
+  onCommit: (normalized: string) => void;
+  placeholder: string;
+  title: string;
+  className: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const display = draft ?? toBasarnasDtgZ(value) ?? value;
+  return (
+    <input
+      type="text"
+      value={display}
+      suppressHydrationWarning
+      spellCheck={false}
+      onChange={(e) => setDraft(e.target.value)}
+      onFocus={() => setDraft(toBasarnasDtgZ(value) ?? value)}
+      onBlur={() => {
+        if (draft !== null) onCommit(toBasarnasDtgZ(draft) ?? draft.trim());
+        setDraft(null);
+      }}
+      placeholder={placeholder}
+      title={title}
+      className={className}
+    />
+  );
+}
 
 export interface IamsarAswCalcPanelProps {
   store: IamsarFormStore;
@@ -69,7 +117,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   const derivedDistress = deriveAswDistressFromAdwB13(store, results);
   const distressText = derivedDistress?.text ?? v('asw.distressTime').trim();
 
-  // ── Pilihan jendela observasi — persis worksheet AusSAR ─────────────────
+  // ── Pilihan jendela observasi — persis worksheet AusSAR ─────────
   // Mode "Per 6 Jam" (00, 06, 12, 18) vs "Per 3 Jam" (00, 03, 06, 09, 12,
   // 15, 18, 21): perhitungannya BERBEDA — 6h memotong distress→datum per
   // jendela 6 jam (21–03, 03–09, 09–15, 15–21), 3h per jendela 3 jam
@@ -168,7 +216,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
               >
                 <span className="font-bold text-amber-950">Distress Time:</span>
                 <span className="w-40 rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-center font-mono font-bold text-sky-950">
-                  {derivedDistress.text}
+                  {derivedDistress.text} Z
                 </span>
                 <span className="rounded bg-sky-600 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
                   Dari ADW B.13
@@ -177,30 +225,28 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
             ) : (
               <label className="flex items-center gap-1.5">
                 <span className="font-bold text-amber-950">Distress Time:</span>
-                <input
-                  type="text"
+                <BasarnasTimeInput
                   value={v('asw.distressTime')}
-                  suppressHydrationWarning
-                  spellCheck={false}
-                  onChange={(e) => setValue('asw.distressTime', e.target.value)}
-                  onBlur={() => regenerateRows()}
-                  placeholder="17 Nov 2026 14.35"
-                  title="Waktu kejadian (format bebas) — OTOMATIS terisi dari worksheet ADW B.13 bila ADW sudah menghasilkan akhir glide; kotak ini hanya dipakai bila B.13 belum ada"
+                  onCommit={(norm) => {
+                    setValue('asw.distressTime', norm);
+                    regenerateRows();
+                  }}
+                  placeholder="1118.1430 Z"
+                  title="Format tanggal-waktu Basarnas MMDD.HHMM Z (UTC) — ketik format/zona apa pun (mis. '18 Nov 2026 14.30 WIT', DTG '171430Z NOV 26') dan dikonversi otomatis lewat parser tab Hitung Dasar. OTOMATIS terisi dari worksheet ADW B.13 bila ADW sudah menghasilkan akhir glide; kotak ini hanya dipakai bila B.13 belum ada"
                   className="w-40 rounded border border-amber-300 bg-white px-1.5 py-0.5 text-center font-mono font-bold text-blue-900"
                 />
               </label>
             )}
             <label className="flex items-center gap-1.5">
               <span className="font-bold text-amber-950">Datum Time:</span>
-              <input
-                type="text"
+              <BasarnasTimeInput
                 value={v('asw.datumTime')}
-                suppressHydrationWarning
-                spellCheck={false}
-                onChange={(e) => setValue('asw.datumTime', e.target.value)}
-                onBlur={() => regenerateRows()}
-                placeholder="18 Nov 2026 07.20"
-                title="Waktu datum dari soal (format bebas) — ujung terakhir baris interval berakhir tepat di sini"
+                onCommit={(norm) => {
+                  setValue('asw.datumTime', norm);
+                  regenerateRows();
+                }}
+                placeholder="1119.0200 Z"
+                title="Format tanggal-waktu Basarnas MMDD.HHMM Z (UTC) — ketik format/zona apa pun (mis. '19 Nov 2026 09.00 WIT', DTG '190900Z NOV 26') dan dikonversi otomatis lewat parser tab Hitung Dasar; ujung terakhir baris interval berakhir tepat di sini"
                 className="w-40 rounded border border-amber-300 bg-white px-1.5 py-0.5 text-center font-mono font-bold text-blue-900"
               />
             </label>
@@ -231,7 +277,9 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
           </div>
         </div>
         <p className="mt-1 text-[10px] leading-relaxed text-amber-800">
-          Perhitungan berbeda per pilihan (contoh pengisian profil AusSAR): <b>Per 6 Jam</b> = rata-rata per
+          <b>Format tanggal-waktu Basarnas "MMDD.HHMM Z"</b> (bulan-tanggal jam UTC, contoh 1118.1430 Z =
+          18 Nov 2026 pukul 14.30 Z) — ketikan format/zona apa pun dikonversi otomatis memakai parser yang
+          sama dengan tab Hitung Dasar. Perhitungan berbeda per pilihan (contoh pengisian profil AusSAR): <b>Per 6 Jam</b> = rata-rata per
           jendela sinkoptik 6 jam — obs 00/06/12/18, jendela 21–03 / 03–09 / 09–15 / 15–21; <b>Per 3 Jam</b> =
           obs 00/03/06/09/12/15/18/21, jendela 3 jam berbatas setengah jam (22.30–01.30, 01.30–04.30, …).
           Ujung pertama mulai tepat di jam distress, terakhir berakhir tepat di jam datum; angin yang sudah

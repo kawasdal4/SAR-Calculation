@@ -25,7 +25,7 @@ import {
   aswObsDisplay,
   buildAswIntervals,
   buildAswWorksheetRows,
-  composeAswTimeText,
+  composeBasarnasDtgText,
   computeAswFromRows,
   detectAswWindowMode,
 } from '@/lib/sar/iamsarAswIntervals';
@@ -191,7 +191,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
   const datum = resolveDatumDateTime(facts, text);
   const intervalH = driftIntervalHours(incident, datum);
 
-  // ── AWA (K-10) ────────────────────────────────────────────────────────────
+  // ── AWA (K-10) ──────────────────────────────────────────────────────
   if (facts.windLayers?.value && facts.windLayers.value.length >= 2) {
     const awa: Record<string, string> = {};
     facts.windLayers.value.slice(0, 8).forEach((row, i) => {
@@ -209,7 +209,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     missing.push('Tabel angin per ketinggian (≥2 baris) untuk AWA K-10');
   }
 
-  // ── ASW (K-19) ────────────────────────────────────────────────────────────
+  // ── ASW (K-19) ──────────────────────────────────────────────────────
   const surface = facts.surfaceWindSeries?.value ?? [];
   let aswSpeed: number | null = null;
   if (surface.length >= 2) {
@@ -220,8 +220,12 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     // distress, baris terakhir berakhir tepat di jam datum (ujung parsial),
     // dan angin dipasangkan per jam observasi jendela. Σ jam (D) = durasi
     // distress→datum persis.
-    const distressText = incident ? composeAswTimeText(incident) : null;
-    const datumText = datum ? composeAswTimeText(datum) : null;
+    // Nilai tersimpan memakai FORMAT TANGGAL-WAKTU BASARNAS "MMDD.HHMM Z"
+    // (permintaan operator — semua tanggal-waktu profil IAMSAR format
+    // Basarnas); teks ini tetap diparse generator jendela (cabang Basarnas
+    // parseSarTimeToHours) sehingga pemotongan baris tidak berubah.
+    const distressText = incident ? composeBasarnasDtgText(incident) : null;
+    const datumText = datum ? composeBasarnasDtgText(datum) : null;
     const winRows = buildAswWorksheetRows(surface, distressText, datumText);
     if (winRows) {
       for (const row of winRows) {
@@ -284,7 +288,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     missing.push('Deret angin permukaan (≥2 baris) untuk ASW K-19');
   }
 
-  // ── ADW (K-6/K-7) ────────────────────────────────────────────────────────
+  // ── ADW (K-6/K-7) ───────────────────────────────────────────────────
   const lkp = facts.lkpCoord?.value;
   const glideSpeed = facts.glideSpeedKts?.value;
   const glideRatio = facts.glideRatio?.value.ratio;
@@ -322,7 +326,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     missing.push('LKP + ketinggian + glide ratio/TAS untuk ADW K-6/K-7');
   }
 
-  // ── Datum (K-13/K-14) ────────────────────────────────────────────────────
+  // ── Datum (K-13/K-14) ───────────────────────────────────────────────
   if (lkp) {
     const k13: Record<string, string> = {
       lat: coordText(lkp.lat),
@@ -351,7 +355,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     });
   }
 
-  // ── WC (K-26) ────────────────────────────────────────────────────────────
+  // ── WC (K-26) ───────────────────────────────────────────────────────
   if (aswSpeed !== null) {
     const n1 = figureN1Lookup(aswSpeed);
     const hemi = lkp && lkp.lat < 0 ? 'south' : 'north';
@@ -368,7 +372,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     assumptions.push(`WC K-26: Figure N-1 (${n1.currentKts} kt / ±${n1.divDeg}°) dan WCe 0.3 kt — default pembacaan graf, soal tidak mencantumkan.`);
   }
 
-  // ── TWC (K-22) ───────────────────────────────────────────────────────────
+  // ── TWC (K-22) ──────────────────────────────────────────────────────
   if (facts.current?.value) {
     entries.push({
       formId: 'iamsar-twc',
@@ -384,7 +388,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     missing.push('Data arus laut untuk TWC K-22');
   }
 
-  // ── LW (K-28) ────────────────────────────────────────────────────────────
+  // ── LW (K-28) ───────────────────────────────────────────────────────
   const leeway = mapLeewayEntry(text);
   if (leeway) {
     const lw: Record<string, string> = { 'lw.entry': leeway.entryId };
@@ -398,7 +402,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     missing.push('Jenis objek leeway (life raft/PIW/kapal) untuk LW K-28');
   }
 
-  // ── Total probable error (E) ─────────────────────────────────────────────
+  // ── Total probable error (E) ────────────────────────────────────────
   const fixError = mapFixErrorNm(text);
   if (fixError !== null) {
     entries.push({
