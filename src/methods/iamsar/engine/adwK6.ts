@@ -38,7 +38,7 @@ export interface IamsarAdwPassInput {
   glideRatio: string;
   /** B.5 — TASg (kts). */
   tasKts: string;
-  /** Mode B.6: pesawat dihitung (TASg×101)/gr; parasut dari tabel N-13. */
+  /** Mode B.6: pesawat dihitung (TASg×101/gr); parasut dari tabel N-13. */
   ratedMode: 'computed' | 'table';
   /** B.6 manual (mode 'table' — tabel N-13, ft/min). */
   ratedManual: string;

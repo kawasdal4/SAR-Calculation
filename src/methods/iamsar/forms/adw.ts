@@ -16,6 +16,12 @@
  * HEADING TIDAK DIKETAHUI: kosongkan (tanpa bearing rekaan) dan masukkan
  * jumlah jarak glide ke TPE A.5 (MAP-04). C.6=Altmax−Altmin;
  * C.10=dp1−dp2 (arah downwind); C.12=proyeksi WGS-84 dari C.3.
+ *
+ * Pembulatan B.7 mengikuti worksheet AusSAR (permintaan operator): nilai
+ * kotak tampil MAKSIMAL 4 DESIMAL (koma panjang dibulatkan ke 4, nol akhir
+ * dipangkas — formatNum4); turunannya B.13 memakai pembulatan B.7
+ * SETENGAH-KE-ATAS ke menit utuh (roundHalfUpToMinute — aturan yang sama
+ * dengan worksheet ADW AusSAR).
  */
 import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
@@ -34,7 +40,7 @@ export const IAMSAR_ADW_FORM = {
     { id: 'header-case-title', page: 348, kind: 'unbound', line: { x0: 114.80, x1: 322.87, y: 741.39 }, note: 'Header — Case title (identitas, menunggu store v2)' },
     { id: 'header-case-number', page: 348, kind: 'unbound', line: { x0: 387.87, x1: 466.87, y: 741.39 }, note: 'Header — Case number (identitas, menunggu store v2)' },
     { id: 'header-date', page: 348, kind: 'unbound', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date (identitas, menunggu store v2)' },
-    { id: 'header-planner', page: 348, kind: 'unbound', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
+    { id: 'header-planner', page: 348, kind: 'unbound', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: "Header — Planner's name (identitas, menunggu store v2)" },
     { id: 'header-datum-number', page: 348, kind: 'unbound', line: { x0: 396.52, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
     { id: 'header-search-plan', page: 348, kind: 'unbound', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
     { id: 'search-object', page: 348, kind: 'input', storeKey: 'adw.object', line: { x0: 134.33, x1: 322.87, y: 687.89 }, note: 'Header — Search object (input identitas)' },
@@ -49,7 +55,7 @@ export const IAMSAR_ADW_FORM = {
     { id: 'B.4', page: 348, kind: 'input', storeKey: 'adw.pass.B.4', line: { x0: 450.87, x1: 520.87, y: 449.39 }, note: 'B.4 — Glide ratio gr (flight manual / tabel N-13, input)' },
     { id: 'B.5', page: 348, kind: 'input', storeKey: 'adw.pass.B.5', line: { x0: 450.87, x1: 520.87, y: 426.89 }, note: 'B.5 — Glide TASg (kts, input)' },
     { id: 'B.6', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 391.89 }, note: 'B.6 — Rate of descent: pesawat = (TASg×101)/gr (engine); parasut = tabel N-13 (input pass aktif)' },
-    { id: 'B.7', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 369.39 }, note: 'B.7 — Time of descent td = Alt loss / rated (min, engine)' },
+    { id: 'B.7', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 369.39 }, note: 'B.7 — Time of descent td = Alt loss / rated (min, engine; tampil maks 4 desimal — B.13 memakai pembulatan setengah-ke-atas ke menit, sama dengan AusSAR)' },
     { id: 'B.8', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 346.89 }, note: 'B.8 — Glide distance dg = (TASg × td)/60 (NM, engine)' },
     { id: 'B.9', page: 348, kind: 'input', storeKey: 'adw.pass.B.9', line: { x0: 450.87, x1: 520.87, y: 324.39 }, note: 'B.9 — Descent heading (°T, input; KOSONG = tidak diketahui → B.14 kosong, dg → TPE A.5)' },
     { id: 'B.10-dir', page: 348, kind: 'computed', line: { x0: 340.87, x1: 410.87, y: 289.39 }, note: 'B.10 — AWAg arah (°T, readback worksheet AWA, read-only)' },
@@ -118,6 +124,21 @@ export type IamsarAdwFieldId = (typeof IAMSAR_ADW_FORM.fields)[number]['id'];
 const fmt = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
 
+/**
+ * Angka hasil hitung dengan maksimal 4 desimal — SAMA dengan worksheet ADW
+ * AusSAR (AeronauticalDriftWorksheet.formatNum4): koma pendek tampil apa
+ * adanya, koma panjang dibulatkan ke 4 desimal dan nol di akhir dipangkas
+ * (4797.5 → "4797.5"; 8.128999… → "8.129"; 25.743333… → "25.7433").
+ * Dipakai kotak B.7 worksheet K-6 agar layar = ekspor = AusSAR.
+ */
+const formatNum4 = (v: number | null | undefined): string => {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '';
+  return v
+    .toFixed(4)
+    .replace(/(\.\d*?)0+$/, '$1')
+    .replace(/\.$/, '');
+};
+
 /** Pass aktif part B (keputusan tampilan; kunci 'adw.pass' = 'p1'|'p2'). */
 export function adwActivePass(store: { values: Record<string, string> }): 'p1' | 'p2' {
   return store.values['adw.pass'] === 'p2' ? 'p2' : 'p1';
@@ -156,7 +177,8 @@ export function resolveAdwFieldValue(field: IamsarFormField, ctx: IamsarResolveC
       return lookupComputed(store, 'adw.B.6', engine);
     }
     case 'B.7':
-      return lookupComputed(store, 'adw.B.7', fmt(passResult?.tdMin ?? null, 1));
+      // Pembulatan gaya worksheet AusSAR: maks 4 desimal, nol akhir dipangkas.
+      return lookupComputed(store, 'adw.B.7', formatNum4(passResult?.tdMin));
     case 'B.8':
       return lookupComputed(store, 'adw.B.8', fmt(passResult?.dgNm ?? null, 1));
     case 'B.10-dir':
