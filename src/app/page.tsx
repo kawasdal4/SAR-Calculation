@@ -162,6 +162,14 @@ import {
   type SearchPatternResult,
   type SearchPatternPlanInitialState,
 } from '@/lib/sar/searchPatterns';
+import {
+  generateMultiUnitPattern,
+  assignSruColors,
+  MULTI_UNIT_MODE_LABELS,
+  type MultiUnitPatternMode,
+  type MultiUnitPatternResult,
+  type MultiUnitSruInput,
+} from '@/lib/sar/multiUnitPatterns';
 import AssetAllocationWorksheet, {
   SRU_BASE_PRESETS,
 } from '@/components/sar/AssetAllocationWorksheet';
@@ -626,6 +634,14 @@ export default function Home() {
   const [trackLineLengthText, setTrackLineLengthText] = useState('');
   const [tsReturnOffsetText, setTsReturnOffsetText] = useState('');
 
+  // Multi-Unit Search Pattern (AusSAR §5.4.19–5.4.26 / §5.5.44–5.5.46):
+  // mode formasi, peran kapal (search vs rescue-only), SRU acuan OSC, dan
+  // roster SRU yang dinonaktifkan operator. '' = mode tunggal (pola lama).
+  const [multiPatternMode, setMultiPatternMode] = useState<'' | MultiUnitPatternMode>('');
+  const [multiSruRoles, setMultiSruRoles] = useState<Record<string, 'search' | 'rescue-only'>>({});
+  const [multiOscAssetId, setMultiOscAssetId] = useState('');
+  const [multiSruDisabled, setMultiSruDisabled] = useState<Record<string, boolean>>({});
+
   // Raw state snapshots for saving cases
   const [awaObservations, setAwaObservations] = useState<AWAObservation[]>([]);
   const [awaContext, setAwaContext] = useState<Pick<AWAInitialState, 'distressAltFt' | 'forecastSource' | 'forecastValidTime'>>({ distressAltFt: 0 });
@@ -746,6 +762,10 @@ export default function Home() {
         patternEnvironment,
         patternWorksheetSource,
         patternLandHeight,
+        multiPatternMode,
+        multiSruRoles,
+        multiOscAssetId,
+        multiSruDisabled,
         sectorAngleText,
         sectorLegLengthText,
         sectorLegCountText,
@@ -781,7 +801,7 @@ export default function Home() {
         renopsByDomain: renopsStates,
       },
     };
-  }, [awaObservations, awaContext, aswState, loadedInitialState, aeroDraft, datumState, searchState, worksheet1Fs, ws1Measured, lkp, assets, patternType, patternAssetId, patternTurn, tsReturn, patternOrientationText, patternEnvironment, patternWorksheetSource, patternLandHeight, sectorAngleText, sectorLegLengthText, sectorLegCountText, trackLineLengthText, tsReturnOffsetText, windOverride, seaCurrentOverride, visibilityOverride, driftIntervalForWeather, adwSyncLkp, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, ws4State, interceptStates, aiInterceptInput, briefingState, renopsStates]);
+  }, [awaObservations, awaContext, aswState, loadedInitialState, aeroDraft, datumState, searchState, worksheet1Fs, ws1Measured, lkp, assets, patternType, patternAssetId, patternTurn, tsReturn, patternOrientationText, patternEnvironment, patternWorksheetSource, patternLandHeight, multiPatternMode, multiSruRoles, multiOscAssetId, multiSruDisabled, sectorAngleText, sectorLegLengthText, sectorLegCountText, trackLineLengthText, tsReturnOffsetText, windOverride, seaCurrentOverride, visibilityOverride, driftIntervalForWeather, adwSyncLkp, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, ws4State, interceptStates, aiInterceptInput, briefingState, renopsStates]);
 
   // PEMISAHAN PROFIL Save/Load Case: payload buildState sesuai profil aktif —
   // AusSAR = snapshot worksheet (buildState); IAMSAR = store form asli
@@ -973,6 +993,18 @@ export default function Home() {
     if (state.patternEnvironment === 'land' || state.patternEnvironment === 'water') setPatternEnvironment(state.patternEnvironment);
     if (state.patternWorksheetSource === 'ws2' || state.patternWorksheetSource === 'ws3' || state.patternWorksheetSource === 'ws8') setPatternWorksheetSource(state.patternWorksheetSource);
     if (typeof state.patternLandHeight === 'number') setPatternLandHeight(state.patternLandHeight);
+    // Multi-unit pattern: mode formasi + peran kapal + OSC + roster nonaktif.
+    if (state.multiPatternMode === 'parallel-multi' || state.multiPatternMode === 'creeping-multi'
+      || state.multiPatternMode === 'coordinated-overlay' || state.multiPatternMode === 'emu-hop') {
+      setMultiPatternMode(state.multiPatternMode);
+    }
+    if (state.multiSruRoles && typeof state.multiSruRoles === 'object') {
+      setMultiSruRoles(state.multiSruRoles as Record<string, 'search' | 'rescue-only'>);
+    }
+    if (typeof state.multiOscAssetId === 'string') setMultiOscAssetId(state.multiOscAssetId);
+    if (state.multiSruDisabled && typeof state.multiSruDisabled === 'object') {
+      setMultiSruDisabled(state.multiSruDisabled as Record<string, boolean>);
+    }
     if (typeof state.sectorAngleText === 'string') setSectorAngleText(state.sectorAngleText);
     if (typeof state.sectorLegLengthText === 'string') setSectorLegLengthText(state.sectorLegLengthText);
     if (typeof state.sectorLegCountText === 'string') setSectorLegCountText(state.sectorLegCountText);
@@ -2360,8 +2392,8 @@ export default function Home() {
   // Spacing S per SRU otomatis. Urutan pencocokan lembar: (1) terikat assetId,
   // (2) platform/jenis alut sama, (3) bila domain itu punya tepat 1 lembar dan
   // tepat 1 aset (kasus tunggal, lembar default "SRU 1" tak terikat).
-  const assetWorksheetSpacing = useMemo<Record<string, { spacingNm: number; source: 'ws2' | 'ws8' }>>(() => {
-    const map: Record<string, { spacingNm: number; source: 'ws2' | 'ws8' }> = {};
+  const assetWorksheetSpacing = useMemo<Record<string, { spacingNm: number; source: 'ws2' | 'ws8'; sourceLabel: string }>>(() => {
+    const map: Record<string, { spacingNm: number; source: 'ws2' | 'ws8'; sourceLabel: string }> = {};
     const countByDomain = (domain: 'udara' | 'laut') => assets.filter((a) => assetDomain(a.type) === domain).length;
     for (const asset of assets) {
       const isAir = assetDomain(asset.type) === 'udara';
@@ -2377,7 +2409,13 @@ export default function Home() {
       if (!sheet) continue;
       const ts = isAir ? ws2TrackSpacings[sheet.key] : ws8TrackSpacings[sheet.key];
       if (ts && ts.spacingNm > 0) {
-        map[asset.id] = { spacingNm: ts.spacingNm, source: isAir ? 'ws2' : 'ws8' };
+        const source = isAir ? 'ws2' : 'ws8';
+        const selection = (ts as { selection?: string }).selection ?? '';
+        map[asset.id] = {
+          spacingNm: ts.spacingNm,
+          source,
+          sourceLabel: `Worksheet ${source === 'ws2' ? '2' : '8'}${selection ? ` · ${selection}` : ''}`,
+        };
       }
     }
     return map;
@@ -2433,6 +2471,48 @@ export default function Home() {
   // mengikuti kemiringan kotak search area — konsisten dengan sinkronisasi
   // otomatis di atas.
   const patternOrientation = patternOrientationText.trim() === '' ? driftOrientationDeg : Number(patternOrientationText);
+
+  // === Multi-Unit Search Pattern (AusSAR) ===
+  // Roster SRU multi-unit: tiap SRU memakai S dari lembar worksheet sumbernya
+  // (WS 2 udara di laut / WS 8 kapal). Kapal tanpa S default rescue-only
+  // (rute tengah, tanpa S). Pencarian darat (WS 3 per-SRU) belum masuk formasi
+  // multi-unit — pola tunggal tetap menangani itu dengan S WS 3.
+  const multiPatternSruInputs = useMemo<MultiUnitSruInput[]>(() => {
+    const colors = assignSruColors(assets.map((asset) => asset.id));
+    return assets.map((asset) => {
+      const domain = assetDomain(asset.type);
+      const spacing = assetWorksheetSpacing[asset.id] ?? null;
+      const defaultRole: 'search' | 'rescue-only' = domain === 'laut' && !spacing ? 'rescue-only' : 'search';
+      return {
+        id: asset.id,
+        callsign: asset.name?.trim() || asset.id,
+        domain,
+        role: multiSruRoles[asset.id] ?? defaultRole,
+        trackSpacingNm: spacing?.spacingNm ?? null,
+        worksheetSource: spacing?.sourceLabel ?? null,
+        searchSpeedKts: asset.searchSpeedKts || asset.transitSpeedKts || 0,
+        color: colors[asset.id] ?? '#0e7490',
+      };
+    });
+  }, [assets, assetWorksheetSpacing, multiSruRoles]);
+
+  const multiPatternResult: MultiUnitPatternResult | null = useMemo(() => {
+    if (!multiPatternMode) return null;
+    const included = multiPatternSruInputs.filter((sru) => !multiSruDisabled[sru.id]);
+    if (included.length === 0) return null;
+    return generateMultiUnitPattern({
+      mode: multiPatternMode,
+      center: searchAreaCenter,
+      lengthNm: searchAreaLength,
+      widthNm: searchAreaWidth,
+      // Kemiringan pola mengikuti arah drift LKP → Datum (field heading pola
+      // tetap bisa dioverride operator — nilai yang sama dipakai pola tunggal).
+      orientationDeg: Number.isFinite(patternOrientation) ? patternOrientation : driftOrientationDeg,
+      srus: included,
+      oscSruId: multiOscAssetId || null,
+    });
+  }, [multiPatternMode, multiPatternSruInputs, multiSruDisabled, searchAreaCenter, searchAreaLength, searchAreaWidth, patternOrientation, driftOrientationDeg, multiOscAssetId]);
+  const multiPatternActive = !!multiPatternResult && multiPatternResult.tracks.length > 0;
 
   // Search Pattern generation
   const searchPatternResult: SearchPatternResult = useMemo(() => {
@@ -2646,7 +2726,7 @@ export default function Home() {
       });
     });
 
-    if (searchPatternResult.segments.length > 0) {
+    if (!multiPatternActive && searchPatternResult.segments.length > 0) {
       list.push({
         position: csp,
         label: 'CSP',
@@ -2669,8 +2749,39 @@ export default function Home() {
       });
     }
 
+    // Multi-unit: CSP & Exit tiap SRU (berlabel callsign) bila formasi aktif.
+    if (multiPatternActive && multiPatternResult) {
+      multiPatternResult.tracks.forEach((track) => {
+        if (track.csp) {
+          list.push({
+            position: track.csp,
+            label: `CSP ${track.callsign}${track.isOsc ? ' · OSC' : ''}`,
+            color: track.color,
+            showLabel: true,
+          });
+        }
+        if (track.exitPoint) {
+          list.push({
+            position: track.exitPoint,
+            label: `EXIT ${track.callsign}`,
+            color: track.color,
+            showLabel: true,
+          });
+        }
+        if (track.isPivot && track.csp) {
+          list.push({
+            position: track.csp,
+            label: `PIVOT ${track.callsign}`,
+            color: '#be123c',
+            cross: true,
+            showLabel: true,
+          });
+        }
+      });
+    }
+
     return list;
-  }, [lkp, isLkpSet, datumResults, ws1Map, assets, csp, exitPoint, searchPatternResult.waypoints, searchPatternResult.segments.length, patternType]);
+  }, [lkp, isLkpSet, datumResults, ws1Map, assets, csp, exitPoint, searchPatternResult.waypoints, searchPatternResult.segments.length, patternType, multiPatternActive, multiPatternResult]);
 
   const interactiveMapMarkers: MapMarker[] = useMemo(() => [
     ...markers,
@@ -2729,25 +2840,54 @@ export default function Home() {
 
     // Draw the pattern first; Worksheet 1 vectors are appended above it so they
     // retain visual priority where the two geometries cross.
-    searchPatternResult.segments.forEach((seg) => {
-      const segmentIndex = seg.legIndex - 1;
-      const isConnector = patternType === 'PS' || patternType === 'CS'
-        ? segmentIndex % 2 === 1
-        : patternType === 'TS' && segmentIndex === 1;
-      const color = isConnector ? SEARCH_CONNECTOR_COLOR : SEARCH_PATTERN_COLORS[patternType];
-      const bearing = bearingDeg(seg.from, seg.to);
-      list.push({
-        from: seg.from,
-        to: seg.to,
-        color,
-        arrow: true,
-        dashed: isConnector,
-        weight: isConnector ? 1.5 : 2,
-        opacity: 0.58,
-        labelClassName: 'sar-pattern-label',
-        label: `${isConnector ? 'Cross' : `Leg ${seg.legIndex}`} - ${bearing.toFixed(0)}°/${fmtMapNm(seg.distanceNm)} nm`,
+    // Multi-unit aktif → jalur pola tunggal diganti formasi per-SRU agar tidak
+    // dobel menggambar di area yang sama.
+    if (multiPatternActive && multiPatternResult) {
+      multiPatternResult.tracks.forEach((track) => {
+        track.legs.forEach((leg) => {
+          const isSearchLeg = leg.kind === 'search';
+          const bearing = bearingDeg(leg.from, leg.to);
+          list.push({
+            from: leg.from,
+            to: leg.to,
+            color: track.color,
+            arrow: isSearchLeg || leg.kind === 'rescue',
+            dashed: !isSearchLeg,
+            // Rute rescue tengah kapal: putus-putus oranye (bukan search leg).
+            weight: isSearchLeg ? 2 : leg.kind === 'rescue' ? 2.5 : 1.5,
+            opacity: isSearchLeg ? 0.72 : 0.9,
+            labelClassName: 'sar-pattern-label',
+            label: `${track.callsign} ${isSearchLeg
+              ? `Leg ${leg.legIndex}`
+              : leg.kind === 'rescue'
+                ? 'Rescue Route'
+                : leg.kind === 'reposition'
+                  ? 'Reposisi'
+                  : 'Cross'} - ${bearing.toFixed(0)}°/${fmtMapNm(leg.distanceNm)} nm${!isSearchLeg && leg.kind === 'rescue' ? ' (bukan search leg)' : ''}`,
+          });
+        });
       });
-    });
+    } else {
+      searchPatternResult.segments.forEach((seg) => {
+        const segmentIndex = seg.legIndex - 1;
+        const isConnector = patternType === 'PS' || patternType === 'CS'
+          ? segmentIndex % 2 === 1
+          : patternType === 'TS' && segmentIndex === 1;
+        const color = isConnector ? SEARCH_CONNECTOR_COLOR : SEARCH_PATTERN_COLORS[patternType];
+        const bearing = bearingDeg(seg.from, seg.to);
+        list.push({
+          from: seg.from,
+          to: seg.to,
+          color,
+          arrow: true,
+          dashed: isConnector,
+          weight: isConnector ? 1.5 : 2,
+          opacity: 0.58,
+          labelClassName: 'sar-pattern-label',
+          label: `${isConnector ? 'Cross' : `Leg ${seg.legIndex}`} - ${bearing.toFixed(0)}°/${fmtMapNm(seg.distanceNm)} nm`,
+        });
+      });
+    }
 
     // Worksheet 1 vector components, each plotted in a distinct color. The
     // drift chain is drawn head-to-tail IN SEQUENCE from LKP: sea current →
@@ -2840,6 +2980,8 @@ export default function Home() {
     patternSruName,
     patternSpacingSource,
     assetTransitLines,
+    multiPatternActive,
+    multiPatternResult,
   ]);
 
   // Circles — sesuai tabel elemen Panduan Datum Worksheet 1 (bagian 5):
@@ -3009,7 +3151,17 @@ export default function Home() {
     { color: '#dc2626', label: 'Datum', shape: 'dot' as const },
     { color: '#f59e0b', label: 'Drift (SC/TWC/LW)', shape: 'dot' as const },
     { color: '#16a34a', label: 'Search Area', shape: 'dot' as const },
-    { color: SEARCH_PATTERN_COLORS[patternType], label: `Search Pattern (${patternSruName})`, shape: 'line' as const },
+    // Multi-unit aktif → legend per SRU (warna jalur konsisten dengan peta).
+    ...(multiPatternActive && multiPatternResult
+      ? [
+        ...multiPatternResult.tracks
+          .filter((track) => track.role === 'search')
+          .map((track) => ({ color: track.color, label: `${track.callsign} · S ${track.spacingNm ? `${track.spacingNm.toFixed(2)} NM` : '—'}${track.isOsc ? ' (OSC)' : ''}${track.isPivot ? ' (pivot)' : ''}`, shape: 'line' as const })),
+        ...multiPatternResult.tracks
+          .filter((track) => track.role === 'rescue-only')
+          .map((track) => ({ color: track.color, label: `${track.callsign} · Rescue Route (bukan search leg)`, shape: 'line' as const, dashed: true })),
+      ]
+      : [{ color: SEARCH_PATTERN_COLORS[patternType], label: `Search Pattern (${patternSruName})`, shape: 'line' as const }]),
     { color: '#9333ea', label: 'Transit Go', shape: 'line' as const },
     { color: '#f97316', label: 'Transit Back', dashed: true, shape: 'line' as const },
   ];
@@ -4209,9 +4361,189 @@ export default function Home() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* MULTI-UNIT SEARCH PATTERN (AusSAR §5.4.19–5.4.26, §5.5.44–5.5.46,
+                  Glossary p. xiii): formasi beberapa SRU pada Search Area yang
+                  sama — kemiringan pola mengikuti arah drift LKP → Datum.
+                  Mode dibedakan sesuai manual; nilai yang tidak ditetapkan
+                  manual ditandai sebagai skema perlu persetujuan SMC/OSC. */}
+              <Card className="border-emerald-300 shadow-sm bg-white overflow-hidden print:hidden">
+                <CardHeader className="bg-emerald-50 border-b border-emerald-200 py-3 px-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-5 w-5 text-emerald-700" />
+                      <div>
+                        <CardTitle className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                          MULTI-UNIT SEARCH PATTERN — FORMASI BERSAMA (AUSsar)
+                        </CardTitle>
+                        <p className="text-[11px] text-slate-500 font-mono">
+                          Parallel Track Multi-Unit §5.4.19–21 · Creeping Line Multi-Unit §5.4.22–24 · Coordinated (Glossary) · Emu-hop §5.5.44–46
+                        </p>
+                      </div>
+                    </div>
+                    {multiPatternResult && (
+                      <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-bold">
+                        {multiPatternResult.valid ? `${multiPatternResult.tracks.length} jalur SRU` : 'belum dapat digambar'}
+                      </Badge>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 space-y-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                    {/* Konfigurasi mode */}
+                    <div className="space-y-2.5 p-3 bg-slate-50 rounded-lg border border-slate-200">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">1. Mode Formasi</h3>
+                      <select
+                        value={multiPatternMode}
+                        onChange={(e) => setMultiPatternMode(e.target.value as '' | MultiUnitPatternMode)}
+                        className="w-full text-xs bg-white border border-slate-300 rounded p-1.5 font-semibold text-slate-800"
+                      >
+                        <option value="">Nonaktif — pola tunggal (SRU terpilih) saja</option>
+                        {(Object.keys(MULTI_UNIT_MODE_LABELS) as MultiUnitPatternMode[]).map((mode) => (
+                          <option key={mode} value={mode}>{MULTI_UNIT_MODE_LABELS[mode]}</option>
+                        ))}
+                      </select>
+                      <div className="rounded border border-emerald-200 bg-white p-2 text-[11px]">
+                        <div className="font-semibold text-slate-700">Kemiringan pola (arah drift LKP → Datum)</div>
+                        <div className="font-mono font-bold text-emerald-800">{driftOrientationDeg.toFixed(1)}°T</div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          Otomatis mengikuti bearing LKP→Datum; heading dapat dioverride pada field &quot;Heading pola&quot; di kartu atas dan formasi ikut berputar.
+                        </div>
+                      </div>
+                      {(multiPatternMode === 'parallel-multi' || multiPatternMode === 'creeping-multi') && (
+                        <div>
+                          <label className="text-xs font-semibold text-slate-700 block mb-1">SRU acuan OSC (turn &amp; jarak manuver)</label>
+                          <select value={multiOscAssetId} onChange={(e) => setMultiOscAssetId(e.target.value)} className="w-full text-xs bg-white border border-slate-300 rounded p-1.5">
+                            <option value="">Belum ditetapkan (pilih kapal OSC)</option>
+                            {assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name || asset.id}</option>)}
+                          </select>
+                          <p className="mt-1 text-[10px] text-slate-500">§5.4.21: seluruh turn dan jarak manuver formasi diukur dari posisi kapal OSC.</p>
+                        </div>
+                      )}
+                      {multiPatternResult && multiPatternResult.valid && (
+                        <div className="rounded border border-slate-200 bg-white p-2 text-[11px] space-y-0.5 font-mono">
+                          {multiPatternResult.formationSpacingNm !== null && (
+                            <div>Sform (skema): <strong>{multiPatternResult.formationSpacingNm.toFixed(2)} NM</strong> — konfirmasi SMC/OSC</div>
+                          )}
+                          {multiPatternResult.sweeps !== null && <div>Sweep: <strong>{multiPatternResult.sweeps}</strong></div>}
+                          <div>Total jarak search: <strong>{multiPatternResult.totalSearchDistanceNm.toFixed(1)} NM</strong></div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Roster SRU */}
+                    <div className="lg:col-span-2 space-y-2">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">2. Roster SRU (S dari lembar worksheet masing-masing)</h3>
+                      {multiPatternSruInputs.length === 0 ? (
+                        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
+                          Belum ada SRU pada Alokasi Aset — tambahkan alut udara/laut terlebih dahulu.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto rounded-lg border border-slate-200">
+                          <table className="w-full text-[11px] border-collapse">
+                            <thead>
+                              <tr className="bg-slate-100 text-slate-700">
+                                <th className="px-2 py-1.5 text-left border-b border-slate-200">Aktif</th>
+                                <th className="px-2 py-1.5 text-left border-b border-slate-200">Callsign</th>
+                                <th className="px-2 py-1.5 text-left border-b border-slate-200">Jenis</th>
+                                <th className="px-2 py-1.5 text-left border-b border-slate-200">Peran</th>
+                                <th className="px-2 py-1.5 text-left border-b border-slate-200">S (provenance)</th>
+                                <th className="px-2 py-1.5 text-right border-b border-slate-200">Leg</th>
+                                <th className="px-2 py-1.5 text-right border-b border-slate-200">Jarak</th>
+                                <th className="px-2 py-1.5 text-right border-b border-slate-200">Est. jam</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {multiPatternSruInputs.map((sru) => {
+                                const track = multiPatternResult?.tracks.find((entry) => entry.sruId === sru.id);
+                                const disabled = !!multiSruDisabled[sru.id];
+                                const isVessel = sru.domain === 'laut';
+                                return (
+                                  <tr key={sru.id} className={disabled ? 'opacity-50' : ''}>
+                                    <td className="px-2 py-1.5 border-b border-slate-100">
+                                      <input
+                                        type="checkbox"
+                                        className="rounded text-emerald-600"
+                                        checked={!disabled}
+                                        onChange={(e) => setMultiSruDisabled((prev) => ({ ...prev, [sru.id]: !e.target.checked }))}
+                                        suppressHydrationWarning
+                                      />
+                                    </td>
+                                    <td className="px-2 py-1.5 border-b border-slate-100 font-semibold whitespace-nowrap">
+                                      <span className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ backgroundColor: sru.color }} />
+                                      {sru.callsign}
+                                    </td>
+                                    <td className="px-2 py-1.5 border-b border-slate-100">{sru.domain === 'udara' ? 'Udara' : sru.domain === 'laut' ? 'Laut' : 'Darat'}</td>
+                                    <td className="px-2 py-1.5 border-b border-slate-100">
+                                      {isVessel ? (
+                                        <select
+                                          value={sru.role}
+                                          onChange={(e) => setMultiSruRoles((prev) => ({ ...prev, [sru.id]: e.target.value as 'search' | 'rescue-only' }))}
+                                          className="text-[10px] bg-white border border-slate-300 rounded px-1 py-0.5"
+                                        >
+                                          <option value="search">Search</option>
+                                          <option value="rescue-only">Rescue-only</option>
+                                        </select>
+                                      ) : (
+                                        <span className="text-slate-600">Search</span>
+                                      )}
+                                    </td>
+                                    <td className="px-2 py-1.5 border-b border-slate-100 font-mono">
+                                      {sru.trackSpacingNm
+                                        ? `${sru.trackSpacingNm.toFixed(2)} NM · ${sru.worksheetSource ?? ''}`
+                                        : <span className={sru.role === 'rescue-only' ? 'text-slate-500' : 'text-amber-800'}>{sru.role === 'rescue-only' ? '— (tanpa S)' : 'belum ada'}</span>}
+                                    </td>
+                                    <td className="px-2 py-1.5 border-b border-slate-100 text-right font-mono">{track?.searchLegCount ?? '—'}</td>
+                                    <td className="px-2 py-1.5 border-b border-slate-100 text-right font-mono">{track ? `${track.totalDistanceNm.toFixed(1)} NM` : '—'}</td>
+                                    <td className="px-2 py-1.5 border-b border-slate-100 text-right font-mono">{track && track.estimatedHours > 0 ? track.estimatedHours.toFixed(2) : '—'}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      <p className="text-[10px] text-slate-500">
+                        Kapal tanpa S otomatis berperan Rescue-only (rute tengah evakuasi — tanpa Track Spacing, tanpa kontribusi POD). Pencarian darat (WS 3 per-SRU) memakai pola tunggal di kartu atas.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Warning formasi (skema vs manual) */}
+                  {multiPatternResult && multiPatternResult.warnings.length > 0 && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+                      <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider mb-1.5">Catatan Operasional &amp; Batas Sumber (SMC/OSC)</h4>
+                      <ul className="text-[11px] text-amber-900 space-y-1 list-disc pl-4">
+                        {multiPatternResult.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Ringkasan formasi */}
+                  {multiPatternResult && multiPatternResult.valid && (
+                    <div className="p-3 bg-slate-900 text-white rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase tracking-wider">Formasi {multiPatternResult.modeLabel}</span>
+                        <span className="text-base font-mono font-bold text-emerald-400">
+                          {multiPatternResult.tracks.length} jalur · {multiPatternResult.totalSearchDistanceNm.toFixed(1)} NM search
+                        </span>
+                      </div>
+                      <div className="text-right text-[11px] font-mono text-slate-300 space-y-0.5">
+                        {multiPatternResult.tracks.slice(0, 4).map((track) => (
+                          <div key={`sum-${track.sruId}`}>
+                            {track.callsign}: CSP {track.csp ? formatDMS(track.csp.lat, false) : '—'} · Exit {track.exitPoint ? formatDMS(track.exitPoint.lat, false) : '—'}
+                            {track.isOsc ? ' · OSC' : ''}{track.isPivot ? ' · PIVOT' : ''}
+                          </div>
+                        ))}
+                        {multiPatternResult.tracks.length > 4 && <div>+{multiPatternResult.tracks.length - 4} SRU lainnya…</div>}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
               <PrintCompanionMap
-                title={`LAMPIRAN: PETA POLA PENCARIAN & TRACK (${searchPatternResult.name})`}
-                worksheetRef={`POLA PENCARIAN (${searchPatternResult.code})`}
+                title={`LAMPIRAN: PETA POLA PENCARIAN & TRACK (${multiPatternActive && multiPatternResult ? multiPatternResult.modeLabel : searchPatternResult.name})`}
+                worksheetRef={`POLA PENCARIAN (${multiPatternActive && multiPatternResult ? 'MULTI-UNIT' : searchPatternResult.code})`}
                 lkp={lkp}
                 mapCenter={mapCenter}
                 markers={markers}
