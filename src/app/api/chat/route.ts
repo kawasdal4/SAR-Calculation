@@ -1334,6 +1334,34 @@ ${describeDependencyGraph()}`;
         if (incidentAnchor) anchorSections.push(incidentAnchor);
         const aswTimeAnchor = formatAswDatumTimeAnchor(facts);
         if (aswTimeAnchor) anchorSections.push(aswTimeAnchor);
+        // Profil IAMSAR: jangkar fakta tambahan — deret angin permukaan (ASW
+        // K-19), arus laut (TWC K-22), dan waktu kejadian (A.1 ADW). Mencegah
+        // model menulis daftar "data kurang" untuk fakta yang jelas tertulis
+        // di soal (kasus PK-TAL Final Test XL 2026: koordinat/angin/arus
+        // diklaim kurang padahal lengkap).
+        if (isIamsarProfile) {
+          const { formatIamsarAswCaseDataAnchor, formatIamsarCurrentAnchor, formatIndoDateFull } = await import('@/lib/ai/caseTextEnrich');
+          const surfaceSeries = facts.surfaceWindSeries?.value ?? [];
+          if (surfaceSeries.length >= 2) {
+            const aswAnchor = formatIamsarAswCaseDataAnchor(surfaceSeries);
+            if (aswAnchor) anchorSections.push(aswAnchor);
+          }
+          if (facts.current?.value) {
+            anchorSections.push(formatIamsarCurrentAnchor(facts.current.value));
+          }
+          if (!facts.detresfaTime) {
+            const { resolveIncidentDateTime } = await import('@/lib/ai/iamsarCasePlan');
+            const incidentParsed = resolveIncidentDateTime(facts, caseTextForFacts);
+            if (incidentParsed) {
+              const clock = `${String(incidentParsed.hour).padStart(2, '0')}.${String(incidentParsed.minute).padStart(2, '0')} ${incidentParsed.zone}`;
+              anchorSections.push(
+                `WAKTU KEJADIAN (A.1 ADW & A.2 Datum K-13 — hasil parse teks soal, BUKAN waktu Kantor SAR/RCC menerima informasi): `
+                + `${formatIndoDateFull({ day: incidentParsed.day, month: incidentParsed.month, year: incidentParsed.year })} pukul ${clock}. `
+                + `FAKTA INI SUDAH ADA DI SOAL — jangan sebut waktu kejadian kurang dan jangan tanyakan ulang.`,
+              );
+            }
+          }
+        }
         if (anchorSections.length > 0) {
           input.push({
             type: 'text',
@@ -1910,6 +1938,47 @@ ${describeDependencyGraph()}`;
       }
     }
 
+    // PEMECAH PANGGILAN GABUNGAN set_iamsar_fields (profil IAMSAR): model
+    // (terutama model cadangan) kadang mengirim SATU panggilan berisi kunci
+    // SEMUA form — kasus nyata PK-TAL Final Test XL 2026: 283 storeKey dalam
+    // satu panggilan vs batas 80 — sehingga validasi client MENOLAK SELURUH
+    // ekstraksi dan jawaban lanjut ke daftar "data kurang" padahal soal
+    // lengkap. Tiap storeKey dipetakan ke form pemiliknya (registry) dan
+    // panggilan dipecah per formId — masing-masing di bawah batas. Panggilan
+    // per form yang sama (mis. model memanggil form yang sama dua kali)
+    // digabung satu panggilan. Panggilan yang tidak bisa dipecah (values
+    // array/semua kunci tak dikenal) diteruskan apa adanya agar validasi
+    // memberi pesan yang jelas.
+    if (isIamsarProfile) {
+      const { splitIamsarFieldsCall, IAMSAR_SET_FIELDS_TOOL_NAME } = await import('@/lib/ai/tools/iamsarFields');
+      const splitPerForm = new Map<string, Record<string, string>>();
+      const keepOriginal: GeminiFunctionCallStep[] = [];
+      for (const fc of functionCalls) {
+        if (fc.name !== IAMSAR_SET_FIELDS_TOOL_NAME) continue;
+        const parts = splitIamsarFieldsCall(fc.arguments);
+        if (parts.length === 0) {
+          keepOriginal.push(fc);
+          continue;
+        }
+        for (const part of parts) {
+          splitPerForm.set(part.formId, { ...(splitPerForm.get(part.formId) ?? {}), ...part.values });
+        }
+      }
+      if (splitPerForm.size > 0) {
+        const others = functionCalls.filter((fc) => fc.name !== IAMSAR_SET_FIELDS_TOOL_NAME);
+        const splitCalls = [...splitPerForm.entries()].map(([formId, values]) => ({
+          type: 'function_call',
+          name: IAMSAR_SET_FIELDS_TOOL_NAME,
+          arguments: { formId, values },
+        } as GeminiFunctionCallStep));
+        functionCalls = [...others, ...keepOriginal, ...splitCalls];
+        console.info(
+          `[AI chat] set_iamsar_fields dipecah/digabung per form: ${splitPerForm.size} panggilan `
+          + `(${[...splitPerForm.entries()].map(([formId, values]) => `${formId}:${Object.keys(values).length} kunci`).join(', ')}).`,
+        );
+      }
+    }
+
     // ── GERBANG KLARIFIKASI WAKTU DETERMINISTIK (aturan pengguna) ────────────
     // Kartu pemilihan waktu (datum time ASW / waktu kejadian A.1 ADW) TIDAK
     // boleh bergantung pada kerelaan model memanggil tool clarify (bug nyata:
@@ -2018,6 +2087,7 @@ ${describeDependencyGraph()}`;
     // (akar masalah "worksheet tidak terisi otomatis seperti AusSAR").
     // Nilai deterministik MENANG atas isian model (aturan GEMINI §1:
     // angka SELALU dari kode deterministik).
+    let iamsarPlanNote = '';
     if (isIamsarProfile && caseTextForFacts.trim()) {
       try {
         const { buildIamsarCasePlan } = await import('@/lib/ai/iamsarCasePlan');
@@ -2061,6 +2131,16 @@ ${describeDependencyGraph()}`;
           console.info(
             `[AI chat] IAMSAR: ${plan.entries.length} form disintesis deterministik dari teks soal (${plan.entries.map((e) => e.formId).join(', ')}).`,
           );
+          // CATATAN DETERMINISTIK ke respons: teks naratif model (terutama
+          // model cadangan) sering mengklaim "data kurang" untuk fakta yang
+          // jelas ada di soal (kasus PK-TAL: koordinat/angin/arus diklaim
+          // kurang padahal tertulis lengkap). Catatan server ini menegaskan
+          // apa yang BENAR-BENAR berhasil diekstraksi dan apa yang memang
+          // tidak tertulis — sumber kebenaran selalu menang atas narasi.
+          const formSummary = plan.entries
+            .map((entry) => `${entry.formId} (${Object.keys(entry.values).length} isian)`)
+            .join(', ');
+          iamsarPlanNote = `\n\n📋 Ekstraksi otomatis aplikasi (deterministik dari teks soal): ${plan.entries.length} form IAMSAR sudah disiapkan — ${formSummary}. Pratinjau isian ada pada kartu "Terapkan" di bawah — klik untuk mengisi form. ${plan.missing.length > 0 ? `Data yang benar-benar TIDAK tertulis di soal (perlu dilengkapi manual): ${plan.missing.join('; ')}.` : 'Semua data wajib kasus ini ditemukan di soal — tidak ada data yang perlu dilengkapi; klaim "data kurang" pada teks di atas (bila ada) tidak akurat.'}`;
         }
       } catch (planErr) {
         console.warn('[AI chat] Sintesis rencana IAMSAR gagal (dilanjutkan tanpa sintesis penuh):', planErr);
@@ -2157,7 +2237,7 @@ ${describeDependencyGraph()}`;
         durationMs: Date.now() - hoistedStartedAt,
       });
       return NextResponse.json({
-        text: `${usedModel !== modelChain[0] ? 'Model utama sedang sibuk; jawaban diproses dengan model cadangan.\n\n' : ''}${responseText}${bankSavedText}${clarificationText}${clarifyGateNote}`,
+        text: `${usedModel !== modelChain[0] ? 'Model utama sedang sibuk; jawaban diproses dengan model cadangan.\n\n' : ''}${responseText}${bankSavedText}${clarificationText}${clarifyGateNote}${iamsarPlanNote}`,
         functionCalls: worksheetCalls.length ? worksheetCalls : null,
         ...(serverToolLog.length > 0 ? { serverToolCalls: serverToolLog } : {}),
         ...(fillFormPreview ? { fillFormPreview } : {}),

@@ -20,6 +20,7 @@
 import type { SarCaseSchema } from '../sar/caseSchema';
 import { parseCoordinate } from '../sar/coordFormat';
 import { parseGlideRatio } from './parseCase';
+import { aswObsDisplay, buildAswIntervals } from '../sar/iamsarAswIntervals';
 
 // ── Primitif teks ───────────────────────────────────────────────────────────
 
@@ -454,7 +455,8 @@ function parseDatumTime(text: string): CaseTextFact<string> | undefined {
   return undefined;
 }
 
-function formatIndoDateFull(date: { day: number; month: number; year: number }): string {
+/** "18 November 2026" → "18 November 2026" (dipakai jangkar server). */
+export function formatIndoDateFull(date: { day: number; month: number; year: number }): string {
   return `${String(date.day).padStart(2, '0')} ${indoMonthName(date.month)} ${date.year}`;
 }
 
@@ -1718,6 +1720,46 @@ export function formatIamsarAwaCaseDataAnchor(
     `values: ${JSON.stringify(values)}`,
     'Catatan: kolom interval (intFrom, intTo) dan kft dihitung otomatis oleh sistem bila tidak disertakan. Salin semua baris observasi di atas ke values.',
   ].join('\n');
+}
+
+/**
+ * Anchor argument siap pakai untuk tool set_iamsar_fields form "iamsar-asw"
+ * (profil IAMSAR): deret angin permukaan → Time of observation (jam HHMM),
+ * interval antar observasi, arah, dan kecepatan per baris. Mencegah klaim
+ * "data angin permukaan kurang" padahal soal memuat deretnya (kasus PK-TAL
+ * Final Test XL 2026: 6 baris observasi) DAN mencegah model mengisi kolom
+ * Time of observation dengan tanggal (contoh pengisian profil AusSAR).
+ */
+export function formatIamsarAswCaseDataAnchor(
+  series: Array<{ obsTime: string; windDirFrom: number; windSpeedKts: number }>,
+): string | null {
+  if (series.length < 2) return null;
+  const intervals = buildAswIntervals(series);
+  const values: Record<string, string> = {};
+  series.slice(0, 8).forEach((row, i) => {
+    const r = i + 1;
+    values[`asw.A.1-r${r}-time`] = aswObsDisplay(row.obsTime ?? '') ?? row.obsTime ?? '';
+    const interval = intervals[i];
+    if (interval) {
+      values[`asw.A.1-r${r}-intFrom`] = interval.intFrom;
+      values[`asw.A.1-r${r}-intTo`] = interval.intTo;
+    }
+    values[`asw.A.1-r${r}-dir`] = String(row.windDirFrom);
+    values[`asw.A.1-r${r}-spd`] = String(row.windSpeedKts);
+  });
+  return [
+    'ARGUMEN set_iamsar_fields FORM "iamsar-asw" SIAP PAKAI (salin PERSIS — DILARANG mengubah nilai atau mengganti kunci):',
+    'formId: "iamsar-asw"',
+    `values: ${JSON.stringify(values)}`,
+    'Catatan: kolom "Time of observation" (asw.A.1-r{n}-time) = JAM observasi HHMM seperti "0000", "0600" — BUKAN tanggal (contoh pengisian profil AusSAR); interval antar observasi (intFrom/intTo) sudah dihitung server. Salin SEMUA baris di atas ke values.',
+  ].join('\n');
+}
+
+/** Anchor arus laut (TWC K-22, profil IAMSAR): satu baris fakta siap pakai —
+ *  mencegah klaim "data arus kurang" padahal soal menyebutnya (kasus PK-TAL:
+ *  "Arus laut di lokasi : 250° / 0,3 knots"). */
+export function formatIamsarCurrentAnchor(current: { dirToDeg: number; speedKts: number }): string {
+  return `ARUS LAUT (hasil parse teks soal — pakai di set_iamsar_fields form "iamsar-twc": twc.B.2b-dir = ${current.dirToDeg}, twc.B.2b-spd = ${current.speedKts}; arah KE °T): arus laut ${current.dirToDeg}° / ${current.speedKts} kts. FAKTA INI SUDAH ADA DI SOAL — jangan sebut data arus kurang dan jangan tanyakan ulang.`;
 }
 
 export interface IncidentDateTimeAnchorInput {
