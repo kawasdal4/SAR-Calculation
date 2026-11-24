@@ -242,7 +242,7 @@
       ],
       "totalDistanceNm": 98.00000000000249,
       "estimatedHours": 8.166666666666874,
-      "description": "Pola Paralel (PS): 5 search leg sejajar pada heading 45°T; jarak antar-centerline 2.00 NM. Batas area tetap persegi."
+      "description": "Parallel Track search (PS): 5 search leg sejajar pada heading 45°T; jarak antar-centerline 2.00 NM. Batas area tetap persegi."
     },
     "CS": {
       "type": "CS",
@@ -570,7 +570,7 @@
       ],
       "totalDistanceNm": 97.99999999999191,
       "estimatedHours": 8.166666666665993,
-      "description": "Pola Merayap (CS): 10 search leg pada heading 45°T; jarak antar-centerline 2.00 NM. Batas area tetap persegi."
+      "description": "Creeping Line search (CS): 10 search leg pada heading 45°T; jarak antar-centerline 2.00 NM. Batas area tetap persegi."
     },
     "SS": {
       "type": "SS",
@@ -754,7 +754,7 @@
       ],
       "totalDistanceNm": 59.99999999999741,
       "estimatedHours": 4.999999999999784,
-      "description": "Pola Kotak Membesar (SS): Mulai dari Datum/CSP dengan belokan 90° ke kanan. Panjang kaki: 1S, 1S, 2S, 2S, 3S, 3S... Cocok untuk posisi target yang diketahui secara akurat di area kecil dan probabilitas tinggi di dekat datum."
+      "description": "Expanding Square search (SS): Mulai dari Datum/CSP dengan belokan 90° ke kanan. Panjang kaki: 1S, 1S, 2S, 2S, 3S, 3S... Cocok untuk posisi target yang diketahui secara akurat di area kecil dan probabilitas tinggi di dekat datum."
     },
     "VS": {
       "type": "VS",
@@ -959,7 +959,7 @@
     ],
     "totalDistanceNm": 98.00000000000249,
     "estimatedHours": 8.166666666666874,
-    "description": "Pola Paralel (PS): 5 search leg sejajar pada heading 45°T; jarak antar-centerline 2.00 NM. Batas area tetap persegi."
+    "description": "Parallel Track search (PS): 5 search leg sejajar pada heading 45°T; jarak antar-centerline 2.00 NM. Batas area tetap persegi."
   },
   "headOn": {
     "type": "head-on",

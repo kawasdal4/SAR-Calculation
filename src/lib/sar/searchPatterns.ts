@@ -157,7 +157,7 @@ function generateParallelSearch(
     segments,
     totalDistanceNm,
     estimatedHours: speedKts > 0 ? totalDistanceNm / speedKts : 0,
-    description: `Pola Paralel (PS): ${numLegs} search leg sejajar pada heading ${orientationDeg.toFixed(0)}°T; jarak antar-centerline ${S.toFixed(2)} NM. Batas area tetap persegi.`,
+    description: `Parallel Track search (PS): ${numLegs} search leg sejajar pada heading ${orientationDeg.toFixed(0)}°T; jarak antar-centerline ${S.toFixed(2)} NM. Batas area tetap persegi.`,
   };
 }
 
@@ -222,7 +222,7 @@ function generateCreepingLineSearch(
     segments,
     totalDistanceNm,
     estimatedHours: speedKts > 0 ? totalDistanceNm / speedKts : 0,
-    description: `Pola Merayap (CS): ${numLegs} search leg pada heading ${orientationDeg.toFixed(0)}°T; jarak antar-centerline ${S.toFixed(2)} NM. Batas area tetap persegi.`,
+    description: `Creeping Line search (CS): ${numLegs} search leg pada heading ${orientationDeg.toFixed(0)}°T; jarak antar-centerline ${S.toFixed(2)} NM. Batas area tetap persegi.`,
   };
 }
 
@@ -270,7 +270,7 @@ function generateExpandingSquareSearch(
     segments,
     totalDistanceNm,
     estimatedHours: speedKts > 0 ? totalDistanceNm / speedKts : 0,
-    description: `Pola Kotak Membesar (SS): Mulai dari Datum/CSP dengan belokan 90° ke ${turn === 'right' ? 'kanan' : 'kiri'}. Panjang kaki: 1S, 1S, 2S, 2S, 3S, 3S... Cocok untuk posisi target yang diketahui secara akurat di area kecil dan probabilitas tinggi di dekat datum.`,
+    description: `Expanding Square search (SS): Mulai dari Datum/CSP dengan belokan 90° ke ${turn === 'right' ? 'kanan' : 'kiri'}. Panjang kaki: 1S, 1S, 2S, 2S, 3S, 3S... Cocok untuk posisi target yang diketahui secara akurat di area kecil dan probabilitas tinggi di dekat datum.`,
   };
 }
 
@@ -312,7 +312,7 @@ function generateSectorSearch(
     segments,
     totalDistanceNm,
     estimatedHours: speedKts > 0 ? totalDistanceNm / speedKts : 0,
-    description: `Pola Sektor (VS): ${legCount} leg dengan sudut sektor ${sectorAngleDeg.toFixed(1)}° dan panjang leg ${legLengthNm.toFixed(1)} NM; rotasi antar-leg 1/2 sudut sektor sesuai rencana planner.`,
+    description: `Sector search (VS): ${legCount} leg dengan sudut sektor ${sectorAngleDeg.toFixed(1)}° dan panjang leg ${legLengthNm.toFixed(1)} NM; rotasi antar-leg 1/2 sudut sektor sesuai rencana planner.`,
   };
 }
 
@@ -359,7 +359,7 @@ function generateTrackLineSearch(
     segments,
     totalDistanceNm,
     estimatedHours: speedKts > 0 ? totalDistanceNm / speedKts : 0,
-    description: `Pola Garis Haluan (${tsReturn ? 'TSR' : 'TSN'}): Menyusuri jalur penerbangan/pelayaran sepanjang ${lengthNm.toFixed(1)} NM (${orientationDeg.toFixed(0)}°T). Digunakan bila target diasumsikan hilang di sepanjang rute perjalanannya.`,
+    description: `Track line search (${tsReturn ? 'TSR' : 'TSN'}): Menyusuri jalur penerbangan/pelayaran sepanjang ${lengthNm.toFixed(1)} NM (${orientationDeg.toFixed(0)}°T). Digunakan bila target diasumsikan hilang di sepanjang rute perjalanannya.`,
   };
 }
 

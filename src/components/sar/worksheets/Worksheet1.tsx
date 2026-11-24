@@ -104,14 +104,8 @@ interface Worksheet1Props {
   onYChange?: (y: number) => void;
 }
 
-/** Format derajat-menit (Panduan bagian 5: posisi datum dalam derajat-menit dan desimal). */
-function formatDM(value: number, isLat: boolean): string {
-  const hemi = isLat ? (value >= 0 ? 'N' : 'S') : value >= 0 ? 'E' : 'W';
-  const abs = Math.abs(value);
-  const d = Math.floor(abs);
-  const m = (abs - d) * 60;
-  return `${d}°${m.toFixed(1).padStart(4, '0')}′${hemi}`;
-}
+// Format koordinat = DMS seragam profil AusSAR (lib/sar/coordFormat):
+// `06° 30' 50" S` — semua tampilan koordinat worksheet memakai ini.
 
 export default function Worksheet1({
   lkp,
@@ -273,33 +267,33 @@ export default function Worksheet1({
     return [
       'WORKSHEET 1 — MARITIME PLANNING (MARINE DATUM)',
       L('Search target', targetDesc),
-      L('LKP (A)', `${lkpStr}  (${lkp.lat.toFixed(5)}, ${lkp.lng.toFixed(5)})`),
+      L('LKP (A)', lkpStr),
       L('@ Time (UTC)', distressTimeUtc),
       L('Hours of drift (a)', `${hours} hrs`),
       '',
-      L('Arus laut S', `${ws1.seaVector.dist.toFixed(2)} NM / ${ws1.seaVector.dir.toFixed(0)}°T`),
-      L('Arus angin Wc', useWindCurrent ? `${ws1.wcVector.dist.toFixed(2)} NM / ${ws1.wcVector.dir.toFixed(0)}°T (${ws1.wcSpeed.toFixed(2)} kn)` : 'diabaikan (§4.7.44)'),
+      L('Sea current S', `${ws1.seaVector.dist.toFixed(2)} NM / ${ws1.seaVector.dir.toFixed(0)}°T`),
+      L('Wind current Wc', useWindCurrent ? `${ws1.wcVector.dist.toFixed(2)} NM / ${ws1.wcVector.dir.toFixed(0)}°T (${ws1.wcSpeed.toFixed(2)} kn)` : 'diabaikan (§4.7.44)'),
       L('Leeway', `${ws1.lwDist.toFixed(2)} NM (${ws1.lwSpeed.toFixed(3)} kn); kiri ${ws1.lwDirLeft.toFixed(0)}°T, kanan ${ws1.lwDirRight.toFixed(0)}°T`),
       '',
-      L('P1 (arus laut)', `${formatDM(ws1.P1.lat, true)} ${formatDM(ws1.P1.lng, false)} (${ws1.P1.lat.toFixed(5)}, ${ws1.P1.lng.toFixed(5)})`),
-      L('P2 (arus angin)', `${formatDM(ws1.P2.lat, true)} ${formatDM(ws1.P2.lng, false)} (${ws1.P2.lat.toFixed(5)}, ${ws1.P2.lng.toFixed(5)})`),
-      L('Titik L', `${formatDM(ws1.L.lat, true)} ${formatDM(ws1.L.lng, false)} (${ws1.L.lat.toFixed(5)}, ${ws1.L.lng.toFixed(5)})`),
-      L('Titik R', `${formatDM(ws1.R.lat, true)} ${formatDM(ws1.R.lng, false)} (${ws1.R.lat.toFixed(5)}, ${ws1.R.lng.toFixed(5)})`),
-      L('DATUM B', `${formatDM(ws1.datumB.lat, true)} ${formatDM(ws1.datumB.lng, false)} (${ws1.datumB.lat.toFixed(5)}, ${ws1.datumB.lng.toFixed(5)})`),
+      L('P1 (sea current)', `${formatDMS(ws1.P1.lat, false)} ${formatDMS(ws1.P1.lng, true)}`),
+      L('P2 (wind current)', `${formatDMS(ws1.P2.lat, false)} ${formatDMS(ws1.P2.lng, true)}`),
+      L('Point L', `${formatDMS(ws1.L.lat, false)} ${formatDMS(ws1.L.lng, true)}`),
+      L('Point R', `${formatDMS(ws1.R.lat, false)} ${formatDMS(ws1.R.lng, true)}`),
+      L('DATUM B', `${formatDMS(ws1.datumB.lat, false)} ${formatDMS(ws1.datumB.lng, true)}`),
       datumDtg ? L('DTG datum (perkiraan)', `${datumDtg}`) : null,
-      L('Bearing & jarak A→B', `${ws1.bearingAB.toFixed(1)}°T / ${ws1.distanceAB.toFixed(2)} NM`),
+      L('Bearing & distance A→B', `${ws1.bearingAB.toFixed(1)}°T / ${ws1.distanceAB.toFixed(2)} NM`),
       '',
       L('d(L) / d(R)', `${distL.toFixed(2)} / ${distR.toFixed(2)} NM`),
       L('de(L) / de(R)', `${deL.toFixed(3)} / ${deR.toFixed(3)} NM (de ${driftErrorPercent}%)`),
-      L('Jarak L–R', `${distLR.toFixed(2)} NM`),
+      L('Distance L–R', `${distLR.toFixed(2)} NM`),
       L('De', `${De.toFixed(3)} NM`),
       L('x / y', `${distressCraftX.toFixed(1)} / ${searchCraftY.toFixed(1)} NM`),
       L('E', `${E.toFixed(3)} NM`),
       L('fs', `${fsSelected}`),
       L('R (E×fs)', `${R_exact.toFixed(2)} NM`),
       L('R bulat', `${R_round} NM`),
-      L('Luas lingkaran', `${areaCircle.toFixed(2)} NM² (π × ${R_round}²)`),
-      L('Luas persegi (2R)²', `${Ao.toLocaleString()} NM²`),
+      L('Circle area', `${areaCircle.toFixed(2)} NM² (π × ${R_round}²)`),
+      L('Square area (2R)²', `${Ao.toLocaleString()} NM²`),
       '',
       allWarnings.length ? `PERINGATAN:\n- ${allWarnings.join('\n- ')}` : '',
       `ASUMSI:\n- ${ws1.assumptions.join('\n- ')}`,
@@ -391,7 +385,7 @@ export default function Worksheet1({
                   Search target (description)
                 </td>
                 <td colSpan={3} className="py-2 px-3">
-                  <WsTip kind="text" title="Search Target (Objek Carian)" text="Deskripsi objek yang dicari — kategori leeway aktif dari Worksheet Datum (Table I-1/I-2). Menentukan multiplier & modifier kecepatan leeway." emptyHint="Isi Worksheet Datum → pilih jenis objek carian (Target) untuk mengaktifkan kategori leeway (Table I-1/I-2).">
+                  <WsTip kind="text" title="Search Target" text="Deskripsi objek yang dicari — kategori leeway aktif dari Worksheet Datum (Table I-1/I-2). Menentukan multiplier & modifier kecepatan leeway." emptyHint="Isi Worksheet Datum → pilih jenis objek carian (Target) untuk mengaktifkan kategori leeway (Table I-1/I-2).">
                     <span className="font-bold font-mono text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200 inline-block ">
                       {targetDesc}
                     </span>
@@ -400,17 +394,14 @@ export default function Worksheet1({
               </tr>
               <tr className="border-b border-slate-300">
                 <td className="py-2 px-3 font-medium text-slate-700 border-r border-slate-300">
-                  LKP (lat/long) — titik A
+                  LKP (lat/long) — Point A
                 </td>
                 <td colSpan={3} className="py-2 px-3">
-                  <WsTip kind="number" title="LKP — Titik A (Last Known Position)" text="Koordinat terakhir yang diketahui dari objek carian — titik awal rantai drift (A). Diisi dari soal/kasus SAR, format DMS dan desimal.">
+                  <WsTip kind="number" title="LKP — Point A (Last Known Position)" text="Koordinat terakhir yang diketahui dari objek carian — titik awal rantai drift (A). Diisi dari soal/kasus SAR; tampilan DMS seragam profil AusSAR.">
                     <span className="font-bold font-mono text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200 inline-block ">
                       {lkpStr}
                     </span>
                   </WsTip>
-                  <span className="text-[10px] text-slate-500 ml-2 font-mono">
-                    ({lkp.lat.toFixed(5)}, {lkp.lng.toFixed(5)})
-                  </span>
                 </td>
               </tr>
               <tr className="border-b border-slate-300">
@@ -454,13 +445,13 @@ export default function Worksheet1({
                   Sea / tidal <span className="text-[10px] text-slate-500">(arus KE mana bergerak — konvensi SET)</span>
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
-                  <WsTip kind="number" title="Arah Arus Laut (SC)" text="Arah gerak arus laut (°T, konvensi SET: arah KE mana arus mengalir). Diisi dari Worksheet Datum / soal kasus." emptyHint="Isi Worksheet Datum → Sea Current: masukkan arah arus laut (SET, °T, arah KE mana arus mengalir) dan kecepatan (knots).">
+                  <WsTip kind="number" title="Sea Current Direction (SC)" text="Arah gerak arus laut (°T, konvensi SET: arah KE mana arus mengalir). Diisi dari Worksheet Datum / soal kasus." emptyHint="Isi Worksheet Datum → Sea Current: masukkan arah arus laut (SET, °T, arah KE mana arus mengalir) dan kecepatan (knots).">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {scDir.toFixed(0)}
                     </span>
                   </WsTip>{' '}
                   <span className="text-slate-600 font-sans">°(T)</span>{' '}
-                  <WsTip kind="number" title="Kecepatan Arus Laut (SC)" text="Laju kecepatan arus laut dalam knots. Diisi dari Worksheet Datum / soal kasus." emptyHint="Isi Worksheet Datum → Sea Current: masukkan kecepatan arus laut (knots). Tanpa nilai ini, vektor S = 0 dan rantai datum tidak akurat.">
+                  <WsTip kind="number" title="Sea Current Speed (SC)" text="Laju kecepatan arus laut dalam knots. Diisi dari Worksheet Datum / soal kasus." emptyHint="Isi Worksheet Datum → Sea Current: masukkan kecepatan arus laut (knots). Tanpa nilai ini, vektor S = 0 dan rantai datum tidak akurat.">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200 ml-2">
                       {scSpeed.toFixed(1)}
                     </span>
@@ -470,7 +461,7 @@ export default function Worksheet1({
               </tr>
               <tr className="border-b-2 border-slate-700">
                 <td className="py-2 px-3 font-medium text-slate-700 border-r border-slate-300">
-                  Vektor arus laut S: A → P1
+                  Sea current vector S: A → P1
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
                   <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
@@ -485,7 +476,7 @@ export default function Worksheet1({
                     {hours}
                   </span>{' '}
                   <span className="text-slate-600 font-sans">(a) hrs =</span>{' '}
-                  <WsTip kind="formula" title="Jarak Arus Laut S (A → P1)" formula={{ expr: "S = laju arus × hours (a)", steps: [`${scSpeed.toFixed(1)} kts × ${hours} hrs = ${ws1.seaVector.dist.toFixed(2)} NM`] }}>
+                  <WsTip kind="formula" title="Sea Current Distance S (A → P1)" formula={{ expr: "S = laju arus × hours (a)", steps: [`${scSpeed.toFixed(1)} kts × ${hours} hrs = ${ws1.seaVector.dist.toFixed(2)} NM`] }}>
                     <span className="font-bold text-emerald-900 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-300 ml-1">
                       {ws1.seaVector.dist.toFixed(2)}
                     </span>
@@ -505,13 +496,13 @@ export default function Worksheet1({
                   Surface winds/knots <span className="text-[10px] text-slate-500">(angin DARI mana bertiup — dari ASW)</span>
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
-                  <WsTip kind="number" title="Arah Angin Permukaan (ASW)" text="Arah asal angin bertiup (°T, konvensi meteorologi DARI mana arah angin). Diambil dari Worksheet ASW / soal kasus." emptyHint="Isi Worksheet ASW → kolom Wind Direction (arah angin DARI, °T) dan Wind Speed (knots). Tanpa angin, leeway dan arus angin (Wc) tidak dapat dihitung.">
+                  <WsTip kind="number" title="Surface Wind Direction (ASW)" text="Arah asal angin bertiup (°T, konvensi meteorologi DARI mana arah angin). Diambil dari Worksheet ASW / soal kasus." emptyHint="Isi Worksheet ASW → kolom Wind Direction (arah angin DARI, °T) dan Wind Speed (knots). Tanpa angin, leeway dan arus angin (Wc) tidak dapat dihitung.">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {windDir.toFixed(0)}
                     </span>
                   </WsTip>{' '}
                   <span className="text-slate-600 font-sans">°(T)</span>{' '}
-                  <WsTip kind="number" title="Kecepatan Angin Permukaan (ASW)" text="Kecepatan rata-rata angin permukaan (knots) dari Worksheet ASW / soal kasus." emptyHint="Isi Worksheet ASW → kecepatan angin permukaan (knots) terlebih dahulu agar vektor arus angin (Wc) dan laju leeway (LW) dapat dihitung.">
+                  <WsTip kind="number" title="Surface Wind Speed (ASW)" text="Kecepatan rata-rata angin permukaan (knots) dari Worksheet ASW / soal kasus." emptyHint="Isi Worksheet ASW → kecepatan angin permukaan (knots) terlebih dahulu agar vektor arus angin (Wc) dan laju leeway (LW) dapat dihitung.">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200 ml-2">
                       {windSpeed.toFixed(1)}
                     </span>
@@ -524,7 +515,7 @@ export default function Worksheet1({
                   Reciprocal of Surface Winds/Knots (b)
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
-                  <WsTip kind="formula" title="Reciprocal Wind Direction (Arah Balikan)" emptyHint="Perlu arah angin permukaan (ASW) terlebih dahulu untuk menghitung arah balikan (Reciprocal = windDir + 180°)." formula={{ expr: "Reciprocal = (windDir + 180°) mod 360°", steps: [`(${windDir.toFixed(0)}° + 180°) mod 360° = ${windRecip.toFixed(0)}°T`] }}>
+                  <WsTip kind="formula" title="Reciprocal Wind Direction" emptyHint="Perlu arah angin permukaan (ASW) terlebih dahulu untuk menghitung arah balikan (Reciprocal = windDir + 180°)." formula={{ expr: "Reciprocal = (windDir + 180°) mod 360°", steps: [`(${windDir.toFixed(0)}° + 180°) mod 360° = ${windRecip.toFixed(0)}°T`] }}>
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {windRecip.toFixed(0)}
                     </span>
@@ -538,7 +529,7 @@ export default function Worksheet1({
               </tr>
               <tr className="border-b-2 border-slate-700">
                 <td className="py-2 px-3 font-medium text-slate-700 border-r border-slate-300">
-                  Vektor arus angin Wc: P1 → P2 (use reciprocal bearing and divergence) (
+                  Wind current vector Wc: P1 → P2 (use reciprocal bearing and divergence) (
                   <TableRefText
                     disabled={readOnly}
                     request={{
@@ -568,7 +559,7 @@ export default function Worksheet1({
                         {wcDir.toFixed(0)}
                       </span>{' '}
                       <span className="text-slate-600 font-sans">°(T)</span>{' '}
-                      <WsTip kind="formula" title="Jarak Arus Angin Wc (P1 → P2)" formula={{ expr: "Wc dist = Wc speed × hours (a)", steps: [`Wc speed = 0,036 × ASW = ${wcSpeed.toFixed(2)} kts (Figure I-1)`, `Wc dist = ${wcSpeed.toFixed(2)} × ${hours} = ${wcDist.toFixed(2)} NM`] }}>
+                      <WsTip kind="formula" title="Wind Current Distance Wc (P1 → P2)" formula={{ expr: "Wc dist = Wc speed × hours (a)", steps: [`Wc speed = 0,036 × ASW = ${wcSpeed.toFixed(2)} kts (Figure I-1)`, `Wc dist = ${wcSpeed.toFixed(2)} × ${hours} = ${wcDist.toFixed(2)} NM`] }}>
                         <span className="font-bold text-emerald-900 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-300 ml-1">
                           {wcDist.toFixed(2)}
                         </span>
@@ -658,14 +649,14 @@ export default function Worksheet1({
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
                   <span className="text-slate-600 font-sans font-bold">LW (L) -</span>{' '}
-                  <WsTip kind="formula" title="Arah Leeway Kiri (LW L)" formula={{ expr: "LW (L) = Reciprocal Wind − Divergence", steps: [`${windRecip.toFixed(0)}°T − ${lwDivAngle.toFixed(0)}° = ${lwDirL.toFixed(0)}°T`] }}>
+                  <WsTip kind="formula" title="Leeway Direction Left (LW L)" formula={{ expr: "LW (L) = Reciprocal Wind − Divergence", steps: [`${windRecip.toFixed(0)}°T − ${lwDivAngle.toFixed(0)}° = ${lwDirL.toFixed(0)}°T`] }}>
                     <span className="font-bold text-red-900 bg-red-50 px-2 py-0.5 rounded border border-red-200 ml-1">
                       {lwDirL.toFixed(0)}
                     </span>
                   </WsTip>{' '}
                   <span className="text-slate-600 font-sans">°(T)</span>{' '}
                   <span className="text-slate-600 font-sans font-bold ml-4">LW ( R ) +</span>{' '}
-                  <WsTip kind="formula" title="Arah Leeway Kanan (LW R)" formula={{ expr: "LW (R) = Reciprocal Wind + Divergence", steps: [`${windRecip.toFixed(0)}°T + ${lwDivAngle.toFixed(0)}° = ${lwDirR.toFixed(0)}°T`] }}>
+                  <WsTip kind="formula" title="Leeway Direction Right (LW R)" formula={{ expr: "LW (R) = Reciprocal Wind + Divergence", steps: [`${windRecip.toFixed(0)}°T + ${lwDivAngle.toFixed(0)}° = ${lwDirR.toFixed(0)}°T`] }}>
                     <span className="font-bold text-amber-900 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 ml-1">
                       {lwDirR.toFixed(0)}
                     </span>
@@ -718,7 +709,7 @@ export default function Worksheet1({
                     {lwMod.toFixed(2)}
                   </span>{' '}
                   <span className="text-slate-600 font-sans">Modifier =</span>{' '}
-                  <WsTip kind="formula" title="Kecepatan Leeway (LW)" formula={{ expr: "LW = (Multiplier × Wind Speed) ± Modifier", steps: [`Multiplier = ${lwMult.toFixed(3)} (Tabel I-1/I-2)`, `Wind Speed = ${windSpeed.toFixed(2)} kts`, `Modifier = ${lwMod.toFixed(2)}`, `LW = (${lwMult.toFixed(3)} × ${windSpeed.toFixed(2)}) + ${lwMod.toFixed(2)} = ${lwSpeed.toFixed(3)} kts`] }}>
+                  <WsTip kind="formula" title="Leeway Speed (LW)" formula={{ expr: "LW = (Multiplier × Wind Speed) ± Modifier", steps: [`Multiplier = ${lwMult.toFixed(3)} (Tabel I-1/I-2)`, `Wind Speed = ${windSpeed.toFixed(2)} kts`, `Modifier = ${lwMod.toFixed(2)}`, `LW = (${lwMult.toFixed(3)} × ${windSpeed.toFixed(2)}) + ${lwMod.toFixed(2)} = ${lwSpeed.toFixed(3)} kts`] }}>
                     <span className="font-bold text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300">
                       {lwSpeed.toFixed(3)} kts
                     </span>
@@ -765,7 +756,7 @@ export default function Worksheet1({
                     {hours}
                   </span>{' '}
                   <span className="text-slate-600 font-sans">hrs =</span>{' '}
-                  <WsTip kind="formula" title="Jarak Leeway (LW dist)" formula={{ expr: "LW dist = Leeway speed × hours (a)", steps: [`${lwSpeed.toFixed(3)} kts × ${hours} hrs = ${lwDist.toFixed(2)} NM`] }}>
+                  <WsTip kind="formula" title="Leeway Distance (LW dist)" formula={{ expr: "LW dist = Leeway speed × hours (a)", steps: [`${lwSpeed.toFixed(3)} kts × ${hours} hrs = ${lwDist.toFixed(2)} NM`] }}>
                     <span className="font-bold text-emerald-900 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-300">
                       {lwDist.toFixed(2)}
                     </span>
@@ -786,20 +777,20 @@ export default function Worksheet1({
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
                   <span className="text-slate-600 font-sans">L:</span>{' '}
-                  <WsTip kind="text" title="Input Jarak Drift Kiri d(L)" text={measuredDistances.left ? `Diisi dari ukur peta: ${measuredDistances.left} NM` : "Kosong: memakai estimasi analitik dari rantai titik datum (dL). Isi angka untuk mengganti."}>
+                  <WsTip kind="text" title="Drift Distance Left d(L)" text={measuredDistances.left ? `Diisi dari ukur peta: ${measuredDistances.left} NM` : "Kosong: memakai estimasi analitik dari rantai titik datum (dL). Isi angka untuk mengganti."}>
                     <input aria-label="Pengukuran jarak drift kiri dari peta NM" type="number" min="0" step="0.1" value={measuredDistances.left} onChange={(event) => setMeasuredDistances((current) => ({ ...current, left: event.target.value }))} disabled={readOnly} placeholder={ws1.dL.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs" />
                   </WsTip>{' '}
-                  <WsTip kind="number" title="Jarak Efektif d(L)" text="Jarak garis lurus LKP (titik A) ke titik L (ujung leeway kiri).">
+                  <WsTip kind="number" title="Effective Distance d(L)" text="Jarak garis lurus LKP (titik A) ke titik L (ujung leeway kiri).">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {distL.toFixed(2)}
                     </span>
                   </WsTip>{' '}
                   <span className="text-slate-600 font-sans">nm |</span>{' '}
                   <span className="text-slate-600 font-sans ml-2">R:</span>{' '}
-                  <WsTip kind="text" title="Input Jarak Drift Kanan d(R)" text={measuredDistances.right ? `Diisi dari ukur peta: ${measuredDistances.right} NM` : "Kosong: memakai estimasi analitik dari rantai titik datum (dR). Isi angka untuk mengganti."}>
+                  <WsTip kind="text" title="Drift Distance Right d(R)" text={measuredDistances.right ? `Diisi dari ukur peta: ${measuredDistances.right} NM` : "Kosong: memakai estimasi analitik dari rantai titik datum (dR). Isi angka untuk mengganti."}>
                     <input aria-label="Pengukuran jarak drift kanan dari peta NM" type="number" min="0" step="0.1" value={measuredDistances.right} onChange={(event) => setMeasuredDistances((current) => ({ ...current, right: event.target.value }))} disabled={readOnly} placeholder={ws1.dR.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs" />
                   </WsTip>{' '}
-                  <WsTip kind="number" title="Jarak Efektif d(R)" text="Jarak garis lurus LKP (titik A) ke titik R (ujung leeway kanan).">
+                  <WsTip kind="number" title="Effective Distance d(R)" text="Jarak garis lurus LKP (titik A) ke titik R (ujung leeway kanan).">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {distR.toFixed(2)}
                     </span>
@@ -821,14 +812,14 @@ export default function Worksheet1({
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
                   <span className="text-slate-600 font-sans">de (L):</span>{' '}
-                  <WsTip kind="formula" title="Drift Error Kiri de(L)" formula={{ expr: "de(L) = d(L) × (de% / 100)", steps: [`${distL.toFixed(2)} NM × (${driftErrorPercent}% / 100) = ${deL.toFixed(4)} NM`] }}>
+                  <WsTip kind="formula" title="Left Drift Error de(L)" formula={{ expr: "de(L) = d(L) × (de% / 100)", steps: [`${distL.toFixed(2)} NM × (${driftErrorPercent}% / 100) = ${deL.toFixed(4)} NM`] }}>
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {deL.toFixed(4)}
                     </span>
                   </WsTip>{' '}
                   <span className="text-slate-600 font-sans">nm |</span>{' '}
                   <span className="text-slate-600 font-sans ml-2">de ( R ):</span>{' '}
-                  <WsTip kind="formula" title="Drift Error Kanan de(R)" formula={{ expr: "de(R) = d(R) × (de% / 100)", steps: [`${distR.toFixed(2)} NM × (${driftErrorPercent}% / 100) = ${deR.toFixed(4)} NM`] }}>
+                  <WsTip kind="formula" title="Right Drift Error de(R)" formula={{ expr: "de(R) = d(R) × (de% / 100)", steps: [`${distR.toFixed(2)} NM × (${driftErrorPercent}% / 100) = ${deR.toFixed(4)} NM`] }}>
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {deR.toFixed(4)}
                     </span>
@@ -841,7 +832,7 @@ export default function Worksheet1({
                   Distance L/R & Total Drift Error (De)
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
-                  <span className="text-slate-600 font-sans">Jarak L/R:</span>{' '}
+                  <span className="text-slate-600 font-sans">Distance L/R:</span>{' '}
                   <input aria-label="Pengukuran jarak antara datum kiri dan kanan NM" type="number" min="0" step="0.1" value={measuredDistances.leftRight} onChange={(event) => setMeasuredDistances((current) => ({ ...current, leftRight: event.target.value }))} disabled={readOnly} placeholder={ws1.LR.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs" />{' '}
                   <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                     {distLR.toFixed(2)}

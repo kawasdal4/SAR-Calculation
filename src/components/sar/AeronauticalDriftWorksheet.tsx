@@ -27,7 +27,7 @@ import {
   getN13Parachute,
   n13RateOfDescent,
 } from '@/lib/sar/tableN13.mjs';
-import CoordinateInput from './CoordinateInput';
+import CoordinateFieldPopup from './CoordinateFieldPopup';
 
 interface AeronauticalDriftWorksheetProps {
   initialLkp?: LatLng;
@@ -298,7 +298,7 @@ export default function AeronauticalDriftWorksheet({
   // Search plan default 'A' (pencarian pertama) — sinkron antar AWA/ADW/ASW.
   const [searchPlanLocal, setSearchPlanLocal] = useState<'A' | 'B' | 'C' | ''>('A');
   const searchPlanActive = searchPlan ?? searchPlanLocal;
-  // Default tampilan: Lembar Pesawat (da) — alur kerja worksheet dimulai dari glide pesawat.
+  // Default tampilan: Aircraft sheet (da) — alur kerja worksheet dimulai dari glide pesawat.
   const [viewMode, setViewMode] = useState<'dual' | 'aircraft' | 'parachute'>('aircraft');
 
   // Keep external AWA in sync, including whether it came from a valid worksheet.
@@ -432,7 +432,7 @@ export default function AeronauticalDriftWorksheet({
                 viewMode === 'dual' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Dual (Pesawat & Terjun Payung)
+              Dual (Aircraft & Parachute)
             </button>
             <button
               type="button"
@@ -441,7 +441,7 @@ export default function AeronauticalDriftWorksheet({
                 viewMode === 'aircraft' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Lembar Pesawat (da)
+              Aircraft sheet (da)
             </button>
             <button
               type="button"
@@ -450,7 +450,7 @@ export default function AeronauticalDriftWorksheet({
                 viewMode === 'parachute' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Lembar Terjun Payung (dp)
+              Parachute sheet (dp)
             </button>
           </div>
           <span className="font-mono text-slate-900">K-6</span>
@@ -630,8 +630,8 @@ export default function AeronauticalDriftWorksheet({
               <span className="w-4 font-bold text-slate-900">2</span>
               <span className="w-36 text-slate-700">Latitude, longitude</span>
               <div className="flex flex-wrap items-center gap-2 font-mono">
-                <CoordinateInput axis="lat" value={formData.incidentPos.lat} onChange={(lat) => updateField('incidentPos', { ...formData.incidentPos, lat })} aria-label="Incident latitude" className="w-40 bg-transparent text-center font-mono font-bold text-blue-900 border-b border-dotted border-slate-700 px-1 focus:outline-none" />
-                <CoordinateInput axis="lng" value={formData.incidentPos.lng} onChange={(lng) => updateField('incidentPos', { ...formData.incidentPos, lng })} aria-label="Incident longitude" className="w-44 bg-transparent text-center font-mono font-bold text-blue-900 border-b border-dotted border-slate-700 px-1 focus:outline-none" />
+                <CoordinateFieldPopup axis="lat" value={formData.incidentPos.lat} onChange={(lat) => updateField('incidentPos', { ...formData.incidentPos, lat })} aria-label="Incident latitude" className="w-40 bg-transparent text-center font-mono font-bold text-blue-900 border-b border-dotted border-slate-700 px-1 focus:outline-none" />
+                <CoordinateFieldPopup axis="lng" value={formData.incidentPos.lng} onChange={(lng) => updateField('incidentPos', { ...formData.incidentPos, lng })} aria-label="Incident longitude" className="w-44 bg-transparent text-center font-mono font-bold text-blue-900 border-b border-dotted border-slate-700 px-1 focus:outline-none" />
               </div>
             </div>
           </div>
@@ -1266,7 +1266,7 @@ export default function AeronauticalDriftWorksheet({
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
             <div>
-              <span className="font-bold text-slate-900">{results.positionValid ? 'Posisi akhir hasil hitung geodesik:' : 'Posisi akhir belum tersedia:'}</span>
+              <span className="font-bold text-slate-900">{results.positionValid ? 'Landing position (geodesic result):' : 'Landing position not available:'}</span>
               <p className="text-slate-600 font-mono text-[11px]">
                 {results.positionValid
                   ? `${formatDMS(results.landingPos.lat, false)}, ${formatDMS(results.landingPos.lng, true)} | Pergeseran total ${results.totalDisplacementNm.toFixed(2)} NM pada ${results.totalDisplacementDir.toFixed(1)}°T`

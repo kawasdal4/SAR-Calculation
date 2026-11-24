@@ -83,7 +83,7 @@ export default function Worksheet6({
                 </td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Pola Pencarian (Search Pattern)</td>
+                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Search Pattern</td>
                 <td className="py-1.5 px-3 text-slate-600">
                   {pattern === 'PS' && 'Parallel Track Search (PS) — pencarian jalur sejajar'}
                   {pattern === 'CS' && 'Creeping Line Search (CS) — menyusuri sumbu sempit'}
@@ -94,13 +94,13 @@ export default function Worksheet6({
                 <td className="py-1.5 px-3 text-right font-bold text-slate-900">{pattern} Pattern</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Sweep Width Terkoreksi (W)</td>
+                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Corrected Sweep Width (W)</td>
                 <td className="py-1.5 px-3 text-slate-600">Lebar sapuan sensor/visual (Tabel N-4 s.d. N-6)</td>
                 <td className="py-1.5 px-3 text-slate-500">NM</td>
                 <td className="py-1.5 px-3 text-right font-bold text-slate-900">{W.toFixed(1)} NM</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Coverage Factor Sasaran (C)</td>
+                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Target Coverage Factor (C)</td>
                 <td className="py-1.5 px-3 text-slate-600">Faktor liputan yang diinginkan (standar C = 1.0)</td>
                 <td className="py-1.5 px-3 text-slate-500">Rasio</td>
                 <td className="py-1.5 px-3 text-right font-bold text-slate-900">{C.toFixed(2)}</td>
@@ -116,13 +116,13 @@ export default function Worksheet6({
                 </td>
               </tr>
               <tr className="bg-cyan-50/40">
-                <td className="py-2 px-3 font-sans text-slate-900 font-bold">Spasi Jalur Ditetapkan (Sa)</td>
+                <td className="py-2 px-3 font-sans text-slate-900 font-bold">Assigned Track Spacing (Sa)</td>
                 <td className="py-2 px-3 text-slate-700 font-sans">
                   Pembulatan ke nilai spasi yang bisa dinavigasikan oleh kru SRU
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">NM</td>
                 <td className="py-2 px-3 text-right font-bold text-base text-cyan-900">
-                  <WsTip kind="number" title="Spasi Jalur Ditetapkan (Sa)" emptyHint="Tentukan pembulatan spasi jalur yang ditugaskan ke SRU (Sa) terlebih dahulu." text="Pembulatan spasi lintasan yang realistis dinavigasikan oleh kru SRU">
+                  <WsTip kind="number" title="Assigned Track Spacing (Sa)" emptyHint="Tentukan pembulatan spasi jalur yang ditugaskan ke SRU (Sa) terlebih dahulu." text="Pembulatan spasi lintasan yang realistis dinavigasikan oleh kru SRU">
                     <span>{S_assign.toFixed(1)} NM</span>
                   </WsTip>
                 </td>
@@ -135,13 +135,13 @@ export default function Worksheet6({
                 </td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Total Endurance Aset (E)</td>
+                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Total Asset Endurance (E)</td>
                 <td className="py-1.5 px-3 text-slate-600">Ketahanan bahan bakar penuh di udara/laut</td>
                 <td className="py-1.5 px-3 text-slate-500">Menit</td>
                 <td className="py-1.5 px-3 text-right font-bold text-slate-900">{enduranceMins} Mins ({(enduranceMins / 60).toFixed(1)} Jam)</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Transit Berangkat (Tr Go)</td>
+                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Transit Go (Tr Go)</td>
                 <td className="py-1.5 px-3 text-slate-600">
                   (Jarak {distGoNm} NM / TAS {tasKts} kts) × 60
                 </td>
@@ -149,7 +149,7 @@ export default function Worksheet6({
                 <td className="py-1.5 px-3 text-right font-bold text-slate-800">{trGoMins.toFixed(1)} Mins</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Transit Kembali (Tr Back)</td>
+                <td className="py-1.5 px-3 font-sans text-slate-700 font-medium">Transit Back (Tr Back)</td>
                 <td className="py-1.5 px-3 text-slate-600">
                   (Jarak {distBackNm} NM / TAS {tasKts} kts) × 60
                 </td>
@@ -177,13 +177,13 @@ export default function Worksheet6({
                 </td>
               </tr>
               <tr className="bg-emerald-50/50">
-                <td className="py-2 px-3 font-sans text-slate-900 font-bold">Kemampuan Luas Area (A)</td>
+                <td className="py-2 px-3 font-sans text-slate-900 font-bold">Area Search Rate (A)</td>
                 <td className="py-2 px-3 text-slate-700 font-sans">
                   A = Kecepatan ({searchSpeedKts} kts) × Spasi ({S_assign} NM) × EST ({estHours.toFixed(2)} Jam)
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">NM²</td>
                 <td className="py-2 px-3 text-right font-bold text-base text-emerald-800">
-                  <WsTip kind="formula" title="Kemampuan Luas Area Pencarian (A)" emptyHint="Perlu Kecepatan Pencarian (Vsearch), Spasi Jalur (Sa), dan EST terlebih dahulu agar A = V × S × EST dapat dihitung." formula={{ expr: "A = Vsearch × S × EST", steps: [`Vsearch = ${searchSpeedKts} kts`, `S = ${S_assign} NM`, `EST = ${estHours.toFixed(2)} jam`, `A = ${searchSpeedKts} × ${S_assign} × ${estHours.toFixed(2)} = ${areaCapabilityNm2.toFixed(1)} NM²`] }}>
+                  <WsTip kind="formula" title="Search Area Coverage Capability (A)" emptyHint="Perlu Search Speed (Vsearch), Assigned Track Spacing (Sa), dan EST terlebih dahulu agar A = V × S × EST dapat dihitung." formula={{ expr: "A = Vsearch × S × EST", steps: [`Vsearch = ${searchSpeedKts} kts`, `S = ${S_assign} NM`, `EST = ${estHours.toFixed(2)} jam`, `A = ${searchSpeedKts} × ${S_assign} × ${estHours.toFixed(2)} = ${areaCapabilityNm2.toFixed(1)} NM²`] }}>
                     <span>{areaCapabilityNm2.toFixed(1)} NM²</span>
                   </WsTip>
                 </td>

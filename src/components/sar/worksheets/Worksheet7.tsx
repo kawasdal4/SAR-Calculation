@@ -79,15 +79,15 @@ export default function Worksheet7({ readOnly = false }: Worksheet7Props) {
             <Layers className="h-5 w-5 text-indigo-700" />
             <div>
               <CardTitle className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                WORKSHEET 7 — COMPOSITE POD (PROBABILITY OF DETECTION GABUNGAN)
+                WORKSHEET 7 — COMPOSITE POD (PROBABILITY OF DETECTION)
               </CardTitle>
               <p className="text-[11px] text-slate-500 font-mono">
-                Appendix L-20 (Evaluasi Hasil Pencarian Multi-Aset)
+                Appendix L-20 — Composite POD, multi-asset search evaluation
               </p>
             </div>
           </div>
           <span className="text-xs bg-indigo-100 text-indigo-800 font-bold px-2.5 py-1 rounded border border-indigo-300">
-            Composite POD: {(compositePOD * 100).toFixed(2)}% | Luas Total: {totalArea.toFixed(0)} NM²
+            Composite POD: {(compositePOD * 100).toFixed(2)}% | Total Area: {totalArea.toFixed(0)} NM²
           </span>
         </div>
       </CardHeader>
@@ -99,7 +99,7 @@ export default function Worksheet7({ readOnly = false }: Worksheet7Props) {
               <tr className="bg-slate-200/80 text-slate-700 font-semibold border-b border-slate-300">
                 <th className="py-2 px-3 text-left">Sub-Area</th>
                 <th className="py-2 px-3 text-left">Nama Fasilitas / SRU</th>
-                <th className="py-2 px-3 text-right">Luas (NM²)</th>
+                <th className="py-2 px-3 text-right">Area (NM²)</th>
                 <th className="py-2 px-3 text-right">Sweep Width W (NM)</th>
                 <th className="py-2 px-3 text-right">Spasi S (NM)</th>
                 <th className="py-2 px-3 text-right">Coverage (C=W/S)</th>
@@ -213,12 +213,12 @@ export default function Worksheet7({ readOnly = false }: Worksheet7Props) {
                   Rata-rata tertimbang
                 </td>
                 <td className="py-2 px-3 text-right font-mono text-blue-900">
-                  <WsTip kind="formula" title="Weighted Coverage" emptyHint="Perlu minimal satu sub-area dengan Luas Area dan Coverage terisi agar Weighted Coverage dapat dihitung." formula={{ expr: "C_weighted = Σ(Area_i × C_i) / Total_Area", steps: [`Total Area = ${totalArea.toFixed(0)} NM²`, `C_weighted = ${weightedCoverage.toFixed(2)}`] }}>
+                  <WsTip kind="formula" title="Weighted Coverage" emptyHint="Perlu minimal satu sub-area dengan Area dan Coverage terisi agar Weighted Coverage dapat dihitung." formula={{ expr: "C_weighted = Σ(Area_i × C_i) / Total_Area", steps: [`Total Area = ${totalArea.toFixed(0)} NM²`, `C_weighted = ${weightedCoverage.toFixed(2)}`] }}>
                     <span>{weightedCoverage.toFixed(2)}</span>
                   </WsTip>
                 </td>
                 <td className="py-2 px-3 text-right font-mono text-base text-emerald-800">
-                  <WsTip kind="formula" title="Composite POD Overall" emptyHint="Perlu minimal satu sub-area dengan Luas Area dan POD terisi agar Composite POD dapat dihitung." formula={{ expr: "POD_composite = Σ(Area_i × POD_i) / Total_Area", steps: [`Total Area = ${totalArea.toFixed(0)} NM²`, `Composite POD = ${(compositePOD * 100).toFixed(2)}%`] }}>
+                  <WsTip kind="formula" title="Composite POD Overall" emptyHint="Perlu minimal satu sub-area dengan Area dan POD terisi agar Composite POD dapat dihitung." formula={{ expr: "POD_composite = Σ(Area_i × POD_i) / Total_Area", steps: [`Total Area = ${totalArea.toFixed(0)} NM²`, `Composite POD = ${(compositePOD * 100).toFixed(2)}%`] }}>
                     <span>{(compositePOD * 100).toFixed(2)}%</span>
                   </WsTip>
                 </td>

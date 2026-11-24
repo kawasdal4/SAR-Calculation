@@ -54,7 +54,7 @@ export default function AuthenticESTMaritimeWorksheet({
           ON SCENE ENDURANCE (OSE) & EFFECTIVE SEARCH TIME (EST)
         </div>
         <div className="text-xs font-bold text-sky-200 uppercase mt-0.5">
-          WORKSHEET FOR MARITIME ASSET (KAPAL / RIB / SEA RIDER)
+          WORKSHEET FOR MARITIME ASSET (VESSEL / RIB / SEA RIDER)
         </div>
         <div className="text-[11px] text-slate-300 font-mono mt-1">
           Berdasarkan Kurikulum Diklat SAR Spesialis SAR Planning Basarnas (EST Formula_s.xlsx)
@@ -148,7 +148,7 @@ export default function AuthenticESTMaritimeWorksheet({
               Transit Go (Tr Go) = S go / V × 60
             </td>
             <td className="py-2 px-3" colSpan={3}>
-              <span className="text-slate-600 font-sans">Jarak ke CSP (S go):</span>{' '}
+              <span className="text-slate-600 font-sans">Distance to CSP (S go):</span>{' '}
               <span className="font-bold text-slate-900">{sGoNm} Nm</span>{' '}
               <span className="text-slate-600 font-sans">/ {transitSpeed} kts × 60 =</span>{' '}
               <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200 ml-1">
@@ -165,7 +165,7 @@ export default function AuthenticESTMaritimeWorksheet({
               Transit Back (Tr Back) = S back / V × 60
             </td>
             <td className="py-2 px-3" colSpan={3}>
-              <span className="text-slate-600 font-sans">Jarak Exit ke Pangkalan (S back):</span>{' '}
+              <span className="text-slate-600 font-sans">Exit distance to base (S back):</span>{' '}
               <span className="font-bold text-slate-900">{sBackNm} Nm</span>{' '}
               <span className="text-slate-600 font-sans">/ {transitSpeed} kts × 60 =</span>{' '}
               <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200 ml-1">
@@ -279,7 +279,7 @@ export default function AuthenticESTMaritimeWorksheet({
                 {areaA?.toFixed(2) ?? '—'} Nm²
               </span>
               <span className="text-slate-600 font-sans text-[11px] ml-3 italic">
-                (Kapasitas cakupan sapuan unit {asset.name})
+                (Sweep coverage capacity of unit {asset.name})
               </span>
             </td>
           </tr>

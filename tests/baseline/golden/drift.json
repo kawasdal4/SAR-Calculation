@@ -100,7 +100,7 @@
       "downwindDir": 255,
       "objectType": {
         "id": "piw-novice",
-        "label": "PIW – Umum / general (Table I-1)",
+        "label": "PIW – General (Table I-1)",
         "leewayRate": 0.011,
         "leewayModifier": 0.07,
         "divergenceAngle": 30,

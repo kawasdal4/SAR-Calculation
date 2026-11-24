@@ -37,6 +37,8 @@ export interface CoordinateFieldPopupProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  /** Id tombol trigger (untuk pairing <Label htmlFor>). */
+  id?: string;
   'aria-label'?: string;
 }
 
@@ -51,6 +53,7 @@ export default function CoordinateFieldPopup({
   placeholder,
   className,
   disabled = false,
+  id,
   'aria-label': ariaLabel,
 }: CoordinateFieldPopupProps) {
   const [open, setOpen] = useState(false);
@@ -68,10 +71,18 @@ export default function CoordinateFieldPopup({
   const hasValue = Number.isFinite(value) && value !== 0;
   const triggerText = hasValue ? formatDmsFull(value, axis) : (placeholder ?? '— klik untuk isi —');
 
+  // Trigger = tombol berisi teks DMS penuh (contoh "06° 30' 50\" S"). Bila
+  // pemanggil memberi className (gaya worksheet asli, mis. garis titik-titik
+  // ADW), className MENGGANTIKAN gaya bawaan agar tampilan lembar tidak rusak.
+  const triggerClass = className
+    ? `inline-flex items-center justify-center gap-1 focus:outline-none ${className}`
+    : 'inline-flex min-w-[11rem] items-center justify-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs font-bold text-blue-900 hover:border-sky-400 hover:bg-sky-50 focus:border-sky-500 focus:outline-none';
+
   return (
     <>
       <button
         type="button"
+        id={id}
         disabled={disabled}
         onClick={(e) => {
           e.stopPropagation();
@@ -79,7 +90,7 @@ export default function CoordinateFieldPopup({
         }}
         title={ariaLabel ?? `${AXIS_LABEL[axis]} — klik untuk buka input koordinat (Derajat/Menit/Detik + ${HEMI_PAIR[axis]})`}
         aria-label={ariaLabel ?? `${AXIS_LABEL[axis]} — buka popup input koordinat`}
-        className={`inline-flex min-w-[11rem] items-center justify-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs font-bold text-blue-900 hover:border-sky-400 hover:bg-sky-50 focus:border-sky-500 focus:outline-none ${className ?? ''}`}
+        className={triggerClass}
       >
         {triggerText}
       </button>

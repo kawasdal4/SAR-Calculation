@@ -89,7 +89,7 @@ export const LEEWAY_OBJECT_TYPES: LeewayObjectType[] = [
   // ── PIW (Persons In Water) — Table I-1 ── (urutan baris = urutan Table I-1)
   {
     id: 'piw-novice',
-    label: 'PIW – Umum / general (Table I-1)',
+    label: 'PIW – General (Table I-1)',
     leewayRate: 0.011,
     leewayModifier: 0.07,
     divergenceAngle: 30,
@@ -105,7 +105,7 @@ export const LEEWAY_OBJECT_TYPES: LeewayObjectType[] = [
   },
   {
     id: 'piw-sitting',
-    label: 'PIW – Sitting (posisi fetal)',
+    label: 'PIW – Sitting (fetal position)',
     leewayRate: 0.012,
     leewayModifier: 0.00,
     divergenceAngle: 18,
@@ -138,7 +138,7 @@ export const LEEWAY_OBJECT_TYPES: LeewayObjectType[] = [
   // ── Survival Craft: Maritime Life Rafts, No Ballast Systems — Table I-1 ──
   {
     id: 'raft-1520-person',
-    label: 'Maritime life raft – Umum / avg (Table I-1)',
+    label: 'Maritime life raft – Average (Table I-1)',
     leewayRate: 0.042,
     leewayModifier: 0.03,
     divergenceAngle: 28,
@@ -756,15 +756,15 @@ export interface TableJ1Entry {
 export const TABLE_J1_NAV_ERRORS: TableJ1Entry[] = [
   { id: 'gps', label: 'GPS', errorNm: 0.1 },
   { id: 'radar', label: 'Radar', errorNm: 1.0 },
-  { id: 'visual', label: 'Visual fix (3 garis)', errorNm: 1.0 },
-  { id: 'celestial', label: 'Celestial fix (3 garis)', errorNm: 2.0 },
+  { id: 'visual', label: 'Visual fix (3 lines)', errorNm: 1.0 },
+  { id: 'celestial', label: 'Celestial fix (3 lines)', errorNm: 2.0 },
   { id: 'marine-radio-beacon', label: 'Marine Radio Beacon (fix 3 beacon)', errorNm: 4.0 },
   { id: 'loran-c', label: 'LORAN C', errorNm: 1.0 },
-  { id: 'ins', label: 'INS (0,5 NM per jam tanpa update)', errorNm: 0.5 },
+  { id: 'ins', label: 'INS (0.5 NM per flight hour without update)', errorNm: 0.5 },
   // VOR & TACAN terpisah sesuai Table J-1 — nilai sama: "±3° arc dan 3% jarak
   // atau radius 0,5 NM, mana yang lebih besar" (app memakai nilai minimum 0,5).
-  { id: 'vor', label: 'VOR (±3° arc, 3% jarak / min 0,5 NM)', errorNm: 0.5 },
-  { id: 'tacan', label: 'TACAN (±3° arc, 3% jarak / min 0,5 NM)', errorNm: 0.5 },
+  { id: 'vor', label: 'VOR (±3° arc, 3% of distance / min 0.5 NM)', errorNm: 0.5 },
+  { id: 'tacan', label: 'TACAN (±3° arc, 3% of distance / min 0.5 NM)', errorNm: 0.5 },
 ];
 
 /**
@@ -772,10 +772,10 @@ export const TABLE_J1_NAV_ERRORS: TableJ1Entry[] = [
  * untuk area praktis (Panduan Datum Worksheet 1 bagian 3.7).
  */
 export const TABLE_J2_NAV_ERRORS: TableJ1Entry[] = [
-  { id: 'j2-ship', label: 'J-2: Kapal / kapal selam militer', errorNm: 5.0 },
-  { id: 'j2-aircraft-self', label: 'J-2: Pesawat dgn sistem navigasi mandiri', errorNm: 5.0 },
-  { id: 'j2-aircraft-other', label: 'J-2: Pesawat (lainnya)', errorNm: 10.0 },
-  { id: 'j2-small-craft', label: 'J-2: Kapal kecil / submersible', errorNm: 15.0 },
+  { id: 'j2-ship', label: 'J-2: Ships, military submarines', errorNm: 5.0 },
+  { id: 'j2-aircraft-self', label: 'J-2: Aircraft navigated by a self contained navigation system', errorNm: 5.0 },
+  { id: 'j2-aircraft-other', label: 'J-2: Aircraft (other)', errorNm: 10.0 },
+  { id: 'j2-small-craft', label: 'J-2: Small craft, Submersibles', errorNm: 15.0 },
 ];
 
 /**
@@ -784,9 +784,9 @@ export const TABLE_J2_NAV_ERRORS: TableJ1Entry[] = [
  * adalah persentase jarak (%), bukan NM, karena DRe tergantung jarak DR.
  */
 export const TABLE_J3_DR_ERRORS: TableJ1Entry[] = [
-  { id: 'j3-ship', label: 'J-3 DR: Kapal / kapal selam militer (+5% jarak)', errorNm: 5.0 },
-  { id: 'j3-aircraft', label: 'J-3 DR: Pesawat (+10% jarak)', errorNm: 10.0 },
-  { id: 'j3-small-craft', label: 'J-3 DR: Kapal kecil / submersible (+15% jarak)', errorNm: 15.0 },
+  { id: 'j3-ship', label: 'J-3 DR: Ship, Submarine (Military) (+5% of distance)', errorNm: 5.0 },
+  { id: 'j3-aircraft', label: 'J-3 DR: Aircraft (+10% of distance)', errorNm: 10.0 },
+  { id: 'j3-small-craft', label: 'J-3 DR: Small craft, Submersibles (+15% of distance)', errorNm: 15.0 },
 ];
 
 /** Gabungan Tabel J-1 + J-2 untuk pemilih x/y di UI (area praktis: J-2). */

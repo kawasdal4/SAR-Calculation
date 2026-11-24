@@ -286,7 +286,7 @@ export default function Worksheet2({
               <span className="font-bold text-slate-700 uppercase tracking-wide text-[11px]">
                 Incident Reference
               </span>
-              <WsTip kind="text" title="Incident Reference (Nama Kasus)" text={caseTitle && caseTitle !== '-' ? "Judul kasus/insiden SAR" : "Harus diisi: Nama kasus/insiden SAR"} fromCase={Boolean(initialState?.caseTitle)}>
+              <WsTip kind="text" title="Incident Reference" text={caseTitle && caseTitle !== '-' ? "Judul kasus/insiden SAR" : "Harus diisi: Nama kasus/insiden SAR"} fromCase={Boolean(initialState?.caseTitle)}>
                 <input
                   type="text"
                   value={caseTitle}
@@ -386,7 +386,7 @@ export default function Worksheet2({
             </div>
             <div>
               <span className="text-slate-600">Wind: </span>
-              <WsTip kind="number" title="Kondisi Angin Penentu Fw" text={`Arah: ${Math.round(headerWindDir)}°T / Kecepatan: ${headerWindKts.toFixed(1)} knots. Sumber: ${hasCaseWind ? 'Soal Kasus' : 'Worksheet ASW'}`} fromCase={hasCaseWind}>
+              <WsTip kind="number" title="Wind determining Fw row" text={`Arah: ${Math.round(headerWindDir)}°T / Kecepatan: ${headerWindKts.toFixed(1)} knots. Sumber: ${hasCaseWind ? 'Soal Kasus' : 'Worksheet ASW'}`} fromCase={hasCaseWind}>
                 <span className="font-bold text-blue-900 font-mono px-1">
                   {Math.round(headerWindDir).toString().padStart(3, '0')}°
                 </span>{' '}
@@ -435,12 +435,12 @@ export default function Worksheet2({
                   docId: 'appendix-i',
                   page: 11,
                   tableId: 'FIG-I-12',
-                  sourceLabel: 'Worksheet 2 — Urutan pencarian (Figure I-12)',
+                  sourceLabel: 'Worksheet 2 — Search number (Figure I-12)',
                   currentValueLabel: searchNumber ? `kurva pencarian ke-${searchNumber}` : 'kurva pencarian (pilih urutan)',
                 }}
               >
                 Figure I-12
-              </TableRefText>{'\u200b'}Search: </span><select value={searchNumber} disabled={readOnly} onChange={(e) => changeSearchNumber(Number(e.target.value) as SearchNumber | 0)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5" title="Urutan pencarian Figure I-12 — tersinkron dengan fs Worksheet 1, WS 3, dan WS 8"><option value={0}>-</option><option value={1}>First</option><option value={2}>Second</option><option value={3}>Third</option><option value={4}>Fourth</option><option value={5}>Fifth</option></select></div>
+              </TableRefText>{'\u200b'}Search: </span><select value={searchNumber} disabled={readOnly} onChange={(e) => changeSearchNumber(Number(e.target.value) as SearchNumber | 0)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5" title="Search number Figure I-12 — tersinkron dengan fs Worksheet 1, WS 3, dan WS 8"><option value={0}>-</option><option value={1}>First</option><option value={2}>Second</option><option value={3}>Third</option><option value={4}>Fourth</option><option value={5}>Fifth</option></select></div>
             <div><span className="text-slate-600">Height for Area A: </span><select value={selectedHeight} disabled={readOnly} onChange={(e) => setSelectedHeight(Number(e.target.value) as 0 | 500 | 1000 | 1500 | 2000)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5"><option value={0}>Pilih ft</option>{heights.map((height) => <option key={height} value={height}>{height} ft</option>)}</select></div>
             {targetMeta?.isPiw && <label className="flex items-center gap-1 text-slate-700"><input type="checkbox" checked={piwFlotationKnown} disabled={readOnly} onChange={(e) => setPiwFlotationKnown(e.target.checked)} /> PIW menggunakan flotation device ({'\u200b'}<TableRefText
               disabled={readOnly}

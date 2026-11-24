@@ -55,7 +55,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import CoordinateInput from '@/components/sar/CoordinateInput';
+import CoordinateFieldPopup from '@/components/sar/CoordinateFieldPopup';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { buildScanTransform, imagePointFromClick, type CalibrationPoint } from '@/lib/sar/scanCalib';
 import { drawScanOverlay } from '@/lib/sar/scanDraw';
@@ -905,11 +905,11 @@ export default function ScannedChartStudio({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="scan-calib-lat" className="text-xs">Lintang</Label>
-              <CoordinateInput axis="lat" value={newLat} onChange={setNewLat} id="scan-calib-lat" />
+              <CoordinateFieldPopup axis="lat" value={newLat} onChange={setNewLat} id="scan-calib-lat" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="scan-calib-lng" className="text-xs">Bujur</Label>
-              <CoordinateInput axis="lng" value={newLng} onChange={setNewLng} id="scan-calib-lng" />
+              <CoordinateFieldPopup axis="lng" value={newLng} onChange={setNewLng} id="scan-calib-lng" />
             </div>
           </div>
           <DialogFooter>

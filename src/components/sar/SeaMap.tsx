@@ -32,6 +32,7 @@ import {
   type TransportFacilityEntry,
 } from '@/lib/sar/transportFacilities';
 import { SRU_BASES, SRU_BASE_COLOR, sruBaseTooltip } from '@/lib/sar/sruBases';
+import { formatDMS } from '@/lib/sar/coordFormat';
 
 // ============================================================================
 // Public types — kept stable with the SeaMap API so callers (page.tsx)
@@ -162,18 +163,9 @@ function makeColoredIcon(color: string, isStart?: boolean, isDatum?: boolean, se
 // ============================================================================
 // Helpers: coordinate formatting (DMS) and distance unit display
 // ============================================================================
-
-function formatDMS(value: number, isLat: boolean): string {
-  const hemi = isLat ? (value >= 0 ? 'N' : 'S') : value >= 0 ? 'E' : 'W';
-  const abs = Math.abs(value);
-  const deg = Math.floor(abs);
-  const minFull = (abs - deg) * 60;
-  const min = Math.floor(minFull);
-  const sec = ((minFull - min) * 60).toFixed(1);
-  const dStr = deg.toString().padStart(isLat ? 2 : 3, '0');
-  const mStr = min.toString().padStart(2, '0');
-  return `${dStr}°${mStr}′${sec.padStart(4, '0')}″${hemi}`;
-}
+// DMS = format seragam profil AusSAR dari lib/sar/coordFormat
+// (`06° 30' 50" S`) — readout kursor & popup marker peta memakai yang sama
+// dengan worksheet (permintaan operator: SELURUH tampilan koordinat DMS).
 
 // ============================================================================
 // Constants for the map layers (all client-side; no proxy)
@@ -1156,7 +1148,7 @@ export default function SeaMap({
     map.on('mousemove', (e: L.LeafletMouseEvent) => {
       const lat = e.latlng.lat;
       const lng = ((e.latlng.lng + 540) % 360) - 180;
-      readoutEl.textContent = `${formatDMS(lat, true)}  ${formatDMS(lng, false)}`;
+      readoutEl.textContent = `${formatDMS(lat, false)}  ${formatDMS(lng, true)}`;
     });
     map.on('mouseout', () => {
       readoutEl.textContent = '— · —';
@@ -1715,7 +1707,7 @@ export default function SeaMap({
         labelCandidates.push({ marker, tooltip, text: m.label, preferred: m.labelDirection });
       }
       marker.bindPopup(
-        `<b>${escapeHtml(m.label)}</b><br/>${formatDMS(m.position.lat, true)}, ${formatDMS(m.position.lng, false)}`,
+        `<b>${escapeHtml(m.label)}</b><br/>${formatDMS(m.position.lat, false)}, ${formatDMS(m.position.lng, true)}`,
       );
       marker.on('click', (e) => {
         if (m.onClick) {

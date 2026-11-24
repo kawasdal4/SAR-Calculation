@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Card, CardContent } from '@/components/ui/card';
 import { Minimize2, Printer } from 'lucide-react';
-import CoordinateInput from '@/components/sar/CoordinateInput';
+import CoordinateFieldPopup from '@/components/sar/CoordinateFieldPopup';
 import { FullscreenToggleButton } from '@/components/sar/FullscreenToggleButton';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { bearingDeg, distanceNm, project, type LatLng } from '@/lib/sar/sarCalculations';
@@ -146,7 +146,7 @@ export default function Worksheet4({
     : legacyRouteLegs ?? initialState?.routeLegDistancesNm ?? [0, 0, 0];
   const [routeLegDistancesNm, setRouteLegDistancesNm] = useState<[number, number, number]>(initialRouteLegs);
   const [routePoints, setRoutePoints] = useState<[Worksheet4Waypoint, Worksheet4Waypoint, Worksheet4Waypoint, Worksheet4Waypoint]>(initialState?.routePoints ?? [
-    { name: 'Titik awal / lost contact', lat: 0, lng: 0, active: false },
+    { name: 'Initial point / lost contact', lat: 0, lng: 0, active: false },
     { name: 'Last Reported Position', lat: 0, lng: 0, active: false },
     { name: 'Missed Position', lat: 0, lng: 0, active: false },
     { name: 'Next Position / Destination', lat: 0, lng: 0, active: false },
@@ -465,10 +465,10 @@ export default function Worksheet4({
             <div className="p-2.5 border-r border-slate-800 space-y-1 bg-slate-50/30">
               <span className="font-bold text-slate-800 block">Reported Distress Position:</span>
               <div className="font-mono">
-                <CoordinateInput axis="lat" value={latitude} onChange={setLatitude} disabled={readOnly} aria-label="Latitude distress" className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-500 px-1 w-full" />
+                <CoordinateFieldPopup axis="lat" value={latitude} onChange={setLatitude} disabled={readOnly} aria-label="Latitude distress" className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-500 px-1 w-full" />
               </div>
               <div className="font-mono">
-                <CoordinateInput axis="lng" value={longitude} onChange={setLongitude} disabled={readOnly} aria-label="Longitude distress" className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-500 px-1 w-full" />
+                <CoordinateFieldPopup axis="lng" value={longitude} onChange={setLongitude} disabled={readOnly} aria-label="Longitude distress" className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-500 px-1 w-full" />
               </div>
               <div>
                 <span className="text-slate-500 font-sans">Time: </span>
@@ -487,7 +487,7 @@ export default function Worksheet4({
             <div className="p-2.5 border-r border-slate-800 space-y-1 bg-white">
               <span className="text-[10px] text-slate-500 font-bold block">[ or Positions ]</span>
               <div className="truncate">
-                <span className="text-slate-600">A. Titik awal: </span>
+                <span className="text-slate-600">A. Initial point: </span>
                 <span className="font-bold text-blue-900 font-mono text-[10px]">{routePoints[0].name}</span>
               </div>
               <div className="truncate">
@@ -594,7 +594,7 @@ export default function Worksheet4({
                   <span className="font-bold text-blue-900">Tr A = V × T/60 = {trA.toFixed(2)} NM</span>
                 </div>
               ) : (
-                <label>Tr A (jarak awal) <input type="number" min="0" step="0.1" value={initialTrNm} disabled={readOnly} onChange={(e) => setInitialTrNm(Number(e.target.value) || 0)} className="w-20 rounded border border-slate-300 px-1 py-0.5 text-right font-mono" /> NM <span className="text-slate-500">(lost contact saat baru take off: 0 NM)</span></label>
+                <label>Tr A (initial distance) <input type="number" min="0" step="0.1" value={initialTrNm} disabled={readOnly} onChange={(e) => setInitialTrNm(Number(e.target.value) || 0)} className="w-20 rounded border border-slate-300 px-1 py-0.5 text-right font-mono" /> NM <span className="text-slate-500">(lost contact saat baru take off: 0 NM)</span></label>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {([0, 1, 2] as const).map((legIndex) => (
@@ -664,8 +664,8 @@ export default function Worksheet4({
                   <label className="block font-semibold text-slate-700">Posisi {String.fromCharCode(65 + index)}
                     <input type="text" value={waypoint.name} disabled={readOnly} onChange={(e) => setRoutePoints((prev) => { const next = [...prev] as typeof prev; next[index] = { ...next[index], name: e.target.value, active: true }; return next; })} className="ml-1 w-[70%] border-b border-dotted border-slate-400 px-1 text-blue-900" />
                   </label>
-                  <CoordinateInput axis="lat" value={waypoint.lat} disabled={readOnly} aria-label={`Latitude posisi ${String.fromCharCode(65 + index)}`} onChange={(lat) => setRoutePoints((prev) => { const next = [...prev] as typeof prev; next[index] = { ...next[index], lat, active: true }; return next; })} className="w-full border-b border-dotted border-slate-400 px-1 font-mono text-blue-900" />
-                  <CoordinateInput axis="lng" value={waypoint.lng} disabled={readOnly} aria-label={`Longitude posisi ${String.fromCharCode(65 + index)}`} onChange={(lng) => setRoutePoints((prev) => { const next = [...prev] as typeof prev; next[index] = { ...next[index], lng, active: true }; return next; })} className="w-full border-b border-dotted border-slate-400 px-1 font-mono text-blue-900" />
+                  <CoordinateFieldPopup axis="lat" value={waypoint.lat} disabled={readOnly} aria-label={`Latitude posisi ${String.fromCharCode(65 + index)}`} onChange={(lat) => setRoutePoints((prev) => { const next = [...prev] as typeof prev; next[index] = { ...next[index], lat, active: true }; return next; })} className="w-full border-b border-dotted border-slate-400 px-1 font-mono text-blue-900" />
+                  <CoordinateFieldPopup axis="lng" value={waypoint.lng} disabled={readOnly} aria-label={`Longitude posisi ${String.fromCharCode(65 + index)}`} onChange={(lng) => setRoutePoints((prev) => { const next = [...prev] as typeof prev; next[index] = { ...next[index], lng, active: true }; return next; })} className="w-full border-b border-dotted border-slate-400 px-1 font-mono text-blue-900" />
                 </div>
               ))}
             </div>
@@ -679,7 +679,7 @@ export default function Worksheet4({
                   Position / Parameter
                 </th>
                 <th className="py-2 px-2 text-center w-[14%] border-r border-slate-300">
-                  A (Awal)
+                  A (Initial)
                 </th>
                 <th className="py-2 px-2 text-center w-[14%] border-r border-slate-300">
                   B (Last Pos)

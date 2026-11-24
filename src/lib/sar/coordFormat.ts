@@ -59,9 +59,27 @@ export function formatDegMinSec(
 
 /**
  * Convenient DMS formatter for coordinate display in worksheets and tables.
+ *
+ * Profil AusSAR (permintaan operator): SELURUH tampilan koordinat memakai DMS
+ * ber-simbol DENGAN SPASI, contoh `06° 30' 50" S` (lintang 2 digit derajat,
+ * bujur 3 digit). Simbol derajat °, menit ' dan detik " — huruf belahan
+ * N/S/E/W ditampilkan pada label penuh (peta/UPS/kartu); kotak worksheet
+ * bercetak huruf belahan cukup DILINGKARI (lihat overlay worksheet).
  */
 export function formatDMS(val: number, isLng: boolean): string {
-  return formatDegMinSec(val, isLng ? 'lng' : 'lat', 1);
+  const axis: CoordAxis = isLng ? 'lng' : 'lat';
+  const hemi = axis === 'lat' ? (val >= 0 ? 'N' : 'S') : val >= 0 ? 'E' : 'W';
+  const abs = Math.abs(val);
+  const d = Math.floor(abs);
+  const minFull = (abs - d) * 60;
+  const m = Math.floor(minFull);
+  let s = Math.round((minFull - m) * 60);
+  let dm = m;
+  let dd = d;
+  if (s >= 60) { s = 0; dm += 1; }
+  if (dm >= 60) { dm = 0; dd += 1; }
+  const degTxt = String(dd).padStart(axis === 'lng' ? 3 : 2, '0');
+  return `${degTxt}° ${String(dm).padStart(2, '0')}' ${String(s).padStart(2, '0')}" ${hemi}`;
 }
 
 /** Parse decimal degrees, degrees/minutes, or degrees/minutes/seconds text. */

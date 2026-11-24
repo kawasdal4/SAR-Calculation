@@ -33,6 +33,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useFullscreen } from '@/hooks/use-fullscreen';
+import { formatDMS } from '@/lib/sar/coordFormat';
 import { FullscreenToggleButton } from '@/components/sar/FullscreenToggleButton';
 import type { LatLng } from '@/lib/sar/sarCalculations';
 import type { MapCircle, MapLine, MapMarker, MapPolygon } from '@/components/sar/SeaMap';
@@ -579,7 +580,7 @@ export default function Worksheet4LandMap({ center, zoom = 12, markers = [], lin
       'Grid UTM & graticule': gridLayer,
     }, { position: 'topright', collapsed: false }).addTo(map);
 
-    // Panah utara (kiri-atas) — "U" di atas panah hitam-putih.
+    // North arrow (kiri-atas) — "U" di atas panah hitam-putih.
     const NorthControl = L.Control.extend({
       options: { position: 'topleft' },
       onAdd() {
@@ -605,14 +606,14 @@ export default function Worksheet4LandMap({ center, zoom = 12, markers = [], lin
       <div class="land-legend-row" data-layer="kantor"><span class="land-legend-swatch"><span style="width:10px;height:10px;border-radius:999px;background:${KANTOR_COLOR};border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;display:inline-block"></span></span>Kantor SAR (popup: nama, koordinat)</div>
       <div class="land-legend-row" data-layer="kansar"><span class="land-legend-swatch"><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="${KANSAR_LINE}" stroke-width="1.6" stroke-dasharray="4 2"/></svg></span>Batas KANSAR (isi transparan)</div>
       <div class="land-legend-row" data-layer="ws4"><span class="land-legend-swatch"><span style="width:11px;height:11px;border-radius:999px;background:${WS4_COLOR};border:1.5px solid #fff;box-shadow:0 0 0 1px #334155;display:inline-block"></span></span>Waypoint &amp; radius lingkaran WS 4</div>
-      <div class="land-legend-row" data-layer="ws4"><span class="land-legend-swatch"><span style="width:14px;height:9px;background:${WS4_COLOR};opacity:0.18;border:1.5px solid ${WS4_COLOR};display:inline-block"></span></span>Area pencarian WS 4 (trapesium)</div>
-      <div class="land-legend-row" data-layer="ws4"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="${ROUTE_COLOR}" stroke-width="2"/></svg></span>Rute waypoint A–D</div>
+      <div class="land-legend-row" data-layer="ws4"><span class="land-legend-swatch"><span style="width:14px;height:9px;background:${WS4_COLOR};opacity:0.18;border:1.5px solid ${WS4_COLOR};display:inline-block"></span></span>WS 4 search area (trapezoid)</div>
+      <div class="land-legend-row" data-layer="ws4"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="${ROUTE_COLOR}" stroke-width="2"/></svg></span>Route waypoint A–D</div>
       <div class="land-legend-row" data-layer="pattern"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="${PATTERN_COLOR}" stroke-width="2"/></svg></span>Pola darat (leg) — S dari WS 3</div>
       <div class="land-legend-row" data-layer="pattern"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="${PATTERN_CONNECTOR}" stroke-width="1.5" stroke-dasharray="3 2"/></svg></span>Pola darat (penghubung)</div>
       <div class="land-legend-row" data-layer="grid"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="${UTM_GRID_COLOR}" stroke-width="1.4"/></svg></span>Grid UTM (1 km @ 1:25.000)</div>
       <div class="land-legend-row" data-layer="grid"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="${GRATICULE_COLOR}" stroke-width="1.2" stroke-dasharray="3 2"/></svg></span>Graticule geografis (30&Prime; @ 1:25.000)</div>
       <div class="land-legend-title">Elemen OpenTopoMap</div>
-      <div class="land-legend-row"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="#a3714b" stroke-width="1.4"/></svg></span>Kontur / garis ketinggian</div>
+      <div class="land-legend-row"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="#a3714b" stroke-width="1.4"/></svg></span>Contour / elevation lines</div>
       <div class="land-legend-row"><span class="land-legend-swatch"><span style="width:12px;height:9px;background:#a8d3a8;border:1px solid #6a994e;display:inline-block"></span></span>Vegetasi / hutan</div>
       <div class="land-legend-row"><span class="land-legend-swatch"><span style="width:12px;height:9px;background:#9ec7e8;border:1px solid #4a90c4;display:inline-block"></span></span>Perairan (sungai/danau)</div>
       <div class="land-legend-row"><span class="land-legend-swatch"><svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="#e892a2" stroke-width="2.4"/></svg></span>Jalan utama</div>
@@ -700,7 +701,7 @@ export default function Worksheet4LandMap({ center, zoom = 12, markers = [], lin
               <strong>${props.nama ?? 'Kantor SAR'}</strong><br/>
               Kode: ${props.kode ?? '-'}<br/>
               Kategori: ${props.kategori ?? '-'}<br/>
-              Koordinat: ${lat.toFixed(6)}, ${lng.toFixed(6)}<br/>
+              Koordinat: ${formatDMS(lat, false)}, ${formatDMS(lng, true)}<br/>
               <span style="font-size:10px;color:#64748b">${props.alamat ?? ''}</span>
             `, { maxWidth: 260 });
           },
@@ -930,7 +931,7 @@ export default function Worksheet4LandMap({ center, zoom = 12, markers = [], lin
         weight: 1.6,
         fillColor: polygon.fillColor || WS4_COLOR,
         fillOpacity: polygon.fillOpacity ?? 0.12,
-      }).bindTooltip(polygon.label ?? 'Area pencarian WS 4', { className: 'land-tooltip', direction: 'top' }).addTo(layer);
+      }).bindTooltip(polygon.label ?? 'WS 4 search area', { className: 'land-tooltip', direction: 'top' }).addTo(layer);
     }
     for (const circle of circles) {
       L.circle([circle.center.lat, circle.center.lng], {
@@ -1125,7 +1126,7 @@ export default function Worksheet4LandMap({ center, zoom = 12, markers = [], lin
                 </label>
                 <label className="seamap-tampilan-row">
                   <input type="checkbox" checked={viewPrefs.north} onChange={() => { setViewPrefs((p) => ({ ...p, north: !p.north })); clearHideToast(); }} suppressHydrationWarning />
-                  <span>Panah utara</span>
+                  <span>North arrow</span>
                 </label>
                 <label className="seamap-tampilan-row">
                   <input type="checkbox" checked={viewPrefs.scale} onChange={() => { setViewPrefs((p) => ({ ...p, scale: !p.scale })); clearHideToast(); }} suppressHydrationWarning />

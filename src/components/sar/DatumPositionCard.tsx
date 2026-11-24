@@ -16,8 +16,8 @@ import type { LatLng } from '@/lib/sar/sarCalculations';
 
 function fmtPt(pt: LatLng | undefined | null): string {
   if (!pt || typeof pt.lat !== 'number' || typeof pt.lng !== 'number' || !isFinite(pt.lat) || !isFinite(pt.lng)) return '—';
-  // Default tampilan DMS (derajat-menit-detik); desimal tetap tersedia sebagai info kedua.
-  return `${formatDMS(pt.lat, false)} ${formatDMS(pt.lng, true)} (${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)})`;
+  // Seluruh tampilan koordinat = DMS seragam profil AusSAR (permintaan operator).
+  return `${formatDMS(pt.lat, false)} - ${formatDMS(pt.lng, true)}`;
 }
 
 function Row({ label, value }: { label: string; value: string }) {

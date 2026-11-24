@@ -16,7 +16,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { type LatLng } from '@/lib/sar/sarCalculations';
-import CoordinateInput from './CoordinateInput';
+import CoordinateFieldPopup from './CoordinateFieldPopup';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import {
   type SruAssetInput,
@@ -37,12 +37,12 @@ export const SRU_BASE_PRESETS: { name: string; pos: LatLng }[] = SRU_BASES.map((
 }));
 
 const SRU_TYPE_LABELS: Record<SruType, string> = {
-  'rescue-vessel': 'Kapal Penyelamat (Rescue Vessel)',
-  'patrol-boat': 'Kapal Patroli (Patrol Boat / RB)',
+  'rescue-vessel': 'Rescue Vessel',
+  'patrol-boat': 'Patrol Boat (RB)',
   rib: 'Rigid Inflatable Boat (RIB)',
   'sea-rider': 'Sea Rider',
-  helicopter: 'Helikopter SAR (Rescue Helicopter)',
-  'fixed-wing-aircraft': 'Pesawat Patroli Maritim (Fixed-Wing)',
+  helicopter: 'Rescue Helicopter',
+  'fixed-wing-aircraft': 'Maritime Patrol Aircraft (Fixed-Wing)',
 };
 
 interface AssetAllocationWorksheetProps {
@@ -178,7 +178,7 @@ export default function AssetAllocationWorksheet({
               >
                 {ws1Ao <= 0 || !summary.perAsset.some((result) => result.isValid)
                   ? 'Input/Area Belum Lengkap'
-                  : summary.isSufficient ? 'Kapasitas Sapuan: MEMENUHI' : 'Kapasitas Sapuan: DEFISIT'}
+                  : summary.isSufficient ? 'Sweep Capacity: SUFFICIENT' : 'Sweep Capacity: DEFICIT'}
               </Badge>
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">
                 Total Sweep Area A: {summary.totalSweepAreaNm2.toFixed(2)} NM² / Ao: {ws1Ao.toFixed(2)} NM²
@@ -199,7 +199,7 @@ export default function AssetAllocationWorksheet({
           {/* Top Operational Context Banner */}
           <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 text-xs grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <span className="text-purple-900 font-bold block mb-0.5">Target Luas Search Area (Ao):</span>
+              <span className="text-purple-900 font-bold block mb-0.5">Target Search Area (Ao):</span>
               <span className="text-base font-extrabold font-mono text-purple-950">
                 {ws1Ao.toFixed(2)} NM²
               </span>
@@ -208,7 +208,7 @@ export default function AssetAllocationWorksheet({
               </span>
             </div>
             <div>
-              <span className="text-purple-900 font-bold block mb-0.5">Titik Awal Mulai Pencarian (CSP):</span>
+              <span className="text-purple-900 font-bold block mb-0.5">Commence Search Point (CSP):</span>
               <span className="font-mono text-slate-800 font-semibold">
                 {formatDMS(csp.lat, false)}, {formatDMS(csp.lng, true)}
               </span>
@@ -217,7 +217,7 @@ export default function AssetAllocationWorksheet({
               </span>
             </div>
             <div>
-              <span className="text-purple-900 font-bold block mb-0.5">Titik Keluar Area Pencarian (Exit Point):</span>
+              <span className="text-purple-900 font-bold block mb-0.5">Search Area Exit Point:</span>
               <span className="font-mono text-slate-800 font-semibold">
                 {formatDMS(exitPoint.lat, false)}, {formatDMS(exitPoint.lng, true)}
               </span>
@@ -305,12 +305,12 @@ export default function AssetAllocationWorksheet({
                     onChange={(e) => updateAsset(activeAsset.id, 'type', e.target.value as SruType)}
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1.5"
                   >
-                    <option value="rescue-vessel">Kapal Penyelamat (laut)</option>
-                    <option value="patrol-boat">Kapal Patroli / RB (laut)</option>
+                    <option value="rescue-vessel">Rescue Vessel (laut)</option>
+                    <option value="patrol-boat">Patrol Boat / RB (laut)</option>
                     <option value="rib">RIB (laut)</option>
                     <option value="sea-rider">Sea Rider (laut)</option>
-                    <option value="helicopter">Helikopter (udara)</option>
-                    <option value="fixed-wing-aircraft">Pesawat Patroli Maritim (udara)</option>
+                    <option value="helicopter">Helicopter (udara)</option>
+                    <option value="fixed-wing-aircraft">Maritime Patrol Aircraft (udara)</option>
                   </select>
                 </div>
                 <div className="md:col-span-2">
@@ -344,7 +344,7 @@ export default function AssetAllocationWorksheet({
                 </div>
                 <div>
                   <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Latitude Pangkalan (DMS)</label>
-                  <CoordinateInput
+                  <CoordinateFieldPopup
                     axis="lat"
                     value={activeAsset.homeBasePos.lat}
                     onChange={(lat) => updateAsset(activeAsset.id, 'homeBasePos', { ...activeAsset.homeBasePos, lat })}
@@ -353,7 +353,7 @@ export default function AssetAllocationWorksheet({
                 </div>
                 <div>
                   <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Longitude Pangkalan (DMS)</label>
-                  <CoordinateInput
+                  <CoordinateFieldPopup
                     axis="lng"
                     value={activeAsset.homeBasePos.lng}
                     onChange={(lng) => updateAsset(activeAsset.id, 'homeBasePos', { ...activeAsset.homeBasePos, lng })}
@@ -538,7 +538,7 @@ export default function AssetAllocationWorksheet({
 
                   {/* Summary Row */}
                   <tr className="bg-slate-100 font-bold border-t-2 border-slate-600 text-slate-900">
-                    <td colSpan={7} className="py-2.5 px-3 text-right font-sans">TOTAL SWEEP WIDTH AREA (Σ A):</td>
+                    <td colSpan={7} className="py-2.5 px-3 text-right font-sans">TOTAL SWEEP AREA (Σ A):</td>
                     <td className="py-2.5 px-3 text-right text-emerald-950 bg-emerald-200 text-xs font-black">{summary.totalSweepAreaNm2.toFixed(2)} NM²</td>
                   </tr>
                 </tbody>
@@ -553,11 +553,11 @@ export default function AssetAllocationWorksheet({
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
               <div className="bg-white p-2.5 rounded border border-slate-200">
-                <span className="text-slate-500 font-sans block">Total Kemampuan Seluruh SRU:</span>
+                <span className="text-slate-500 font-sans block">Total capability of all SRU:</span>
                 <span className="text-base font-extrabold text-blue-900">{summary.totalSweepAreaNm2.toFixed(2)} NM²</span>
               </div>
               <div className="bg-white p-2.5 rounded border border-slate-200">
-                <span className="text-slate-500 font-sans block">Target Luas Search Area (Ao):</span>
+                <span className="text-slate-500 font-sans block">Target Search Area (Ao):</span>
                 <span className="text-base font-extrabold text-purple-900">{ws1Ao.toFixed(2)} NM²</span>
               </div>
               <div className={`p-2.5 rounded border font-sans font-bold flex items-center gap-2 ${

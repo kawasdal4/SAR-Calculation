@@ -252,7 +252,7 @@ export default function Worksheet8({
               <span className="font-bold text-slate-700 uppercase tracking-wide text-[11px]">
                 Incident Reference
               </span>
-              <WsTip kind="text" title="Incident Reference (Nama Kasus)" text={caseTitle && caseTitle !== '-' ? "Judul kasus/insiden SAR" : "Harus diisi: Nama kasus/insiden SAR"} fromCase={Boolean(initialState?.caseTitle)}>
+              <WsTip kind="text" title="Incident Reference" text={caseTitle && caseTitle !== '-' ? "Judul kasus/insiden SAR" : "Harus diisi: Nama kasus/insiden SAR"} fromCase={Boolean(initialState?.caseTitle)}>
                 <input
                   type="text"
                   value={caseTitle}
@@ -305,11 +305,11 @@ export default function Worksheet8({
           <div className="grid grid-cols-1 sm:grid-cols-3 border-b-2 border-slate-900 p-2.5 bg-slate-50/40 text-[11px] gap-2">
             <div>
               <span className="text-slate-600">Search Platform: </span>
-              <span>Kapal laut (Worksheet 8)</span>
+              <span>Maritime vessel (Worksheet 8)</span>
             </div>
             <div>
-              <span className="text-slate-600">Kecepatan Kapal (V): </span>
-              <WsTip kind="number" title="Kecepatan Kapal (V)" text={vesselSpeedKts > 0 ? `Kecepatan pencarian kapal: ${vesselSpeedKts} knots` : "Harus diisi: Kecepatan kapal SRU dalam knots"} emptyHint="Masukkan kecepatan jelajah kapal SRU (knots) agar jam pencarian kapal (T = A/(V×S)) dapat dihitung.">
+              <span className="text-slate-600">Vessel Speed (V): </span>
+              <WsTip kind="number" title="Vessel Speed (V)" text={vesselSpeedKts > 0 ? `Kecepatan pencarian kapal: ${vesselSpeedKts} knots` : "Harus diisi: Kecepatan kapal SRU dalam knots"} emptyHint="Masukkan kecepatan jelajah kapal SRU (knots) agar jam pencarian kapal (T = A/(V×S)) dapat dihitung.">
                 <input
                   type="number"
                   value={vesselSpeedKts}
@@ -336,7 +336,7 @@ export default function Worksheet8({
             </div>
             <div>
               <span className="text-slate-600">Wind: </span>
-              <WsTip kind="number" title="Kondisi Angin" text={`Kecepatan angin: ${(initialState?.caseWindSpeed ?? windKts).toFixed(1)} knots. Sumber: ${initialState?.caseWindSpeed !== undefined ? 'Soal Kasus' : 'Worksheet ASW'}`} fromCase={initialState?.caseWindSpeed !== undefined}>
+              <WsTip kind="number" title="Wind" text={`Kecepatan angin: ${(initialState?.caseWindSpeed ?? windKts).toFixed(1)} knots. Sumber: ${initialState?.caseWindSpeed !== undefined ? 'Soal Kasus' : 'Worksheet ASW'}`} fromCase={initialState?.caseWindSpeed !== undefined}>
                 <span className="font-bold text-blue-900">{(initialState?.caseWindSpeed ?? windKts).toFixed(1)} Kts{initialState?.caseWindDirFrom !== undefined ? ` · ${initialState.caseWindDirFrom.toString().padStart(3, '0')}°` : ''} ({initialState?.caseWindSpeed !== undefined ? 'Kasus' : 'ASW'})</span>
               </WsTip>
             </div>
@@ -378,18 +378,18 @@ export default function Worksheet8({
           </div>
           <div className="px-3 py-2 bg-white border-b border-slate-300 flex flex-wrap gap-4 items-center text-[11px]">
             <label>Eye height for Area A: <select value={eyeHeight} disabled={readOnly} onChange={(e) => setEyeHeight(e.target.value as ''|'8'|'14'|'MERSHIP')} className="border rounded px-1"><option value="">Pilih</option><option value="8">8 ft</option><option value="14">14 ft</option><option value="MERSHIP">MERSHIP</option></select></label>
-            <label>Urutan pencarian ({'\u200b'}<TableRefText
+            <label>Search number ({'\u200b'}<TableRefText
               disabled={readOnly}
               request={{
                 docId: 'appendix-i',
                 page: 11,
                 tableId: 'FIG-I-12',
-                sourceLabel: 'Worksheet 8 — Urutan pencarian (Figure I-12)',
+                sourceLabel: 'Worksheet 8 — Search number (Figure I-12)',
                 currentValueLabel: searchNumber ? `kurva pencarian ke-${searchNumber}` : 'kurva pencarian (pilih urutan)',
               }}
             >
               Figure I-12
-            </TableRefText>): <select value={searchNumber} disabled={readOnly} onChange={(e) => changeSearchNumber(Number(e.target.value) as SearchNumber | 0)} className="border rounded px-1" title="Urutan pencarian Figure I-12 — tersinkron dengan fs Worksheet 1, WS 2, dan WS 3"><option value={0}>-</option>{[1,2,3,4,5].map((n) => <option key={n} value={n}>{['First','Second','Third','Fourth','Fifth'][n-1]}</option>)}</select></label>
+            </TableRefText>): <select value={searchNumber} disabled={readOnly} onChange={(e) => changeSearchNumber(Number(e.target.value) as SearchNumber | 0)} className="border rounded px-1" title="Search number Figure I-12 — tersinkron dengan fs Worksheet 1, WS 2, dan WS 3"><option value={0}>-</option>{[1,2,3,4,5].map((n) => <option key={n} value={n}>{['First','Second','Third','Fourth','Fifth'][n-1]}</option>)}</select></label>
             <span className="text-slate-500">
               Wu:{'\u200b'}
               <TableRefText

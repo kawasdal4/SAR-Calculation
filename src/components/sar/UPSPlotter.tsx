@@ -32,7 +32,7 @@ import {
 import { type LatLng, type Vector } from '@/lib/sar/sarCalculations';
 import { latLonToUPS } from '@/lib/sar/upsGrid';
 import { formatDMS } from '@/lib/sar/coordFormat';
-import CoordinateInput from './CoordinateInput';
+import CoordinateFieldPopup from './CoordinateFieldPopup';
 import { upsDirect, upsInverse } from '@/lib/sar/upsGeodesic';
 import {
   placeAlongLineLabels,
@@ -228,40 +228,40 @@ export default function UPSPlotter({
     }[] = [];
 
     if (aeroIncidentPos) {
-      list.push({ id: 'aero-inc', label: 'Posisi Darurat (Incident)', short: 'Incident', desc: 'Titik awal darurat udara', pos: aeroIncidentPos, color: '#9333ea', fill: '#f3e8ff' });
+      list.push({ id: 'aero-inc', label: 'Incident position', short: 'Incident', desc: 'Titik awal darurat udara', pos: aeroIncidentPos, color: '#9333ea', fill: '#f3e8ff' });
     }
     if (aeroEndGlidePos) {
-      list.push({ id: 'aero-glide', label: 'Resultan pesawat (B.12)', short: 'B.12 Pesawat', desc: 'Hasil penjumlahan vektor glide dan drift angin pesawat', pos: aeroEndGlidePos, color: '#2563eb', fill: '#dbeafe' });
+      list.push({ id: 'aero-glide', label: 'Aircraft resultant (B.12)', short: 'B.12 Aircraft', desc: 'Hasil penjumlahan vektor glide dan drift angin pesawat', pos: aeroEndGlidePos, color: '#2563eb', fill: '#dbeafe' });
     }
     if (aeroPlotPositions.aircraftGlideTip && (aeroAircraftGlideVector?.mag ?? 0) > 0) {
-      list.push({ id: 'air-glide-tip', label: 'Ujung glide pesawat (B.8)', short: 'B.8 Pesawat', desc: 'Posisi setelah vektor glide sebelum drift angin', pos: aeroPlotPositions.aircraftGlideTip, color: '#2563eb', fill: '#dbeafe' });
+      list.push({ id: 'air-glide-tip', label: 'Aircraft glide end (B.8)', short: 'B.8 Aircraft', desc: 'Posisi setelah vektor glide sebelum drift angin', pos: aeroPlotPositions.aircraftGlideTip, color: '#2563eb', fill: '#dbeafe' });
     }
     if (aeroPlotPositions.aircraftWindTip && (aeroAircraftWindVector?.mag ?? 0) > 0) {
-      list.push({ id: 'air-wind-tip', label: 'Ujung drift pesawat (B.11)', short: 'B.11 Pesawat', desc: 'Posisi setelah vektor angin selama glide', pos: aeroPlotPositions.aircraftWindTip, color: '#f97316', fill: '#ffedd5' });
+      list.push({ id: 'air-wind-tip', label: 'Aircraft wind drift end (B.11)', short: 'B.11 Aircraft', desc: 'Posisi setelah vektor angin selama glide', pos: aeroPlotPositions.aircraftWindTip, color: '#f97316', fill: '#ffedd5' });
     }
     if (aeroPlotPositions.parachuteGlideTip && (aeroParachuteGlideVector?.mag ?? 0) > 0) {
-      list.push({ id: 'para-glide-tip', label: 'Ujung glide parasut', short: 'B.8 Parasut', desc: 'Posisi setelah vektor glide parasut', pos: aeroPlotPositions.parachuteGlideTip, color: '#7c3aed', fill: '#ede9fe' });
+      list.push({ id: 'para-glide-tip', label: 'Parachute glide end (B.8)', short: 'B.8 Parachute', desc: 'Posisi setelah vektor glide parasut', pos: aeroPlotPositions.parachuteGlideTip, color: '#7c3aed', fill: '#ede9fe' });
     }
     if (aeroPlotPositions.parachuteWindTip && (aeroParachuteWindVector?.mag ?? 0) > 0) {
-      list.push({ id: 'para-wind-tip', label: 'Ujung drift parasut', short: 'B.11 Parasut', desc: 'Posisi setelah vektor angin saat turun', pos: aeroPlotPositions.parachuteWindTip, color: '#0891b2', fill: '#cffafe' });
+      list.push({ id: 'para-wind-tip', label: 'Parachute wind drift end (B.11)', short: 'B.11 Parachute', desc: 'Posisi setelah vektor angin saat turun', pos: aeroPlotPositions.parachuteWindTip, color: '#0891b2', fill: '#cffafe' });
     }
     if (aeroPlotPositions.parachuteResult && aeroParachuteResultVector) {
-      list.push({ id: 'para-result', label: 'Resultan parasut (B.12)', short: 'B.12 Parasut', desc: 'Hasil penjumlahan vektor glide dan drift parasut', pos: aeroPlotPositions.parachuteResult, color: '#0f766e', fill: '#ccfbf1' });
+      list.push({ id: 'para-result', label: 'Parachute resultant (B.12)', short: 'B.12 Parachute', desc: 'Hasil penjumlahan vektor glide dan drift parasut', pos: aeroPlotPositions.parachuteResult, color: '#0f766e', fill: '#ccfbf1' });
     }
     if (aeroLandingPos) {
-      list.push({ id: 'aero-land', label: 'Posisi Mendarat (LKP SAR)', short: 'LKP SAR', desc: 'Menjadi LKP Operasi Maritim', pos: aeroLandingPos, color: '#0284c7', fill: '#e0f2fe' });
+      list.push({ id: 'aero-land', label: 'Landing position (LKP SAR)', short: 'LKP SAR', desc: 'Menjadi LKP Operasi Maritim', pos: aeroLandingPos, color: '#0284c7', fill: '#e0f2fe' });
     } else {
-      list.push({ id: 'lkp', label: 'LKP (Last Known Position)', short: 'LKP', desc: 'Posisi Terakhir Diketahui', pos: lkp, color: '#0284c7', fill: '#e0f2fe' });
+      list.push({ id: 'lkp', label: 'LKP (Last Known Position)', short: 'LKP', desc: 'Last known position', pos: lkp, color: '#0284c7', fill: '#e0f2fe' });
     }
 
     if (datumLeft) {
-      list.push({ id: 'dl', label: 'Datum L (Kiri)', short: 'Datum L', desc: 'Hanyutan Leeway Kiri', pos: datumLeft, color: '#dc2626', fill: '#fee2e2' });
+      list.push({ id: 'dl', label: 'Datum L (Left)', short: 'Datum L', desc: 'Leeway drift left', pos: datumLeft, color: '#dc2626', fill: '#fee2e2' });
     }
     if (datumRight) {
-      list.push({ id: 'dr', label: 'Datum R (Kanan)', short: 'Datum R', desc: 'Hanyutan Leeway Kanan', pos: datumRight, color: '#ea580c', fill: '#ffedd5' });
+      list.push({ id: 'dr', label: 'Datum R (Right)', short: 'Datum R', desc: 'Leeway drift right', pos: datumRight, color: '#ea580c', fill: '#ffedd5' });
     }
     if (searchAreaCenter) {
-      list.push({ id: 'sac', label: 'Pusat Area Pencarian', short: 'Pusat SA', desc: 'Datum Pusat Search Area', pos: searchAreaCenter, color: '#16a34a', fill: '#dcfce7' });
+      list.push({ id: 'sac', label: 'Search Area Center', short: 'SA center', desc: 'Datum Pusat Search Area', pos: searchAreaCenter, color: '#16a34a', fill: '#dcfce7' });
     }
     return list;
   }, [
@@ -316,24 +316,24 @@ export default function UPSPlotter({
     if (aeroIncidentPos) {
       const { aircraftGlideTip, aircraftWindTip, parachuteGlideTip, parachuteWindTip, parachuteResult } = aeroPlotPositions;
       if (aircraftGlideTip && (aeroAircraftGlideVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'air-glide', name: 'B.8 Pesawat', from: aeroIncidentPos, to: aircraftGlideTip, color: '#2563eb', width: 5, marker: 'blue' });
+        segs.push({ key: 'air-glide', name: 'B.8 Aircraft', from: aeroIncidentPos, to: aircraftGlideTip, color: '#2563eb', width: 5, marker: 'blue' });
       }
       if (aircraftGlideTip && aircraftWindTip && (aeroAircraftWindVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'air-wind', name: 'B.11 Pesawat', from: aircraftGlideTip, to: aircraftWindTip, color: '#f97316', width: 5, dash: '12 7', marker: 'wind' });
+        segs.push({ key: 'air-wind', name: 'B.11 Aircraft', from: aircraftGlideTip, to: aircraftWindTip, color: '#f97316', width: 5, dash: '12 7', marker: 'wind' });
       }
       if (aeroEndGlidePos) {
-        segs.push({ key: 'air-result', name: 'B.12 Pesawat', from: aeroIncidentPos, to: aeroEndGlidePos, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
+        segs.push({ key: 'air-result', name: 'B.12 Aircraft', from: aeroIncidentPos, to: aeroEndGlidePos, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
       }
       const parachuteStart = aeroEndGlidePos ?? aeroIncidentPos;
       if (parachuteStart && parachuteGlideTip && (aeroParachuteGlideVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'para-glide', name: 'B.8 Parasut', from: parachuteStart, to: parachuteGlideTip, color: '#7c3aed', width: 5, marker: 'para' });
+        segs.push({ key: 'para-glide', name: 'B.8 Parachute', from: parachuteStart, to: parachuteGlideTip, color: '#7c3aed', width: 5, marker: 'para' });
       }
       const driftStart = parachuteGlideTip ?? parachuteStart;
       if (driftStart && parachuteWindTip && (aeroParachuteWindVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'para-wind', name: 'B.11 Parasut', from: driftStart, to: parachuteWindTip, color: '#0284c7', width: 5, dash: '6 6', marker: 'cyan' });
+        segs.push({ key: 'para-wind', name: 'B.11 Parachute', from: driftStart, to: parachuteWindTip, color: '#0284c7', width: 5, dash: '6 6', marker: 'cyan' });
       }
       if (parachuteStart && parachuteResult && aeroParachuteResultVector) {
-        segs.push({ key: 'para-result', name: 'B.12 Parasut', from: parachuteStart, to: parachuteResult, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
+        segs.push({ key: 'para-result', name: 'B.12 Parachute', from: parachuteStart, to: parachuteResult, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
       }
       // Lintasan final ke LKP hanya bila berbeda dari kedua resultan (>0,05 NM)
       if (aeroLandingPos) {
@@ -479,7 +479,7 @@ export default function UPSPlotter({
   }, []);
 
   const plotStart = () => {
-    const point: UserPlotPoint = { id: `ups-${Date.now()}`, label: `Titik ${manualPoints.length + 1}`, desc: 'Titik awal manual', pos: { lat: startLat, lng: startLng }, color: '#b91c1c', fill: '#fee2e2', source: 'Koordinat manual' };
+    const point: UserPlotPoint = { id: `ups-${Date.now()}`, label: `Point ${manualPoints.length + 1}`, desc: 'Titik awal manual', pos: { lat: startLat, lng: startLng }, color: '#b91c1c', fill: '#fee2e2', source: 'Koordinat manual' };
     setManualPoints((current) => [...current, point]); setLegFromId(point.id); setPlotError(null);
   };
 
@@ -489,7 +489,7 @@ export default function UPSPlotter({
     if (!from || !Number.isFinite(bearing) || bearing < 0 || bearing > 360 || !Number.isFinite(distance) || distance <= 0) { setPlotError('Pilih titik asal, bearing 0–360°T, dan jarak lebih dari 0 NM.'); return; }
     try {
       const pos = upsDirect(from.pos, bearing % 360, distance);
-      const point: UserPlotPoint = { id: `ups-${Date.now()}`, label: `Titik ${manualPoints.length + 1}`, desc: `Dari ${from.label} • ${String(Math.round(bearing) % 360).padStart(3, '0')}°T • ${distance} NM`, pos, color: '#0369a1', fill: '#e0f2fe', source: 'Hasil bearing dan jarak WGS-84', leg: { fromId: from.id, bearingDeg: bearing % 360, distanceNm: distance } };
+      const point: UserPlotPoint = { id: `ups-${Date.now()}`, label: `Point ${manualPoints.length + 1}`, desc: `Dari ${from.label} • ${String(Math.round(bearing) % 360).padStart(3, '0')}°T • ${distance} NM`, pos, color: '#0369a1', fill: '#e0f2fe', source: 'Hasil bearing dan jarak WGS-84', leg: { fromId: from.id, bearingDeg: bearing % 360, distanceNm: distance } };
       setManualPoints((current) => [...current, point]); setLegFromId(point.id); setPlotError(null);
     } catch (error) { setPlotError(error instanceof Error ? error.message : 'Gagal menghitung titik tujuan.'); }
   };
@@ -751,11 +751,11 @@ export default function UPSPlotter({
                 </svg>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <CoordinateInput axis="lat" value={startLat} onChange={setStartLat} aria-label="Koordinat lintang titik awal" />
-                <CoordinateInput axis="lng" value={startLng} onChange={setStartLng} aria-label="Koordinat bujur titik awal" />
+                <CoordinateFieldPopup axis="lat" value={startLat} onChange={setStartLat} aria-label="Koordinat lintang titik awal" />
+                <CoordinateFieldPopup axis="lng" value={startLng} onChange={setStartLng} aria-label="Koordinat bujur titik awal" />
               </div>
-              <button type="button" onClick={plotStart} className="w-full rounded bg-red-700 px-2 py-1.5 text-xs font-semibold text-white hover:bg-red-800">Plot Titik Awal</button>
-              <label className="block text-[10px] text-slate-600">Titik asal leg
+              <button type="button" onClick={plotStart} className="w-full rounded bg-red-700 px-2 py-1.5 text-xs font-semibold text-white hover:bg-red-800">Plot initial point</button>
+              <label className="block text-[10px] text-slate-600">Leg origin point
                 <select value={legFromId} onChange={(event) => setLegFromId(event.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white p-1.5 text-xs">
                   <option value="">Pilih titik asal</option>{displayPoints.map((point) => <option key={point.id} value={point.id}>{point.label}</option>)}
                 </select>
@@ -764,7 +764,7 @@ export default function UPSPlotter({
                 <label className="text-[10px] text-slate-600">Bearing °T<input type="number" min="0" max="360" value={bearingInput} onChange={(event) => setBearingInput(event.target.value)} className="mt-1 w-full rounded border border-slate-300 p-1.5 text-xs" /></label>
                 <label className="text-[10px] text-slate-600">Jarak NM<input type="number" min="0" step="0.1" value={distanceInput} onChange={(event) => setDistanceInput(event.target.value)} className="mt-1 w-full rounded border border-slate-300 p-1.5 text-xs" /></label>
               </div>
-              <button type="button" onClick={plotLeg} className="w-full rounded bg-sky-700 px-2 py-1.5 text-xs font-semibold text-white hover:bg-sky-800">Plot Leg / Titik Tujuan</button>
+              <button type="button" onClick={plotLeg} className="w-full rounded bg-sky-700 px-2 py-1.5 text-xs font-semibold text-white hover:bg-sky-800">Plot leg / destination point</button>
               {plotError && <p role="alert" className="text-[11px] text-red-700">{plotError}</p>}
               <div className="grid grid-cols-2 gap-2">
                 <select aria-label="Titik awal pengukuran" value={measureFromId} onChange={(event) => setMeasureFromId(event.target.value)} className="rounded border border-slate-300 p-1.5 text-[10px]"><option value="">Dari titik</option>{displayPoints.map((point) => <option key={point.id} value={point.id}>{point.label}</option>)}</select>
@@ -781,9 +781,9 @@ export default function UPSPlotter({
             </div>
             <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2.5 flex items-center justify-between">
-                <span>Posisi Terplot di UPS</span>
+                <span>Plotted positions on UPS</span>
                 <span className="text-[10px] font-normal text-slate-500 font-mono">
-                  {displayPoints.length} Titik
+                  {displayPoints.length} Points
                 </span>
               </h4>
 
@@ -816,12 +816,12 @@ export default function UPSPlotter({
                       </div>
                       {distNm > 0 && (
                         <div className="mt-0.5 text-right font-mono text-[10px] text-slate-400">
-                          Jarak ke Pusat: {distNm.toFixed(1)} NM
+                          Distance to center: {distNm.toFixed(1)} NM
                         </div>
                       )}
                       {p.source && <div className="mt-1 text-[10px] text-slate-500">Sumber: {p.source}</div>}
                       {p.leg && <div className="mt-1 text-[10px] text-slate-600">Leg {String(Math.round(p.leg.bearingDeg) % 360).padStart(3, '0')}°T / {p.leg.distanceNm} NM</div>}
-                      {manualPoints.some((item) => item.id === p.id) && <button type="button" onClick={() => { if (window.confirm(`Hapus ${p.label} beserta leg terkait?`)) setManualPoints((current) => current.filter((item) => item.id !== p.id && item.leg?.fromId !== p.id)); }} className="mt-1 text-[10px] text-red-700 underline">Hapus titik</button>}
+                      {manualPoints.some((item) => item.id === p.id) && <button type="button" onClick={() => { if (window.confirm(`Hapus ${p.label} beserta leg terkait?`)) setManualPoints((current) => current.filter((item) => item.id !== p.id && item.leg?.fromId !== p.id)); }} className="mt-1 text-[10px] text-red-700 underline">Delete point</button>}
                     </div>
                   );
                 })}
@@ -833,12 +833,12 @@ export default function UPSPlotter({
               })()}
               {aeroIncidentPos && (
                 <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-200 pt-2 text-[10px] text-slate-700">
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-blue-600" /> Glide pesawat (B.8)</div>
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-orange-500" /> Drift angin (B.11)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-blue-600" /> Aircraft glide (B.8)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-orange-500" /> Wind drift (B.11)</div>
                   <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-teal-700" /> Resultan (B.12)</div>
                   <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-violet-600" /> Glide parasut</div>
                   <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-cyan-600" /> Drift parasut</div>
-                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-red-700" /> Resultan total (B.14, bila berbeda)</div>
+                  <div className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-red-700" /> Total resultant (B.14, if different)</div>
                 </div>
               )}
             </div>
@@ -852,7 +852,7 @@ export default function UPSPlotter({
               <ul className="list-disc list-inside space-y-1 text-slate-700">
                 <li>Scan asli lembar <strong>VP-OS (Celestaire Universal Plotting Sheet)</strong> — landscape, 300 DPI.</li>
                 <li>Skala asli lembar: <strong>1 tick = 1′ = 1 NM</strong>; radius rose mengikuti analisis soal kasus (tombol <strong>Auto</strong>). Tick skala adaptif warna <strong>magenta</strong>: lintang di tepi kiri/kanan lembar, bujur di sepanjang paralel — spacing menyesuaikan skala aktif; fan <strong>Longitude Scale</strong> asli tetap tersedia untuk pembanding.</li>
-                <li>Hasil Aeronautical Drift (Glide & Parachute) memplot lintasan ke <strong>LKP</strong>; dari LKP lanjut ke <strong>Datum Left & Right</strong>.</li>
+                <li>Aeronautical Drift result (glide & parachute) plots the track to <strong>LKP</strong>; dari LKP lanjut ke <strong>Datum Left & Right</strong>.</li>
                 <li><strong>Drag/geser</strong> untuk memindah lembar, <strong>zoom</strong> untuk detail kompas, <strong>Cetak lembar</strong> untuk PDF vektor A3/A4.</li>
               </ul>
             </div>

@@ -236,7 +236,7 @@ export default function ManeuveringBoard({
 
       let startX = plotOrigin.x;
       let startY = plotOrigin.y;
-      let pointLabelStart = chainGeometry.anchorIndex === 0 ? 'O (0)' : 'P0 (Awal)';
+      let pointLabelStart = chainGeometry.anchorIndex === 0 ? 'O (0)' : 'P0 (Initial)';
 
       if (isChainedMode) {
         startX = currentX;
@@ -244,7 +244,7 @@ export default function ManeuveringBoard({
         pointLabelStart = idx === chainGeometry.anchorIndex
           ? 'O (0)'
           : idx === 0
-            ? 'P0 (Awal)'
+            ? 'P0 (Initial)'
             : `P${idx}`;
       } else if (vec.origin) {
         startX = plotOrigin.x + (vec.origin.x / scale) * ringSpacing;
@@ -282,7 +282,7 @@ export default function ManeuveringBoard({
           endX: currentX,
           endY: currentY,
           stepIndex: regularVecs.length + 1,
-          pointLabelStart: chainGeometry.anchorIndex === 0 ? 'O (0)' : 'P0 (Awal)',
+          pointLabelStart: chainGeometry.anchorIndex === 0 ? 'O (0)' : 'P0 (Initial)',
           pointLabelEnd: `P${regularVecs.length} (Resultant)`,
         });
       } else {
@@ -628,7 +628,7 @@ export default function ManeuveringBoard({
                         </span>
                       </div>
                       <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                        <span>Arah True: {vec.dirDeg.toFixed(0).padStart(3, '0')}°T</span>
+                        <span>True direction: {vec.dirDeg.toFixed(0).padStart(3, '0')}°T</span>
                         <span className="text-purple-700 font-semibold">
                           {vec.pointLabelStart} ➔ {vec.pointLabelEnd}
                         </span>
@@ -1025,10 +1025,10 @@ function MoboVectorTable({
     <table className={`w-full border-collapse ${compact ? 'mt-2' : ''}`}>
       <thead>
         <tr className="border-b border-slate-400 text-left">
-          <th className="py-1 pr-2 font-semibold">Vektor</th>
-          <th className="py-1 pr-2 font-semibold">Arah</th>
-          <th className="py-1 pr-2 font-semibold">Nilai</th>
-          <th className="py-1 font-semibold">Dari ➔ Ke</th>
+          <th className="py-1 pr-2 font-semibold">Vector</th>
+          <th className="py-1 pr-2 font-semibold">Direction</th>
+          <th className="py-1 pr-2 font-semibold">Magnitude</th>
+          <th className="py-1 font-semibold">From ➔ To</th>
         </tr>
       </thead>
       <tbody>

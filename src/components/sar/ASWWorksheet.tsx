@@ -300,7 +300,7 @@ export default function ASWWorksheet({
               Average surface wind (ASW) worksheet
             </h1>
             <p className="text-[11px] text-slate-500 font-mono">
-              Perhitungan Angin Permukaan / Average Surface Wind
+              Average Surface Wind (ASW)
             </p>
           </div>
           <span className="text-xs bg-sky-100 text-sky-950 font-bold px-3 py-1 rounded border border-sky-300 font-mono">

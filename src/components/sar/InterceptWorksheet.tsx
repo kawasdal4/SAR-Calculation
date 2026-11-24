@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Compass, MapPinPlus, MousePointer2, Printer, RotateCcw, Ruler, Target, Trash2, Undo2 } from 'lucide-react';
 import SeaMapMount from '@/components/sar/SeaMapMount';
-import CoordinateInput from '@/components/sar/CoordinateInput';
+import CoordinateFieldPopup from '@/components/sar/CoordinateFieldPopup';
 import type { MapCircle, MapLine, MapMarker } from '@/components/sar/SeaMap';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { bearingDeg, distanceNm, type LatLng } from '@/lib/sar/sarCalculations';
@@ -259,11 +259,11 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
                   <div className="grid grid-cols-1 gap-2">
                     <div>
                       <span className="mb-1 block text-[10px] font-medium text-slate-600">Latitude</span>
-                      <CoordinateInput axis="lat" value={coords.targetLat ?? 0} onChange={(value) => updateCoordinate('targetLat', value)} aria-label="Latitude target" />
+                      <CoordinateFieldPopup axis="lat" value={coords.targetLat ?? 0} onChange={(value) => updateCoordinate('targetLat', value)} aria-label="Latitude target" />
                     </div>
                     <div>
                       <span className="mb-1 block text-[10px] font-medium text-slate-600">Longitude</span>
-                      <CoordinateInput axis="lng" value={coords.targetLng ?? 0} onChange={(value) => updateCoordinate('targetLng', value)} aria-label="Longitude target" />
+                      <CoordinateFieldPopup axis="lng" value={coords.targetLng ?? 0} onChange={(value) => updateCoordinate('targetLng', value)} aria-label="Longitude target" />
                     </div>
                   </div>
                   <NumberInput label="Target Speed (kts)" value={inputData.target.speedKts} min={0} onChange={(value) => setInputData((current) => ({ ...current, target: { ...current.target, speedKts: value === '' ? 0 : Number(value) } }))} />
@@ -275,11 +275,11 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
                   <div className="grid grid-cols-1 gap-2">
                     <div>
                       <span className="mb-1 block text-[10px] font-medium text-slate-600">Latitude</span>
-                      <CoordinateInput axis="lat" value={coords.sruLat ?? 0} onChange={(value) => updateCoordinate('sruLat', value)} aria-label="Latitude SRU" />
+                      <CoordinateFieldPopup axis="lat" value={coords.sruLat ?? 0} onChange={(value) => updateCoordinate('sruLat', value)} aria-label="Latitude SRU" />
                     </div>
                     <div>
                       <span className="mb-1 block text-[10px] font-medium text-slate-600">Longitude</span>
-                      <CoordinateInput axis="lng" value={coords.sruLng ?? 0} onChange={(value) => updateCoordinate('sruLng', value)} aria-label="Longitude SRU" />
+                      <CoordinateFieldPopup axis="lng" value={coords.sruLng ?? 0} onChange={(value) => updateCoordinate('sruLng', value)} aria-label="Longitude SRU" />
                     </div>
                   </div>
                   <NumberInput label="SRU Speed (kts)" value={inputData.sru.speedKts} min={0} onChange={(value) => setInputData((current) => ({ ...current, sru: { ...current.sru, speedKts: value === '' ? 0 : Number(value) } }))} />
@@ -290,7 +290,7 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
 
             <section className="space-y-3">
               <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-800"><Compass className="h-4 w-4 text-rose-600" /> Hasil Intercept</div>
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-800"><Compass className="h-4 w-4 text-rose-600" /> Intercept results</div>
                 {results && <Badge variant="outline" className={results.feasible && geometryCheck?.valid ? 'border-green-300 bg-green-50 text-green-800' : 'border-rose-300 bg-rose-50 text-rose-800'}>{!results.feasible ? 'NO INTERCEPT' : geometryCheck?.valid ? 'FEASIBLE · VALIDATED' : 'GEOMETRY CHECK FAILED'}</Badge>}
               </div>
               {!inputReady && <div className="rounded border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-500">Masukkan posisi Target dan SRU, kecepatan, serta Reference Time yang sama untuk menghitung.</div>}
@@ -350,7 +350,7 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
             {droppedPoints.length > 0 && <div className="flex flex-wrap gap-1.5">
               {droppedPoints.map((point, index) => (
                 <button key={point.id} type="button" onClick={() => setSelectedDroppedPointId(point.id)} aria-pressed={selectedDroppedPointId === point.id} className={`rounded border px-2 py-1 text-[10px] ${selectedDroppedPointId === point.id ? 'border-rose-500 bg-rose-50 text-rose-800' : 'border-slate-200 bg-white text-slate-600'}`}>
-                  Titik {index + 1}: {formatDMS(point.position.lat, false)} · {formatDMS(point.position.lng, true)}
+                  Point {index + 1}: {formatDMS(point.position.lat, false)} · {formatDMS(point.position.lng, true)}
                 </button>
               ))}
             </div>}
@@ -362,7 +362,7 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
                     ...mapData.markers,
                     ...droppedPoints.map((point, index): MapMarker => ({
                       position: point.position,
-                      label: `Titik tambahan ${index + 1} · ${formatDMS(point.position.lat, false)} · ${formatDMS(point.position.lng, true)}`,
+                      label: `Additional point ${index + 1} · ${formatDMS(point.position.lat, false)} · ${formatDMS(point.position.lng, true)}`,
                       color: point.id === selectedDroppedPointId ? '#e11d48' : '#7c3aed',
                       sequence: index + 1,
                       onClick: () => setSelectedDroppedPointId(point.id),

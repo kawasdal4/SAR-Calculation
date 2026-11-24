@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'bun:test';
 import {
+  formatDMS,
   joinDmParts,
   joinDmsParts,
   nextCoordInputFormat,
@@ -94,5 +95,29 @@ describe('nextCoordInputFormat — siklus tombol pengganti format', () => {
     expect(nextCoordInputFormat('dms')).toBe('dm');
     expect(nextCoordInputFormat('dm')).toBe('decimal');
     expect(nextCoordInputFormat('decimal')).toBe('dms');
+  });
+});
+
+describe('formatDMS — tampilan DMS seragam profil AusSAR (permintaan operator)', () => {
+  it('contoh operator: 06° 30\' 50" S - 105° 03\' 45" E', () => {
+    // 6°30'50"S = -6.513888..., 105°03'45"E = 105.0625
+    const lat = -(6 + 30 / 60 + 50 / 3600);
+    const lng = 105 + 3 / 60 + 45 / 3600;
+    expect(formatDMS(lat, false)).toBe("06° 30' 50\" S");
+    expect(formatDMS(lng, true)).toBe("105° 03' 45\" E");
+  });
+
+  it('pembulatan detik 60" → menit naik; 60\' → derajat naik', () => {
+    // 5°59'59.96"S → 06° 00' 00" S
+    const lat = -(5 + 59 / 60 + 59.96 / 3600);
+    expect(formatDMS(lat, false)).toBe("06° 00' 00\" S");
+    // 105°59'59.96"E → 106° 00' 00" E
+    const lng = 105 + 59 / 60 + 59.96 / 3600;
+    expect(formatDMS(lng, true)).toBe("106° 00' 00\" E");
+  });
+
+  it('belahan utara/barat ikut benar', () => {
+    expect(formatDMS(6.5, false)).toBe("06° 30' 00\" N");
+    expect(formatDMS(-105.0625, true)).toBe("105° 03' 45\" W");
   });
 });

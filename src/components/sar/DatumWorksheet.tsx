@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WorksheetCard, NumberInput } from './WorksheetCard';
-import CoordinateInput from './CoordinateInput';
+import CoordinateFieldPopup from './CoordinateFieldPopup';
 import TableValue from './TableValue';
 import TableRefText from './TableRefText';
 import { leewayTableGroupKey } from '@/lib/sar/manualTables';
@@ -320,11 +320,11 @@ export default function DatumWorksheet({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <Label className="text-xs">Latitude (DMS)</Label>
-            <CoordinateInput axis="lat" value={startLat} onChange={(v) => onLKPChange(v, startLng)} aria-label="Latitude LKP" />
+            <CoordinateFieldPopup axis="lat" value={startLat} onChange={(v) => onLKPChange(v, startLng)} aria-label="Latitude LKP" />
           </div>
           <div>
             <Label className="text-xs">Longitude (DMS)</Label>
-            <CoordinateInput axis="lng" value={startLng} onChange={(v) => onLKPChange(startLat, v)} aria-label="Longitude LKP" />
+            <CoordinateFieldPopup axis="lng" value={startLng} onChange={(v) => onLKPChange(startLat, v)} aria-label="Longitude LKP" />
           </div>
           <div>
             <Label className="text-xs">Drift Interval (hours)</Label>
@@ -444,7 +444,7 @@ export default function DatumWorksheet({
             suppressHydrationWarning
           />
           <span>
-            <span className="font-semibold">Hitung arus angin (WC)</span> — hapus centang untuk{' '}
+            <span className="font-semibold">Include wind current (WC)</span> — hapus centang untuk{' '}
             <span className="font-semibold">mengabaikan arus angin</span> (§4.7.44: area dekat pantai
             atau angin yang konsisten).
           </span>

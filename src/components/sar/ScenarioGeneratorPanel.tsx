@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDMS } from '@/lib/sar/coordFormat';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -829,7 +830,9 @@ export default function ScenarioGeneratorPanel({ onApplyCaseSteps }: ScenarioGen
                       <td className="px-2 py-1.5 font-medium">{entry.name}</td>
                       <td className="px-2 py-1.5">{entry.category}</td>
                       <td className="px-2 py-1.5 font-mono text-[11px]">
-                        {entry.lat !== undefined && entry.lat !== null ? `${entry.lat.toFixed(4)}, ${entry.lng?.toFixed(4)}` : '—'}
+                        {entry.lat !== undefined && entry.lat !== null && entry.lng !== undefined && entry.lng !== null
+                          ? `${formatDMS(entry.lat, false)} - ${formatDMS(entry.lng, true)}`
+                          : '—'}
                       </td>
                       <td className="px-2 py-1.5">
                         <Badge variant="outline" className={`text-[10px] px-1 py-0 ${VERIFICATION_BADGE[entry.verification] ?? ''}`}>{entry.verification}</Badge>
