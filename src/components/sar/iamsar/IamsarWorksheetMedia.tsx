@@ -262,6 +262,29 @@ export default function IamsarWorksheetMedia({
     [domainPlan.effective],
   );
   const activeShowsOverlay = overlayMedia.has(active);
+  // Overlay untuk dialog cetak A3/A4: geometri worksheet YANG SAMA dengan
+  // layar, HANYA bila media cetak sesuai ketentuan domain (aturan identik
+  // layar — peta cetak pun harus "sesuai ketentuan", permintaan operator
+  // MAP-01..03). Null → dialog menampilkan base map + catatan tanpa rekaan.
+  const printOverlay = useMemo(() => {
+    if (!printKind) return null;
+    if (!iamsarOverlayMediaForDomain(domainPlan.effective).has(printKind)) return null;
+    return {
+      markers: overlay.markers,
+      lines: overlay.lines,
+      polygons: overlay.polygons,
+      circles: overlay.circles,
+      autoFitTo: overlay.center
+        ? {
+            points: overlay.markers.map((m) => m.position),
+            radiusNm: overlay.searchArea
+              ? Math.max(overlay.searchArea.lengthNm, overlay.searchArea.widthNm) / 2
+              : undefined,
+            key: `iamsar-print-${printKind}-${overlay.center.lat}-${overlay.center.lng}`,
+          }
+        : undefined,
+    };
+  }, [printKind, domainPlan.effective, overlay]);
   const available = useMemo(
     () =>
       [...baseAvailable].sort(
@@ -448,11 +471,15 @@ export default function IamsarWorksheetMedia({
                     ):
                   </b>{' '}
                   {domainPlan.ruleText}
-                  {domainPlan.effective && (
-                    <span className="ml-1">
-                      <IamsarTabLink tab="ea" label="Keputusan domain di worksheet EA" />
-                    </span>
-                  )}
+                  <span className="ml-1">
+                    <IamsarTabLink
+                      tab="ea"
+                      label={domainPlan.effective ? 'Keputusan domain di worksheet EA' : 'Putuskan domain peta di worksheet EA'}
+                      formId="iamsar-ea"
+                      panel="panel-decisions"
+                      storeKey="map.domain"
+                    />
+                  </span>
                   <div className="mt-0.5 text-[10px] opacity-80">{domainPlan.sourceNote}</div>
                 </div>
               </div>
@@ -493,7 +520,13 @@ export default function IamsarWorksheetMedia({
                           {w}
                           {link && (
                             <span className="ml-1">
-                              <IamsarTabLink tab={link.tab} label={link.label} />
+                              <IamsarTabLink
+                                tab={link.tab}
+                                label={link.label}
+                                formId={link.formId}
+                                panel={link.panel}
+                                storeKey={link.storeKey}
+                              />
                             </span>
                           )}
                         </div>
@@ -678,12 +711,17 @@ export default function IamsarWorksheetMedia({
         </Card>
       </div>
 
-      {/* Dialog cetak A3/A4 full peta — live map (tile sungguhan), chrome disembunyikan saat cetak */}
+      {/* Dialog cetak A3/A4 full peta — live map (tile sungguhan), chrome disembunyikan saat cetak.
+          Overlay kasus (LKP/datum/area/ADW) ikut tercetak bila media cetak sesuai ketentuan domain
+          (permintaan operator: hasil penghitungan harus tergambar di peta — juga saat dicetak). */}
       {printKind && (
         <MediaPrintDialog
           kind={printKind}
           title={`${MEDIA_TAB_LABEL[printKind]} · Media Plot Worksheet (spesifikasi IAMSAR 2022)`}
           onClose={() => setPrintKind(null)}
+          center={overlay.center ?? defaultCenter}
+          zoom={mapZoom}
+          overlay={printOverlay}
         />
       )}
     </>

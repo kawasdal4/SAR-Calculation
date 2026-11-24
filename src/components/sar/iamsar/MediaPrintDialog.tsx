@@ -27,16 +27,32 @@
  *     disembunyikan; tile <img> tercetak warna persis (print-color-adjust).
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { Printer, X, Maximize2 } from 'lucide-react';
+import type { LatLng } from '@/lib/sar/geo';
+import type {
+  IamsarMapMarker,
+  IamsarMapLine,
+  IamsarMapPolygon,
+  IamsarMapCircle,
+} from '@/lib/sar/iamsarMapOverlay';
 
 const SeaMapMount = dynamic(() => import('../SeaMapMount'), { ssr: false });
 const IamsarLandMap = dynamic(() => import('./IamsarLandMap'), { ssr: false });
 const IamsarOncMap = dynamic(() => import('./IamsarOncMap'), { ssr: false });
 
 export type MediaPrintKind = 'laut' | 'darat' | 'onc';
+
+/** Geometri kasus untuk dicetak (null/undefined = overlay ditahan domain). */
+export interface MediaPrintOverlay {
+  markers: IamsarMapMarker[];
+  lines: IamsarMapLine[];
+  polygons: IamsarMapPolygon[];
+  circles: IamsarMapCircle[];
+  autoFitTo?: { points: LatLng[]; radiusNm?: number; key: string };
+}
 
 const PAPER_MM: Record<'a3' | 'a4', [number, number]> = {
   a3: [420, 297],
@@ -64,14 +80,33 @@ export default function MediaPrintDialog({
   kind,
   title,
   onClose,
+  center,
+  zoom,
+  overlay,
 }: {
   kind: MediaPrintKind;
   title: string;
   onClose: () => void;
+  /** Pusat peta dari kasus (fallback: pusat Indonesia bila LKP belum ada). */
+  center?: LatLng;
+  /** Zoom awal dari kontainer media (fallback sesuai kind). */
+  zoom?: number;
+  /** Overlay kasus — null bila media cetak tidak sesuai ketentuan domain. */
+  overlay?: MediaPrintOverlay | null;
 }) {
   const [paper, setPaper] = useState<'a3' | 'a4'>('a3');
   const [printing, setPrinting] = useState(false);
   const [boxW, boxH] = PAPER_BOX_PX[paper];
+  const mapCenter = center ?? { lat: -2.5, lng: 118 };
+  const mapZoom = zoom ?? (kind === 'laut' ? 5 : 6);
+  // autoFitTo stabil: hanya mengubah key saat kasus/kertas berubah (pola
+  // kontainer media) agar Leaflet tidak memfit ulang tiap ketikan form.
+  const overlayKey = overlay
+    ? `${overlay.autoFitTo?.key ?? 'no-case'}-${boxW}x${boxH}`
+    : `base-${boxW}x${boxH}`;
+  const printAutoFitTo = overlay?.autoFitTo
+    ? { ...overlay.autoFitTo, key: overlayKey }
+    : undefined;
 
   const handlePrint = () => {
     setPrinting(true);
@@ -144,16 +179,58 @@ export default function MediaPrintDialog({
       </div>
 
       {/* Peta live — SATU-SATUNYA konten yang tercetak. Kotak ber-ukuran px
-          kertas (WYSIWYG): yang dilihat operator di layar = yang tercetak. */}
+          kertas (WYSIWYG): yang dilihat operator di layar = yang tercetak.
+          Overlay kasus (LKP/datum/area/ADW/sub-area) dari store & engine yang
+          sama dirender bila overlay diberikan; bila ditahan domain, catatan
+          tampil (tanpa geometri rekaan). */}
+      {!overlay && (
+        <div className="media-print-no shrink-0 mx-3 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+          <b>Overlay kasus tidak dicetak pada peta ini</b> — media cetak tidak sesuai ketentuan
+          letak LKP (map.domain). Pilih media yang sesuai di kontainer Media Plot Worksheet, atau
+          tetapkan domain pada worksheet EA.
+        </div>
+      )}
       <div
         className="media-print-portal shrink-0 mx-auto my-3 bg-white rounded-lg overflow-hidden border border-slate-300"
         style={{ width: boxW, height: boxH }}
       >
         {kind === 'laut' && (
-          <SeaMapMount center={{ lat: -2.5, lng: 118 }} zoom={5} height="100%" preferenceKey="iamsar-media-print" />
+          <SeaMapMount
+            center={mapCenter}
+            zoom={mapZoom}
+            height="100%"
+            preferenceKey="iamsar-media-print"
+            markers={overlay?.markers}
+            lines={overlay?.lines}
+            polygons={overlay?.polygons}
+            circles={overlay?.circles}
+            autoFitTo={printAutoFitTo}
+          />
         )}
-        {kind === 'darat' && <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} fill />}
-        {kind === 'onc' && <IamsarOncMap fill />}
+        {kind === 'darat' && (
+          <IamsarLandMap
+            center={mapCenter}
+            zoom={mapZoom}
+            fill
+            markers={overlay?.markers}
+            lines={overlay?.lines}
+            polygons={overlay?.polygons}
+            circles={overlay?.circles}
+            autoFitTo={printAutoFitTo}
+          />
+        )}
+        {kind === 'onc' && (
+          <IamsarOncMap
+            center={mapCenter}
+            zoom={mapZoom}
+            fill
+            markers={overlay?.markers}
+            lines={overlay?.lines}
+            polygons={overlay?.polygons}
+            circles={overlay?.circles}
+            autoFitTo={printAutoFitTo}
+          />
+        )}
       </div>
 
       <p className="media-print-no sticky bottom-0 z-10 bg-slate-900 text-slate-300 text-[11px] px-4 py-2 flex items-center gap-1.5">

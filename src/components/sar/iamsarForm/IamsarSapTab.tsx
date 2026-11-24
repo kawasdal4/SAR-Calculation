@@ -12,7 +12,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { BookOpen, Download } from 'lucide-react';
+import { BookOpen, Download, Wand2 } from 'lucide-react';
 import type { LatLng } from '@/lib/sar/geo';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import { computeIamsarSapCorners, formatSapCorner } from '@/methods/iamsar/engine/sapL23';
@@ -23,6 +23,9 @@ import { iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs } from '@/met
 import IamsarOriginalFormSheet from './IamsarOriginalFormSheet';
 import IamsarWorksheetLayout, { type AccordionSection } from './IamsarWorksheetLayout';
 import IamsarManualDialog from '../IamsarManualDialog';
+import IamsarTabLink from '../iamsar/IamsarTabLink';
+import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 
 function NumField({
   label,
@@ -57,6 +60,59 @@ export default function IamsarSapTab() {
   const [widthNm, setWidthNm] = useState('');
   const [orientation, setOrientation] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
+
+  // HASIL HULU (permintaan operator: hasil penghitungan harus tergambar —
+  // sudut SAP berasal dari engine, bukan ketikan ulang): pusat dari search
+  // area/datum overlay, panjang & lebar dari EA (L-8 baris 14), orientasi
+  // dari keputusan operator di EA. Tombol "Ambil dari EA & peta" mengisi
+  // komposer dari sumber yang sama (tanpa nilai rekaan).
+  const { store, results } = useIamsarFormStoreLive();
+  const overlay = useMemo(() => buildIamsarMapOverlay(store, results), [store, results]);
+  const eaLength = results.ea?.lengthNm ?? null;
+  const eaWidth = results.ea?.widthNm ?? null;
+  const eaOrientation = parseFloat(store.values['ea.orientation'] ?? '');
+  const eaCenter = overlay.searchArea?.center ?? overlay.datumLeft ?? overlay.datumRight ?? null;
+  const sapWarnings = useMemo(() => {
+    const list: Array<{ text: string; tab: string; label: string; formId?: string; panel?: string }> = [];
+    if (eaLength === null || eaWidth === null) {
+      list.push({
+        text: 'Dimensi area (L-8 baris 14 length/width) belum ada — sudut SAP tidak dapat dihitung dari engine.',
+        tab: 'ea',
+        label: 'Hitung dimensi pada Effort Allocation (baris 14)',
+        formId: 'iamsar-ea',
+        panel: 'panel-calc',
+      });
+    }
+    if (!Number.isFinite(eaOrientation)) {
+      list.push({
+        text: 'Orientasi legs (°T) belum ditetapkan — keputusan operator pada worksheet EA.',
+        tab: 'ea',
+        label: 'Tetapkan orientasi pada Keputusan rantai EA',
+        formId: 'iamsar-ea',
+        panel: 'panel-decisions',
+      });
+    }
+    if (!eaCenter) {
+      list.push({
+        text: 'Pusat area belum tersedia — butuh search area (EA) atau datum/LKP dari worksheet Datum.',
+        tab: 'ws1',
+        label: 'Hitung Datum / isi LKP pada Worksheet Datum WS 1',
+        formId: 'iamsar-k13-datum',
+        panel: 'panel-calc',
+      });
+    }
+    return list;
+  }, [eaLength, eaWidth, eaOrientation, eaCenter]);
+
+  const fillFromEa = () => {
+    if (eaCenter) {
+      setCenterLat(eaCenter.lat.toFixed(4));
+      setCenterLng(eaCenter.lng.toFixed(4));
+    }
+    if (eaLength !== null) setLengthNm(String(Number(eaLength.toFixed(2))));
+    if (eaWidth !== null) setWidthNm(String(Number(eaWidth.toFixed(2))));
+    if (Number.isFinite(eaOrientation)) setOrientation(String(Math.round(eaOrientation * 10) / 10));
+  };
 
   const docUrl = useMemo(() => {
     const base = iamsarReferenceBaseUrl();
@@ -123,6 +179,35 @@ export default function IamsarSapTab() {
       open: true,
       content: (
         <div className="space-y-3">
+          {sapWarnings.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+              <p className="font-bold">SAP menunggu worksheet hulu:</p>
+              <div className="mt-1 space-y-1">
+                {sapWarnings.map((w, i) => (
+                  <div key={i}>
+                    {w.text}{' '}
+                    <IamsarTabLink tab={w.tab} label={w.label} formId={w.formId} panel={w.panel} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={fillFromEa}
+              disabled={!eaCenter && eaLength === null && eaWidth === null && !Number.isFinite(eaOrientation)}
+              className="flex items-center gap-1.5 rounded-md bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-slate-700 disabled:opacity-40"
+              title="Isi pusat/panjang/lebar/orientasi dari hasil EA & peta (store yang sama)"
+            >
+              <Wand2 className="h-3.5 w-3.5" /> Ambil dari EA &amp; peta
+            </button>
+            <span className="text-[10px] text-slate-500">
+              Pusat: {eaCenter ? 'tersedia dari kasus' : 'belum ada'} · Dimensi EA:{' '}
+              {eaLength !== null && eaWidth !== null ? `${eaLength.toFixed(1)} × ${eaWidth.toFixed(1)} NM` : 'belum ada'} · Orientasi:{' '}
+              {Number.isFinite(eaOrientation) ? `${eaOrientation}°T` : 'belum ditetapkan'}
+            </span>
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <NumField label="Area designation" value={designation} onChange={setDesignation} hint="mis. A-1" />
             <NumField label="Pusat — Latitude" value={centerLat} onChange={setCenterLat} hint="mis. 37-10 atau 37.1667" />

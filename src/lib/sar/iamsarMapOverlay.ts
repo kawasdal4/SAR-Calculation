@@ -166,34 +166,150 @@ const fmtVecLabel = (name: string, dirDegT: number, distNm: number): string =>
 export interface IamsarWarningLink {
   tab: string;
   label: string;
+  /** Form dalam rantai worksheet tujuan — switcher form rantai ikut dipindah. */
+  formId?: string;
+  /** Anchor panel accordion tujuan (mis. 'panel-decisions') — dibuka + di-scroll. */
+  panel?: string;
+  /** Kunci store/form yang harus diisi (informasi target). */
+  storeKey?: string;
 }
 
-/** Petakan teks peringatan → tab worksheet tujuan (null bila tidak relevan). */
+/**
+ * Petakan teks peringatan → tab worksheet tujuan (null bila tidak relevan).
+ * TEKS PERINGATAN TIDAK BOLEH DIUBAH (terkunci test iamsarPlotPrompt) —
+ * matcher menyasar frasa pada teks yang sudah ada; setiap peringatan yang
+ * benar-benar di-emit buildIamsarMapOverlay/buildIamsarAreaShapes/
+ * splitIamsarSubAreas punya entri (fail-closed → selalu ada jalan mengisi).
+ */
 export function iamsarWarningLink(text: string): IamsarWarningLink | null {
   const t = text.toLowerCase();
   if (t.includes('lkp belum terisi')) {
-    return { tab: 'ws1', label: 'Isi LKP pada Worksheet Datum (A.3) atau ADW (A.2)' };
+    return {
+      tab: 'ws1',
+      label: 'Isi LKP pada Worksheet Datum (A.3) atau ADW (A.2)',
+      formId: 'iamsar-k13-datum',
+    };
+  }
+  if (t.includes('datum belum terhitung')) {
+    return {
+      tab: 'ws1',
+      label: 'Lengkapi posisi (A.3), interval (B.2), TWC & LW pada Worksheet Datum WS 1',
+      formId: 'iamsar-k13-datum',
+      panel: 'panel-calc',
+    };
   }
   if (t.includes('e belum tersedia') || t.includes('total probable error')) {
-    return { tab: 'ws1', label: 'Isi Total probable error (D.2) di rantai WS 1' };
+    return {
+      tab: 'ws1',
+      label: 'Isi Total probable error (D.2) di rantai WS 1',
+      formId: 'iamsar-total-e',
+    };
   }
   if (t.includes('w corrected')) {
-    return { tab: 'zta', label: 'Isi W corrected pada Worksheet Zta (L-1 baris 12)' };
+    return {
+      tab: 'zta',
+      label: 'Isi W corrected pada Worksheet Zta (L-1 baris 12)',
+      formId: 'iamsar-zta',
+    };
   }
   if (t.includes('datumkind belum dipilih') || t.includes('pilih bentuk') || t.includes('pilihan bentuk belum dikonfirmasi') || t.includes('sub-area ditahan')) {
-    return { tab: 'ea', label: 'Tetapkan di worksheet Effort Allocation (Keputusan)' };
+    return {
+      tab: 'ea',
+      label: 'Tetapkan di worksheet Effort Allocation (Keputusan)',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+    };
   }
   if (t.includes('dd belum terhitung') || t.includes('koordinat datum kiri/kanan belum lengkap')) {
-    return { tab: 'ws1', label: 'Hitung Datum (G.1–G.3) pada Worksheet Datum WS 1' };
+    return {
+      tab: 'ws1',
+      label: 'Hitung Datum (G.1–G.3) pada Worksheet Datum WS 1',
+      formId: 'iamsar-k13-datum',
+      panel: 'panel-calc',
+    };
+  }
+  if (t.includes('koordinat datum belum ada')) {
+    return {
+      tab: 'ws1',
+      label: 'Hitung Datum pada Worksheet Datum WS 1 (tanpa koordinat rekaan)',
+      formId: 'iamsar-k13-datum',
+      panel: 'panel-calc',
+    };
   }
   if (t.includes('belum terisi — lingkaran konstruksi')) {
-    return { tab: 'ea', label: 'Isi R (baris 13) pada worksheet Effort Allocation' };
+    return {
+      tab: 'ea',
+      label: 'Isi R (baris 13) pada worksheet Effort Allocation',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+    };
+  }
+  if (t.includes('orientasi area')) {
+    return {
+      tab: 'ea',
+      label: 'Isi orientasi (°T) pada Keputusan rantai worksheet EA',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+      storeKey: 'ea.orientation',
+    };
+  }
+  if (t.includes('extension satu ujung')) {
+    return {
+      tab: 'ea',
+      label: 'Tentukan ujung extension (ea.extEnd: a/b) pada Keputusan rantai EA',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+      storeKey: 'ea.extEnd',
+    };
+  }
+  if (t.includes('endpoint base line')) {
+    return {
+      tab: 'ea',
+      label: 'Isi endpoint base line (ea.left/right Lat-Lng) pada Keputusan rantai EA',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+    };
+  }
+  if (t.includes('s nearest assignable')) {
+    return {
+      tab: 'ea',
+      label: 'Sahkan S nearest assignable (EA baris 10) pada panel Sub-area',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+    };
+  }
+  if (t.includes('sisa lebar')) {
+    return {
+      tab: 'ea',
+      label: 'Atur lebar area / S / kapasitas fasilitas pada worksheet EA',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+    };
   }
   if (t.includes('fasilitas pencarian')) {
-    return { tab: 'ea', label: 'Isi fasilitas (V/T/S) pada worksheet EA — Sub-area' };
+    return {
+      tab: 'ea',
+      label: 'Isi fasilitas (V/T/S) pada worksheet EA — Sub-area',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+    };
   }
   if (t.includes('dimensi adjusted area')) {
-    return { tab: 'ea', label: 'Lengkapi panjang/lebar pada worksheet EA (baris 14)' };
+    return {
+      tab: 'ea',
+      label: 'Lengkapi panjang/lebar pada worksheet EA (baris 14)',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+    };
+  }
+  if (t.includes('map.domain')) {
+    return {
+      tab: 'ea',
+      label: 'Putuskan domain peta (map.domain) pada Keputusan rantai EA',
+      formId: 'iamsar-ea',
+      panel: 'panel-decisions',
+      storeKey: 'map.domain',
+    };
   }
   return null;
 }

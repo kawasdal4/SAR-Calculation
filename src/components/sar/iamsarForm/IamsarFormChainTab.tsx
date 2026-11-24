@@ -52,6 +52,11 @@ import {
   buildIamsarDatumFVectors,
 } from '@/lib/sar/iamsarMobo';
 import IamsarManualDialog from '../IamsarManualDialog';
+import {
+  IAMSAR_GOTO_TAB_EVENT,
+  consumePendingIamsarFocus,
+  type IamsarGotoDetail,
+} from '../iamsar/IamsarTabLink';
 import { IAMSAR_LEEWAY_ENTRIES } from '@/methods/iamsar/leewayN';
 import IamsarAwaCalcPanel from './IamsarAwaCalcPanel';
 import IamsarAswCalcPanel from './IamsarAswCalcPanel';
@@ -137,6 +142,41 @@ export default function IamsarFormChainTab({
   const [store, setStore] = useState<IamsarFormStore>(loadSanitizedIamsarFormStore);
   const [activeFormId, setActiveFormId] = useState<string>(defaultFormId);
   const [activePass, setActivePass] = useState<'p1' | 'p2'>('p1');
+
+  // TARGET DALAM-TAB dari link peringatan (permintaan operator: "link-nya
+  // supaya bisa langsung diklik dan di isi"). Link peringatan peta/UPS dapat
+  // membawa formId (switcher rantai) + panel (accordion) — diproses di sini:
+  //  (a) event sar:iamsar-goto-tab dengan formId milik rantai ini → aktifkan
+  //      formnya, buka panelnya, scroll ke panel;
+  //  (b) pending yang dikonsumsi saat mount (tab tujuan baru dirender
+  //      SETELAH page.tsx berganti tab — detail disimpan IamsarTabLink).
+  useEffect(() => {
+    const applyFocus = (detail: IamsarGotoDetail) => {
+      if (detail.formId && chain.includes(detail.formId)) setActiveFormId(detail.formId);
+      if (detail.panel) {
+        const el = document.getElementById(detail.panel);
+        el?.setAttribute('open', '');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+    const onGoto = (e: Event) => {
+      const detail = (e as CustomEvent<IamsarGotoDetail>).detail;
+      if (!detail?.formId) return; // tanpa formId → ditangani rantai tab tujuan via pending
+      if (!chain.includes(detail.formId)) return;
+      consumePendingIamsarFocus(chain); // event tertangani → pending tidak perlu lagi
+      applyFocus(detail);
+    };
+    window.addEventListener(IAMSAR_GOTO_TAB_EVENT, onGoto);
+    const pending = consumePendingIamsarFocus(chain);
+    let timer = 0;
+    if (pending) {
+      timer = window.setTimeout(() => applyFocus(pending), 80);
+    }
+    return () => {
+      window.removeEventListener(IAMSAR_GOTO_TAB_EVENT, onGoto);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [chain]);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [ovrKey, setOvrKey] = useState('');
