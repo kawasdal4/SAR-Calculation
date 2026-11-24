@@ -11,12 +11,19 @@
  * (asw.A.1-rN-*) — panel = form asli = MB = peta/UPS = ekspor. Kontribusi
  * dan D/E/F dibaca dari engine (results.asw); jam (A) dihitung engine dari
  * interval, isian manual tetap dipakai bila interval kosong.
+ *
+ * WAKTU DISTRESS (permintaan operator): diambil OTOMATIS dari hasil
+ * worksheet ADW B.13 (akhir glide = A.1 + B.7 setengah-ke-atas, pass
+ * aktif part B — saat objek menyentuh air, awal hanyut permukaan).
+ * Isian manual 'asw.distressTime' hanya dipakai fallback bila B.13
+ * belum dapat dihitung (ADW kosong).
  */
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { lookupValue } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { generateAswObservationTimes } from '@/lib/sar/aswTime';
 import { aswNormalizeClockText } from '@/lib/sar/iamsarAswIntervals';
+import { deriveAswDistressFromAdwB13 } from '@/methods/iamsar/forms/aswDistress';
 
 const ROW_N = 8;
 
@@ -53,6 +60,15 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   const anyRow =
     rows.some((r) => v(`asw.A.1-r${r}-time`) || v(`asw.A.1-r${r}-dir`) || v(`asw.A.1-r${r}-spd`));
 
+  // ── Waktu distress ASW ← HASIL WORKSHEET ADW B.13 (permintaan operator) ─
+  // B.13 = akhir glide = saat objek menyentuh air = mulai hanyut permukaan,
+  // jadi jendela angin ASW mulai dari B.13 (A.1 + B.7 setengah-ke-atas),
+  // pass aktif part B — SAMA dengan kotak B.13 worksheet K-6. Bila ADW
+  // belum menghasilkan B.13, jatuh ke isian manual/ekstraksi
+  // ('asw.distressTime') seperti sebelumnya.
+  const derivedDistress = deriveAswDistressFromAdwB13(store, results);
+  const distressText = derivedDistress?.text ?? v('asw.distressTime').trim();
+
   // ── Pilihan jendela observasi — persis worksheet AusSAR ─────────────────
   // Mode "Per 6 Jam" (00, 06, 12, 18) vs "Per 3 Jam" (00, 03, 06, 09, 12,
   // 15, 18, 21): perhitungannya BERBEDA — 6h memotong distress→datum per
@@ -61,7 +77,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   const mode = (v('asw.obsIntervalMode').trim() === '3h' ? '3h' : '6h') as '6h' | '3h';
 
   const regenerateRows = (nextMode: '6h' | '3h' = mode) => {
-    const distress = v('asw.distressTime').trim();
+    const distress = distressText;
     const datum = v('asw.datumTime').trim();
     if (!distress || !datum) return;
     const gen = generateAswObservationTimes(distress, datum, nextMode);
@@ -143,20 +159,37 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
       <div className="rounded border border-amber-300 bg-amber-50/70 px-2.5 py-2 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 text-[11px]">
           <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-1.5">
-              <span className="font-bold text-amber-950">Distress Time:</span>
-              <input
-                type="text"
-                value={v('asw.distressTime')}
-                suppressHydrationWarning
-                spellCheck={false}
-                onChange={(e) => setValue('asw.distressTime', e.target.value)}
-                onBlur={() => regenerateRows()}
-                placeholder="17 Nov 2026 14.35"
-                title="Waktu kejadian dari soal (format bebas) — ujung pertama baris interval mulai tepat di sini"
-                className="w-40 rounded border border-amber-300 bg-white px-1.5 py-0.5 text-center font-mono font-bold text-blue-900"
-              />
-            </label>
+            {derivedDistress ? (
+              // B.13 pass aktif tersedia → distress time OTOMATIS (bisa dibaca,
+              // bukan diketik) sesuai permintaan operator.
+              <div
+                className="flex items-center gap-1.5"
+                title={`Otomatis dari worksheet ADW B.13 (akhir glide = A.1 + B.7 dibulatkan setengah-ke-atas, pass ${derivedDistress.pass}) — waktu objek menyentuh air, awal hanyut permukaan${derivedDistress.dateMmdd ? ` · tanggal ${derivedDistress.dateMmdd}` : ' · tanggal A.1 belum terbaca'}`}
+              >
+                <span className="font-bold text-amber-950">Distress Time:</span>
+                <span className="w-40 rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-center font-mono font-bold text-sky-950">
+                  {derivedDistress.text}
+                </span>
+                <span className="rounded bg-sky-600 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
+                  Dari ADW B.13
+                </span>
+              </div>
+            ) : (
+              <label className="flex items-center gap-1.5">
+                <span className="font-bold text-amber-950">Distress Time:</span>
+                <input
+                  type="text"
+                  value={v('asw.distressTime')}
+                  suppressHydrationWarning
+                  spellCheck={false}
+                  onChange={(e) => setValue('asw.distressTime', e.target.value)}
+                  onBlur={() => regenerateRows()}
+                  placeholder="17 Nov 2026 14.35"
+                  title="Waktu kejadian (format bebas) — OTOMATIS terisi dari worksheet ADW B.13 bila ADW sudah menghasilkan akhir glide; kotak ini hanya dipakai bila B.13 belum ada"
+                  className="w-40 rounded border border-amber-300 bg-white px-1.5 py-0.5 text-center font-mono font-bold text-blue-900"
+                />
+              </label>
+            )}
             <label className="flex items-center gap-1.5">
               <span className="font-bold text-amber-950">Datum Time:</span>
               <input
@@ -203,6 +236,9 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
           obs 00/03/06/09/12/15/18/21, jendela 3 jam berbatas setengah jam (22.30–01.30, 01.30–04.30, …).
           Ujung pertama mulai tepat di jam distress, terakhir berakhir tepat di jam datum; angin yang sudah
           diketik ikut pindah mengikuti jam observasinya.
+          {" "}<b>Distress time diambil otomatis dari worksheet ADW B.13</b> (akhir glide = A.1 + B.7 dibulatkan
+          setengah-ke-atas — saat objek menyentuh air, awal hanyut permukaan); isian manual hanya dipakai bila
+          B.13 belum dapat dihitung.
         </p>
       </div>
 
