@@ -15,6 +15,7 @@
  *    sar.iamsar.forms.v2). TIDAK ada jalur tulis ke state AusSAR.
  */
 import { IAMSAR_FORM_REGISTRY } from '@/methods/iamsar/forms/registry';
+import { toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 
 export const IAMSAR_SET_FIELDS_TOOL_NAME = 'set_iamsar_fields';
 
@@ -395,7 +396,17 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
       errors.push(`values["${key}"]: nilai wajib string/angka yang tidak kosong.`);
       continue;
     }
-    values[key] = value.trim().slice(0, MAX_VALUE_LENGTH);
+    // FORMAT TANGGAL-WAKTU BASARNAS (permintaan operator — semua tanggal-
+    // waktu profil IAMSAR memakai format Basarnas "MMDD.HHMM Z"): nilai
+    // distress/datum time apa pun yang bisa diparse dinormalkan lewat parser
+    // TW/DTG tab Penghitungan Dasar (zona eksplisit digeser ke UTC); nilai
+    // yang tidak bisa diparse diteruskan apa adanya (tidak dianggap error —
+    // engine/tampilan yang memutuskan). Idempoten untuk nilai yang sudah
+    // Basarnas.
+    const basarnas = key === 'asw.distressTime' || key === 'asw.datumTime'
+      ? toBasarnasDtgZ(value.trim())
+      : null;
+    values[key] = (basarnas ?? value.trim()).slice(0, MAX_VALUE_LENGTH);
   }
   if (errors.length > 0) return { ok: false, errors };
   if (Object.keys(values).length === 0) {

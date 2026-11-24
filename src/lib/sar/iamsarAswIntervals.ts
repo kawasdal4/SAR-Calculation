@@ -10,7 +10,7 @@
  * MURNI — tanpa React/state; dipakai bridge AI dan rencana kasus deterministik.
  */
 
-import { buildAswObservationsFromCase } from './aswTime';
+import { buildAswObservationsFromCase, toBasarnasTimeFormat } from './aswTime';
 
 export interface AswIntervalRow {
   intFrom: string;
@@ -208,6 +208,37 @@ export function composeAswTimeText(d: {
   const monthName = IDN_MONTHS[d.month - 1]!;
   const cap = monthName.charAt(0).toUpperCase() + monthName.slice(1);
   return `${d.day} ${cap} ${d.year} ${hh}.${mm}`;
+}
+
+/**
+ * Komponen tanggal-jam soal → FORMAT TANGGAL-WAKTU BASARNAS "MMDD.HHMM Z"
+ * (permintaan operator: semua tanggal-waktu di profil IAMSAR memakai format
+ * Basarnas — DTG kanonik aplikasi, bulan-tanggal + jam UTC + sufiks Z).
+ * Contoh: {day:18, month:11, hour:14, minute:30} → "1118.1430 Z".
+ * Dikenali parser jendela ASW (parseSarTimeToHours cabang Basarnas pertama)
+ * sehingga bisa langsung dipakai generator jendela.
+ */
+export function composeBasarnasDtgText(d: {
+  day: number;
+  month: number;
+  hour: number;
+  minute: number;
+}): string {
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  return `${p2(d.month)}${p2(d.day)}.${p2(d.hour)}${p2(d.minute)} Z`;
+}
+
+/**
+ * Teks tanggal-waktu apa pun → FORMAT BASARNAS "MMDD.HHMM Z" (UTC), atau
+ * null bila tidak bisa diparse. Konversi memakai parser TW/DTG yang SAMA
+ * dengan tab Penghitungan Dasar (describeBasarnasUtcConversion → dtg.mjs):
+ * DTG huruf zona eksplisit (G/H/I/Z) dan narasi WIB/WITA/WIT/UTC± digeser
+ * ke UTC; tanpa zona dianggap sudah UTC (perilaku lama — digit tetap).
+ * Idempoten: "1118.1430 Z" → "1118.1430" (kembali tanpa merusak nilai).
+ */
+export function toBasarnasDtgZ(input: string): string | null {
+  const v = toBasarnasTimeFormat(input);
+  return v ? `${v} Z` : null;
 }
 
 /** Mode jendela observasi dari kadenza deret angin: jarak antar-observasi
