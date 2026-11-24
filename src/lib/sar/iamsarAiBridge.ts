@@ -16,7 +16,7 @@
 import { loadIamsarFormStore, saveIamsarFormStore, type IamsarFormStore } from './iamsarFormState';
 import { buildAswIntervals } from './iamsarAswIntervals';
 import { parseDegText } from './iamsarWs1State';
-import { formatBasarnasDateLabel, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
+import { formatBasarnasDateMmdd, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
 import { formatDmsDisplay } from '@/methods/iamsar/forms/overlay';
 
 export interface IamsarAiFieldUpdate {
@@ -196,7 +196,13 @@ export function sanitizeIamsarAdwDateTime(
   existingValues: Record<string, string> = {},
 ): Record<string, string> {
   const out = { ...inputValues };
-  const timeKeys = ['adw.A.1-time', 'adw.C.2-time', 'adw.C.11-time'];
+  const timeKeys = [
+    'adw.A.1-time',
+    'adw.C.2-time',
+    'adw.C.11-time',
+    'datum.A.2-time',
+    'datum.B.1-time',
+  ];
   for (const key of timeKeys) {
     const raw = out[key];
     if (raw === undefined) continue;
@@ -224,14 +230,22 @@ export function sanitizeIamsarAdwDateTime(
     const norm = toBasarnasTimeFormat(text, fallbackDate);
     if (norm) out[key] = norm.slice(-4);
   }
-  const dateKeys = ['adw.A.1-date', 'adw.C.2-date', 'adw.C.11-date'];
+  const dateKeys = [
+    'adw.A.1-date',
+    'adw.C.2-date',
+    'adw.C.11-date',
+    'datum.A.2-date',
+    'datum.B.1-date',
+  ];
   for (const key of dateKeys) {
     const raw = out[key];
     if (raw === undefined) continue;
     const text = raw.trim();
     if (!text) continue;
-    const label = formatBasarnasDateLabel(text);
-    if (label) out[key] = label;
+    // Format tanggal kotak worksheet = Basarnas MMDD numerik (permintaan
+    // operator: 27 Maret → "0327") — konsisten dengan pasangan MMDD.HHMM Z.
+    const mmdd = formatBasarnasDateMmdd(text);
+    if (mmdd) out[key] = mmdd;
   }
   return out;
 }
@@ -247,6 +261,24 @@ export function isIamsarCoordinateKey(key: string): boolean {
     /(?:^|\.)lat$/.test(key) ||
     /(?:^|\.)lng$/.test(key)
   );
+}
+
+/**
+ * Muat store form IAMSAR + SEMBUHkan koordinat lama (heal on load): nilai
+ * koordinat yang masih desimal bertanda / format lain dari sesi sebelumnya
+ * dinormalkan ke DMS kanonik ber-belahan ("06° 30' 50\" S") sehingga
+ * lingkaran belahan N/S–E/W worksheet selalu SESUAI koordinat. Store disimpan
+ * ulang hanya bila ada perubahan (sekali — bulir berikutnya sudah kanonik).
+ */
+export function loadSanitizedIamsarFormStore(): IamsarFormStore {
+  const store = loadIamsarFormStore();
+  const healed = sanitizeIamsarCoordinates(store.values);
+  if (Object.keys(healed).some((k) => healed[k] !== store.values[k])) {
+    const healedStore = { ...store, values: healed };
+    saveIamsarFormStore(healedStore);
+    return healedStore;
+  }
+  return store;
 }
 
 /**

@@ -507,6 +507,18 @@ export function formatBasarnasDateParts(year: number, month: number, day: number
 }
 
 /**
+ * Tanggal format Basarnas NUMERIK "MMDD" (contoh operator: 27 Maret → "0327")
+ * — kotak tanggal worksheet berdampingan dengan kotak jam HHMM (MMDD.HHMM Z).
+ * Mendukung ISO "2026-03-27", "27 Maret 2026", "27 Mar 2026". null bila tidak
+ * bisa di-parse.
+ */
+export function formatBasarnasDateMmdd(input: string): string | null {
+  const parts = parseDateParts(input);
+  if (!parts) return null;
+  return `${pad2(parts.month)}${pad2(parts.day)}`;
+}
+
+/**
  * Normalisasi tanggal apa pun → label Basarnas "17 Nov 2026" (tanpa jam).
  * Mendukung ISO "2026-11-17" dan "17 Nov/November 2026". Tanggal berslash
  * ambigu (dd/mm vs mm/dd) TIDAK ditebak — null (biarkan apa adanya).

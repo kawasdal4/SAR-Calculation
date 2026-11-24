@@ -1919,10 +1919,16 @@ ${describeDependencyGraph()}`;
     // menjawab, kartu DISINTESIS ke respons dan nilai waktu yang diisi model
     // sendiri DIHAPUS dari argumen worksheet (penerapan pakai nilai yang
     // dikonfirmasi pengguna saja).
-    // Gate kartu konfirmasi waktu: alur worksheet AusSAR — dilewati pada
-    // profil IAMSAR (tidak ada tool worksheet yang akan diisi).
+    // Gate kartu konfirmasi waktu: alur worksheet AusSAR + profil IAMSAR
+    // (K-13 datum & ADW A.1) — nilai waktu TIDAK pernah diasumsikan AI;
+    // pengguna memilih di kartu di kolom chat (kandidat = waktu yang
+    // TERTULIS di soal; waktu cuaca/arus/forecast dikecualikan).
     let clarifyGateNote = '';
-    if (caseLikeRequest && !interceptCaseDetected && !isIamsarProfile) {
+    let iamsarTimeGateDatum = false;
+    let iamsarTimeGateIncident = false;
+    let iamsarTimeAnsweredDatum = false;
+    let iamsarTimeAnsweredIncident = false;
+    if (caseLikeRequest && !interceptCaseDetected) {
       try {
         const gateText = caseTextForFacts.trim() ? caseTextForFacts : userPrompt;
         if (gateText.trim()) {
@@ -1934,6 +1940,12 @@ ${describeDependencyGraph()}`;
           const priorText = `${conversation}\n${userPrompt}`;
           const datumAnswered = /Datum time yang benar:/i.test(priorText);
           const incidentAnswered = /Waktu kejadian \(A\.1\) yang benar:/i.test(priorText);
+          if (isIamsarProfile) {
+            // Jawaban kartu pengguna LANGSUNG menulis store IAMSAR (client);
+            // rencana deterministik tidak boleh menimpanya di giliran berikut.
+            iamsarTimeAnsweredDatum = datumAnswered;
+            iamsarTimeAnsweredIncident = incidentAnswered;
+          }
 
           if (gate.datumTime && !datumAnswered) {
             if (!functionCalls.some((fc) => fc.name === 'clarify_datum_time')) {
@@ -1947,8 +1959,17 @@ ${describeDependencyGraph()}`;
               if (fc.name === 'set_asw_case' && fc.arguments && typeof fc.arguments === 'object') {
                 delete (fc.arguments as Record<string, unknown>).datumTime;
               }
+              // Profil IAMSAR: datum time = B.1 Commence search date/time K-13.
+              if (fc.name === 'set_iamsar_fields' && fc.arguments && typeof fc.arguments === 'object') {
+                const values = (fc.arguments as Record<string, unknown>).values as Record<string, unknown> | undefined;
+                if (values) {
+                  delete values['datum.B.1-time'];
+                  delete values['datum.B.1-date'];
+                }
+              }
             }
-            clarifyGateNote += '\n\n⏸️ Datum time: kartu pemilihan waktu ditampilkan di atas — pilih dulu jawabannya. Nilai datum time yang diisi otomatis dibersihkan dari pratinjau; worksheet ASW diisi setelah Anda memilih (aturan: waktu datum tidak boleh diasumsikan AI).';
+            if (isIamsarProfile) iamsarTimeGateDatum = true;
+            clarifyGateNote += '\n\n⏸️ Datum time: kartu pemilihan waktu ditampilkan di atas — pilih dulu jawabannya. Nilai datum time yang diisi otomatis dibersihkan dari pratinjau; worksheet ASW/B.1 K-13 diisi setelah Anda memilih (aturan: waktu datum tidak boleh diasumsikan AI).';
           }
           if (gate.incidentTime && !incidentAnswered) {
             if (!functionCalls.some((fc) => fc.name === 'clarify_incident_time')) {
@@ -1964,7 +1985,19 @@ ${describeDependencyGraph()}`;
                 delete aeroArgs['date'];
                 delete aeroArgs['incidentTime'];
               }
+              // Profil IAMSAR: waktu kejadian = A.1 ADW + A.2 Position
+              // Date/time K-13 (posisi awal = LKP/EIP).
+              if (fc.name === 'set_iamsar_fields' && fc.arguments && typeof fc.arguments === 'object') {
+                const values = (fc.arguments as Record<string, unknown>).values as Record<string, unknown> | undefined;
+                if (values) {
+                  delete values['adw.A.1-time'];
+                  delete values['adw.A.1-date'];
+                  delete values['datum.A.2-time'];
+                  delete values['datum.A.2-date'];
+                }
+              }
             }
+            if (isIamsarProfile) iamsarTimeGateIncident = true;
             clarifyGateNote += '\n\n⏸️ Waktu kejadian (A.1 worksheet ADW): kartu konfirmasi ditampilkan di atas — pilih tanggal/waktu kejadian. Nilai yang diisi otomatis dibersihkan dari pratinjau; worksheet ADW diisi setelah Anda memilih.';
           }
           if (clarifyGateNote) {
@@ -1990,7 +2023,20 @@ ${describeDependencyGraph()}`;
         const { buildIamsarCasePlan } = await import('@/lib/ai/iamsarCasePlan');
         const facts = extractedFacts ?? (await import('@/lib/ai/caseTextEnrich')).extractCaseFacts(caseTextForFacts);
         const plan = buildIamsarCasePlan(facts, caseTextForFacts);
+        // Gerbang kartu waktu IAMSAR: selama kartu belum dijawab (atau SETELAH
+        // pengguna menjawab — pilihan pengguna menulis store langsung), nilai
+        // waktu hasil rencana deterministik TIDAK boleh menimpa pilihan.
+        const stripIncidentTime = iamsarTimeGateIncident || iamsarTimeAnsweredIncident;
+        const stripDatumTime = iamsarTimeGateDatum || iamsarTimeAnsweredDatum;
+        const IAMSAR_INCIDENT_TIME_KEYS = ['adw.A.1-time', 'adw.A.1-date', 'datum.A.2-time', 'datum.A.2-date'];
+        const IAMSAR_DATUM_TIME_KEYS = ['datum.B.1-time', 'datum.B.1-date'];
         for (const entry of plan.entries) {
+          if (stripIncidentTime) {
+            for (const k of IAMSAR_INCIDENT_TIME_KEYS) delete entry.values[k];
+          }
+          if (stripDatumTime) {
+            for (const k of IAMSAR_DATUM_TIME_KEYS) delete entry.values[k];
+          }
           const existing = functionCalls.find((fc) => {
             if (fc.name !== 'set_iamsar_fields') return false;
             const a = fc.arguments as Record<string, unknown> | undefined;

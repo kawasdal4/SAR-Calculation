@@ -34,9 +34,9 @@ const ctx = (inputs: IamsarWs1Inputs, result: MarineDatumResult | null = GOLDEN_
 });
 
 describe('R1 — registry form asli K-13/K-14', () => {
-  test('29 field: id unik, halaman 355/356, koordinat dalam MediaBox', () => {
+  test('33 field: id unik, halaman 355/356, koordinat dalam MediaBox', () => {
     const fields = IAMSAR_K13_FORM.fields;
-    expect(fields.length).toBe(29); // 27 (R1) + C.1-dir/C.1-spd (Batch 1)
+    expect(fields.length).toBe(33); // 29 + A.2/B.1 date/time (kotak Z + MMDD)
     const ids = fields.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const f of fields) {
@@ -47,17 +47,17 @@ describe('R1 — registry form asli K-13/K-14', () => {
       expect(f.line.y).toBeGreaterThan(0);
       expect(f.line.y).toBeLessThanOrEqual(IAMSAR_K13_FORM.pageSize.h);
     }
-    // halaman asli 355 = input A–E + readback C.1; 356 = hasil F–H (penomoran asli)
-    expect(fields.filter((f) => f.page === 355).length).toBe(14);
+    // halaman asli 355 = input A–E (+ A.2/B.1 date-time) + readback C.1; 356 = hasil F–H
+    expect(fields.filter((f) => f.page === 355).length).toBe(18);
     expect(fields.filter((f) => f.page === 356).length).toBe(15);
   });
 
-  test('input → kunci store engine (4 kunci; D/E kini computed efektif Batch 1)', () => {
+  test('input → kunci store engine (8 kunci: engine + A.2/B.1 date-time)', () => {
     const inputKeys = new Set(
       IAMSAR_K13_FORM.fields.filter((f) => f.kind === 'input').map((f) => f.storeKey),
     );
     expect(inputKeys).toEqual(
-      new Set(['lat', 'lng', 'intervalHours', 'aswdVeKts']),
+      new Set(['lat', 'lng', 'intervalHours', 'aswdVeKts', 'datum.A.2-time', 'datum.A.2-date', 'datum.B.1-time', 'datum.B.1-date']),
     );
     for (const f of IAMSAR_K13_FORM.fields) {
       if (f.kind === 'input') expect(f.storeKey).toBeDefined();

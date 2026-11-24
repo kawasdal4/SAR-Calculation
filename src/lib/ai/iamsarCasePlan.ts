@@ -46,7 +46,6 @@ const MONTHS: Record<string, number> = {
   october: 10, december: 12,
 };
 
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 const ZONE_OFFSET_H: Record<string, number> = {
   WIB: 7, WITA: 8, WIT: 9, UTC: 0, GMT: 0, Z: 0,
@@ -84,12 +83,13 @@ export function parseIndoDateTime(raw: string): ParsedDateTime | null {
 }
 
 /** Konversi jam lokal soal → HHMM Z + label tanggal (A.1 ADW meminta Z). */
-function toUtcHhmm(d: ParsedDateTime): { hhmm: string; dateLabel: string } {
+function toUtcHhmm(d: ParsedDateTime): { hhmm: string; mmdd: string } {
   const offset = ZONE_OFFSET_H[d.zone] ?? 7;
   const utc = new Date(d.local.getTime() - offset * 3_600_000);
   return {
     hhmm: `${String(utc.getUTCHours()).padStart(2, '0')}${String(utc.getUTCMinutes()).padStart(2, '0')}`,
-    dateLabel: `${utc.getUTCDate()} ${MONTH_SHORT[utc.getUTCMonth()]} ${utc.getUTCFullYear()}`,
+    // Tanggal kotak worksheet = Basarnas MMDD numerik (27 Maret → "0327").
+    mmdd: `${String(utc.getUTCMonth() + 1).padStart(2, '0')}${String(utc.getUTCDate()).padStart(2, '0')}`,
   };
 }
 
@@ -249,7 +249,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     };
     if (incident) {
       const utc = toUtcHhmm(incident);
-      adw['adw.A.1-date'] = utc.dateLabel;
+      adw['adw.A.1-date'] = utc.mmdd;
       adw['adw.A.1-time'] = utc.hhmm;
     } else {
       missing.push('Tanggal/waktu kejadian untuk A.1 ADW');
@@ -282,10 +282,20 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     } else {
       missing.push('Interval drift (waktu kejadian → datum time) untuk B.2 Datum');
     }
+    // A.2 Position Date/time = tanggal/waktu posisi awal (LKP/EIP = waktu
+    // kejadian); B.1 Commence search date/time diisi lewat kartu pilihan
+    // waktu di chat (jangan diasumsikan AI).
+    if (incident) {
+      const utc = toUtcHhmm(incident);
+      k13['datum.A.2-date'] = utc.mmdd;
+      k13['datum.A.2-time'] = utc.hhmm;
+    } else {
+      missing.push('Tanggal/waktu kejadian untuk A.2 Datum (Position Date/time)');
+    }
     entries.push({
       formId: 'iamsar-k13-datum',
       values: k13,
-      note: 'LKP + interval drift dari soal; ASWDVe default instruksi.',
+      note: 'LKP + interval drift dari soal; A.2 = waktu kejadian; ASWDVe default instruksi.',
     });
   }
 

@@ -98,10 +98,10 @@ describe('R2-1/B1 — registry rantai datum (8 form)', () => {
     });
     const total = ALL_FORMS.reduce((n, d) => n + d.fields.length, 0);
     expect(total).toBe(267);
-    // + K-13/K-14 (29 setelah C.1 Batch 1) = seluruh registry 296 field
+    // + K-13/K-14 (33 setelah A.2/B.1 date-time) = seluruh registry 300 field
     const k13 = IAMSAR_FORM_REGISTRY['iamsar-k13-datum'].def.fields.length;
-    expect(k13).toBe(29);
-    expect(total + k13).toBe(296);
+    expect(k13).toBe(33);
+    expect(total + k13).toBe(300);
   });
 
   test('kind konsisten: input wajib storeKey; computed/unbound tanpa storeKey', () => {

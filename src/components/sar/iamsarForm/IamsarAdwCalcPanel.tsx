@@ -33,7 +33,7 @@ import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import { formatDmsDisplay, formatDmsPair } from '@/methods/iamsar/forms/overlay';
 import {
   describeBasarnasUtcConversion,
-  formatBasarnasDateLabel,
+  formatBasarnasDateMmdd,
   shiftBasarnasDateLabel,
   toBasarnasTimeFormat,
 } from '@/methods/aussar/aswTime';
@@ -78,10 +78,10 @@ export default function IamsarAdwCalcPanel({
     setValue(key, `${dms.text} ${dms.hemi}`);
   };
 
-  /** Normalisasi kotak tanggal → label Basarnas "17 Nov 2026" (tanpa jam). */
-  const normalizeDateLabel = (key: string, raw: string) => {
-    const label = formatBasarnasDateLabel(raw);
-    if (label && label !== raw.trim()) setValue(key, label);
+  /** Normalisasi kotak tanggal → format Basarnas MMDD numerik (27 Maret → "0327"). */
+  const normalizeDateMmdd = (key: string, raw: string) => {
+    const mmdd = formatBasarnasDateMmdd(raw);
+    if (mmdd && mmdd !== raw.trim()) setValue(key, mmdd);
   };
 
   const a1Time = v('adw.A.1-time');
@@ -155,7 +155,7 @@ export default function IamsarAdwCalcPanel({
               type="text"
               value={v('adw.A.1-date')}
               placeholder="17 Nov 2026"
-              onBlur={(e) => normalizeDateLabel('adw.A.1-date', e.target.value)}
+              onBlur={(e) => normalizeDateMmdd('adw.A.1-date', e.target.value)}
               onChange={(e) => setValue('adw.A.1-date', e.target.value)}
               title="A.1 — tanggal kejadian, format Basarnas dd MMM yyyy (tanpa jam); jam di kotak berikutnya"
               className={`${CELL_INPUT} w-28`}
@@ -333,7 +333,7 @@ export default function IamsarAdwCalcPanel({
               type="text"
               value={v('adw.C.2-date')}
               placeholder="17 Nov 2026"
-              onBlur={(e) => normalizeDateLabel('adw.C.2-date', e.target.value)}
+              onBlur={(e) => normalizeDateMmdd('adw.C.2-date', e.target.value)}
               onChange={(e) => setValue('adw.C.2-date', e.target.value)}
               title="C.2 — tanggal, format Basarnas dd MMM yyyy (tanpa jam)"
               className={`${CELL_INPUT} w-28`}
@@ -451,7 +451,7 @@ export default function IamsarAdwCalcPanel({
               type="text"
               value={v('adw.C.11-date')}
               placeholder="17 Nov 2026"
-              onBlur={(e) => normalizeDateLabel('adw.C.11-date', e.target.value)}
+              onBlur={(e) => normalizeDateMmdd('adw.C.11-date', e.target.value)}
               onChange={(e) => setValue('adw.C.11-date', e.target.value)}
               title="C.11 — tanggal kedatangan di permukaan, format Basarnas (tanpa jam)"
               className={`${CELL_INPUT} w-28`}

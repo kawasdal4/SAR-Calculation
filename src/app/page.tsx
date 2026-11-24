@@ -120,7 +120,7 @@ import AeronauticalDriftWorksheet from '@/components/sar/AeronauticalDriftWorksh
 import type { AeroDriftResult } from '@/lib/sar/aeroDriftCalculations';
 import type { SetFieldsApplied, SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
 import { emitIamsarAiFieldUpdate, emitIamsarFormStoreReplace } from '@/lib/sar/iamsarAiBridge';
-import { loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
+import { defaultIamsarFormStore, loadIamsarFormStore, saveIamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { isIamsarCaseState, parseIamsarStorePayload, readIamsarPatternPayload, writeIamsarPatternPayload } from '@/lib/sar/caseProfile';
 import type { CaseApplyStep } from '@/lib/ai/parseCase';
 import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
@@ -1298,12 +1298,22 @@ export default function Home() {
     setProfileVersion((v) => v + 1);
   }, [resetWorkspaceState]);
 
-  /** Clear all worksheets and reset entire state to clean initial condition */
+  /** Clear all worksheets — dipisah PER PROFIL (dikontrol toggle switch
+   *  profil): profil AusSAR mereset state worksheet AusSAR; profil IAMSAR
+   *  mengosongkan store form asli IAMSAR (values/overrides/snapshots/
+   *  aiFilled) + broadcast `sar:iamsar-store-changed` agar semua tab form,
+   *  peta, dan UPS IAMSAR ikut kosong, lalu remount tab IAMSAR. */
   const handleClearAll = useCallback(() => {
-    resetWorkspaceState();
     setIsClearConfirmOpen(false);
+    if (activeProfile.id === 'iamsar') {
+      saveIamsarFormStore(defaultIamsarFormStore());
+      setProfileVersion((v) => v + 1);
+      toast.success('Seluruh worksheet profil IAMSAR berhasil dikosongkan!');
+      return;
+    }
+    resetWorkspaceState();
     toast.success('Seluruh lembar kerja berhasil dikosongkan!');
-  }, [resetWorkspaceState]);
+  }, [activeProfile.id, resetWorkspaceState]);
 
   const handleClearActiveTab = useCallback(() => {
     if (activeTab === 'all-worksheets') {
@@ -4684,7 +4694,9 @@ export default function Home() {
               </div>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-200">
-              Tindakan ini akan mengosongkan seluruh data kalkulasi di <strong>semua tab</strong> (AWA, ADW/LKP, ASW, Worksheet 1 Datum, WS 2, WS 8, Alokasi Aset SRU, Pola Pencarian, Briefing, Renops, dll.) sehingga lembar kerja siap dan bersih untuk menyelesaikan soal latihan berikutnya.
+              {activeProfile.id === 'iamsar'
+                ? 'Tindakan ini akan mengosongkan SELURUH store form asli profil IAMSAR (ASW K-19, AWA K-10, ADW K-6/K-7, Datum K-13/K-14, WC, TWC, LW, Total E, MPM) beserta override, snapshot, dan penanda isian AI — peta/UPS profil IAMSAR ikut kosong. State profil AusSAR tidak tersentuh.'
+                : 'Tindakan ini akan mengosongkan seluruh data kalkulasi di semua tab (AWA, ADW/LKP, ASW, Worksheet 1 Datum, WS 2, WS 8, Alokasi Aset SRU, Pola Pencarian, Briefing, Renops, dll.) sehingga lembar kerja siap dan bersih untuk menyelesaikan soal latihan berikutnya.'}
             </p>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
               <button

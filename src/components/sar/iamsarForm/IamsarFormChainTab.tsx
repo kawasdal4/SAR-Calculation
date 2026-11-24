@@ -38,13 +38,12 @@ import {
   buildIamsarResults,
   clearIamsarFormSnapshot,
   iamsarFormStaleness,
-  loadIamsarFormStore,
   lookupValue,
   removeOverride,
   saveIamsarFormStore,
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
-import { onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
+import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
 import { adwActivePass } from '@/methods/iamsar/forms/adw';
 import {
   buildIamsarAswVectors,
@@ -132,7 +131,10 @@ export default function IamsarFormChainTab({
   mapBuilder,
   extraPanel,
 }: IamsarFormChainTabProps) {
-  const [store, setStore] = useState<IamsarFormStore>(loadIamsarFormStore);
+  // Store awal di-heal (koordinat → DMS kanonik ber-belahan) supaya lingkaran
+  // N/S–E/W worksheet sesuai koordinat sejak mount (nilai lama dari sesi
+  // sebelumnya dinormalkan sekali lalu tersimpan kanonik).
+  const [store, setStore] = useState<IamsarFormStore>(loadSanitizedIamsarFormStore);
   const [activeFormId, setActiveFormId] = useState<string>(defaultFormId);
   const [activePass, setActivePass] = useState<'p1' | 'p2'>('p1');
   const [exportStatus, setExportStatus] = useState<string | null>(null);

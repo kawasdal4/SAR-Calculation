@@ -15,12 +15,15 @@
  * Field yang TIDAK ada di registry (tidak memiliki kunci store/engine atau
  * kotaknya berada di worksheet lain, bukan di K-13/K-14):
  *  - identitas kasus (Case title/number/Date/Planner/Datum number/Search
- *    plan/Search object) dan A.1 (Type of position), A.2 (Position
- *    date/time), B.1 (Commence search date/time), C.1 (ASW dir/laju —
- *    dari worksheet ASW) — disusul pada batch App. K lanjutan;
+ *    plan) dan A.1 (Type of position) — menunggu store v2;
  *  - X (E-A.6), Y (E-C.5), De (E-B.3) dihitung engine tetapi kotaknya ada
  *    di worksheet "Total probable error of position (E)" terpisah —
  *    ditampilkan read-only di panel samping hingga form itu dipetakan.
+ *
+ * A.2 (Position Date/time) dan B.1 (Commence search date/time) SUDAH dipetakan
+ * (tanggal/jam terpisah — jam di kotak pertama yang diikuti huruf Z tercetak,
+ * tanggal Basarnas MMDD di kotak kedua); diisi dari kartu pilihan waktu AI
+ * atau manual.
  */
 import type { IamsarFormField, IamsarFormDef, IamsarFormLine, IamsarResolveContext } from './types';
 import { formatDmsDisplay } from './overlay';
@@ -43,8 +46,18 @@ export const IAMSAR_K13_FORM = {
   printedPageLabels: { 355: 'K-13', 356: 'K-14' },
   fields: [
     // ---- halaman 355 (K-13): bagian A–E (input) ----
+    // A.2 Position Date/time — kotak PERTAMA (huruf Z tercetak sesudahnya,
+    // x 444.47) = JAM HHMM; kotak KEDUA = TANGGAL format Basarnas MMDD
+    // (mis. 27 Maret → "0327"). Diisi dari ekstraksi waktu AI (kartu pilihan
+    // waktu di kolom chat) atau manual — konversi zona via Hitung Dasar.
+    { id: 'A.2-time', page: 355, kind: 'input', storeKey: 'datum.A.2-time', line: { x0: 369.21, x1: 439.21, y: 588.39 }, note: 'A.2 — Position Date/time: JAM HHMM pada kotak pertama (Z tercetak sesudahnya; nilai TIDAK menambah Z; zona lain dikonversi ke UTC seperti tab Hitung Dasar; input)' },
+    { id: 'A.2-date', page: 355, kind: 'input', storeKey: 'datum.A.2-date', line: { x0: 479.21, x1: 549.21, y: 588.39 }, note: 'A.2 — Position Date/time: TANGGAL kotak kedua, format Basarnas MMDD (mis. 0327); input' },
     { id: 'A.3-lat', page: 355, kind: 'input', storeKey: 'lat', line: { x0: 369.21, x1: 439.21, y: 565.89 }, note: 'A.3 — Latitude of position (input pengguna)' },
     { id: 'A.3-lng', page: 355, kind: 'input', storeKey: 'lng', line: { x0: 479.21, x1: 549.21, y: 565.89 }, note: 'A.3 — Longitude of position (input pengguna)' },
+    // B.1 Commence search date/time — layout sama dengan A.2: kotak PERTAMA
+    // (Z tercetak di x 444.47) = JAM HHMM, kotak KEDUA = TANGGAL MMDD.
+    { id: 'B.1-time', page: 355, kind: 'input', storeKey: 'datum.B.1-time', line: { x0: 369.21, x1: 439.21, y: 509.39 }, note: 'B.1 — Commence search date/time: JAM HHMM kotak pertama (Z tercetak sesudahnya; input)' },
+    { id: 'B.1-date', page: 355, kind: 'input', storeKey: 'datum.B.1-date', line: { x0: 479.21, x1: 549.21, y: 509.39 }, note: 'B.1 — Commence search date/time: TANGGAL kotak kedua format Basarnas MMDD (input)' },
     { id: 'B.2', page: 355, kind: 'input', storeKey: 'intervalHours', line: { x0: 479.21, x1: 549.21, y: 486.89 }, note: 'B.2 — Drift interval (jam, input pengguna)' },
     { id: 'C.1-dir', page: 355, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 417.89 }, note: 'C.1 — ASW arah (°T, readback worksheet ASW A.2, read-only; override tercatat)' },
     { id: 'C.1-spd', page: 355, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 417.89 }, note: 'C.1 — ASW laju (kts, readback worksheet ASW A.2, read-only; override tercatat)' },

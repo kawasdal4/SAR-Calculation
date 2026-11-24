@@ -13,14 +13,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   buildIamsarResults,
-  loadIamsarFormStore,
   type IamsarFormStore,
 } from './iamsarFormState';
-import { onIamsarAiFieldUpdate } from './iamsarAiBridge';
+import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from './iamsarAiBridge';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 
 export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: IamsarEngineResults } {
-  const [store, setStore] = useState<IamsarFormStore>(loadIamsarFormStore);
+  const [store, setStore] = useState<IamsarFormStore>(loadSanitizedIamsarFormStore);
 
   useEffect(() => {
     const unsub = onIamsarAiFieldUpdate((upd) => {
@@ -34,7 +33,7 @@ export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: Iam
         aiFilled: { ...(prev.aiFilled ?? {}), ...(upd.filledAt ?? {}) },
       }));
     });
-    const reload = () => setStore(loadIamsarFormStore());
+    const reload = () => setStore(loadSanitizedIamsarFormStore());
     window.addEventListener('sar:iamsar-store-changed', reload);
     window.addEventListener('storage', reload);
     return () => {

@@ -235,16 +235,19 @@ describe('rencana kasus deterministik PK-TAL (semua form, bukan hanya AWA)', () 
     expect(adw.values['adw.pass.B.5']).toBe('121');
     expect(adw.values['adw.pass.B.9']).toBe('104');
     expect(adw.values['adw.A.1-time']).toBe('0650'); // 13.50 WIB − 7 jam
-    expect(adw.values['adw.A.1-date']).toBe('18 Nov 2026');
+    expect(adw.values['adw.A.1-date']).toBe('1118'); // Basarnas MMDD (18 November)
     expect(adw.values['adw.A.2-lat']).toBe('-6.879444');
     expect(adw.values['adw.A.2-lng']).toBe('105.261389');
   });
 
-  it('Datum: LKP + interval 17.17 jam (13.50 → 07.00 WIB)', () => {
+  it('Datum: LKP + interval 17.17 jam (13.50 → 07.00 WIB) + A.2 = waktu kejadian', () => {
     const k13 = plan.entries.find((e) => e.formId === 'iamsar-k13-datum')!;
     expect(k13.values.lat).toBe('-6.879444');
     expect(k13.values.lng).toBe('105.261389');
     expect(k13.values.intervalHours).toBe('17.17');
+    // A.2 Position Date/time diisi waktu kejadian (LKP/EIP)
+    expect(k13.values['datum.A.2-time']).toBe('0650');
+    expect(k13.values['datum.A.2-date']).toBe('1118');
   });
 
   it('WC: Figure N-1 dari ASW 8.5 kt (0.1 kt / ±45°) + hemisfer selatan', () => {

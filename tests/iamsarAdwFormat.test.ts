@@ -75,11 +75,12 @@ describe('sanitasi bridge A.1 — anti double Z / tanggal tanpa jam', () => {
     });
     expect(out['adw.A.1-time']).toBe('0656'); // 15.56 WIT = 06.56 UTC
   });
-  it('tanggal ISO/panjang → label Basarnas tanpa jam', () => {
-    expect(sanitizeIamsarAdwDateTime({ 'adw.A.1-date': '2026-11-17' })['adw.A.1-date']).toBe('17 Nov 2026');
-    expect(sanitizeIamsarAdwDateTime({ 'adw.C.2-date': '18 November 2026' })['adw.C.2-date']).toBe('18 Nov 2026');
-    // sudah Basarnas → tetap
-    expect(sanitizeIamsarAdwDateTime({ 'adw.A.1-date': '17 Nov 2026' })['adw.A.1-date']).toBe('17 Nov 2026');
+  it('tanggal ISO/panjang → format Basarnas MMDD numerik tanpa jam (27 Maret → "0327")', () => {
+    expect(sanitizeIamsarAdwDateTime({ 'adw.A.1-date': '2026-11-17' })['adw.A.1-date']).toBe('1117');
+    expect(sanitizeIamsarAdwDateTime({ 'adw.C.2-date': '18 November 2026' })['adw.C.2-date']).toBe('1118');
+    // tanggal panjang apa pun → MMDD kanonik (format lama "17 Nov 2026" ikut dinormalkan)
+    expect(sanitizeIamsarAdwDateTime({ 'adw.A.1-date': '17 Nov 2026' })['adw.A.1-date']).toBe('1117');
+    expect(sanitizeIamsarAdwDateTime({ 'datum.A.2-date': '27 Maret 2026' })['datum.A.2-date']).toBe('0327');
   });
   it('nilai lain tidak tersentuh', () => {
     const out = sanitizeIamsarAdwDateTime({ 'adw.pass.B.1': '12000', 'adw.object': 'PK-TAL' });

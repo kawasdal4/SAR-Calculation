@@ -1446,6 +1446,23 @@ export default function AIChatPanel({
   const handleClarifyAnswer = useCallback(
     (key: string, value: string, label?: string, kind: 'datum' | 'incident' = 'datum') => {
       setClarifyAnswers((prev) => ({ ...prev, [key]: value }));
+      // Profil IAMSAR: pilihan pengguna LANGSUNG menulis store form asli
+      // (A.1 ADW + A.2/B.1 Datum K-13) — konversi Basarnas MMDD.HHMM via
+      // modul Hitung Dasar yang sama; worksheet terisi tanpa menunggu model.
+      if (profileId === 'iamsar') {
+        const norm = toBasarnasTimeFormat(value);
+        if (norm && onApplyIamsarFields) {
+          const time = norm.slice(-4);
+          const date = norm.slice(0, 4);
+          const values: Record<string, string> = kind === 'incident'
+            ? { 'adw.A.1-time': time, 'adw.A.1-date': date, 'datum.A.2-time': time, 'datum.A.2-date': date }
+            : { 'datum.B.1-time': time, 'datum.B.1-date': date };
+          onApplyIamsarFields({
+            formId: kind === 'incident' ? 'iamsar-adw' : 'iamsar-k13-datum',
+            values,
+          });
+        }
+      }
       // SAR Workflow Memory: keputusan pengguna atas waktu tercatat di konteks.
       onLogConversation?.(
         'decision',
@@ -1455,11 +1472,11 @@ export default function AIChatPanel({
       );
       void sendMessage(
         kind === 'incident'
-          ? `Waktu kejadian (A.1) yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai tanggal & waktu kejadian point A.1 worksheet ADW (date + incidentTime pada set_aero_drift_case), lalu lanjutkan pengisian worksheet.`
-          : `Datum time yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai datum time worksheet ASW (distress time dan data angin tetap dari soal), lalu lanjutkan pengisian worksheet.`,
+          ? `Waktu kejadian (A.1) yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai tanggal & waktu kejadian point A.1 worksheet ADW dan A.2 Position Date/time Datum K-13 (profil IAMSAR: nilai ini SUDAH ditulis aplikasi ke store — jangan menimpanya), lalu lanjutkan pengisian worksheet lain.`
+          : `Datum time yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai datum time worksheet ASW dan B.1 Commence search date/time Datum K-13 (profil IAMSAR: nilai ini SUDAH ditulis aplikasi ke store — jangan menimpanya; distress time dan data angin tetap dari soal), lalu lanjutkan pengisian worksheet.`,
       );
     },
-    [sendMessage, onLogConversation],
+    [sendMessage, onLogConversation, profileId, onApplyIamsarFields],
   );
 
   /** Kartu pilihan tanggal/waktu pada pratinjau ekstraksi (parse-case): pilihan
