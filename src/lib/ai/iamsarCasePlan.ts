@@ -27,6 +27,7 @@ import {
   buildAswWorksheetRows,
   composeAswTimeText,
   computeAswFromRows,
+  detectAswWindowMode,
 } from '@/lib/sar/iamsarAswIntervals';
 import { computeASW } from '@/lib/sar/sarCalculations';
 import { normalizeAngle } from '@/lib/sar/geo';
@@ -230,6 +231,13 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
         if (row.windDirFrom !== null) asw[`asw.A.1-r${row.r}-dir`] = String(row.windDirFrom);
         if (row.windSpeedKts !== null) asw[`asw.A.1-r${row.r}-spd`] = String(row.windSpeedKts);
       }
+      // Pilihan jendela seperti profil AusSAR: waktu distress/datum + mode
+      // "Per 6 Jam / Per 3 Jam" ikut tersimpan — panel perhitungan ASW
+      // menampilkan banner pilihan ini dan memotong ulang baris saat planner
+      // mengganti mode (perhitungan 6 jam ≠ 3 jam, jendela berbeda).
+      asw['asw.distressTime'] = distressText!;
+      asw['asw.datumTime'] = datumText!;
+      asw['asw.obsIntervalMode'] = detectAswWindowMode(surface);
       const res = computeASW(
         winRows.map((row) => ({
           timeObs: row.timeObs,
@@ -269,7 +277,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
       formId: 'iamsar-asw',
       values: asw,
       note: winRows
-        ? 'Angin permukaan dari teks soal; rentang distress→datum dipotong per jendela observasi sinkoptik (ujung pertama/terakhir parsial — contoh pengisian AusSAR); angin dipasangkan per jam observasi jendela.'
+        ? 'Angin permukaan dari teks soal; rentang distress→datum dipotong per jendela observasi sinkoptik (ujung pertama/terakhir parsial — contoh pengisian AusSAR); angin dipasangkan per jam observasi jendela; pilihan Interval BMKG "Per 6 Jam / Per 3 Jam" tersimpan di asw.obsIntervalMode dan bisa diganti planner di panel ASW.'
         : 'Angin permukaan dari teks soal; interval antar observasi dihitung otomatis.',
     });
   } else {

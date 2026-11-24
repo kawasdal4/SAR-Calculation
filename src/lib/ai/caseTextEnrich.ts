@@ -20,7 +20,12 @@
 import type { SarCaseSchema } from '../sar/caseSchema';
 import { parseCoordinate } from '../sar/coordFormat';
 import { parseGlideRatio } from './parseCase';
-import { aswObsDisplay, buildAswIntervals, buildAswWorksheetRows } from '../sar/iamsarAswIntervals';
+import {
+  aswObsDisplay,
+  buildAswIntervals,
+  buildAswWorksheetRows,
+  detectAswWindowMode,
+} from '../sar/iamsarAswIntervals';
 
 // ── Primitif teks ───────────────────────────────────────────────────────────
 
@@ -1752,6 +1757,12 @@ export function formatIamsarAswCaseDataAnchor(
       if (row.windDirFrom !== null) values[`asw.A.1-r${r}-dir`] = String(row.windDirFrom);
       if (row.windSpeedKts !== null) values[`asw.A.1-r${r}-spd`] = String(row.windSpeedKts);
     }
+    // Pilihan jendela seperti profil AusSAR — banner panel ASW (distress,
+    // datum, mode "Per 6 Jam / Per 3 Jam") terisi otomatis dari soal dan
+    // planner tetap bisa mengganti mode untuk memotong ulang baris.
+    values['asw.distressTime'] = opts!.distressText!;
+    values['asw.datumTime'] = opts!.datumText!;
+    values['asw.obsIntervalMode'] = detectAswWindowMode(series);
   } else {
     const intervals = buildAswIntervals(series);
     series.slice(0, 8).forEach((row, i) => {
@@ -1771,7 +1782,7 @@ export function formatIamsarAswCaseDataAnchor(
     'formId: "iamsar-asw"',
     `values: ${JSON.stringify(values)}`,
     winRows
-      ? 'Catatan: baris di atas memotong rentang distress→datum per jendela observasi sinkoptik — baris pertama mulai tepat di jam distress, terakhir berakhir tepat di jam datum (contoh pengisian profil AusSAR). "Time of observation" = jam observasi HHMM, BUKAN tanggal; baris tanpa angin yang cocok dibiarkan tanpa dir/spd (jangan diisi 0). Salin SEMUA baris ke values.'
+      ? 'Catatan: baris di atas memotong rentang distress→datum per jendela observasi sinkoptik — baris pertama mulai tepat di jam distress, terakhir berakhir tepat di jam datum (contoh pengisian profil AusSAR). asw.obsIntervalMode = pilihan "Interval BMKG" (Per 6 Jam / Per 3 Jam) — mengubah cara pemotongan jendela, planner boleh menggantinya di panel ASW. "Time of observation" = jam observasi HHMM, BUKAN tanggal; baris tanpa angin yang cocok dibiarkan tanpa dir/spd (jangan diisi 0). Salin SEMUA baris ke values.'
       : 'Catatan: kolom "Time of observation" (asw.A.1-r{n}-time) = JAM observasi HHMM seperti "0000", "0600" — BUKAN tanggal (contoh pengisian profil AusSAR); interval antar observasi (intFrom/intTo) sudah dihitung server. Salin SEMUA baris di atas ke values.',
   ].join('\n');
 }

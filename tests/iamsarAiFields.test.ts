@@ -20,6 +20,8 @@ import {
 } from '../src/lib/ai/tools/iamsarFields';
 import { formatIamsarAwaCaseDataAnchor, formatIamsarAswCaseDataAnchor } from '../src/lib/ai/caseTextEnrich';
 import { autoEnrichIamsarAwaIntervals } from '../src/lib/sar/iamsarAiBridge';
+import { buildIamsarCasePlan } from '../src/lib/ai/iamsarCasePlan';
+import { generateAswObservationTimes } from '../src/lib/sar/aswTime';
 import {
   buildAswWorksheetRows,
   composeAswTimeText,
@@ -469,5 +471,84 @@ describe('baris worksheet ASW gaya AusSAR (potongan jendela distress→datum)', 
     // Anchor tanpa waktu tetap jalan (fallback interval antar observasi).
     const fallback = formatIamsarAswCaseDataAnchor(series6h);
     expect(fallback).toContain('"asw.A.1-r1-dir":"80"');
+  });
+
+  it('pilihan jendela Per 6 Jam / Per 3 Jam tersimpan (asw.obsIntervalMode) dan kuncinya sah untuk set_iamsar_fields', () => {
+    // 1) Kunci pilihan jendela terdaftar sebagai kunci keputusan form iamsar-asw
+    //    (panel ASW menampilkan dropdown "Interval BMKG" seperti profil AusSAR).
+    for (const key of ['asw.distressTime', 'asw.datumTime', 'asw.obsIntervalMode']) {
+      expect(iamsarStoreKeyOwner(key)).toBe('iamsar-asw');
+    }
+    const parsed = parseIamsarFieldsArgs({
+      formId: 'iamsar-asw',
+      values: {
+        'asw.distressTime': '18 November 2026 14.30 WIB',
+        'asw.datumTime': '19 November 2026 02.00 WIB',
+        'asw.obsIntervalMode': '3h',
+      },
+    });
+    expect(parsed.ok).toBe(true);
+    // 2) Anchor menyertakan kunci pilihan jendela (banner panel terisi otomatis).
+    const anchor = formatIamsarAswCaseDataAnchor(series6h, {
+      distressText: '18 November 2026 14.30 WIB',
+      datumText: '19 November 2026 02.00 WIB',
+    });
+    expect(anchor).toContain('"asw.distressTime":"18 November 2026 14.30 WIB"');
+    expect(anchor).toContain('"asw.datumTime":"19 November 2026 02.00 WIB"');
+    expect(anchor).toContain('"asw.obsIntervalMode":"6h"');
+    // 3) Fallback tanpa waktu tidak mengarang kunci mode.
+    const fallback = formatIamsarAswCaseDataAnchor(series6h);
+    expect(fallback).not.toContain('asw.obsIntervalMode');
+  });
+
+  it('perhitungan BERBEDA antara Per 6 Jam dan Per 3 Jam; Σ jam tetap = durasi distress→datum', () => {
+    const gen6 = generateAswObservationTimes('18 November 2026 14.30', '19 November 2026 02.00', '6h');
+    const gen3 = generateAswObservationTimes('18 November 2026 14.30', '19 November 2026 02.00', '3h');
+    // Generator mentah menulis "HH.MM" — panel/plan menormalkan ke HHMM rapat.
+    // Per 6 Jam — 3 baris: ujung parsial 14.30–15.00, jendela 15.00–21.00,
+    // jendela 21.00–02.00 (ujung parsial di datum).
+    expect(gen6.map((g) => [g.timeObs, g.timeStart, g.timeEnd])).toEqual([
+      ['12.00', '14.30', '15.00'],
+      ['18.00', '15.00', '21.00'],
+      ['00.00', '21.00', '02.00'],
+    ]);
+    // Per 3 Jam — batas setengah jam: …, 13.30–16.30 (obs 15), 16.30–19.30 (obs 18),
+    // 19.30–22.30 (obs 21), 22.30–01.30 (obs 00), 01.30–02.00 parsial (obs 03).
+    expect(gen3.length).toBe(5);
+    expect(gen3.map((g) => [g.timeObs, g.timeStart, g.timeEnd])).toEqual([
+      ['15.00', '14.30', '16.30'],
+      ['18.00', '16.30', '19.30'],
+      ['21.00', '19.30', '22.30'],
+      ['00.00', '22.30', '01.30'],
+      ['03.00', '01.30', '02.00'],
+    ]);
+    // Σ jam kedua mode = durasi distress→datum persis (11,5 jam).
+    const sum = (gs: Array<{ hours: number }>) => gs.reduce((s, g) => s + g.hours, 0);
+    expect(sum(gen6)).toBeCloseTo(11.5, 5);
+    expect(sum(gen3)).toBeCloseTo(11.5, 5);
+  });
+
+  it('rencana deterministik mengunci waktu distress/datum + mode jendela untuk banner panel', () => {
+    const facts = {
+      surfaceWindSeries: {
+        value: [
+          { obsTime: '18 November 2026 00.00 WIB', windDirFrom: 80, windSpeedKts: 10 },
+          { obsTime: '18 November 2026 06.00 WIB', windDirFrom: 90, windSpeedKts: 12 },
+          { obsTime: '18 November 2026 12.00 WIB', windDirFrom: 100, windSpeedKts: 14 },
+        ],
+      },
+      datumTime: { value: '19 November 2026 02.00 WIB' },
+      datumTimeCandidates: {
+        value: [{ label: 'waktu kejadian (MAYDAY)', value: '18 November 2026 14.30 WIB' }],
+      },
+    } as never;
+    const plan = buildIamsarCasePlan(facts, '');
+    const asw = plan.entries.find((e) => e.formId === 'iamsar-asw')?.values ?? {};
+    expect(asw['asw.obsIntervalMode']).toBe('6h');
+    expect(asw['asw.distressTime']).toContain('14.30');
+    expect(asw['asw.datumTime']).toContain('02.00');
+    // Baris worksheet tetap konsisten dengan jendela 6 jam yang terpilih.
+    expect(asw['asw.A.1-r1-intFrom']).toBe('1430');
+    expect(asw['asw.A.1-r1-intTo']).toBe('1500');
   });
 });

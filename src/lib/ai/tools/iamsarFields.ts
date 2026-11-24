@@ -50,6 +50,11 @@ export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
   'iamsar-wc': ['wc.hemi'],
   'iamsar-twc': ['twc.path'],
   'iamsar-adw': ['adw.pass'],
+  // Pilihan jendela observasi ASW seperti profil AusSAR (dropdown "Interval
+  // BMKG: Per 6 Jam / Per 3 Jam" di panel perhitungan ASW) — mode mengubah
+  // cara pemotongan baris distress→datum (6 jendela × 6 jam vs 8 jendela
+  // × 3 jam per hari) sehingga Σ jam (D) tetap = durasi distress→datum.
+  'iamsar-asw': ['asw.distressTime', 'asw.datumTime', 'asw.obsIntervalMode'],
   'iamsar-zta': ['zta.unit'],
   'iamsar-wdd': ['wdd.path'],
   'iamsar-ea': [

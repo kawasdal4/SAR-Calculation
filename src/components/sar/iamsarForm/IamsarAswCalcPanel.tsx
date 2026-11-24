@@ -15,6 +15,8 @@
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { lookupValue } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
+import { generateAswObservationTimes } from '@/lib/sar/aswTime';
+import { aswNormalizeClockText } from '@/lib/sar/iamsarAswIntervals';
 
 const ROW_N = 8;
 
@@ -51,12 +53,58 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   const anyRow =
     rows.some((r) => v(`asw.A.1-r${r}-time`) || v(`asw.A.1-r${r}-dir`) || v(`asw.A.1-r${r}-spd`));
 
+  // ── Pilihan jendela observasi — persis worksheet AusSAR ─────────────────
+  // Mode "Per 6 Jam" (00, 06, 12, 18) vs "Per 3 Jam" (00, 03, 06, 09, 12,
+  // 15, 18, 21): perhitungannya BERBEDA — 6h memotong distress→datum per
+  // jendela 6 jam (21–03, 03–09, 09–15, 15–21), 3h per jendela 3 jam
+  // (±1,5 jam sekitar jam observasi, batas setengah jam seperti 22.30–01.30).
+  const mode = (v('asw.obsIntervalMode').trim() === '3h' ? '3h' : '6h') as '6h' | '3h';
+
+  const regenerateRows = (nextMode: '6h' | '3h' = mode) => {
+    const distress = v('asw.distressTime').trim();
+    const datum = v('asw.datumTime').trim();
+    if (!distress || !datum) return;
+    const gen = generateAswObservationTimes(distress, datum, nextMode);
+    if (gen.length === 0) return;
+    // Angin lama diikat per JAM OBSERVASI ("0600") — jam obs 00/06/12/18 sama
+    // di kedua mode sehingga ganti mode tidak memindah angin antar baris.
+    const oldWind = new Map<string, { dir: string; spd: string }>();
+    rows.forEach((r) => {
+      const t = aswNormalizeClockText(v(`asw.A.1-r${r}-time`)) ?? v(`asw.A.1-r${r}-time`).trim();
+      const d = v(`asw.A.1-r${r}-dir`).trim();
+      const s = v(`asw.A.1-r${r}-spd`).trim();
+      if (t && (d || s)) oldWind.set(t, { dir: d, spd: s });
+    });
+    // Generator menulis "HH.MM" — dinormalkan ke HHMM rapat ("2230") karena
+    // engine K-19 membaca interval 4 digit ("22.30" mentah terbaca desimal).
+    const norm = (raw: string) => aswNormalizeClockText(raw) ?? raw;
+    gen.slice(0, ROW_N).forEach((g, i) => {
+      const r = i + 1;
+      const tObs = norm(g.timeObs);
+      setValue(`asw.A.1-r${r}-time`, tObs);
+      setValue(`asw.A.1-r${r}-intFrom`, norm(g.timeStart));
+      setValue(`asw.A.1-r${r}-intTo`, norm(g.timeEnd));
+      setValue(`asw.A.1-r${r}-hours`, String(g.hours));
+      const w = oldWind.get(tObs);
+      setValue(`asw.A.1-r${r}-dir`, w?.dir ?? '');
+      setValue(`asw.A.1-r${r}-spd`, w?.spd ?? '');
+    });
+    for (let r = gen.length + 1; r <= ROW_N; r += 1) {
+      ['time', 'intFrom', 'intTo', 'hours', 'dir', 'spd'].forEach((c) =>
+        setValue(`asw.A.1-r${r}-${c}`, ''),
+      );
+    }
+  };
+
   const clearRows = () => {
     rows.forEach((r) => {
       ['time', 'intFrom', 'intTo', 'hours', 'dir', 'spd'].forEach((c) =>
         setValue(`asw.A.1-r${r}-${c}`, ''),
       );
     });
+    setValue('asw.distressTime', '');
+    setValue('asw.datumTime', '');
+    setValue('asw.obsIntervalMode', '6h');
   };
 
   return (
@@ -88,6 +136,75 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
         sama dengan worksheet ASW AusSAR). Waktu ditulis <b>HHMM</b> (contoh 1800; ketik 18:00 akan
         dinormalisasi otomatis). Interval jam (A) dihitung engine dari interval waktu.
       </p>
+
+      {/* Banner distress/datum + pilihan interval BMKG — persis worksheet AusSAR:
+          pilihan "Per 6 Jam / Per 3 Jam" mengubah cara pemotongan jendela dan
+          hasilnya (Σ jam tetap = durasi distress→datum, barisnya yang berbeda). */}
+      <div className="rounded border border-amber-300 bg-amber-50/70 px-2.5 py-2 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[11px]">
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-1.5">
+              <span className="font-bold text-amber-950">Distress Time:</span>
+              <input
+                type="text"
+                value={v('asw.distressTime')}
+                suppressHydrationWarning
+                spellCheck={false}
+                onChange={(e) => setValue('asw.distressTime', e.target.value)}
+                onBlur={() => regenerateRows()}
+                placeholder="17 Nov 2026 14.35"
+                title="Waktu kejadian dari soal (format bebas) — ujung pertama baris interval mulai tepat di sini"
+                className="w-40 rounded border border-amber-300 bg-white px-1.5 py-0.5 text-center font-mono font-bold text-blue-900"
+              />
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="font-bold text-amber-950">Datum Time:</span>
+              <input
+                type="text"
+                value={v('asw.datumTime')}
+                suppressHydrationWarning
+                spellCheck={false}
+                onChange={(e) => setValue('asw.datumTime', e.target.value)}
+                onBlur={() => regenerateRows()}
+                placeholder="18 Nov 2026 07.20"
+                title="Waktu datum dari soal (format bebas) — ujung terakhir baris interval berakhir tepat di sini"
+                className="w-40 rounded border border-amber-300 bg-white px-1.5 py-0.5 text-center font-mono font-bold text-blue-900"
+              />
+            </label>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-medium text-amber-900">
+            <span>Interval BMKG:</span>
+            <select
+              value={mode}
+              onChange={(e) => {
+                const next = e.target.value as '6h' | '3h';
+                setValue('asw.obsIntervalMode', next);
+                regenerateRows(next);
+              }}
+              className="rounded border border-amber-300 bg-white px-2 py-0.5 font-bold text-amber-950"
+              title="Per 6 Jam: jendela 6 jam (21–03, 03–09, 09–15, 15–21) — Per 3 Jam: jendela 3 jam (±1,5 jam sekitar jam observasi)"
+            >
+              <option value="6h">Per 6 Jam (00, 06, 12, 18)</option>
+              <option value="3h">Per 3 Jam (00, 03, 06, 09, 12, 15, 18, 21)</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => regenerateRows()}
+              className="rounded border border-amber-400 bg-white px-2 py-0.5 text-[10px] font-bold text-amber-950 transition-colors hover:bg-amber-100"
+              title="Potong ulang rentang distress→datum per jendela observasi sesuai pilihan interval"
+            >
+              Potong Jendela
+            </button>
+          </div>
+        </div>
+        <p className="mt-1 text-[10px] leading-relaxed text-amber-800">
+          Perhitungan berbeda per pilihan (contoh pengisian profil AusSAR): <b>Per 6 Jam</b> = rata-rata per
+          jendela sinkoptik 6 jam — obs 00/06/12/18, jendela 21–03 / 03–09 / 09–15 / 15–21; <b>Per 3 Jam</b> =
+          obs 00/03/06/09/12/15/18/21, jendela 3 jam berbatas setengah jam (22.30–01.30, 01.30–04.30, …).
+          Ujung pertama mulai tepat di jam distress, terakhir berakhir tepat di jam datum; angin yang sudah
+          diketik ikut pindah mengikuti jam observasinya.
+        </p>
+      </div>
 
       {/* Tabel A.1 — kolom persis form K-19 */}
       <div className="overflow-x-auto rounded border border-slate-800">

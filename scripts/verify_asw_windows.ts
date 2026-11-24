@@ -10,6 +10,7 @@
 import { buildIamsarCasePlan } from '../src/lib/ai/iamsarCasePlan';
 import { buildIamsarResults, type IamsarFormStore } from '../src/lib/sar/iamsarFormState';
 import { formatIamsarAswCaseDataAnchor } from '../src/lib/ai/caseTextEnrich';
+import { generateAswObservationTimes, generateAswObservationWindows } from '../src/lib/sar/aswTime';
 
 const facts = {
   surfaceWindSeries: {
@@ -50,13 +51,42 @@ console.log('A.2 ASW:', asw?.aswDirDegT, '°T /', asw?.aswSpeedKts?.toFixed(3), 
 console.log('peringatan >24 jam:', asw?.warningOver24h);
 
 console.log('== ANCHOR set_iamsar_fields (dilihat model) ==');
-console.log(
-  formatIamsarAswCaseDataAnchor(facts.surfaceWindSeries.value, {
-    distressText: '17 November 2026 14.35 WIB',
-    datumText: '18 November 2026 07.20 WIB',
-  }),
-);
+const anchor = formatIamsarAswCaseDataAnchor(facts.surfaceWindSeries.value, {
+  distressText: '17 November 2026 14.35 WIB',
+  datumText: '18 November 2026 07.20 WIB',
+});
+console.log(anchor);
 
+// Pilihan jendela 3 jam vs 6 jam (seperti profil AusSAR — perhitungannya
+// berbeda): mode tersimpan di asw.obsIntervalMode + panel bisa memotong ulang.
+console.log('== PILIHAN JENDELA 6 JAM vs 3 JAM (kunci panel) ==');
+const planValues = aswEntry?.values ?? {};
+if (planValues['asw.obsIntervalMode'] !== '6h') throw new Error('asw.obsIntervalMode ≠ 6h');
+if (!planValues['asw.distressTime'] || !planValues['asw.datumTime'])
+  throw new Error('asw.distressTime/asw.datumTime kosong');
+console.log(
+  'plan :',
+  planValues['asw.distressTime'], '→', planValues['asw.datumTime'],
+  '| mode =', planValues['asw.obsIntervalMode'],
+);
+console.log(
+  'anchor mode:',
+  anchor?.match(/"asw\.obsIntervalMode":"(\w+)"/)?.[1],
+);
+const gen6 = generateAswObservationTimes('17 November 2026 14.35', '18 November 2026 07.20', '6h');
+const gen3 = generateAswObservationTimes('17 November 2026 14.35', '18 November 2026 07.20', '3h');
+console.log('6 Jam:', gen6.map((g) => `${g.timeStart}–${g.timeEnd} (${g.hours}j, obs ${g.timeObs})`));
+console.log('3 Jam:', gen3.map((g) => `${g.timeStart}–${g.timeEnd} (${g.hours}j, obs ${g.timeObs})`));
+// Kolom "hours" lib = nilai TAMPILAN (dibulatkan 1 desimal, perilaku AusSAR);
+// engine K-19 menghitung jam PERSIS dari interval HHMM (baris asw di atas
+// sudah membuktikan Σ = 16.75). Asersi eksak memakai ujung absolut jendela.
+const win6 = generateAswObservationWindows('17 November 2026 14.35', '18 November 2026 07.20', '6h');
+const win3 = generateAswObservationWindows('17 November 2026 14.35', '18 November 2026 07.20', '3h');
+const sumExact = (gs: Array<{ absStart: number; absEnd: number }>) =>
+  gs.reduce((s, g) => s + (g.absEnd - g.absStart), 0);
+if (Math.abs(sumExact(win6) - 16.75) > 1e-6) throw new Error('Σ jam 6h ≠ 16.75');
+if (Math.abs(sumExact(win3) - 16.75) > 1e-6) throw new Error('Σ jam 3h ≠ 16.75');
+if (gen3.length <= gen6.length) throw new Error('3h harus menghasilkan lebih banyak baris dari 6h');
 // asersi kunci
 const rows = asw?.rows ?? [];
 const total = rows.reduce((s, r) => s + (r.hours ?? 0), 0);
@@ -64,4 +94,4 @@ if (Math.abs(total - 16.75) > 1e-6) throw new Error(`Σ jam ${total} ≠ 16.75`)
 if (!asw?.aswSpeedKts || !Number.isFinite(asw.aswSpeedKts)) throw new Error('ASW speed tidak terhitung');
 const r1 = asw.rows[0]!;
 if (r1.hours === null || Math.abs(r1.hours - 25 / 60) > 1e-6) throw new Error(`baris 1 ${r1.hours} ≠ 25 menit`);
-console.log('VERIFIKASI OK — Σ jam = distress→datum; baris ujung parsial; ASW terhitung.');
+console.log('VERIFIKASI OK — Σ jam = distress→datum; baris ujung parsial; ASW terhitung; mode 6j/3j tersimpan & Σ jam sama di kedua mode.');
