@@ -275,8 +275,9 @@ describe('worksheet ASW = contoh pengisian profil AusSAR (Time of observation = 
     // Rentang distress→datum hanya meliputi 4 jendela — baris 5+ tidak diisi.
     expect(v['asw.A.1-r5-time']).toBeUndefined();
     // Anchor jendela + mode tersimpan untuk panel ASW (Per 6 Jam / Per 3 Jam).
-    expect(v['asw.distressTime']).toBe('18 November 2026 13.50');
-    expect(v['asw.datumTime']).toBe('19 November 2026 07.00');
+    // FORMAT TANGGAL-WAKTU BASARNAS "MMDD.HHMM Z" (permintaan operator).
+    expect(v['asw.distressTime']).toBe('1118.1350 Z');
+    expect(v['asw.datumTime']).toBe('1119.0700 Z');
     expect(v['asw.obsIntervalMode']).toBe('6h');
   });
 
