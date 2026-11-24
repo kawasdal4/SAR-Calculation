@@ -266,8 +266,10 @@ export default function IamsarAdwCalcPanel({
             ] as const
           ).map(([n, label, id, kind]) => {
             // B.7 — penjabaran gaya worksheet ADW AusSAR: nilai desimal maks
-            // 4 desimal + hitungan pembulatan inline (B.3 ÷ B.6 → menit utuh
-            // SETENGAH-KE-ATAS) pada satu baris (permintaan operator).
+            // 4 desimal + satuan "min" + hitungan pembulatan inline
+            // (B.3 ÷ B.6 → menit utuh SETENGAH-KE-ATAS) pada satu baris
+            // (permintaan operator — PERSIS baris 7 worksheet AusSAR:
+            // "7.9208 min (12.000 ÷ 1515 → 8 min)").
             if (id === 'B.7') {
               const td = passResult?.tdMin ?? null;
               const altLoss = passResult?.altLossFt ?? null;
@@ -288,6 +290,7 @@ export default function IamsarAdwCalcPanel({
                   <div className={`${CELL_RO} w-28`} title="B.7 — hasil desimal td (maks 4 desimal)">
                     {formatNum4(td)}
                   </div>
+                  <span className="font-sans text-xs text-slate-600">min</span>
                   {hasBreakdown && (
                     <span className="text-[9px] leading-none text-slate-600">
                       ({formatFt(altLoss)} ÷ {formatNum4(rated)} → <b>{roundHalfUpToMinute(td)} min</b>)
@@ -315,7 +318,7 @@ export default function IamsarAdwCalcPanel({
                   {id === 'B.3'
                     ? fmtNum(passResult?.altLossFt, 0)
                     : id === 'B.6'
-                      ? fmtNum(passResult?.ratedFtMin)
+                      ? formatNum4(passResult?.ratedFtMin)
                       : id === 'B.8'
                         ? fmtNum(passResult?.dgNm)
                         : '—'}

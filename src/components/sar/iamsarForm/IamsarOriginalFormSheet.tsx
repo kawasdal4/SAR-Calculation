@@ -16,7 +16,7 @@
  *    tampilan pengganti (aturan 3). Dokumen runtime dari R2 (aturan 4).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
@@ -31,9 +31,15 @@ import {
   FILL_FONT_STACK,
   CIRCLE_STROKE,
   NOTE_COLOR,
+  NOTE_ARROW_HEAD_FRAC,
+  NOTE_ARROW_HALF_FRAC,
+  NOTE_ARROW_RISE_FRAC,
+  NOTE_ARROW_STROKE,
+  NOTE_ARROW_W,
   fillInputBoxCss,
   fillInputBoxPt,
   fitScale,
+  noteSegmentWidth,
 } from '@/methods/iamsar/forms/styleGuide';
 import {
   coordinateAxis,
@@ -285,26 +291,52 @@ export default function IamsarOriginalFormSheet({
                       }
                       if (it.kind === 'note') {
                         // CATATAN PENJABARAN PEMBULATAN (B.7 ADW) — permintaan
-                        // operator: penjabaran gaya worksheet AusSAR tampil
-                        // JUGA pada template asli di LAYAR, bukan hanya di
-                        // ekspor (overlayFormItems HelveticaOblique). Geometri
-                        // pt identik: jangkar kiri it.x, baseline y-naik →
-                        // SVG y-turun, italic kecil warna catatan (B.1: tanpa
-                        // garis/border/background).
-                        return (
-                          <text
-                            key={`note-${it.fieldId}`}
-                            x={it.x}
-                            y={pageSizeDef.h - it.baselineY}
-                            textAnchor="start"
-                            fontSize={it.size}
-                            fontStyle="italic"
-                            fontFamily={FILL_FONT_STACK}
-                            fill={NOTE_COLOR}
-                          >
-                            {it.text}
-                          </text>
-                        );
+                        // operator: PERSIS gaya worksheet ADW AusSAR — teks
+                        // LURUS reguler, hasil pembulatan TEBAL, panah →
+                        // VEKTOR (garis batang + kepala, BUKAN glyph — WinAnsi
+                        // tak punya U+2192). Geometri pt identik dengan
+                        // ekspor: jangkar kiri it.x, baseline y-naik → SVG
+                        // y-turun, lebar maju pakai metrik AFM yang sama
+                        // (noteSegmentWidth) sehingga layar = ekspor (B.1:
+                        // tanpa garis/border/background).
+                        const noteY = pageSizeDef.h - it.baselineY;
+                        const arrowMidY = noteY - it.size * NOTE_ARROW_RISE_FRAC;
+                        const arrowHead = it.size * NOTE_ARROW_HEAD_FRAC;
+                        const arrowHalf = it.size * NOTE_ARROW_HALF_FRAC;
+                        const nodes: ReactNode[] = [];
+                        let cx = it.x;
+                        it.parts.forEach((part, idx) => {
+                          if (part.kind === 'text') {
+                            const w = noteSegmentWidth(part.text, part.bold, it.size);
+                            nodes.push(
+                              <text
+                                key={`np${idx}`}
+                                x={cx}
+                                y={noteY}
+                                textAnchor="start"
+                                fontSize={it.size}
+                                fontWeight={part.bold ? 700 : 400}
+                                fontFamily={FILL_FONT_STACK}
+                                fill={NOTE_COLOR}
+                              >
+                                {part.text}
+                              </text>,
+                            );
+                            cx += w;
+                          } else {
+                            const tipX = cx + NOTE_ARROW_W;
+                            const shaftEnd = tipX - arrowHead;
+                            nodes.push(
+                              <g key={`na${idx}`} stroke={NOTE_COLOR} strokeWidth={NOTE_ARROW_STROKE}>
+                                <line x1={cx + 0.4} y1={arrowMidY} x2={shaftEnd} y2={arrowMidY} />
+                                <line x1={shaftEnd} y1={arrowMidY + arrowHalf} x2={tipX} y2={arrowMidY} />
+                                <line x1={shaftEnd} y1={arrowMidY - arrowHalf} x2={tipX} y2={arrowMidY} />
+                              </g>,
+                            );
+                            cx += NOTE_ARROW_W;
+                          }
+                        });
+                        return <g key={`note-${it.fieldId}`}>{nodes}</g>;
                       }
                       if (it.kind === 'circle') {
                         return (

@@ -13,8 +13,14 @@ import {
   CIRCLE_STROKE,
   FILL_COLOR,
   FILL_COLOR_DERIVED,
+  NOTE_ARROW_HEAD_FRAC,
+  NOTE_ARROW_HALF_FRAC,
+  NOTE_ARROW_RISE_FRAC,
+  NOTE_ARROW_STROKE,
+  NOTE_ARROW_W,
   NOTE_COLOR,
   hexToRgb,
+  noteSegmentWidth,
 } from './styleGuide';
 
 export interface ExportOverlayField {
@@ -93,7 +99,7 @@ export async function overlayFormItems(
   const outPosOfSrc = new Map(srcIndices.map((si, i) => [si, i]));
 
   const bold = await out.embedFont(StandardFonts.HelveticaBold);
-  const oblique = await out.embedFont(StandardFonts.HelveticaOblique);
+  const regular = await out.embedFont(StandardFonts.Helvetica);
   const fillColor = rgb(...hexToRgb(FILL_COLOR));
   const derivedColor = rgb(...hexToRgb(FILL_COLOR_DERIVED));
   const noteColor = rgb(...hexToRgb(NOTE_COLOR));
@@ -114,15 +120,52 @@ export async function overlayFormItems(
       });
       drawn += 1;
     } else if (it.kind === 'note') {
-      // Penjabaran pembulatan B.7 (permintaan operator) — italic kecil
-      // di kanan satuan tercetak; teks sudah sanitasi WinAnsi di overlay.
-      page.drawText(it.text, {
-        x: it.x,
-        y: it.baselineY,
-        size: it.size,
-        font: oblique,
-        color: noteColor,
-      });
+      // Penjabaran pembulatan B.7 PERSIS gaya worksheet ADW AusSAR
+      // (permintaan operator): teks LURUS reguler, hasil pembulatan TEBAL,
+      // panah → VEKTOR (glyph U+2192 tidak ada di WinAnsi). Segmen
+      // digambar berurutan dari jangkar kiri — metrik noteSegmentWidth
+      // (AFM Helvetica yang sama) sehingga layar = ekspor.
+      let cx = it.x;
+      for (const part of it.parts) {
+        if (part.kind === 'text') {
+          if (part.text) {
+            page.drawText(part.text, {
+              x: cx,
+              y: it.baselineY,
+              size: it.size,
+              font: part.bold ? bold : regular,
+              color: noteColor,
+            });
+          }
+          cx += noteSegmentWidth(part.text, part.bold, it.size);
+        } else {
+          // Panah vektor '→': batang horizontal + kepala dua garis miring.
+          const midY = it.baselineY + it.size * NOTE_ARROW_RISE_FRAC;
+          const headLen = it.size * NOTE_ARROW_HEAD_FRAC;
+          const headHalf = it.size * NOTE_ARROW_HALF_FRAC;
+          const tipX = cx + NOTE_ARROW_W;
+          const shaftEnd = tipX - headLen;
+          page.drawLine({
+            start: { x: cx + 0.4, y: midY },
+            end: { x: shaftEnd, y: midY },
+            thickness: NOTE_ARROW_STROKE,
+            color: noteColor,
+          });
+          page.drawLine({
+            start: { x: shaftEnd, y: midY + headHalf },
+            end: { x: tipX, y: midY },
+            thickness: NOTE_ARROW_STROKE,
+            color: noteColor,
+          });
+          page.drawLine({
+            start: { x: shaftEnd, y: midY - headHalf },
+            end: { x: tipX, y: midY },
+            thickness: NOTE_ARROW_STROKE,
+            color: noteColor,
+          });
+          cx += NOTE_ARROW_W;
+        }
+      }
       notes += 1;
     } else {
       page.drawEllipse({

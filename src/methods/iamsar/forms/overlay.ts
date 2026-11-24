@@ -31,7 +31,7 @@ import {
   FILL_COLOR,
   FILL_COLOR_DERIVED,
 } from './styleGuide';
-import { activeAdwPassOf, buildAdwB7NoteSeed, fitNoteText } from './adwNotes';
+import { activeAdwPassOf, buildAdwB7NoteSeed, fitNoteParts, type AdwNotePart } from './adwNotes';
 
 export type OverlayColorKey = 'fill' | 'derived';
 
@@ -62,13 +62,18 @@ export type OverlayItem =
   | {
       /**
        * CATATAN PENJABARAN — permintaan operator: penjabaran pembulatan
-       * B.7 worksheet ADW tampil juga pada template asli (layar = ekspor);
-       * italic kecil di kanan satuan tercetak, tanpa garis/border.
+       * B.7 worksheet ADW tampil juga pada template asli (layar = ekspor),
+       * PERSIS gaya worksheet ADW AusSAR: teks lurus slate, hasil
+       * pembulatan TEBAL, panah → digambar VEKTOR (segmen {kind:'arrow'})
+       * karena glyph U+2192 tidak ada di WinAnsi.
        */
       kind: 'note';
       fieldId: string;
       page: number;
+      /** Teks polos tersanitasi WinAnsi (panah '->') — provenance/test. */
       text: string;
+      /** Segmen render gaya AusSAR — SUMBER GAMBAR layar & ekspor. */
+      parts: readonly AdwNotePart[];
       /** Jangkar KIRI teks (pt, x). */
       x: number;
       /** Baseline (pt, y-naik). */
@@ -324,13 +329,12 @@ export function computeOverlayItems(
     const passResult = pass === 'p1' ? results.adwPass1 : results.adwPass2;
     const seed = b7Shown ? buildAdwB7NoteSeed(b7Field, form.pageSize.w, passResult) : null;
     if (seed) {
-      const text = sanitizeWinAnsiText(seed.text);
-      const fit = fitNoteText(text, seed.maxW);
+      const fit = fitNoteParts(seed.parts, seed.maxW);
       if (!fit) {
         warnings.push({
           fieldId: 'B.7',
           kind: 'overflow',
-          message: `Penjabaran B.7 "${text}" tidak muat pada ruang kanan satuan (${seed.maxW.toFixed(
+          message: `Penjabaran B.7 "${seed.plainText}" tidak muat pada ruang kanan satuan (${seed.maxW.toFixed(
             1,
           )} pt) — perlu kalibrasi.`,
         });
@@ -339,7 +343,12 @@ export function computeOverlayItems(
           kind: 'note',
           fieldId: 'B.7',
           page: b7Field.page,
-          text,
+          text: sanitizeWinAnsiText(seed.plainText),
+          parts: seed.parts.map((p) =>
+            p.kind === 'text'
+              ? { kind: 'text' as const, text: sanitizeWinAnsiText(p.text), bold: p.bold }
+              : p,
+          ),
           x: seed.x,
           baselineY: seed.baselineY,
           size: fit.size,

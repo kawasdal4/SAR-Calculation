@@ -26,13 +26,26 @@ export const FILL_COLOR = '#1a2a6c';
 export const FILL_COLOR_DERIVED = '#3b5bdb';
 /**
  * CATATAN PENJABARAN (annotation) — permintaan operator B.7 worksheet ADW:
- * penjabaran pembulatan tampil juga pada template asli. Ukuran & warna
+ * penjabaran pembulatan tampil juga pada template asli, PERSIS gaya
+ * worksheet ADW AusSAR (AeronauticalDriftWorksheet baris 7): teks LURUS
+ * (bukan italic) slate-600 9px = 6.75 pt, hasil pembulatan tebal, panah
+ * → digambar VEKTOR (glyph U+2192 tidak ada di WinAnsi). Ukuran & warna
  * SATU SUMBER layar = ekspor; kontras slate-600 di atas putih ≈ 7.4:1.
  */
-export const NOTE_FONT_MAX = 6.5;
+export const NOTE_FONT_MAX = 6.75;
 export const NOTE_FONT_MIN = 4.5;
 export const NOTE_FONT_STEP = 0.25;
 export const NOTE_COLOR = '#475569';
+/** Lebar total glyph panah vektor '→' (pt) — digambar garis, layar = ekspor. */
+export const NOTE_ARROW_W = 7;
+/** Panjang kepala panah = fraksi ukuran font (proporsional, gaya → Helvetica). */
+export const NOTE_ARROW_HEAD_FRAC = 0.42;
+/** Setengah tinggi kepala panah = fraksi ukuran font. */
+export const NOTE_ARROW_HALF_FRAC = 0.24;
+/** Tebal goresan panah (pt) — sedikit lebih tipis dari 1 pt agar halus. */
+export const NOTE_ARROW_STROKE = 0.55;
+/** Tinggi tengah panah di atas baseline = fraksi ukuran font (tengah x-height). */
+export const NOTE_ARROW_RISE_FRAC = 0.34;
 /** Lingkaran "circle one": goresan (pt) & padding (pt) — aturan C.2. */
 export const CIRCLE_STROKE = 0.8;
 export const CIRCLE_PADDING = 2;
@@ -71,6 +84,50 @@ export function helveticaBoldTextWidth(text: string, size: number): number {
     units += HELVETICA_BOLD_WIDTHS[code] ?? 556;
   }
   return (units / 1000) * size;
+}
+
+/**
+ * Lebar glyph Helvetica REGULER (AFM Adobe, satuan /1000 em) untuk ASCII
+ * 32–126 + degree sign — sumber metrik catatan penjabaran B.7 gaya AusSAR
+ * (teks lurus reguler, hasil pembulatan saja yang tebal). Ekspor memakai
+ * StandardFonts.Helvetica dari AFM yang sama → layar = ekspor.
+ */
+const HELVETICA_REGULAR_WIDTHS: Record<number, number> = {
+  32: 278, 33: 278, 34: 355, 35: 556, 36: 556, 37: 889, 38: 667, 39: 191,
+  40: 333, 41: 333, 42: 389, 43: 584, 44: 278, 45: 333, 46: 278, 47: 278,
+  48: 556, 49: 556, 50: 556, 51: 556, 52: 556, 53: 556, 54: 556, 55: 556,
+  56: 556, 57: 556, 58: 278, 59: 278, 60: 584, 61: 584, 62: 584, 63: 556,
+  64: 1015, 65: 667, 66: 667, 67: 722, 68: 722, 69: 667, 70: 611, 71: 778,
+  72: 722, 73: 278, 74: 500, 75: 667, 76: 556, 77: 833, 78: 722, 79: 778,
+  80: 667, 81: 778, 82: 722, 83: 667, 84: 611, 85: 722, 86: 667, 87: 944,
+  88: 667, 89: 667, 90: 611, 91: 278, 92: 278, 93: 278, 94: 469, 95: 556,
+  96: 333, 97: 556, 98: 556, 99: 500, 100: 556, 101: 556, 102: 278, 103: 556,
+  104: 556, 105: 222, 106: 222, 107: 500, 108: 222, 109: 833, 110: 556,
+  111: 556, 112: 556, 113: 556, 114: 333, 115: 500, 116: 278, 117: 556,
+  118: 500, 119: 722, 120: 500, 121: 500, 122: 500, 123: 334, 124: 260,
+  125: 334, 126: 584,
+  // WinAnsi tambahan yang dipakai catatan (tanda bagi ÷ dan derajat °).
+  176: 400, // ° degree sign — Helvetica AFM
+  247: 584, // ÷ division sign — Helvetica AFM (WinAnsi 0xF7)
+};
+
+/** Lebar teks Helvetica REGULER pada ukuran tertentu (pt). */
+export function helveticaTextWidth(text: string, size: number): number {
+  let units = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 63;
+    units += HELVETICA_REGULAR_WIDTHS[code] ?? 556;
+  }
+  return (units / 1000) * size;
+}
+
+/** Lebar satu segmen catatan pada ukuran tertentu — reguler atau tebal. */
+export function noteSegmentWidth(
+  text: string,
+  bold: boolean,
+  size: number,
+): number {
+  return bold ? helveticaBoldTextWidth(text, size) : helveticaTextWidth(text, size);
 }
 
 export interface FitFillResult {

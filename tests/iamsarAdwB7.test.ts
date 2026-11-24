@@ -12,11 +12,15 @@
  *  3. Engine tetap presisi penuh — pembulatan hanya pada tampilan
  *     (resolver B.7 & B.13), rantai B.8/B.11/B.12 memakai td desimal.
  *  4. PENJABARAN pembulatan B.7 tampil JUGA pada TEMPLATE WORKSHEET ASLI
- *     (overlay layar = ekspor — permintaan operator): item 'note' gaya
- *     worksheet ADW AusSAR "(Alt loss ÷ rated → X min)" dipancarkan
+ *     (overlay layar = ekspor — permintaan operator) PERSIS gaya worksheet
+ *     ADW AusSAR: teks LURUS slate, hasil pembulatan TEBAL, panah →
+ *     digambar VEKTOR (glyph U+2192 tidak ada di WinAnsi). Item 'note'
+ *     berisi segmen {parts} gaya DOM AusSAR; dipancarkan
  *     computeOverlayItems hanya bila kotak B.7 bernilai (aturan B.8),
- *     dan overlayFormItems menggambarnya (HelveticaOblique, warna catatan)
- *     di kanan satuan "min" tercetak hlm 348 (K-6).
+ *     dan overlayFormItems menggambarnya (Helvetica reguler/tebal + garis
+ *     panah) di kanan satuan "min" tercetak hlm 348 (K-6).
+ *  5. Kotak B.6 engine memakai formatNum4 yang sama dengan AusSAR —
+ *     "1515" (bukan "1515.0") — konsisten dengan segmen catatan penjabaran.
  */
 import { describe, expect, test } from 'bun:test';
 import { PDFDocument } from 'pdf-lib';
@@ -33,6 +37,7 @@ import {
 } from '../src/methods/iamsar/engine/adwK6';
 import { formStoreFromValues, resultsWithDatum } from '../src/lib/sar/iamsarFormState';
 import { roundHalfUpToMinute } from '../src/methods/aussar/aswTime';
+import { NOTE_ARROW_W, noteSegmentWidth } from '../src/methods/iamsar/forms/styleGuide';
 import type { IamsarFormField, IamsarResolveContext } from '../src/methods/iamsar/forms/types';
 
 const field = (id: string): IamsarFormField => {
@@ -169,8 +174,44 @@ describe('Penjabaran pembulatan B.7 tampil di TEMPLATE WORKSHEET ASLI (overlay l
     expect(note!.x).toBeCloseTo(545.87, 2); // kotak B.7 x1 520.87 + 25 pt
     expect(note!.baselineY).toBeCloseTo(372.49, 2); // garis 369.39 + 3.1 (baseline "min")
     expect(note!.size).toBeGreaterThan(0);
-    expect(note!.size).toBeLessThanOrEqual(6.5); // NOTE_FONT_MAX — italic kecil
+    expect(note!.size).toBeLessThanOrEqual(6.75); // NOTE_FONT_MAX — 9px AusSAR = 6.75 pt
     expect(note!.width).toBeGreaterThan(0);
+  });
+
+  test('segmen catatan PERSIS DOM AusSAR: reguler + panah vektor + hasil TEBAL', () => {
+    const { items } = overlayOf({ 'adw.A.1-time': '0650' }, passAircraft);
+    const note = noteB7(items);
+    expect(note).not.toBeNull();
+    const parts = note!.parts;
+    // Struktur: "(12.000 ÷ 1515 " + [panah] + " " + "8 min"(bold) + ")".
+    expect(parts).toHaveLength(5);
+    expect(parts[0]).toEqual({ kind: 'text', text: '(12.000 ÷ 1515 ', bold: false });
+    expect(parts[1]).toEqual({ kind: 'arrow' });
+    expect(parts[2]).toEqual({ kind: 'text', text: ' ', bold: false });
+    expect(parts[3]).toEqual({ kind: 'text', text: '8 min', bold: true });
+    expect(parts[4]).toEqual({ kind: 'text', text: ')', bold: false });
+    // Tidak ada segmen teks yang memuat '→' — panah digambar vektor, sehingga
+    // sanitasi WinAnsi tidak pernah mendegradasi panah menjadi '->'.
+    for (const p of parts) {
+      if (p.kind === 'text') expect(p.text.includes('→')).toBe(false);
+    }
+    // Lebar item = jumlah lebar segmen (metrik AFM yang sama dengan ekspor).
+    const total = parts.reduce(
+      (acc, p) =>
+        acc + (p.kind === 'arrow'
+          ? NOTE_ARROW_W
+          : noteSegmentWidth(p.text, p.bold, note!.size)),
+      0,
+    );
+    expect(note!.width).toBeCloseTo(total, 4);
+  });
+
+  test('format B.6 engine SAMA dengan worksheet AusSAR (formatNum4 — "1515", bukan "1515.0")', () => {
+    const ctx = ctxWithPass(passAircraft, { 'adw.A.1-time': '0650' });
+    expect(resolveAdwFieldValue(field('B.6'), ctx)).toBe('1515');
+    // pecahan pendek tampil apa adanya, nol akhir dipangkas.
+    const ctxHalf = ctxWithPass({ ...passAircraft, ratedFtMin: 821.25 });
+    expect(resolveAdwFieldValue(field('B.6'), ctxHalf)).toBe('821.25');
   });
 
   test('aturan B.8 — tanpa hasil engine pass aktif: B.7 kosong, TIDAK ada catatan', () => {

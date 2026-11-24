@@ -172,8 +172,12 @@ export function resolveAdwFieldValue(field: IamsarFormField, ctx: IamsarResolveC
     case 'B.3':
       return lookupComputed(store, 'adw.B.3', fmt(passResult?.altLossFt ?? null, 0));
     case 'B.6': {
-      // pass 1: engine (TASg×101)/gr; pass 2: tabel N-13 (input manual)
-      const engine = pass === 'p1' ? fmt(passResult?.ratedFtMin ?? null, 1) : lookupValue(store, adwPassKey(pass, 'B.6'));
+      // pass 1: engine (TASg×101)/gr — maks 4 desimal, nol akhir dipangkas
+      // (formatNum4) SAMA dengan worksheet AusSAR & catatan penjabaran B.7;
+      // pass 2: tabel N-13 (input manual)
+      const engine = pass === 'p1'
+        ? formatNum4(passResult?.ratedFtMin)
+        : lookupValue(store, adwPassKey(pass, 'B.6'));
       return lookupComputed(store, 'adw.B.6', engine);
     }
     case 'B.7':
