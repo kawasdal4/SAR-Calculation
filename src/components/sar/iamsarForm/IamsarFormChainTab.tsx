@@ -355,6 +355,26 @@ export default function IamsarFormChainTab({
     ];
   }, [mbKind, form, effectiveStore, results]);
 
+  // Penjelasan fail-closed ketika papan MB belum dapat digambar (mbBoards
+  // kosong): sebutkan input yang kurang agar operator tahu harus mengisi apa
+  // + link ke worksheet sumber (kontainer media merender IamsarTabLink).
+  const mbEmptyHint = useMemo(() => {
+    if (mbBoards.length || !mbKind) return '';
+    if (mbKind === 'datumF') {
+      return 'Papan Drift KIRI/KANAN (F.1/F.2 = TWC ⊕ LW) digambar otomatis setelah posisi awal (A.3), drift interval (B.2), arus TWC efektif (K-22/WC K-26), dan leeway LW efektif (K-28) menghasilkan drift. Skala papan otomatis memilih pembagian ring agar seluruh vektor fit di dalam lingkaran (paritas auto-scale papan AusSAR).';
+    }
+    if (mbKind === 'twc') {
+      return 'Vektor TWC menunggu komponen arus (B.1b TC / B.2b SC / B.4b OWC) atau hasil WC K-26 — resultan B.5 digambar otomatis setelah terisi.';
+    }
+    if (mbKind === 'asw') {
+      return 'Vektor ASW menunggu baris observasi A.1 (arah + laju per interval) — kontribusi NM per baris & resultan E/F digambar otomatis dari engine.';
+    }
+    if (mbKind === 'awa') {
+      return 'Vektor AWA menunggu baris observasi A.1 (arah + kecepatan per lapisan) — kontribusi kts/ft per baris & resultan E/F digambar otomatis dari engine.';
+    }
+    return '';
+  }, [mbBoards.length, mbKind]);
+
   const pageLabels = form.pages.map((p) => form.printedPageLabels[p] ?? String(p));
 
   const statusBar = (
@@ -1101,7 +1121,7 @@ export default function IamsarFormChainTab({
           form di atas (layar = ekspor). Tab tanpa media: mediaWorksheet
           kosong → tidak dirender. */}
       {mediaWorksheet && (
-        <IamsarWorksheetMedia worksheet={mediaWorksheet} mbBoards={mbBoards} store={store} results={results} />
+        <IamsarWorksheetMedia worksheet={mediaWorksheet} mbBoards={mbBoards} mbEmptyHint={mbEmptyHint} store={store} results={results} />
       )}
       <IamsarManualDialog open={manualOpen} onOpenChange={setManualOpen} />
     </>

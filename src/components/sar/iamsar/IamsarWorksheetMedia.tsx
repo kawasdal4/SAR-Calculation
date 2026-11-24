@@ -204,12 +204,15 @@ const MEDIA_LABEL: Record<MediaKind, string> = {
 export default function IamsarWorksheetMedia({
   worksheet,
   mbBoards = [],
+  mbEmptyHint = '',
   store: storeProp,
   results: resultsProp,
 }: {
   worksheet: string;
   /** Papan manuver dari IamsarFormChainTab (store/engine yang sama). */
   mbBoards?: IamsarMbBoard[];
+  /** Penjelasan input yang kurang saat papan belum dapat digambar (fail-closed). */
+  mbEmptyHint?: string;
   /** Store form terpusat — bila kosong, dibaca live dari localStorage/bridge. */
   store?: IamsarFormStore;
   /** Hasil engine — bila kosong, dihitung dari store live. */
@@ -521,9 +524,15 @@ export default function IamsarWorksheetMedia({
                     ))}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                    Papan manuver menunggu hasil perhitungan worksheet — vektor digambar otomatis dari
-                    nilai form/engine yang sama (tanpa nilai rekaan).
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                    <p className="font-bold">Papan manuver menunggu hasil perhitungan worksheet</p>
+                    <p className="mt-0.5">
+                      {mbEmptyHint ||
+                        'Vektor digambar otomatis dari nilai form/engine yang sama (tanpa nilai rekaan).'}
+                    </p>
+                    <div className="mt-1.5">
+                      <IamsarTabLink tab={worksheet} label="Buka worksheet sumber untuk melengkapi input" />
+                    </div>
                   </div>
                 )}
               </TabsContent>
