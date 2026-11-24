@@ -38,7 +38,7 @@ export interface IamsarAdwPassInput {
   glideRatio: string;
   /** B.5 — TASg (kts). */
   tasKts: string;
-  /** Mode B.6: pesawat dihitung (TASg×101/gr); parasut dari tabel N-13. */
+  /** Mode B.6: pesawat dihitung (TASg×101)/gr; parasut dari tabel N-13. */
   ratedMode: 'computed' | 'table';
   /** B.6 manual (mode 'table' — tabel N-13, ft/min). */
   ratedManual: string;
@@ -107,8 +107,10 @@ export function addMinutesToHhmm(hhmm: string, addMin: number | null): string | 
   if (addMin === null) return null;
   const m = hhmm.trim().match(/^(\d{1,2})(\d{2})$/);
   if (!m) return null;
-  // tampilan dibulatkan ke menit terdekat (engine tetap presisi penuh)
-  const total = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + Math.round(addMin);
+  // Pembulatan SETENGAH-KE-ATAS ke menit utuh (aturan worksheet — sama dengan
+  // roundHalfUpToMinute AusSAR: 8.129 → 8; 8.5 → 9; 8.499 → 8). Engine tetap
+  // presisi penuh; pembulatan hanya pada tampilan B.13.
+  const total = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + Math.floor(addMin + 0.5);
   const hh = Math.floor(total / 60) % 48;
   const mm = total % 60;
   return `${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}`;
