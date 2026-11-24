@@ -21,6 +21,7 @@
  */
 
 import { hashSeedToNumber, mulberry32 } from './caseGenerator';
+import { formatBasarnasDateLabel } from '@/methods/aussar/aswTime';
 
 // ============================================================================
 // Tipe & bank
@@ -478,7 +479,9 @@ export function buildIamsarApplyPlan(c: IamsarGeneratedCase): IamsarPlanEntry[] 
     const a = c.aircraft;
     const adw: Record<string, string> = {
       'adw.object': c.incident.label,
-      'adw.A.1-date': c.incident.dateISO,
+      // Tanggal A.1 = format Basarnas "17 Nov 2026" (tanpa jam — jam ada di
+      // kotak A.1 berikutnya yang menampilkan Z tercetak template).
+      'adw.A.1-date': formatBasarnasDateLabel(c.incident.dateISO) ?? c.incident.dateISO,
       'adw.A.1-time': c.incident.distressTimeZ,
       'adw.A.2-lat': c.lkp.latStr,
       'adw.A.2-lng': c.lkp.lngStr,

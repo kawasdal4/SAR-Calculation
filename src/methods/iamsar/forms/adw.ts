@@ -19,7 +19,7 @@
  */
 import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
-import { formatDmDisplay } from './overlay';
+import { formatDmsDisplay } from './overlay';
 import { addMinutesToHhmm } from '@/methods/iamsar/engine/adwK6';
 
 export const IAMSAR_ADW_FORM = {
@@ -38,10 +38,10 @@ export const IAMSAR_ADW_FORM = {
     { id: 'header-datum-number', page: 348, kind: 'unbound', line: { x0: 396.52, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
     { id: 'header-search-plan', page: 348, kind: 'unbound', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
     { id: 'search-object', page: 348, kind: 'input', storeKey: 'adw.object', line: { x0: 134.33, x1: 322.87, y: 687.89 }, note: 'Header — Search object (input identitas)' },
-    { id: 'A.1-date', page: 348, kind: 'input', storeKey: 'adw.A.1-date', line: { x0: 340.87, x1: 410.87, y: 636.39 }, note: 'A.1 — Date/time insiden/bailout: tanggal (Z, input)' },
-    { id: 'A.1-time', page: 348, kind: 'input', storeKey: 'adw.A.1-time', line: { x0: 450.87, x1: 520.87, y: 636.39 }, note: 'A.1 — Date/time insiden/bailout: jam HHMM (Z, input)' },
-    { id: 'A.2-lat', page: 348, kind: 'input', storeKey: 'adw.A.2-lat', line: { x0: 340.87, x1: 410.87, y: 613.89 }, note: 'A.2 — Latitude insiden/bailout (input; belahan dilingkari)' },
-    { id: 'A.2-lng', page: 348, kind: 'input', storeKey: 'adw.A.2-lng', line: { x0: 450.87, x1: 520.87, y: 613.89 }, note: 'A.2 — Longitude insiden/bailout (input; belahan dilingkari)' },
+    { id: 'A.1-date', page: 348, kind: 'input', storeKey: 'adw.A.1-date', line: { x0: 340.87, x1: 410.87, y: 636.39 }, note: 'A.1 — Date/time insiden/bailout: TANGGAL format Basarnas "17 Nov 2026" (tanpa jam — jam di kotak A.1 berikutnya; input)' },
+    { id: 'A.1-time', page: 348, kind: 'input', storeKey: 'adw.A.1-time', line: { x0: 450.87, x1: 520.87, y: 636.39 }, note: 'A.1 — jam HHMM (huruf Z tercetak di template — nilai TIDAK menambah Z lagi; zona lain dikonversi ke UTC seperti tab Hitung Dasar; input)' },
+    { id: 'A.2-lat', page: 348, kind: 'input', storeKey: 'adw.A.2-lat', line: { x0: 340.87, x1: 410.87, y: 613.89 }, note: 'A.2 — Latitude insiden/bailout (DMS derajat-menit-detik, seragam seluruh worksheet IAMSAR; format lain dikonversi seperti tab Hitung Dasar; belahan dilingkari template — input)' },
+    { id: 'A.2-lng', page: 348, kind: 'input', storeKey: 'adw.A.2-lng', line: { x0: 450.87, x1: 520.87, y: 613.89 }, note: 'A.2 — Longitude insiden/bailout (DMS; belahan dilingkari template — input)' },
     // ---- halaman 348: part B (dipakai 2×: p1 pesawat, p2 parasut) ----
     { id: 'B.1', page: 348, kind: 'input', storeKey: 'adw.pass.B.1', line: { x0: 450.87, x1: 520.87, y: 529.39 }, note: 'B.1 — Altmax (ft, input pass aktif)' },
     { id: 'B.2', page: 348, kind: 'input', storeKey: 'adw.pass.B.2', line: { x0: 450.87, x1: 520.87, y: 506.89 }, note: 'B.2 — Altmin (ft, input pass aktif)' },
@@ -60,13 +60,13 @@ export const IAMSAR_ADW_FORM = {
     { id: 'B.12-dist', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 219.39 }, note: 'B.12 — da magnitudo (NM, engine)' },
     { id: 'B.13-date', page: 348, kind: 'computed', line: { x0: 340.87, x1: 410.87, y: 184.39 }, note: 'B.13 — Date/time akhir glide: tanggal (passthrough A.1, engine)' },
     { id: 'B.13-time', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 184.39 }, note: 'B.13 — jam = incident time + td (HHMM Z, engine)' },
-    { id: 'B.14-lat', page: 348, kind: 'computed', line: { x0: 340.87, x1: 410.87, y: 111.89 }, note: 'B.14 — Latitude akhir glide (WGS-84, engine; KOSONG bila heading tak diketahui)' },
-    { id: 'B.14-lng', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 111.89 }, note: 'B.14 — Longitude akhir glide (WGS-84, engine; KOSONG bila heading tak diketahui)' },
+    { id: 'B.14-lat', page: 348, kind: 'computed', line: { x0: 340.87, x1: 410.87, y: 111.89 }, note: 'B.14 — Latitude akhir glide (WGS-84, DMS seragam; engine; KOSONG bila heading tak diketahui)' },
+    { id: 'B.14-lng', page: 348, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 111.89 }, note: 'B.14 — Longitude akhir glide (WGS-84, DMS seragam; engine; KOSONG bila heading tak diketahui)' },
     // ---- halaman 349 (K-7): part C parasut zero-glide ----
-    { id: 'C.2-date', page: 349, kind: 'input', storeKey: 'adw.C.2-date', line: { x0: 369.21, x1: 439.21, y: 682.48 }, note: 'C.2 — Date/time: tanggal (Z, input)' },
-    { id: 'C.2-time', page: 349, kind: 'input', storeKey: 'adw.C.2-time', line: { x0: 479.21, x1: 549.21, y: 682.48 }, note: 'C.2 — Date/time: jam HHMM (Z, input)' },
-    { id: 'C.3-lat', page: 349, kind: 'input', storeKey: 'adw.C.3-lat', line: { x0: 369.21, x1: 439.21, y: 659.98 }, note: 'C.3 — Latitude (input; belahan dilingkari; posisi = LKP/EIP/GP dilingkari di C.1)' },
-    { id: 'C.3-lng', page: 349, kind: 'input', storeKey: 'adw.C.3-lng', line: { x0: 479.21, x1: 549.21, y: 659.98 }, note: 'C.3 — Longitude (input; belahan dilingkari)' },
+    { id: 'C.2-date', page: 349, kind: 'input', storeKey: 'adw.C.2-date', line: { x0: 369.21, x1: 439.21, y: 682.48 }, note: 'C.2 — Date/time: TANGGAL format Basarnas (tanpa jam; input)' },
+    { id: 'C.2-time', page: 349, kind: 'input', storeKey: 'adw.C.2-time', line: { x0: 479.21, x1: 549.21, y: 682.48 }, note: 'C.2 — jam HHMM (Z tercetak template; input)' },
+    { id: 'C.3-lat', page: 349, kind: 'input', storeKey: 'adw.C.3-lat', line: { x0: 369.21, x1: 439.21, y: 659.98 }, note: 'C.3 — Latitude (DMS seragam; belahan dilingkari; posisi = LKP/EIP/GP dilingkari di C.1; input)' },
+    { id: 'C.3-lng', page: 349, kind: 'input', storeKey: 'adw.C.3-lng', line: { x0: 479.21, x1: 549.21, y: 659.98 }, note: 'C.3 — Longitude (DMS seragam; belahan dilingkari; input)' },
     { id: 'C.4', page: 349, kind: 'input', storeKey: 'adw.C.4', line: { x0: 479.21, x1: 549.21, y: 637.48 }, note: 'C.4 — Parachute opening altitude Altmax (ft, input)' },
     { id: 'C.5', page: 349, kind: 'input', storeKey: 'adw.C.5', line: { x0: 479.21, x1: 549.21, y: 614.98 }, note: 'C.5 — Terrain altitude Altmin (ft, input)' },
     { id: 'C.6', page: 349, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 592.48 }, note: 'C.6 — Alt loss = Altmax − Altmin (ft, engine)' },
@@ -76,10 +76,10 @@ export const IAMSAR_ADW_FORM = {
     { id: 'C.9', page: 349, kind: 'input', storeKey: 'adw.C.9', line: { x0: 479.21, x1: 549.21, y: 474.98 }, note: 'C.9 — dp2 dari terrain altitude (NM, tabel N-14, input)' },
     { id: 'C.10-dir', page: 349, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 439.98 }, note: 'C.10 — dp arah = downwind (AWAp+180, °T, engine)' },
     { id: 'C.10-dist', page: 349, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 439.98 }, note: 'C.10 — dp = dp1 − dp2 (NM, engine)' },
-    { id: 'C.11-date', page: 349, kind: 'input', storeKey: 'adw.C.11-date', line: { x0: 369.21, x1: 439.21, y: 404.98 }, note: 'C.11 — Time of arrival at surface: tanggal (Z, input; laju turun parasut tidak dicantumkan form C)' },
-    { id: 'C.11-time', page: 349, kind: 'input', storeKey: 'adw.C.11-time', line: { x0: 479.21, x1: 549.21, y: 404.98 }, note: 'C.11 — jam (Z, input)' },
-    { id: 'C.12-lat', page: 349, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 382.48 }, note: 'C.12 — Latitude akhir (WGS-84, engine)' },
-    { id: 'C.12-lng', page: 349, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 382.48 }, note: 'C.12 — Longitude akhir (WGS-84, engine)' },
+    { id: 'C.11-date', page: 349, kind: 'input', storeKey: 'adw.C.11-date', line: { x0: 369.21, x1: 439.21, y: 404.98 }, note: 'C.11 — Time of arrival at surface: TANGGAL format Basarnas (tanpa jam; input; laju turun parasut tidak dicantumkan form C)' },
+    { id: 'C.11-time', page: 349, kind: 'input', storeKey: 'adw.C.11-time', line: { x0: 479.21, x1: 549.21, y: 404.98 }, note: 'C.11 — jam HHMM (Z tercetak template; input)' },
+    { id: 'C.12-lat', page: 349, kind: 'computed', line: { x0: 369.21, x1: 439.21, y: 382.48 }, note: 'C.12 — Latitude akhir (WGS-84, DMS seragam; engine)' },
+    { id: 'C.12-lng', page: 349, kind: 'computed', line: { x0: 479.21, x1: 549.21, y: 382.48 }, note: 'C.12 — Longitude akhir (WGS-84, DMS seragam; engine)' },
   ],
   circles: [
     // hlm 348 — A.2 (belahan dari input pengguna)
@@ -183,11 +183,11 @@ export function resolveAdwFieldValue(field: IamsarFormField, ctx: IamsarResolveC
       );
     case 'B.14-lat': {
       const pos = passResult?.endPos ?? null;
-      return lookupComputed(store, 'adw.B.14-lat', pos ? formatDmDisplay(pos.lat, 'lat').text : '');
+      return lookupComputed(store, 'adw.B.14-lat', pos ? formatDmsDisplay(pos.lat, 'lat').text : '');
     }
     case 'B.14-lng': {
       const pos = passResult?.endPos ?? null;
-      return lookupComputed(store, 'adw.B.14-lng', pos ? formatDmDisplay(pos.lng, 'lng').text : '');
+      return lookupComputed(store, 'adw.B.14-lng', pos ? formatDmsDisplay(pos.lng, 'lng').text : '');
     }
     case 'C.6':
       return lookupComputed(store, 'adw.C.6', fmt(results.adwC?.altLossFt ?? null, 0));
@@ -201,11 +201,11 @@ export function resolveAdwFieldValue(field: IamsarFormField, ctx: IamsarResolveC
       return lookupComputed(store, 'adw.C.10-dist', fmt(results.adwC?.dpNm ?? null, 1));
     case 'C.12-lat': {
       const pos = results.adwC?.endPos ?? null;
-      return lookupComputed(store, 'adw.C.12-lat', pos ? formatDmDisplay(pos.lat, 'lat').text : '');
+      return lookupComputed(store, 'adw.C.12-lat', pos ? formatDmsDisplay(pos.lat, 'lat').text : '');
     }
     case 'C.12-lng': {
       const pos = results.adwC?.endPos ?? null;
-      return lookupComputed(store, 'adw.C.12-lng', pos ? formatDmDisplay(pos.lng, 'lng').text : '');
+      return lookupComputed(store, 'adw.C.12-lng', pos ? formatDmsDisplay(pos.lng, 'lng').text : '');
     }
     default:
       return '';

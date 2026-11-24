@@ -4,14 +4,18 @@
  * PANEL PERHITUNGAN ADW (K-6/K-7) GAYA WORKSHEET AusSAR — permintaan
  * operator: cara penghitungan, FORMAT KOORDINAT, dan FORMAT TANGGAL-WAKTU
  * meniru AeronauticalDriftWorksheet profil AusSAR:
- *  - A.1 Date/time (UTC): ketikan format/zona apa pun (mis. "15.56 WIT",
- *    "171847G NOV 2026") dinormalisasi otomatis via toBasarnasTimeFormat
- *    (aswTime.ts — satu sumber konversi dengan profil AusSAR) → HHMM Z.
+ *  - A.1 Date/time (UTC): DUA kotak — tanggal format Basarnas "17 Nov 2026"
+ *    (TANPA jam) + jam HHMM (huruf Z SUDAH tercetak di template — nilai
+ *    TIDAK menambahkan Z lagi). Ketikan format/zona apa pun (mis. "15.56
+ *    WIT", "171847G NOV 2026") dinormalisasi otomatis via toBasarnasTimeFormat
+ *    (aswTime.ts — satu sumber konversi dengan tab Hitung Dasar profil
+ *    AusSAR) → HHMM; geser hari konversi otomatis memindahkan tanggal.
  *  - A.2 / C.3 Latitude-longitude: KOORDINAT TERSTRUKTUR CoordinateInput
  *    (DMS °′″ / DM / desimal + pilihan hemisfer N-S/E-W — komponen yang
- *    sama dipakai ADW AusSAR), disimpan sebagai teks derajat-menit
- *    ("38-52.0N") pada kunci store yang sama agar form asli PDF, engine,
- *    peta, dan ekspor tetap sinkron.
+ *    sama dipakai ADW AusSAR), disimpan sebagai teks DERAJAT-MENIT-DETIK
+ *    ("6-52-08S", seragam seluruh worksheet IAMSAR) pada kunci store yang
+ *    sama agar form asli PDF, engine, peta, dan ekspor tetap sinkron.
+ *    Huruf belahan dilingkari template — TIDAK diketik ulang di overlay.
  *  - Part B dua pass (pesawat p1 / parasut p2) + part C parasut zero-glide,
  *    hasil engine ditampilkan per baris (B.3/B.6/B.7/B.8/B.11/B.12/B.13/
  *    B.14, C.6/C.7/C.10/C.12).
@@ -26,12 +30,15 @@ import { lookupValue } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import CoordinateInput from '../CoordinateInput';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
-import { formatDmDisplay } from '@/methods/iamsar/forms/overlay';
+import { formatDmsDisplay } from '@/methods/iamsar/forms/overlay';
 import {
   describeBasarnasUtcConversion,
+  formatBasarnasDateLabel,
+  shiftBasarnasDateLabel,
   toBasarnasTimeFormat,
-} from '@/lib/sar/aswTime';
+} from '@/methods/aussar/aswTime';
 import { addMinutesToHhmm } from '@/methods/iamsar/engine/adwK6';
+import IamsarTabLink from '../iamsar/IamsarTabLink';
 
 const fmtNum = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
@@ -65,8 +72,14 @@ export default function IamsarAdwCalcPanel({
   const passKey = (id: string) => `adw.${activePass}.${id}`;
 
   const setCoord = (key: string, deg: number, axis: 'lat' | 'lng') => {
-    const dm = formatDmDisplay(deg, axis);
-    setValue(key, `${dm.text}${dm.hemi}`);
+    const dms = formatDmsDisplay(deg, axis);
+    setValue(key, `${dms.text}${dms.hemi}`);
+  };
+
+  /** Normalisasi kotak tanggal → label Basarnas "17 Nov 2026" (tanpa jam). */
+  const normalizeDateLabel = (key: string, raw: string) => {
+    const label = formatBasarnasDateLabel(raw);
+    if (label && label !== raw.trim()) setValue(key, label);
   };
 
   const a1Time = v('adw.A.1-time');
@@ -76,7 +89,9 @@ export default function IamsarAdwCalcPanel({
     return t ?? '';
   }, [a1Time, passResult]);
 
-  /** Normalisasi waktu A.1 gaya AusSAR: format/zona apa pun → HHMM Z. */
+  /** Normalisasi waktu A.1 gaya AusSAR: format/zona apa pun → HHMM (Z tercetak
+   *  template — nilai tanpa Z). Geser hari konversi otomatis dipindahkan ke
+   *  kotak tanggal (format Basarnas, tanpa jam). */
   const normalizeA1Time = (raw: string) => {
     const info = describeBasarnasUtcConversion(raw, v('adw.A.1-date'));
     const norm = toBasarnasTimeFormat(raw, v('adw.A.1-date'));
@@ -86,10 +101,14 @@ export default function IamsarAdwCalcPanel({
     }
     const hhmm = norm.slice(-4);
     if (hhmm && hhmm !== raw.trim()) setValue('adw.A.1-time', hhmm);
+    if (typeof info.dayShift === 'number' && info.dayShift !== 0) {
+      const shifted = shiftBasarnasDateLabel(v('adw.A.1-date'), info.dayShift);
+      if (shifted) setValue('adw.A.1-date', shifted);
+    }
     setTimeConverted(
-      `Konversi otomatis ke UTC: ${info.utcTimeText} Z → disimpan ${hhmm} Z` +
+      `Konversi otomatis ke UTC: ${info.utcTimeText} Z → disimpan ${hhmm} (huruf Z sudah tercetak pada template)` +
         (typeof info.dayShift === 'number' && info.dayShift !== 0
-          ? ` (tanggal menyesuaikan ${info.dayShift > 0 ? '+' : '-'}${Math.abs(info.dayShift)} hari — sesuaikan kolom tanggal)`
+          ? ` (tanggal otomatis digeser ${info.dayShift > 0 ? '+' : ''}${info.dayShift} hari)`
           : ''),
     );
   };
@@ -126,14 +145,17 @@ export default function IamsarAdwCalcPanel({
             <span className="w-4 font-bold text-slate-900">1</span>
             <span className="w-40 text-slate-700">
               Date/time (UTC)
-              <div className="text-[9px] italic text-slate-500">format &amp; zona apa pun → HHMM Z</div>
+              <div className="text-[9px] italic text-slate-500">
+                tanggal format Basarnas (tanpa jam) + jam HHMM — huruf Z sudah tercetak di template
+              </div>
             </span>
             <input
               type="text"
               value={v('adw.A.1-date')}
               placeholder="17 Nov 2026"
+              onBlur={(e) => normalizeDateLabel('adw.A.1-date', e.target.value)}
               onChange={(e) => setValue('adw.A.1-date', e.target.value)}
-              title="A.1 — tanggal kejadian (Z)"
+              title="A.1 — tanggal kejadian, format Basarnas dd MMM yyyy (tanpa jam); jam di kotak berikutnya"
               className={`${CELL_INPUT} w-28`}
             />
             <input
@@ -142,31 +164,37 @@ export default function IamsarAdwCalcPanel({
               placeholder="0656"
               onBlur={(e) => normalizeA1Time(e.target.value)}
               onChange={(e) => setValue('adw.A.1-time', e.target.value)}
-              title="A.1 — jam kejadian HHMM (Z); ketik format apa pun (mis. 15.56 WIT) — dinormalisasi otomatis ke UTC"
+              title="A.1 — jam kejadian HHMM (Z tercetak template, JANGAN menambah Z); ketik format/zona apa pun (mis. 15.56 WIT) — dikonversi ke UTC seperti tab Hitung Dasar"
               className={`${CELL_INPUT} w-20`}
             />
-            <span className="font-bold text-slate-900">Z</span>
+            <span className="font-bold text-slate-900" title="Huruf Z tercetak pada template — nilai jam tidak menambah Z lagi">Z</span>
           </div>
           {timeConverted && (
-            <div className="pl-6 text-[9px] italic text-emerald-700">{timeConverted}</div>
+            <div className="pl-6 text-[9px] italic text-emerald-700">
+              {timeConverted}{' '}
+              <IamsarTabLink tab="basic-calc" label="Buka konversi Hitung Dasar" />
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-4 font-bold text-slate-900">2</span>
-            <span className="w-40 text-slate-700">Latitude, longitude</span>
+            <span className="w-40 text-slate-700">
+              Latitude, longitude
+              <div className="text-[9px] italic text-slate-500">DMS derajat-menit-detik — belahan N/S/E/W dilingkari template (tidak diketik)</div>
+            </span>
             <div className="flex flex-wrap items-center gap-2 font-mono">
               <CoordinateInput
                 axis="lat"
                 value={parseDegText(v('adw.A.2-lat')) ?? 0}
                 onChange={(lat) => setCoord('adw.A.2-lat', lat, 'lat')}
                 aria-label="A.2 incident latitude"
-                className="w-40"
+                className="w-44"
               />
               <CoordinateInput
                 axis="lng"
                 value={parseDegText(v('adw.A.2-lng')) ?? 0}
                 onChange={(lng) => setCoord('adw.A.2-lng', lng, 'lng')}
                 aria-label="A.2 incident longitude"
-                className="w-44"
+                className="w-48"
               />
             </div>
           </div>
@@ -239,7 +267,10 @@ export default function IamsarAdwCalcPanel({
           ))}
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">10</span>
-            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>AWAg arah / laju (readback worksheet AWA)</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
+              AWAg arah / laju (readback worksheet AWA){' '}
+              <IamsarTabLink tab="awa" label="isi di worksheet AWA" />
+            </span>
             <div className={`${CELL_RO} w-40`}>
               {awa && awa.awaDirDegT !== null && awa.awaSpeedKts !== null
                 ? `${awa.awaDirDegT.toFixed(1)}°T / ${awa.awaSpeedKts.toFixed(2)} kts`
@@ -264,17 +295,17 @@ export default function IamsarAdwCalcPanel({
             <span className="w-4 font-bold text-slate-900">13</span>
             <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Date/time akhir glide (A.1 + td)</span>
             <div className={`${CELL_RO} w-40`}>
-              {`${v('adw.A.1-date') || '—'} ${b13Time || '—'}`} Z
+              {`${v('adw.A.1-date') || '—'} ${b13Time || '—'}`}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 py-1">
             <span className="w-4 font-bold text-slate-900">14</span>
             <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
-              Latitude, longitude akhir glide (WGS-84; kosong bila heading tidak diketahui)
+              Latitude, longitude akhir glide (WGS-84, DMS; kosong bila heading tidak diketahui)
             </span>
-            <div className={`${CELL_RO} w-52`}>
+            <div className={`${CELL_RO} w-56`}>
               {endPos
-                ? `${formatDmDisplay(endPos.lat, 'lat').text} / ${formatDmDisplay(endPos.lng, 'lng').text}`
+                ? `${formatDmsDisplay(endPos.lat, 'lat').text} / ${formatDmsDisplay(endPos.lng, 'lng').text}`
                 : '— heading tidak diketahui'}
             </div>
           </div>
@@ -290,13 +321,17 @@ export default function IamsarAdwCalcPanel({
         <div className="space-y-1.5 pl-4">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">2</span>
-            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>Date/time (UTC)</span>
+            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>
+              Date/time (UTC)
+              <div className="text-[9px] italic text-slate-500">tanggal Basarnas (tanpa jam) + jam HHMM — Z tercetak template</div>
+            </span>
             <input
               type="text"
               value={v('adw.C.2-date')}
               placeholder="17 Nov 2026"
+              onBlur={(e) => normalizeDateLabel('adw.C.2-date', e.target.value)}
               onChange={(e) => setValue('adw.C.2-date', e.target.value)}
-              title="C.2 — tanggal (Z)"
+              title="C.2 — tanggal, format Basarnas dd MMM yyyy (tanpa jam)"
               className={`${CELL_INPUT} w-28`}
             />
             <input
@@ -308,28 +343,31 @@ export default function IamsarAdwCalcPanel({
                 if (norm) setValue('adw.C.2-time', norm.slice(-4));
               }}
               onChange={(e) => setValue('adw.C.2-time', e.target.value)}
-              title="C.2 — jam HHMM (Z); format/zona apa pun dinormalisasi otomatis ke UTC"
+              title="C.2 — jam HHMM (Z tercetak template, JANGAN menambah Z); format/zona apa pun dikonversi otomatis ke UTC"
               className={`${CELL_INPUT} w-20`}
             />
             <span className="font-bold text-slate-900">Z</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">3</span>
-            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>Latitude, longitude</span>
+            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>
+              Latitude, longitude
+              <div className="text-[9px] italic text-slate-500">DMS — belahan dilingkari template (tidak diketik)</div>
+            </span>
             <div className="flex flex-wrap items-center gap-2 font-mono">
               <CoordinateInput
                 axis="lat"
                 value={parseDegText(v('adw.C.3-lat')) ?? 0}
                 onChange={(lat) => setCoord('adw.C.3-lat', lat, 'lat')}
                 aria-label="C.3 latitude"
-                className="w-40"
+                className="w-44"
               />
               <CoordinateInput
                 axis="lng"
                 value={parseDegText(v('adw.C.3-lng')) ?? 0}
                 onChange={(lng) => setCoord('adw.C.3-lng', lng, 'lng')}
                 aria-label="C.3 longitude"
-                className="w-44"
+                className="w-48"
               />
             </div>
           </div>
@@ -360,7 +398,10 @@ export default function IamsarAdwCalcPanel({
           ))}
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">7</span>
-            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>AWAp arah / laju (readback worksheet AWA)</span>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>
+              AWAp arah / laju (readback worksheet AWA){' '}
+              <IamsarTabLink tab="awa" label="isi di worksheet AWA" />
+            </span>
             <div className={`${CELL_RO} w-40`}>
               {awa && awa.awaDirDegT !== null && awa.awaSpeedKts !== null
                 ? `${awa.awaDirDegT.toFixed(1)}°T / ${awa.awaSpeedKts.toFixed(2)} kts`
@@ -398,13 +439,17 @@ export default function IamsarAdwCalcPanel({
           </div>
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1">
             <span className="w-4 font-bold text-slate-900">11</span>
-            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>Time of arrival at surface</span>
+            <span className={`w-40 shrink-0 ${ROW_LABEL}`}>
+              Time of arrival at surface
+              <div className="text-[9px] italic text-slate-500">tanggal Basarnas (tanpa jam) + jam HHMM — Z tercetak template</div>
+            </span>
             <input
               type="text"
               value={v('adw.C.11-date')}
               placeholder="17 Nov 2026"
+              onBlur={(e) => normalizeDateLabel('adw.C.11-date', e.target.value)}
               onChange={(e) => setValue('adw.C.11-date', e.target.value)}
-              title="C.11 — tanggal kedatangan di permukaan (Z)"
+              title="C.11 — tanggal kedatangan di permukaan, format Basarnas (tanpa jam)"
               className={`${CELL_INPUT} w-28`}
             />
             <input
@@ -416,17 +461,17 @@ export default function IamsarAdwCalcPanel({
                 if (norm) setValue('adw.C.11-time', norm.slice(-4));
               }}
               onChange={(e) => setValue('adw.C.11-time', e.target.value)}
-              title="C.11 — jam HHMM (Z); format/zona apa pun dinormalisasi otomatis ke UTC"
+              title="C.11 — jam HHMM (Z tercetak template, JANGAN menambah Z); format/zona apa pun dikonversi otomatis ke UTC"
               className={`${CELL_INPUT} w-20`}
             />
             <span className="font-bold text-slate-900">Z</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 py-1">
             <span className="w-4 font-bold text-slate-900">12</span>
-            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Latitude, longitude akhir (WGS-84)</span>
-            <div className={`${CELL_RO} w-52`}>
+            <span className={`min-w-0 flex-1 ${ROW_LABEL}`}>Latitude, longitude akhir (WGS-84, DMS)</span>
+            <div className={`${CELL_RO} w-56`}>
               {results.adwC?.endPos
-                ? `${formatDmDisplay(results.adwC.endPos.lat, 'lat').text} / ${formatDmDisplay(results.adwC.endPos.lng, 'lng').text}`
+                ? `${formatDmsDisplay(results.adwC.endPos.lat, 'lat').text} / ${formatDmsDisplay(results.adwC.endPos.lng, 'lng').text}`
                 : '—'}
             </div>
           </div>
@@ -436,7 +481,8 @@ export default function IamsarAdwCalcPanel({
       <p className="text-[10px] text-slate-500">
         Menulis di panel ini = menulis pada form asli K-6/K-7 (kunci adw.*) — perubahan langsung terlihat
         di form asli, peta (vektor glide B.8/B.11/B.12), UPS, dan ekspor PDF. Bila heading (B.9) tidak
-        diketahui, B.14 dikosongkan dan jarak glide menjadi ketidakpastian TPE A.5 (MAP-04).
+        diketahui, B.14 dikosongkan dan jarak glide menjadi ketidakpastian TPE A.5 (MAP-04) —{' '}
+        <IamsarTabLink tab="ws1" label="isi TPE di rantai WS 1" />.
       </p>
     </div>
   );

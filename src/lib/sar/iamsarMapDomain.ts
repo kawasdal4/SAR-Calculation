@@ -33,6 +33,10 @@ export type IamsarMediaKind = 'mobo' | 'laut' | 'darat' | 'onc' | 'ups';
 export interface IamsarMapDomainPlan {
   /** Keputusan operator ('' = belum diputuskan). */
   domain: IamsarMapDomain | '';
+  /** Perkiraan deteksi garis pantai (null = belum terdeteksi/tidak valid). */
+  detected: IamsarMapDomain | null;
+  /** Domain efektif: keputusan operator > deteksi perkiraan > ''. */
+  effective: IamsarMapDomain | '';
   /** Urutan tab media — media utama (sesuai domain) pertama. */
   mediaOrder: IamsarMediaKind[];
   /** Media utama operasi (null bila keputusan belum ada). */
@@ -55,45 +59,76 @@ const SOURCE_NOTE =
   'ONC = kebijakan layer peta udara aplikasi (MAP-17/18), bukan ketentuan IAMSAR.';
 
 /**
- * Bangun rencana pemilihan peta dari keputusan domain. MURNI — tanpa
- * membaca store langsung; pemanggil mengambil `values['map.domain']`.
+ * Media yang SESUAI KETENTUAN untuk menampilkan overlay vektor:
+ *  - laut  → Peta Laut (MAP-16); Peta Darat/ONC TIDAK menampilkan overlay.
+ *  - darat → Peta Darat + ONC konteks udara (MAP-17/18); Peta Laut TIDAK.
+ *  - belum diputuskan → semua media (tahap plot LKP untuk menentukan letak).
+ * UPS/MoBo bukan peta dasar — selalu menampilkan vektor plotnya.
  */
-export function resolveIamsarMapDomainPlan(domainRaw: string | undefined | null): IamsarMapDomainPlan {
+export function iamsarOverlayMediaForDomain(domain: IamsarMapDomain | ''): Set<IamsarMediaKind> {
+  if (domain === 'laut') return new Set<IamsarMediaKind>(['laut']);
+  if (domain === 'darat') return new Set<IamsarMediaKind>(['darat', 'onc']);
+  return new Set<IamsarMediaKind>(['laut', 'darat', 'onc']);
+}
+
+/**
+ * Bangun rencana pemilihan peta dari keputusan domain + perkiraan deteksi
+ * garis pantai (fallback bila keputusan belum ada). MURNI — tanpa membaca
+ * store langsung; pemanggil mengambil `values['map.domain']` + deteksi LKP.
+ */
+export function resolveIamsarMapDomainPlan(
+  domainRaw: string | undefined | null,
+  detected: IamsarMapDomain | null = null,
+): IamsarMapDomainPlan {
   const domain: IamsarMapDomain | '' =
     domainRaw === 'laut' || domainRaw === 'darat' ? domainRaw : '';
-  if (domain === 'laut') {
+  const effective: IamsarMapDomain | '' = domain !== '' ? domain : (detected ?? '');
+  if (effective === 'laut') {
     return {
       domain,
+      detected,
+      effective,
       mediaOrder: ORDER_LAUT,
       primary: 'laut',
       ruleText:
-        'LKP di LAUT → Peta laut adalah peta utama operasi — tetap dipakai meski SRU yang ' +
-        'ditugaskan pesawat/helikopter (lokasi pencarian di laut; jenis SRU tidak mengubah peta).',
+        (domain === 'laut'
+          ? 'LKP di LAUT (keputusan operator)'
+          : 'LKP TERDETEKSI di LAUT (perkiraan garis pantai — lakukan keputusan operator pada panel Keputusan rantai worksheet EA)') +
+        ' → Peta laut adalah peta utama operasi — tetap dipakai meski SRU yang ' +
+        'ditugaskan pesawat/helikopter (lokasi pencarian di laut; jenis SRU tidak mengubah peta). ' +
+        'Peta Darat & ONC tidak sesuai ketentuan — TIDAK menampilkan overlay vektor.',
       sourceNote: SOURCE_NOTE,
       warning: null,
     };
   }
-  if (domain === 'darat') {
+  if (effective === 'darat') {
     return {
       domain,
+      detected,
+      effective,
       mediaOrder: ORDER_DARAT,
       primary: 'darat',
       ruleText:
-        'LKP di DARAT → Peta darat/topografi utama (batas medan, landmark, kontur, regu darat; ' +
+        (domain === 'darat'
+          ? 'LKP di DARAT (keputusan operator)'
+          : 'LKP TERDETEKSI di DARAT (perkiraan garis pantai — lakukan keputusan operator pada panel Keputusan rantai worksheet EA)') +
+        ' → Peta darat/topografi utama (batas medan, landmark, kontur, regu darat; ' +
         'skala besar 1:50.000/1:100.000) + ONC untuk orientasi operasi udara (SRU udara) atau ' +
-        'konteks tambahan. Peta laut tersedia untuk konteks pantai/laut terdekat.',
+        'konteks tambahan. Peta laut tidak sesuai ketentuan — TIDAK menampilkan overlay vektor.',
       sourceNote: SOURCE_NOTE,
       warning: null,
     };
   }
   return {
     domain: '',
+    detected: null,
+    effective: '',
     mediaOrder: ORDER_UNDECIDED,
     primary: null,
     ruleText:
-      'Domain LKP belum diputuskan — aturan pemilihan peta menuntut keputusan perencana ' +
-      '(letak LKP: laut atau darat). Pemilihan TIDAK boleh ditentukan dari jenis SRU. ' +
-      'Isi keputusan di panel Keputusan rantai worksheet EA (kunci map.domain).',
+      'Domain LKP belum diketahui — aturan pemilihan peta menuntut letak LKP (laut atau darat). ' +
+      'Plot dulu LKP di peta; setelah terlihat letaknya (atau dari narasi soal), ambil keputusan ' +
+      'di panel Keputusan rantai worksheet EA (kunci map.domain).',
     sourceNote: SOURCE_NOTE,
     warning:
       'map.domain belum diputuskan — urutan media belum mengikuti aturan LKP (laut/darat); ' +

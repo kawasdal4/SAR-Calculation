@@ -495,6 +495,37 @@ export function formatBasarnasTime(
   return `${pad2(month)}${pad2(day)}.${pad2(hh)}${pad2(mm)}`;
 }
 
+// ─── Label tanggal Basarnas ("17 Nov 2026", TANPA jam) ────────────────────
+// Kotak tanggal worksheet (mis. A.1 tanggal ADW) berdampingan dengan kotak
+// jam HHMM (Z tercetak di template): tanggal = format Basarnas dd MMM yyyy.
+
+const MONTH_LABEL_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/** Label "17 Nov 2026" dari komponen tanggal (bulan indeks 1-12). */
+export function formatBasarnasDateParts(year: number, month: number, day: number): string {
+  return `${day} ${MONTH_LABEL_SHORT[Math.min(Math.max(month, 1), 12) - 1]} ${year}`;
+}
+
+/**
+ * Normalisasi tanggal apa pun → label Basarnas "17 Nov 2026" (tanpa jam).
+ * Mendukung ISO "2026-11-17" dan "17 Nov/November 2026". Tanggal berslash
+ * ambigu (dd/mm vs mm/dd) TIDAK ditebak — null (biarkan apa adanya).
+ */
+export function formatBasarnasDateLabel(input: string): string | null {
+  if (!input || !input.trim()) return null;
+  const parts = parseDateParts(input);
+  if (!parts || parts.year === undefined) return null;
+  return formatBasarnasDateParts(parts.year, parts.month, parts.day);
+}
+
+/** Geser tanggal label Basarnas ±N hari (penggulungan bulan/tahun, UTC). */
+export function shiftBasarnasDateLabel(input: string, dayShift: number): string | null {
+  const parts = parseDateParts(input);
+  if (!parts || parts.year === undefined || dayShift === 0) return null;
+  const d = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + dayShift));
+  return formatBasarnasDateParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
 // ─── Konversi zona waktu → UTC (Z) — selaras dengan tab Penghitungan Dasar ─
 // Point A.1 worksheet ADW wajib ditampilkan dalam format Basarnas MMDD.HHMM
 // pada zona UTC (Z). Bila soal kasus masih memakai zona lain (WIB/WITA/WIT,

@@ -70,22 +70,34 @@ export interface OverlayResult {
   warnings: CalibrationWarning[];
 }
 
-/** Derajat desimal → teks derajat-menit TANPA huruf belahan (aturan C.1). */
-export function formatDmDisplay(
+/**
+ * Derajat desimal → teks DERAJAT-MENIT-DETIK (DMS) TANPA huruf belahan.
+ * Format diseragamkan seluruh worksheet profil IAMSAR (permintaan operator:
+ * A.2/B.14/C.3/C.12/K-13 dst. semua derajat-menit-detik); huruf N/S/E/W
+ * TIDAK diketik — belahan dilingkari pada kotak tercetak template (aturan C.1).
+ * Lintang 2 digit derajat, bujur 3 digit; menit & detik 2 digit (detik bulat).
+ */
+export function formatDmsDisplay(
   deg: number,
   axis: 'lat' | 'lng',
 ): { text: string; hemi: 'N' | 'S' | 'W' | 'E' } {
   const hemi = axis === 'lat' ? (deg < 0 ? 'S' : 'N') : deg < 0 ? 'W' : 'E';
   const abs = Math.abs(deg);
   const d = Math.floor(abs);
-  const m = (abs - d) * 60;
-  const degTxt = axis === 'lng' ? String(d).padStart(3, '0') : String(d);
-  return { text: `${degTxt}-${m.toFixed(1).padStart(4, '0')}`, hemi };
+  const minFull = (abs - d) * 60;
+  const m = Math.floor(minFull);
+  let s = Math.round((minFull - m) * 60);
+  let dm = m;
+  let dd = d;
+  if (s >= 60) { s = 0; dm += 1; }
+  if (dm >= 60) { dm = 0; dd += 1; }
+  const degTxt = axis === 'lng' ? String(dd).padStart(3, '0') : String(dd);
+  return { text: `${degTxt}-${String(dm).padStart(2, '0')}-${String(s).padStart(2, '0')}`, hemi };
 }
 
 /**
- * Tampilan koordinat dari teks store (aturan C.1): seragam derajat-menit
- * desimal satu digit, TANPA huruf N/S/W/E diketik — belahan jadi lingkaran.
+ * Tampilan koordinat dari teks store (aturan C.1): seragam DMS
+ * (derajat-menit-detik) TANPA huruf N/S/W/E diketik — belahan jadi lingkaran.
  * Bila teks belum dapat diurai (sedang diketik) → tampilkan apa adanya
  * tanpa huruf belahan di ujung; lingkaran tidak digambar.
  */
@@ -99,7 +111,7 @@ export function formatCoordDisplay(
   if (deg === null) {
     return { text: text.replace(/\s*[NSEWnsew]$/, ''), hemi: null };
   }
-  const fmt = formatDmDisplay(deg, axis);
+  const fmt = formatDmsDisplay(deg, axis);
   return { text: fmt.text, hemi: fmt.hemi };
 }
 
@@ -149,7 +161,7 @@ function hemiOfAxis(
             ? datum.datumRight.lng
             : null;
   if (deg === null || !Number.isFinite(deg)) return null;
-  return formatDmDisplay(deg, axis).hemi;
+  return formatDmsDisplay(deg, axis).hemi;
 }
 
 /**

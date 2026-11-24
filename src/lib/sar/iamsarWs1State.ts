@@ -64,20 +64,26 @@ export const IAMSAR_WS1_DEFAULTS: IamsarWs1Inputs = {
  * Parse teks koordinat → derajat desimal bertanda. Format diterima:
  * - desimal: "37.1667"
  * - derajat-menit: "37-10", "37°10'", "37 10"
+ * - derajat-menit-detik (DMS, format seragam worksheet IAMSAR):
+ *   "37-10-05", "4°59'00\"", "06-52-08S", "105-30-24 E"
  * - suffix belahan: "065-45W" (W/S → negatif; "N"/"E"/tanpa → positif).
  * Gagal / tak finite → null.
  */
 export function parseDegText(raw: string): number | null {
   const text = raw.trim();
   if (text === '') return null;
-  const m = text.match(/^(-?\d+(?:\.\d+)?)(?:[°\s-](\d+(?:\.\d+)?))?[°']?\s*([NSEWnsew])?$/);
+  const m = text.match(
+    /^(-?\d+(?:\.\d+)?)(?:[°\s-](\d+(?:\.\d+)?))?(?:['′\s-](\d+(?:\.\d+)?))?["″°'′]?\s*([NSEWnsew])?$/,
+  );
   if (!m) return null;
   const deg = parseFloat(m[1]);
   if (!Number.isFinite(deg)) return null;
   const min = m[2] !== undefined ? parseFloat(m[2]) : 0;
   if (!Number.isFinite(min) || min >= 60) return null;
-  let value = Math.abs(deg) + min / 60;
-  const hemi = m[3]?.toUpperCase();
+  const sec = m[3] !== undefined ? parseFloat(m[3]) : 0;
+  if (!Number.isFinite(sec) || sec >= 60) return null;
+  let value = Math.abs(deg) + min / 60 + sec / 3600;
+  const hemi = m[4]?.toUpperCase();
   const negative = deg < 0 || hemi === 'S' || hemi === 'W';
   if (negative) value = -value;
   return value;

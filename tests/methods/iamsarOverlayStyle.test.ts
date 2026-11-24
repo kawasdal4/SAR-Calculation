@@ -67,7 +67,7 @@ describe('R2-2 — metrik font (layar = ekspor)', () => {
   test('tabel Helvetica-Bold identik dengan metrik pdf-lib (±0.01 pt)', async () => {
     const doc = await PDFDocument.create();
     const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-    const samples = ['37-10.0', '065-45.0', '2.213', '179-59.9', '999.99', '1.3', '0.3', '360.0'];
+    const samples = ['37-10-00', '065-45-00', '2.213', '179-59-59', '999.99', '1.3', '0.3', '360.0'];
     for (const s of samples) {
       for (const size of [FILL_FONT_SIZE, FILL_FONT_MIN, 10]) {
         expect(Math.abs(helveticaBoldTextWidth(s, size) - bold.widthOfTextAtSize(s, size))).toBeLessThan(0.01);
@@ -170,10 +170,13 @@ describe('R2-2 — aturan A.5/E.6(ii): geometri identik di semua zoom', () => {
 });
 
 describe('R2-2 — aturan C.1/C.2: koordinat & lingkaran belahan', () => {
-  test('format seragam 1 desimal tanpa huruf belahan; lingkaran dari nilai store', () => {
-    expect(formatCoordDisplay('37-10', 'lat')).toEqual({ text: '37-10.0', hemi: 'N' });
-    expect(formatCoordDisplay('065-45W', 'lng')).toEqual({ text: '065-45.0', hemi: 'W' });
-    expect(formatCoordDisplay('37-10S', 'lat')).toEqual({ text: '37-10.0', hemi: 'S' });
+  test('format seragam DMS (derajat-menit-detik) tanpa huruf belahan; lingkaran dari nilai store', () => {
+    expect(formatCoordDisplay('37-10', 'lat')).toEqual({ text: '37-10-00', hemi: 'N' });
+    expect(formatCoordDisplay('065-45W', 'lng')).toEqual({ text: '065-45-00', hemi: 'W' });
+    expect(formatCoordDisplay('37-10S', 'lat')).toEqual({ text: '37-10-00', hemi: 'S' });
+    // Input DMS eksplisit (detik) — format seragam worksheet IAMSAR.
+    expect(formatCoordDisplay('37-10-05', 'lat')).toEqual({ text: '37-10-05', hemi: 'N' });
+    expect(formatCoordDisplay("4°59'00\"S", 'lat')).toEqual({ text: '4-59-00', hemi: 'S' });
     const val = (id: string) => {
       const f = IAMSAR_K13_FORM.fields.find((x) => x.id === id)!;
       return resolveK13FieldValue(f, {
@@ -181,8 +184,8 @@ describe('R2-2 — aturan C.1/C.2: koordinat & lingkaran belahan', () => {
         results: resultsWithDatum(GOLDEN),
       });
     };
-    expect(val('G.1-lat')).toBe('37-48.7'); // tanpa huruf N — lingkaran yang menandai
-    expect(val('G.1-lng')).toBe('065-26.2');
+    expect(val('G.1-lat')).toBe('37-48-44'); // tanpa huruf N — lingkaran yang menandai
+    expect(val('G.1-lng')).toBe('065-26-10');
     expect(val('G.1-lng').includes('W')).toBe(false);
   });
 

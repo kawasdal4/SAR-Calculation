@@ -23,7 +23,7 @@
  *    ditampilkan read-only di panel samping hingga form itu dipetakan.
  */
 import type { IamsarFormField, IamsarFormDef, IamsarFormLine, IamsarResolveContext } from './types';
-import { formatDmDisplay } from './overlay';
+import { formatDmsDisplay } from './overlay';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
 
 // Tipe & transformasi layar digeneralisasi ke ./types (batch R2-1) —
@@ -201,13 +201,13 @@ export function resolveK13FieldValue(
     case 'F.4':
       return result.dveKts.toFixed(2);
     case 'G.1-lat':
-      return formatDmDisplay(result.datumLeft.lat, 'lat').text;
+      return formatDmsDisplay(result.datumLeft.lat, 'lat').text;
     case 'G.1-lng':
-      return formatDmDisplay(result.datumLeft.lng, 'lng').text;
+      return formatDmsDisplay(result.datumLeft.lng, 'lng').text;
     case 'G.2-lat':
-      return formatDmDisplay(result.datumRight.lat, 'lat').text;
+      return formatDmsDisplay(result.datumRight.lat, 'lat').text;
     case 'G.2-lng':
-      return formatDmDisplay(result.datumRight.lng, 'lng').text;
+      return formatDmsDisplay(result.datumRight.lng, 'lng').text;
     case 'G.3':
       return result.ddNm.toFixed(2);
     case 'H.1':

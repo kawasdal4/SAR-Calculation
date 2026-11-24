@@ -44,9 +44,11 @@ import { useFullscreen } from '@/hooks/use-fullscreen';
 import MediaPrintDialog, { type MediaPrintKind } from './MediaPrintDialog';
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
-import { buildIamsarMapOverlay, type IamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
+import { buildIamsarMapOverlay, iamsarWarningLink, type IamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
-import { resolveIamsarMapDomainPlan } from '@/lib/sar/iamsarMapDomain';
+import { resolveIamsarMapDomainPlan, iamsarOverlayMediaForDomain } from '@/lib/sar/iamsarMapDomain';
+import { detectLkpEnvironment } from '@/lib/sar/iamsarLandDetect';
+import IamsarTabLink from './IamsarTabLink';
 import {
   computeIamsarPattern,
   buildIamsarPatternOverlay,
@@ -237,11 +239,25 @@ export default function IamsarWorksheetMedia({
     [effectiveStore, effectiveResults],
   );
   // PEMILIHAN PETA BERDASARKAN LKP (prompt §2): keputusan operator map.domain
-  // menentukan urutan media (utama dulu) — TIDAK dari jenis SRU.
-  const domainPlan = useMemo(
-    () => resolveIamsarMapDomainPlan(effectiveStore.values['map.domain']),
-    [effectiveStore.values],
+  // menentukan urutan media (utama dulu) — TIDAK dari jenis SRU. Bila keputusan
+  // belum diambil, letak LKP diperkirakan dari garis pantai (plot dulu di peta,
+  // deteksi perkiraan) — keputusan operator tetap yang menang.
+  const detected = useMemo(
+    () => (overlay.lkp ? detectLkpEnvironment(overlay.lkp.lat, overlay.lkp.lng) : null),
+    [overlay.lkp],
   );
+  const domainPlan = useMemo(
+    () => resolveIamsarMapDomainPlan(effectiveStore.values['map.domain'], detected),
+    [effectiveStore.values, detected],
+  );
+  // Overlay vektor HANYA pada media yang sesuai ketentuan domain (permintaan
+  // operator): laut → Peta Laut; darat → Peta Darat + ONC; belum diketahui →
+  // semua media (tahap plot LKP untuk menentukan letak).
+  const overlayMedia = useMemo(
+    () => iamsarOverlayMediaForDomain(domainPlan.effective),
+    [domainPlan.effective],
+  );
+  const activeShowsOverlay = overlayMedia.has(active);
   const available = useMemo(
     () =>
       [...baseAvailable].sort(
@@ -259,7 +275,19 @@ export default function IamsarWorksheetMedia({
   }, [patternInputs]);
   // Filter overlay per kelompok layer + gabung pola (semua tetap satu geometri
   // sumber; hanya tampilan yang difilter — geometri worksheet tidak berubah).
+  // Media yang tidak sesuai ketentuan domain → TANPA overlay vektor (dasar
+  // peta saja; permintaan operator §2).
   const shownOverlay = useMemo<IamsarMapOverlay>(() => {
+    if (!activeShowsOverlay) {
+      return {
+        ...overlay,
+        markers: [],
+        lines: [],
+        polygons: [],
+        circles: [],
+        warnings: overlay.warnings,
+      };
+    }
     const isSub = (p: (typeof overlay.polygons)[number]) => Boolean(p.facility || (p.designation ?? '').includes('-'));
     const filtered: IamsarMapOverlay = {
       ...overlay,
@@ -274,12 +302,13 @@ export default function IamsarWorksheetMedia({
       circles: overlay.circles.filter((c) => (c.color === '#f59e0b' ? layers.vektor : layers.konstruksi)),
     };
     return filtered;
-  }, [overlay, layers]);
+  }, [overlay, layers, activeShowsOverlay]);
+  const patternVisible = showPatternOverlay && layers.pola && patternOverlay !== null && activeShowsOverlay;
   const mergedMarkers = useMemo(() => {
-    if (!showPatternOverlay || !layers.pola || !patternOverlay) return shownOverlay.markers;
+    if (!patternVisible) return shownOverlay.markers;
     return [
       ...shownOverlay.markers,
-      ...patternOverlay.markers.map((m) => ({
+      ...patternOverlay!.markers.map((m) => ({
         position: m.position,
         label: m.label,
         showLabel: m.showLabel,
@@ -288,12 +317,12 @@ export default function IamsarWorksheetMedia({
         source: m.source,
       })),
     ];
-  }, [shownOverlay, showPatternOverlay, layers.pola, patternOverlay]);
+  }, [shownOverlay, patternVisible, patternOverlay]);
   const mergedLines = useMemo(() => {
-    if (!showPatternOverlay || !layers.pola || !patternOverlay) return shownOverlay.lines;
+    if (!patternVisible) return shownOverlay.lines;
     return [
       ...shownOverlay.lines,
-      ...patternOverlay.lines.map((l) => ({
+      ...patternOverlay!.lines.map((l) => ({
         from: l.from,
         to: l.to,
         color: l.color,
@@ -305,7 +334,7 @@ export default function IamsarWorksheetMedia({
         labelClassName: 'sar-pattern-label',
       })),
     ];
-  }, [shownOverlay, showPatternOverlay, layers.pola, patternOverlay]);
+  }, [shownOverlay, patternVisible, patternOverlay]);
   // Layar penuh kontainer: seluruh Card media memenuhi viewport (fitur
   // disetarakan dengan kartu Peta Laut AusSAR). Ref menempel pada wrapper
   // Card (fs-target) — media aktif memenuhi tinggi wrapper saat fullscreen.
@@ -399,31 +428,73 @@ export default function IamsarWorksheetMedia({
               <div className={`flex items-start gap-2 rounded-lg border p-2.5 text-[11px] leading-relaxed ${
                 domainPlan.domain
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-amber-300 bg-amber-50 text-amber-900'
+                  : domainPlan.effective
+                    ? 'border-sky-200 bg-sky-50 text-sky-900'
+                    : 'border-amber-300 bg-amber-50 text-amber-900'
               } ${cardFs ? 'shrink-0' : ''}`}>
                 <MapIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <div>
-                  <b>Pemilihan peta (domain LKP: {domainPlan.domain || 'belum diputuskan'}):</b>{' '}
+                  <b>
+                    Pemilihan peta (domain LKP:{' '}
+                    {domainPlan.domain
+                      ? domainPlan.domain
+                      : domainPlan.effective
+                        ? `${domainPlan.effective} — deteksi perkiraan`
+                        : 'belum diketahui'}
+                    ):
+                  </b>{' '}
                   {domainPlan.ruleText}
+                  {domainPlan.effective && (
+                    <span className="ml-1">
+                      <IamsarTabLink tab="ea" label="Keputusan domain di worksheet EA" />
+                    </span>
+                  )}
                   <div className="mt-0.5 text-[10px] opacity-80">{domainPlan.sourceNote}</div>
                 </div>
               </div>
+              {/* Media tidak sesuai ketentuan domain → dasar peta saja TANPA
+                  overlay vektor (permintaan operator §2). */}
+              {leafletActive && !activeShowsOverlay && (
+                <div className={`flex items-start gap-2 rounded-lg border border-slate-300 bg-slate-100 p-2.5 text-[11px] text-slate-700 ${cardFs ? 'shrink-0' : ''}`}>
+                  <EyeOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <p>
+                    <b>Overlay vektor tidak ditampilkan pada peta ini</b> — peta tidak sesuai
+                    ketentuan letak LKP ({domainPlan.effective === 'laut' ? 'LAUT → peta laut yang sesuai' : 'DARAT → peta darat + ONC yang sesuai'}).
+                    Base map tetap tersedia untuk konteks.
+                  </p>
+                </div>
+              )}
               <div className={`flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900 ${cardFs ? 'shrink-0' : ''}`}>
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <p>
                   <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
-                  <span className="text-sky-700">
-                    Overlay LKP/datum/search area/ADW berasal dari store form &amp; engine IAMSAR yang
-                    sama dengan worksheet (bukan peta bersih); klik elemen untuk melihat sumber
-                    worksheet/field (data lineage).
-                  </span>
+                  {activeShowsOverlay && (
+                    <span className="text-sky-700">
+                      Overlay LKP/datum/search area/ADW berasal dari store form &amp; engine IAMSAR yang
+                      sama dengan worksheet (bukan peta bersih); klik elemen untuk melihat sumber
+                      worksheet/field (data lineage).
+                    </span>
+                  )}
                 </p>
               </div>
               {overlay.warnings.length > 0 && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <div>
-                    <b>Data media belum lengkap:</b> {overlay.warnings.join(' ')}
+                  <div className="space-y-1">
+                    <b>Data media belum lengkap:</b>
+                    {overlay.warnings.map((w, i) => {
+                      const link = iamsarWarningLink(w);
+                      return (
+                        <div key={i}>
+                          {w}
+                          {link && (
+                            <span className="ml-1">
+                              <IamsarTabLink tab={link.tab} label={link.label} />
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -57,6 +57,9 @@ import { IAMSAR_LEEWAY_ENTRIES } from '@/methods/iamsar/leewayN';
 import IamsarAwaCalcPanel from './IamsarAwaCalcPanel';
 import IamsarAswCalcPanel from './IamsarAswCalcPanel';
 import IamsarAdwCalcPanel from './IamsarAdwCalcPanel';
+import { iamsarLkpDatumBearing } from '@/lib/sar/iamsarPatternState';
+import { Compass } from 'lucide-react';
+import IamsarTabLink from '../iamsar/IamsarTabLink';
 
 export type IamsarMoboKind = 'asw' | 'awa' | 'twc' | 'datumF';
 
@@ -165,6 +168,10 @@ export default function IamsarFormChainTab({
   const results = useMemo(() => buildIamsarResults(store), [store]);
   const registered = IAMSAR_FORM_REGISTRY[activeFormId] ?? IAMSAR_FORM_REGISTRY[chain[0]];
   const form = registered.def;
+  // Arah acuan kemiringan area/pola: dari LKP (worksheet Datum) menuju Titik
+  // Datum (G.1/G.2) — permintaan operator; tombol "Samakan" pada input
+  // orientasi EA menerapkan nilai ini.
+  const lkpDatum = useMemo(() => iamsarLkpDatumBearing(store, results), [store, results]);
 
   // Provenance AI form aktif (chip toolbar): field input yang diisi AI asisten
   // dari soal kasus — suntingan manual di sheet menghapus tandanya.
@@ -640,14 +647,32 @@ export default function IamsarFormChainTab({
             </label>
             <label className="block">
               <span className="text-[10px] font-semibold text-slate-500">EA — orientasi area (°T)</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={lookupValue(store, 'ea.orientation')}
-                onChange={(e) => setDecision('ea.orientation', e.target.value)}
-                placeholder="mis. 90"
-                className={selectCls}
-              />
+              <div className="mt-0.5 flex items-center gap-1">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={lookupValue(store, 'ea.orientation')}
+                  onChange={(e) => setDecision('ea.orientation', e.target.value)}
+                  placeholder="mis. 90"
+                  className="w-16 rounded border border-slate-300 bg-white px-1.5 py-1 text-xs font-mono focus:border-emerald-500 focus:outline-none"
+                />
+                {lkpDatum.bearingDegT !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setDecision('ea.orientation', lkpDatum.bearingDegT!.toFixed(1).replace(/\.0$/, ''))}
+                    title="Samakan kemiringan kotak search area dengan arah LKP (worksheet Datum) → Titik Datum"
+                    className="inline-flex items-center gap-1 rounded border border-violet-300 bg-violet-50 px-1.5 py-1 text-[10px] font-bold text-violet-800 hover:bg-violet-100"
+                  >
+                    <Compass className="h-3 w-3" aria-hidden />
+                    {lkpDatum.bearingDegT.toFixed(1)}°T
+                  </button>
+                )}
+              </div>
+              <span className="mt-0.5 block text-[9px] text-slate-400">
+                {lkpDatum.bearingDegT !== null
+                  ? `arah LKP → Datum ${lkpDatum.distanceNm?.toFixed(1)} NM — klik untuk menyamakan`
+                  : 'arah LKP → Datum belum dapat dibaca (hitung datum dulu)'}
+              </span>
             </label>
             {/* ---- Keputusan baru prompt §2/§5/§6/§7 ---- */}
             <label className="block">

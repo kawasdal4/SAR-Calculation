@@ -8,17 +8,20 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardCheck, RotateCcw } from 'lucide-react';
+import { ClipboardCheck, Compass, RotateCcw } from 'lucide-react';
 import {
   computeIamsarPattern,
+  iamsarLkpDatumBearing,
   IAMSAR_PATTERN_DEFAULTS,
   PATTERN_EDITION,
   type GeometricCode,
   type IamsarPatternInputs,
 } from '@/lib/sar/iamsarPatternState';
+import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { ws1Staleness, type Ws1Snapshot } from '@/lib/sar/iamsarWs1State';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from './ProvenanceBadges';
 import IamsarSceneSvg from './IamsarSceneSvg';
+import IamsarTabLink from './iamsar/IamsarTabLink';
 import { cn } from '@/lib/utils';
 
 const STORAGE_KEY = 'sar.iamsar.pattern.v1';
@@ -53,6 +56,12 @@ function loadPersisted(): PersistedState {
 
 export default function IamsarPatternWorksheet() {
   const [{ inputs, snapshot }, setState] = useState<PersistedState>(loadPersisted);
+  // Store form IAMSAR live — sumber arah LKP → Datum (worksheet Datum WS 1).
+  const { store: formStore, results: formResults } = useIamsarFormStoreLive();
+  const lkpDatum = useMemo(
+    () => iamsarLkpDatumBearing(formStore, formResults),
+    [formStore, formResults],
+  );
 
   useEffect(() => {
     try {
@@ -87,6 +96,23 @@ export default function IamsarPatternWorksheet() {
       />
     </label>
   );
+
+  /** Permintaan operator: kemiringan pola = arah titik LKP (worksheet Datum)
+   *  menuju Titik Datum — sekali klik mengambil datum + orientasi dari rantai. */
+  const applyLkpDatumBearing = () => {
+    if (lkpDatum.bearingDegT === null || !lkpDatum.datum) return;
+    const b = lkpDatum.bearingDegT.toFixed(1).replace(/\.0$/, '');
+    const fmtDeg = (v: number) => String(Number(v.toFixed(5)));
+    setState((prev) => ({
+      ...prev,
+      inputs: {
+        ...prev.inputs,
+        orientationDeg: b,
+        lat: fmtDeg(lkpDatum.datum!.lat),
+        lng: fmtDeg(lkpDatum.datum!.lng),
+      },
+    }));
+  };
 
   return (
     <div className="rounded-xl border border-slate-300 bg-white shadow-sm overflow-hidden" key="iamsar-pattern">
@@ -168,7 +194,16 @@ export default function IamsarPatternWorksheet() {
                 <ProvenanceBadge status="VERIFIED" source={PATTERN_EDITION} />
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2">
-                {field('Orientasi utama (°)', 'orientationDeg')}
+                <label className="block">
+                  <span className="text-[10px] font-semibold text-slate-500">Orientasi utama (°)</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={inputs.orientationDeg}
+                    onChange={(e) => set('orientationDeg', e.target.value)}
+                    className={inputCls}
+                  />
+                </label>
                 {inputs.code !== 'VS' && field(inputs.code === 'SS' ? 'Sisi persegi (NM)' : 'Panjang L (NM)', 'lengthNm')}
                 {(inputs.code === 'PS' || inputs.code === 'CS' || inputs.code === 'CSC') &&
                   field('Lebar W (NM)', 'widthNm')}
@@ -187,6 +222,32 @@ export default function IamsarPatternWorksheet() {
                       <option value="left">Kiri</option>
                     </select>
                   </label>
+                )}
+              </div>
+              {/* Arah LKP → Datum (permintaan operator): kemiringan pola
+                  disamakan dengan arah LKP worksheet Datum → Titik Datum. */}
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[11px] text-violet-900">
+                <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {lkpDatum.bearingDegT !== null && lkpDatum.datum ? (
+                  <>
+                    <span>
+                      Arah LKP → Titik Datum (worksheet Datum WS 1): <b>{lkpDatum.bearingDegT.toFixed(1)}°T</b> — {lkpDatum.distanceNm?.toFixed(1)} NM
+                    </span>
+                    <button
+                      type="button"
+                      onClick={applyLkpDatumBearing}
+                      className="rounded border border-violet-300 bg-white px-2 py-1 text-[10px] font-bold text-violet-800 hover:bg-violet-100"
+                      title="Isi datum & orientasi pola dari arah LKP → Titik Datum worksheet Datum"
+                    >
+                      Samakan arah &amp; datum
+                    </button>
+                  </>
+                ) : (
+                  <span>
+                    Belum dapat dibaca — lengkapi LKP dan hitung datum pada worksheet Datum WS 1
+                    terlebih dahulu.{' '}
+                    <IamsarTabLink tab="ws1" label="Buka Worksheet Datum WS 1" />
+                  </span>
                 )}
               </div>
             </div>

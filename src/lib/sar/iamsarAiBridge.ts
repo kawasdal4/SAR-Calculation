@@ -15,6 +15,7 @@
  */
 import { loadIamsarFormStore, saveIamsarFormStore, type IamsarFormStore } from './iamsarFormState';
 import { buildAswIntervals } from './iamsarAswIntervals';
+import { formatBasarnasDateLabel, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
 
 export interface IamsarAiFieldUpdate {
   /** Form tujuan (informasi/log) — nilai ditulis per storeKey global. */
@@ -181,6 +182,59 @@ export function remapIamsarAdwPassKeys(
 }
 
 /**
+ * SANITASI FORMAT A.1/C.2/C.11 ADW dari hasil ekstraksi AI (permintaan
+ * operator — anti double): huruf Z SUDAH tercetak pada template → nilai jam
+ * HARUS HHMM murni (Z/"Z"/zona apa pun dibuang); tanggal HARUS label Basarnas
+ * "17 Nov 2026" TANPA jam (jam diketik ke kotak berikutnya). Konversi zona
+ * (mis. AI kirim "17 Nov 2026 15.56 WIT" pada jam) memakai toBasarnasTimeFormat
+ * — modul yang SAMA dengan tab Hitung Dasar.
+ */
+export function sanitizeIamsarAdwDateTime(
+  inputValues: Record<string, string>,
+  existingValues: Record<string, string> = {},
+): Record<string, string> {
+  const out = { ...inputValues };
+  const timeKeys = ['adw.A.1-time', 'adw.C.2-time', 'adw.C.11-time'];
+  for (const key of timeKeys) {
+    const raw = out[key];
+    if (raw === undefined) continue;
+    const text = raw.trim();
+    if (!text) continue;
+    // 1) "0656 Z" / "0656Z" / "06.56 UTC" / "06:56 GMT" → sudah UTC → HHMM
+    //    murni (huruf Z SUDAH tercetak di template — jangan double).
+    const utcMarked = /^(\d{1,2})[.:]?(\d{2})\s*(?:Z|UTC|GMT)$/i.exec(text);
+    if (utcMarked) {
+      out[key] = `${utcMarked[1].padStart(2, '0')}${utcMarked[2]}`;
+      continue;
+    }
+    // 2) HHMM murni / H.MM tanpa zona apa pun → buang pemisah saja.
+    if (/^\d{1,2}[.:]\d{2}$/.test(text)) {
+      out[key] = text.replace(/[.:]/, '').padStart(4, '0');
+      continue;
+    }
+    if (/^\d{4}$/.test(text)) {
+      out[key] = text;
+      continue;
+    }
+    // 3) Ada jam+zona lain (WIB/WITA/WIT/UTC+9/G/H/I) atau tanggal+jam →
+    //    konversi ke UTC memakai modul Hitung Dasar yang sama.
+    const fallbackDate = out[key.replace('-time', '-date')] ?? existingValues[key.replace('-time', '-date')] ?? '';
+    const norm = toBasarnasTimeFormat(text, fallbackDate);
+    if (norm) out[key] = norm.slice(-4);
+  }
+  const dateKeys = ['adw.A.1-date', 'adw.C.2-date', 'adw.C.11-date'];
+  for (const key of dateKeys) {
+    const raw = out[key];
+    if (raw === undefined) continue;
+    const text = raw.trim();
+    if (!text) continue;
+    const label = formatBasarnasDateLabel(text);
+    if (label) out[key] = label;
+  }
+  return out;
+}
+
+/**
  * Terapkan nilai hasil ekstraksi AI ke store form IAMSAR: persist ke
  * localStorage lebih dulu (aman bila tidak ada form ter-mount), lalu
  * broadcast ke semua instance form yang aktif. Provenance dicatat: setiap
@@ -191,11 +245,11 @@ export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   if (!update.values || Object.keys(update.values).length === 0) return;
   const store = loadIamsarFormStore();
   const keys = Object.keys(update.values);
-  let valuesToMerge = update.values;
+  let valuesToMerge = sanitizeIamsarAdwDateTime(update.values, store.values);
   if (update.formId === 'iamsar-awa' || keys.some((k) => k.startsWith('awa.A.1-'))) {
-    valuesToMerge = autoEnrichIamsarAwaIntervals(update.values, store.values);
+    valuesToMerge = autoEnrichIamsarAwaIntervals(valuesToMerge, store.values);
   } else if (update.formId === 'iamsar-asw' || keys.some((k) => k.startsWith('asw.A.1-'))) {
-    valuesToMerge = autoEnrichIamsarAswIntervals(update.values, store.values);
+    valuesToMerge = autoEnrichIamsarAswIntervals(valuesToMerge, store.values);
   }
   if (update.formId === 'iamsar-adw' || keys.some((k) => k.startsWith('adw.pass.'))) {
     valuesToMerge = remapIamsarAdwPassKeys(valuesToMerge, store.values);

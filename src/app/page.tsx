@@ -539,6 +539,17 @@ export default function Home() {
     window.addEventListener('sar:open-ai-assistant', open);
     return () => window.removeEventListener('sar:open-ai-assistant', open);
   }, []);
+  // Link antar-worksheet profil IAMSAR (IamsarTabLink): keterangan "isi di
+  // worksheet X" pada peringatan/panel membawa operator ke tab tujuan —
+  // event detail.tab → setActiveTab (dekopling, pola sama di atas).
+  useEffect(() => {
+    const goto = (e: Event) => {
+      const tab = (e as CustomEvent<{ tab?: string }>).detail?.tab;
+      if (typeof tab === 'string' && tab) setActiveTab(tab);
+    };
+    window.addEventListener('sar:iamsar-goto-tab', goto);
+    return () => window.removeEventListener('sar:iamsar-goto-tab', goto);
+  }, []);
 
   // Role pengguna portal (dari cookie sesi, via /api/auth/me)
   const [userRole, setUserRole] = useState<string | null>(null);

@@ -157,6 +157,47 @@ const fmtMapNm = (v: number): string => {
 const fmtVecLabel = (name: string, dirDegT: number, distNm: number): string =>
   `${name} - ${Math.round(((dirDegT % 360) + 360) % 360)}°/${fmtMapNm(distNm)} nm`;
 
+/* ============================================================================
+ * LINK ANTAR-WORKSHEET PADA PERINGATAN (permintaan operator): keterangan
+ * "data harus di isi" tidak boleh hanya teks — sertakan tab worksheet tujuan
+ * yang harus diisi/ditetapkan. IamsarTabLink (event sar:iamsar-goto-tab)
+ * membawa operator ke tab tersebut. Dipakai kontainer media + panel rantai.
+ * ==========================================================================*/
+export interface IamsarWarningLink {
+  tab: string;
+  label: string;
+}
+
+/** Petakan teks peringatan → tab worksheet tujuan (null bila tidak relevan). */
+export function iamsarWarningLink(text: string): IamsarWarningLink | null {
+  const t = text.toLowerCase();
+  if (t.includes('lkp belum terisi')) {
+    return { tab: 'ws1', label: 'Isi LKP pada Worksheet Datum (A.3) atau ADW (A.2)' };
+  }
+  if (t.includes('e belum tersedia') || t.includes('total probable error')) {
+    return { tab: 'ws1', label: 'Isi Total probable error (D.2) di rantai WS 1' };
+  }
+  if (t.includes('w corrected')) {
+    return { tab: 'zta', label: 'Isi W corrected pada Worksheet Zta (L-1 baris 12)' };
+  }
+  if (t.includes('datumkind belum dipilih') || t.includes('pilih bentuk') || t.includes('pilihan bentuk belum dikonfirmasi') || t.includes('sub-area ditahan')) {
+    return { tab: 'ea', label: 'Tetapkan di worksheet Effort Allocation (Keputusan)' };
+  }
+  if (t.includes('dd belum terhitung') || t.includes('koordinat datum kiri/kanan belum lengkap')) {
+    return { tab: 'ws1', label: 'Hitung Datum (G.1–G.3) pada Worksheet Datum WS 1' };
+  }
+  if (t.includes('belum terisi — lingkaran konstruksi')) {
+    return { tab: 'ea', label: 'Isi R (baris 13) pada worksheet Effort Allocation' };
+  }
+  if (t.includes('fasilitas pencarian')) {
+    return { tab: 'ea', label: 'Isi fasilitas (V/T/S) pada worksheet EA — Sub-area' };
+  }
+  if (t.includes('dimensi adjusted area')) {
+    return { tab: 'ea', label: 'Lengkapi panjang/lebar pada worksheet EA (baris 14)' };
+  }
+  return null;
+}
+
 function readCoord(store: IamsarFormStore, keys: Array<readonly [string, string]>): LatLng | null {
   for (const [latKey, lngKey] of keys) {
     const lat = parseDegText(store.values[latKey] ?? '');

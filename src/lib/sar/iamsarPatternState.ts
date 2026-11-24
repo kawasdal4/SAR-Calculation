@@ -21,6 +21,9 @@ import {
   type PlotScene,
 } from '@/methods/iamsar/plotSceneN';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
+import { bearingDeg, distanceNm, type LatLng } from './geo';
+import type { IamsarFormStore } from './iamsarFormState';
+import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 
 export type GeometricCode = 'VS' | 'SS' | 'PS' | 'CS' | 'CSC';
 
@@ -200,6 +203,66 @@ export function computeIamsarPattern(inputs: IamsarPatternInputs): IamsarPattern
 
 /** Referensi edisi pola (untuk banner panel). */
 export const PATTERN_EDITION = IAMSAR_PATTERN_EDITION;
+
+/* ============================================================
+ * ARAH LKP → DATUM (permintaan operator: kemiringan search pattern
+ * dan kotak search area disamakan dengan arah dari titik LKP
+ * worksheet Datum menuju Titik Datum). MURNI — dipakai panel pola,
+ * keputusan EA, dan panel peta area dari store/engine yang SAMA.
+ * ========================================================== */
+
+export interface IamsarLkpDatumVector {
+  /** Arah LKP → Datum (°T, 0-360) — null bila LKP/datum belum ada. */
+  bearingDegT: number | null;
+  /** Jarak LKP → Datum (NM) — null bila belum ada. */
+  distanceNm: number | null;
+  lkp: LatLng | null;
+  /** Titik datum acuan: titik tengah DD (kiri/kanan) atau datum tunggal. */
+  datum: LatLng | null;
+}
+
+/** Baca LKP dari kunci store yang sama dengan overlay peta (lat/lng atau ADW A.2). */
+function readLkpCoord(store: IamsarFormStore): LatLng | null {
+  const candidates: Array<readonly [string, string]> = [
+    ['lat', 'lng'],
+    ['adw.A.2-lat', 'adw.A.2-lng'],
+  ];
+  for (const [latKey, lngKey] of candidates) {
+    const lat = parseDegText(store.values[latKey] ?? '');
+    const lng = parseDegText(store.values[lngKey] ?? '');
+    if (lat !== null && lng !== null) return { lat, lng };
+  }
+  return null;
+}
+
+/**
+ * Arah acuan kemiringan pola/area: dari titik LKP (worksheet Datum A.3 /
+ * ADW A.2) menuju Titik Datum (G.1/G.2 — titik tengah DD bila leeway
+ * divergence; datum tunggal bila point datum). Null bila belum terhitung.
+ */
+export function iamsarLkpDatumBearing(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): IamsarLkpDatumVector {
+  const lkp = readLkpCoord(store);
+  const dl = results.datum?.datumLeft ?? null;
+  const dr = results.datum?.datumRight ?? null;
+  let datum: LatLng | null = null;
+  if (dl && dr) {
+    datum = { lat: (dl.lat + dr.lat) / 2, lng: (dl.lng + dr.lng) / 2 };
+  } else {
+    datum = dl ?? dr;
+  }
+  if (!lkp || !datum) {
+    return { bearingDegT: null, distanceNm: null, lkp, datum };
+  }
+  return {
+    bearingDegT: ((bearingDeg(lkp, datum) % 360) + 360) % 360,
+    distanceNm: distanceNm(lkp, datum),
+    lkp,
+    datum,
+  };
+}
 
 /* ============================================================
  * OVERLAY POLA KE PETA (prompt "Penggambaran search pattern di

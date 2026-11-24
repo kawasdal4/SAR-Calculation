@@ -16,10 +16,12 @@
  * bukan contoh operasi aktual (prompt §9).
  */
 import { describe, expect, it } from 'bun:test';
-import { resolveIamsarMapDomainPlan, parseIamsarMapDomain } from '../src/lib/sar/iamsarMapDomain';
+import { resolveIamsarMapDomainPlan, parseIamsarMapDomain, iamsarOverlayMediaForDomain } from '../src/lib/sar/iamsarMapDomain';
 import { buildIamsarAreaShapes } from '../src/lib/sar/iamsarAreaShapes';
 import { splitIamsarSubAreas } from '../src/lib/sar/iamsarSubAreas';
-import { buildIamsarPatternOverlay, IAMSAR_PATTERN_DEFAULTS, computeIamsarPattern } from '../src/lib/sar/iamsarPatternState';
+import { buildIamsarPatternOverlay, computeIamsarPattern, iamsarLkpDatumBearing, IAMSAR_PATTERN_DEFAULTS } from '../src/lib/sar/iamsarPatternState';
+import { buildIamsarResults } from '../src/lib/sar/iamsarFormState';
+import { IAMSAR_WS1_DEFAULTS } from '../src/lib/sar/iamsarWs1State';
 import { isIamsarPatternPayload, writeIamsarPatternPayload } from '../src/lib/sar/caseProfile';
 
 describe('iamsarMapDomain — pemilihan peta dari LKP (T01/T02)', () => {
@@ -47,6 +49,24 @@ describe('iamsarMapDomain — pemilihan peta dari LKP (T01/T02)', () => {
     expect(parseIamsarMapDomain('pesawat')).toBe('');
     expect(parseIamsarMapDomain(undefined)).toBe('');
     expect(parseIamsarMapDomain('DARAT')).toBe('');
+  });
+  // Permintaan operator: overlay vektor hanya pada peta yang SESUAI KETENTUAN.
+  it('media overlay sesuai ketentuan: laut → laut saja; darat → darat+ONC; kosong → semua', () => {
+    expect([...iamsarOverlayMediaForDomain('laut')]).toEqual(['laut']);
+    expect([...iamsarOverlayMediaForDomain('darat')].sort()).toEqual(['darat', 'onc']);
+    expect(iamsarOverlayMediaForDomain('').size).toBe(3);
+  });
+  // Deteksi garis pantai = FALLBACK bila keputusan belum diambil; operator menang.
+  it('deteksi laut sebagai fallback: effective laut, keputusan operator tetap menang', () => {
+    const detected = resolveIamsarMapDomainPlan('', 'laut');
+    expect(detected.domain).toBe('');
+    expect(detected.detected).toBe('laut');
+    expect(detected.effective).toBe('laut');
+    expect(detected.primary).toBe('laut');
+    expect(detected.ruleText).toContain('TERDETEKSI');
+    const overridden = resolveIamsarMapDomainPlan('darat', 'laut');
+    expect(overridden.effective).toBe('darat');
+    expect(overridden.ruleText).toContain('keputusan operator');
   });
 });
 
@@ -333,6 +353,23 @@ describe('iamsarPatternState — overlay pola (T11/T12)', () => {
     const computed = computeIamsarPattern(bad);
     expect(computed.error).not.toBeNull();
     expect(buildIamsarPatternOverlay(bad, computed)).toBeNull();
+  });
+
+  // Permintaan operator: kemiringan pola mengikuti arah LKP → Titik Datum.
+  it('arah LKP → Datum terbaca dari store/engine rantai yang sama', () => {
+    const store = { values: { ...IAMSAR_WS1_DEFAULTS }, overrides: [], aiFilled: {}, snapshots: {} };
+    const v = iamsarLkpDatumBearing(store, buildIamsarResults(store));
+    expect(v.lkp).not.toBeNull();
+    expect(v.datum).not.toBeNull();
+    expect(v.bearingDegT).toBeGreaterThan(0);
+    expect(v.bearingDegT).toBeLessThan(360);
+    expect(v.distanceNm).toBeGreaterThan(0);
+    // Tanpa datum → null (tanpa angka rekaan)
+    const empty = iamsarLkpDatumBearing(
+      { values: {}, overrides: [], aiFilled: {}, snapshots: {} },
+      buildIamsarResults({ values: {}, overrides: [], aiFilled: {}, snapshots: {} }),
+    );
+    expect(empty.bearingDegT).toBeNull();
   });
 });
 
