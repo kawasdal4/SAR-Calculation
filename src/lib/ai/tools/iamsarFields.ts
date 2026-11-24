@@ -84,6 +84,116 @@ const MAX_FIELDS_PER_CALL = 80;
 const MAX_VALUE_LENGTH = 120;
 
 /**
+ * Peta storeKey → formId-formId pemiliknya (field input registry + kunci
+ * keputusan rantai). Bisa lebih dari satu pemilik (satu kunci sah di beberapa
+ * form, kasus nyata: aswdVeKts di K-13 Datum dan K-19 ASW). Satu sumber aturan
+ * dengan validasi parse — dipakai pemecah panggilan gabungan
+ * (splitIamsarFieldsCall) untuk me-rute tiap kunci ke form yang benar.
+ */
+const KEY_OWNERS = new Map<string, string[]>();
+for (const f of FORM_INDEX) {
+  for (const key of f.inputKeys) {
+    const list = KEY_OWNERS.get(key);
+    if (list) {
+      if (!list.includes(f.formId)) list.push(f.formId);
+    } else {
+      KEY_OWNERS.set(key, [f.formId]);
+    }
+  }
+}
+for (const [formId, keys] of Object.entries(IAMSAR_DECISION_KEYS)) {
+  for (const key of keys) {
+    const list = KEY_OWNERS.get(key);
+    if (list) {
+      if (!list.includes(formId)) list.push(formId);
+    } else {
+      KEY_OWNERS.set(key, [formId]);
+    }
+  }
+}
+
+/** Normalisasi kunci toleran LLM: trim + varian double-r (-rr1- → -r1-). */
+function normalizeStoreKey(rawKey: string): string {
+  return rawKey.trim().replace(/-rr(\d+)-/, '-r$1-');
+}
+
+/** Koersi nilai isian ke string bersih (angka/boolean diterima, kosong → ''). */
+function coerceFieldValue(raw: unknown): string {
+  const value = typeof raw === 'string'
+    ? raw
+    : typeof raw === 'number' || typeof raw === 'boolean'
+      ? String(raw)
+      : '';
+  return value.trim().slice(0, MAX_VALUE_LENGTH);
+}
+
+/** formId pemilik storeKey (null bila kunci tidak terdaftar di form mana pun). */
+export function iamsarStoreKeyOwner(rawKey: string): string | null {
+  return KEY_OWNERS.get(normalizeStoreKey(rawKey))?.[0] ?? null;
+}
+
+export interface IamsarFieldsCallPart {
+  formId: string;
+  values: Record<string, string>;
+}
+
+/**
+ * PEMECAH PANGGILAN GABUNGAN set_iamsar_fields (kasus nyata PK-TAL Final Test
+ * XL 2026: model cadangan mengirim SATU panggilan berisi 283 storeKey — kunci
+ * SEMUA form — sehingga validasi 80-kunci/panggilan MENOLAK SELURUH ekstraksi
+ * dan jawaban lanjut ke daftar "data kurang" padahal soal lengkap).
+ *
+ * Fungsi ini memetakan tiap storeKey ke form pemiliknya (registry + keputusan
+ * rantai) lalu mengelompokkannya per formId — satu panggilan per form, semua
+ * di bawah batas kunci per form (form terbesar 57 kunci). Kunci yang tidak
+ * terdaftar di form mana pun dibuang (dilaporkan di console). Bila tidak ada
+ * satu pun kunci valid, dikembalikan [] agar panggilan asli tetap lewat ke
+ * validasi reguler (pesannya lebih informatif untuk model/user).
+ *
+ * Variasi array (windData/observations pada iamsar-awa/iamsar-asw) dinormalkan
+ * dulu lewat normalizeIamsarRowVariation, jadi gabungan "values objek campuran
+ * + values.windData array" juga aman dipecah.
+ */
+export function splitIamsarFieldsCall(rawArgs: unknown): IamsarFieldsCallPart[] {
+  const args = (rawArgs ?? {}) as Record<string, unknown>;
+  const formId = typeof args.formId === 'string' ? args.formId.trim().toLowerCase() : '';
+  const knownFormId = IAMSAR_FORM_IDS.includes(formId) ? formId : null;
+  const normalized = formId === 'iamsar-awa' || formId === 'iamsar-asw'
+    ? normalizeIamsarRowVariation(formId, args)
+    : null;
+  const sourceValues = normalized ?? args.values;
+  if (!sourceValues || typeof sourceValues !== 'object' || Array.isArray(sourceValues)) return [];
+  const groups = new Map<string, Record<string, string>>();
+  const unknownKeys: string[] = [];
+  for (const [rawKey, raw] of Object.entries(sourceValues as Record<string, unknown>)) {
+    const key = normalizeStoreKey(rawKey);
+    const owners = KEY_OWNERS.get(key);
+    if (!owners) {
+      // Kunci kontrol variasi (windData/observations) sudah dicerna normalizer;
+      // sisanya benar-benar tidak dikenal — catat dan buang.
+      if (raw !== undefined && typeof raw !== 'object') unknownKeys.push(key);
+      continue;
+    }
+    const value = coerceFieldValue(raw);
+    if (!value) continue;
+    // Kunci milik form tujuan panggilan tetap di form itu; kunci lain (kunci
+    // form lain yang digabung model, atau kunci multi-pemilik tanpa tujuan)
+    // rute ke SEMUA form pemiliknya — sah di masing-masing registry.
+    const targets = knownFormId && owners.includes(knownFormId) ? [knownFormId] : owners;
+    for (const owner of targets) {
+      const group = groups.get(owner) ?? {};
+      group[key] = value;
+      groups.set(owner, group);
+    }
+  }
+  if (groups.size === 0) return [];
+  if (unknownKeys.length > 0) {
+    console.warn(`[set_iamsar_fields] split: ${unknownKeys.length} storeKey tidak terdaftar dibuang: ${unknownKeys.slice(0, 5).join(', ')}${unknownKeys.length > 5 ? ' …' : ''}`);
+  }
+  return [...groups.entries()].map(([ownerFormId, values]) => ({ formId: ownerFormId, values }));
+}
+
+/**
  * Kompres kunci baris beruntun menjadi pola {r1..rN} agar deskripsi tool
  * terbaca (mis. awa.A.1-r1-dir … r12 → awa.A.1-r{1..12}-dir). Kunci tak
  * beruntun tetap ditulis apa adanya.
@@ -159,6 +269,73 @@ export type IamsarFieldsParseResult =
   | { ok: false; errors: string[] };
 
 /**
+ * Normalisasi toleransi variasi LLM untuk form baris observasi (AWA/ASW):
+ * bila model mengirim array observasi/windData (di values, di root args, atau
+ * di dalam values objek), petakan ke storeKey baris terdaftar. Mengembalikan
+ * objek values yang siap divalidasi/dipecah, atau null bila values bukan
+ * variasi array (objek storeKey biasa). Satu sumber aturan untuk
+ * parseIamsarFieldsArgs (validasi client+server) dan splitIamsarFieldsCall.
+ */
+function normalizeIamsarRowVariation(formId: string, args: Record<string, unknown>): Record<string, unknown> | null {
+  const isArrayNonEmpty = (v: unknown): v is unknown[] => Array.isArray(v) && v.length > 0;
+  const rawValues = args.values;
+  let windList: unknown[] | null = null;
+  if (isArrayNonEmpty(rawValues)) {
+    windList = rawValues;
+  } else if (isArrayNonEmpty(args.windData)) {
+    windList = args.windData;
+  } else if (formId === 'iamsar-awa' && isArrayNonEmpty(args.observations)) {
+    windList = args.observations;
+  } else if (rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)) {
+    const rec = rawValues as Record<string, unknown>;
+    if (isArrayNonEmpty(rec.windData)) windList = rec.windData;
+    else if (formId === 'iamsar-awa' && isArrayNonEmpty(rec.observations)) windList = rec.observations;
+  }
+  if (!windList) return null;
+
+  const normalizedMap: Record<string, unknown> =
+    rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)
+      ? { ...(rawValues as Record<string, unknown>) }
+      : {};
+  delete normalizedMap.windData;
+  delete normalizedMap.observations;
+
+  windList.slice(0, 8).forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    const row = item as Record<string, unknown>;
+    const r = idx + 1;
+    if (formId === 'iamsar-awa') {
+      const alt = row.altObs ?? row.altitudeFt ?? row.altitude ?? row.alt;
+      const dir = row.windDirFrom ?? row.dir ?? row.direction ?? row.windDir;
+      const spd = row.windSpeed ?? row.windSpeedKts ?? row.speed ?? row.spd;
+      if (alt !== undefined && alt !== null && alt !== '') {
+        normalizedMap[`awa.A.1-r${r}-alt`] = alt === 0 || alt === '0' ? 'Surface' : String(alt);
+      }
+      if (dir !== undefined && dir !== null && dir !== '') {
+        normalizedMap[`awa.A.1-r${r}-dir`] = String(dir);
+      }
+      if (spd !== undefined && spd !== null && spd !== '') {
+        normalizedMap[`awa.A.1-r${r}-spd`] = String(spd);
+      }
+    } else {
+      const time = row.obsTime ?? row.time;
+      const dir = row.windDirFrom ?? row.dir ?? row.direction;
+      const spd = row.windSpeed ?? row.windSpeedKts ?? row.speed ?? row.spd;
+      if (time !== undefined && time !== null && time !== '') {
+        normalizedMap[`asw.A.1-r${r}-time`] = String(time);
+      }
+      if (dir !== undefined && dir !== null && dir !== '') {
+        normalizedMap[`asw.A.1-r${r}-dir`] = String(dir);
+      }
+      if (spd !== undefined && spd !== null && spd !== '') {
+        normalizedMap[`asw.A.1-r${r}-spd`] = String(spd);
+      }
+    }
+  });
+  return normalizedMap;
+}
+
+/**
  * Parse & validasi argumen set_iamsar_fields — dipakai SERVER (ringkasan/log)
  * dan CLIENT (sebelum apply) satu sumber aturan. TIDAK pernah melempar;
  * semua kegagalan dikembalikan sebagai pesan terbaca.
@@ -174,90 +351,10 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
 
   // Normalisasi toleransi variasi LLM: bila model mengirimkan array observasi/windData
   // pada iamsar-awa atau iamsar-asw, petakan ke storeKey baris terdaftar.
-  if (formId === 'iamsar-awa') {
-    let windList: unknown[] | null = null;
-    if (Array.isArray(rawValues) && rawValues.length > 0) {
-      windList = rawValues;
-    } else if (Array.isArray(args.windData) && args.windData.length > 0) {
-      windList = args.windData;
-    } else if (Array.isArray(args.observations) && args.observations.length > 0) {
-      windList = args.observations;
-    } else if (rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)) {
-      const rec = rawValues as Record<string, unknown>;
-      if (Array.isArray(rec.windData) && rec.windData.length > 0) {
-        windList = rec.windData;
-      } else if (Array.isArray(rec.observations) && rec.observations.length > 0) {
-        windList = rec.observations;
-      }
-    }
-
-    if (windList) {
-      const normalizedMap: Record<string, unknown> =
-        rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)
-          ? { ...(rawValues as Record<string, unknown>) }
-          : {};
-      delete normalizedMap.windData;
-      delete normalizedMap.observations;
-
-      windList.slice(0, 8).forEach((item, idx) => {
-        if (!item || typeof item !== 'object') return;
-        const row = item as Record<string, unknown>;
-        const r = idx + 1;
-        const alt = row.altObs ?? row.altitudeFt ?? row.altitude ?? row.alt;
-        const dir = row.windDirFrom ?? row.dir ?? row.direction ?? row.windDir;
-        const spd = row.windSpeed ?? row.windSpeedKts ?? row.speed ?? row.spd;
-        if (alt !== undefined && alt !== null && alt !== '') {
-          normalizedMap[`awa.A.1-r${r}-alt`] = alt === 0 || alt === '0' ? 'Surface' : String(alt);
-        }
-        if (dir !== undefined && dir !== null && dir !== '') {
-          normalizedMap[`awa.A.1-r${r}-dir`] = String(dir);
-        }
-        if (spd !== undefined && spd !== null && spd !== '') {
-          normalizedMap[`awa.A.1-r${r}-spd`] = String(spd);
-        }
-      });
-      rawValues = normalizedMap;
-    }
-  } else if (formId === 'iamsar-asw') {
-    let windList: unknown[] | null = null;
-    if (Array.isArray(rawValues) && rawValues.length > 0) {
-      windList = rawValues;
-    } else if (Array.isArray(args.windData) && args.windData.length > 0) {
-      windList = args.windData;
-    } else if (rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)) {
-      const rec = rawValues as Record<string, unknown>;
-      if (Array.isArray(rec.windData) && rec.windData.length > 0) {
-        windList = rec.windData;
-      }
-    }
-
-    if (windList) {
-      const normalizedMap: Record<string, unknown> =
-        rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)
-          ? { ...(rawValues as Record<string, unknown>) }
-          : {};
-      delete normalizedMap.windData;
-
-      windList.slice(0, 8).forEach((item, idx) => {
-        if (!item || typeof item !== 'object') return;
-        const row = item as Record<string, unknown>;
-        const r = idx + 1;
-        const time = row.obsTime ?? row.time;
-        const dir = row.windDirFrom ?? row.dir ?? row.direction;
-        const spd = row.windSpeed ?? row.windSpeedKts ?? row.speed ?? row.spd;
-        if (time !== undefined && time !== null && time !== '') {
-          normalizedMap[`asw.A.1-r${r}-time`] = String(time);
-        }
-        if (dir !== undefined && dir !== null && dir !== '') {
-          normalizedMap[`asw.A.1-r${r}-dir`] = String(dir);
-        }
-        if (spd !== undefined && spd !== null && spd !== '') {
-          normalizedMap[`asw.A.1-r${r}-spd`] = String(spd);
-        }
-      });
-      rawValues = normalizedMap;
-    }
-  }
+  const rowVariation = formId === 'iamsar-awa' || formId === 'iamsar-asw'
+    ? normalizeIamsarRowVariation(formId, args)
+    : null;
+  if (rowVariation) rawValues = rowVariation;
 
   if (typeof rawValues !== 'object' || rawValues === null || Array.isArray(rawValues)) {
     return { ok: false, errors: ['values wajib objek {storeKey: nilai string}.'] };
