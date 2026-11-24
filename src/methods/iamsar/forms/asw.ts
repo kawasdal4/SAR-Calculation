@@ -43,7 +43,10 @@ export const IAMSAR_ASW_FORM = {
 function aswRowFields(): IamsarFormField[] {
   const ys = [603.99, 585.30, 566.60, 547.90, 529.21, 510.51, 491.81, 473.12];
   const cols = {
-    time: [99.21, 155.53],
+    // time x1 diperlebar 155.53 → 160.40 (masih jauh dari kolom interval
+    // 179.53) — label tanggal "Time of observation" ("18 November", contoh
+    // profil AusSAR; bulan terpanjang "18 September") muat tanpa overflow.
+    time: [99.21, 160.4],
     intFrom: [179.53, 204.44],
     intTo: [215.53, 235.84],
     hours: [259.84, 316.16],
@@ -55,7 +58,7 @@ function aswRowFields(): IamsarFormField[] {
   ys.forEach((y, i) => {
     const r = i + 1;
     fields.push(
-      { id: `A.1-r${r}-time`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-time`, line: { x0: cols.time[0], x1: cols.time[1], y }, noUnit: true, note: `A.1 baris ${r} — Time of observation (input)` },
+      { id: `A.1-r${r}-time`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-time`, line: { x0: cols.time[0], x1: cols.time[1], y }, noUnit: true, note: `A.1 baris ${r} — Time of observation (input format apa pun; dinormalkan ke label tanggal "18 November" atau HHMM — contoh profil AusSAR)` },
       { id: `A.1-r${r}-intFrom`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-intFrom`, line: { x0: cols.intFrom[0], x1: cols.intFrom[1], y }, noUnit: true, note: `A.1 baris ${r} — Time interval awal (HHMM/jam, input)` },
       { id: `A.1-r${r}-intTo`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-intTo`, line: { x0: cols.intTo[0], x1: cols.intTo[1], y }, noUnit: true, note: `A.1 baris ${r} — Time interval akhir (HHMM/jam, input)` },
       { id: `A.1-r${r}-hours`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-hours`, line: { x0: cols.hours[0], x1: cols.hours[1], y }, noUnit: true, note: `A.1 baris ${r} — Number of hours (A); dihitung engine dari interval, isian manual dipakai bila interval kosong` },

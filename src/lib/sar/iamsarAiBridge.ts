@@ -14,7 +14,11 @@
  * "wiring" hanya di dalam profil IAMSAR (AI → form IAMSAR).
  */
 import { loadIamsarFormStore, saveIamsarFormStore, type IamsarFormStore } from './iamsarFormState';
-import { buildAswIntervals } from './iamsarAswIntervals';
+import {
+  aswNormalizeClockText,
+  aswObsDisplay,
+  buildAswIntervals,
+} from './iamsarAswIntervals';
 import { parseDegText } from './iamsarWs1State';
 import { formatBasarnasDateMmdd, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
 import { formatDmsDisplay } from '@/methods/iamsar/forms/overlay';
@@ -155,6 +159,91 @@ export function autoEnrichIamsarAswIntervals(
     if (!(result[toKey] ?? existingValues[toKey])) result[toKey] = iv.intTo;
   });
   return result;
+}
+
+/**
+ * SEED DEFAULT PANDUAN TPE (Total probable error of position, K-31) pada
+ * update rantai Datum: bila operator/AI tidak mengisi fix error/DR (soal
+ * jarang memberinya), isi kotak worksheet dengan default yang DIIZINKAN
+ * instruksi K-31 ("Tables N-1 and N-2 … may be used when more accurate
+ * information is not available"): GPS 0.1 NM, DR rate 15% (Tabel N-3),
+ * jarak DR 0 (posisi fix) — Total E form = nilai yang benar-benar dipakai
+ * engine (aturan MB = form = store = ekspor). Isian operator/AI yang sudah
+ * ada TIDAK ditimpa (manual menang).
+ */
+export function seedIamsarTpeDefaults(
+  inputValues: Record<string, string>,
+  existingValues: Record<string, string> = {},
+): Record<string, string> {
+  const result = { ...inputValues };
+  const seeds: Record<string, string> = {
+    fixErrorNm: '0.1',
+    drRatePct: '15',
+    drDistanceNm: '0',
+    facilityFixErrorNm: '0.1',
+  };
+  for (const [key, value] of Object.entries(seeds)) {
+    if (result[key] !== undefined && result[key].trim() !== '') continue;
+    if ((existingValues[key] ?? '').trim() !== '') continue;
+    result[key] = value;
+  }
+  return result;
+}
+
+/**
+ * SANITASI BARIS ASW (K-19) dari hasil ekstraksi AI — contoh pengisian
+ * mengikuti profil AusSAR (permintaan operator):
+ *  1. "Time of observation" → label tanggal "18 November" bila teks soal
+ *     memuat tanggal (format apa pun); bila hanya jam → "HHMM" ("0700").
+ *     Tanpa ini teks panjang dari soal ("18 November 2026 00.00 WIB")
+ *     tidak muat pada kotak → kolom terlihat salah/kosong.
+ *  2. "Time interval" ujung from/to → "HHMM" empat digit ("0000"–"0600"),
+ *     format apa pun dari model dinormalkan (aturan template, contoh
+ *     0000 – 0600); interval kosong dilengkapi dari urutan jam observasi.
+ *  3. "Number of hours" (A) dibiarkan engine dari interval (kolom kosong
+ *     sesuai contoh AusSAR; total (D) dihitung engine aswK19).
+ * Nilai "time" lama yang diisi AI juga diheal (bukan isian manual — manual
+ * selalu menang) agar store lama sebelum fitur ini ikut membaik.
+ */
+export function sanitizeIamsarAswRows(
+  inputValues: Record<string, string>,
+  existingValues: Record<string, string> = {},
+  aiFilled: Record<string, string> = {},
+): Record<string, string> {
+  const result = { ...inputValues };
+  for (let r = 1; r <= 8; r += 1) {
+    const timeKey = `asw.A.1-r${r}-time`;
+    const fromKey = `asw.A.1-r${r}-intFrom`;
+    const toKey = `asw.A.1-r${r}-intTo`;
+    // (1) Ujung interval yang dikirim model → HHMM empat digit.
+    for (const key of [fromKey, toKey]) {
+      const raw = result[key];
+      if (raw === undefined) continue;
+      const norm = aswNormalizeClockText(raw);
+      if (norm) result[key] = norm;
+    }
+    // (3) Number of hours baris (A) tidak diisi di sini — engine aswK19
+    //     menghitung dari interval (kolom A kosong sesuai contoh AusSAR).
+  }
+  // (2) Interval kosong → dari urutan jam observasi (parser kini mengenali
+  //     "0700", "0700 Z", tanggal lengkap, dll — bukan hanya "07.00").
+  //     DIJALANKAN SEBELUM langkah (4): jam observasi masih format mentah
+  //     sehingga parseable; label tanggal menghilangkan jam-nya.
+  const enriched = autoEnrichIamsarAswIntervals(result, existingValues);
+  // (4) Time of observation → label tanggal / HHMM. Nilai baru dari model
+  //     dinormalkan; nilai lama diheal HANYA bila sebelumnya diisi AI
+  //     (isian manual selalu menang).
+  for (let r = 1; r <= 8; r += 1) {
+    const timeKey = `asw.A.1-r${r}-time`;
+    const rawNew = enriched[timeKey];
+    const rawOld = existingValues[timeKey];
+    const source = rawNew !== undefined && rawNew.trim() !== '' ? rawNew : aiFilled[timeKey] ? rawOld : undefined;
+    if (source !== undefined && source.trim() !== '') {
+      const display = aswObsDisplay(source);
+      if (display) enriched[timeKey] = display;
+    }
+  }
+  return enriched;
 }
 
 /**
@@ -322,10 +411,19 @@ export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   if (update.formId === 'iamsar-awa' || keys.some((k) => k.startsWith('awa.A.1-'))) {
     valuesToMerge = autoEnrichIamsarAwaIntervals(valuesToMerge, store.values);
   } else if (update.formId === 'iamsar-asw' || keys.some((k) => k.startsWith('asw.A.1-'))) {
-    valuesToMerge = autoEnrichIamsarAswIntervals(valuesToMerge, store.values);
+    valuesToMerge = sanitizeIamsarAswRows(valuesToMerge, store.values, store.aiFilled ?? {});
   }
   if (update.formId === 'iamsar-adw' || keys.some((k) => k.startsWith('adw.pass.'))) {
     valuesToMerge = remapIamsarAdwPassKeys(valuesToMerge, store.values);
+  }
+  // Rantai Datum terpengaruh update posisi/interval/arus/leeway/Total E →
+  // kotak Total E yang kosong diisi default panduan (K-31) agar form =
+  // engine (hasil penghitungan konsisten tergambar di peta).
+  if (
+    ['iamsar-k13-datum', 'iamsar-total-e', 'iamsar-twc', 'iamsar-lw', 'iamsar-wc'].includes(update.formId ?? '') ||
+    keys.some((k) => /^(lat|lng|intervalHours|aswdVeKts|twc\.|lw\.|wc\.|fixErrorNm|drRatePct|drDistanceNm|facilityFixErrorNm)/.test(k))
+  ) {
+    valuesToMerge = seedIamsarTpeDefaults(valuesToMerge, store.values);
   }
 
   const now = new Date().toISOString();

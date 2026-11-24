@@ -359,6 +359,12 @@ export function buildIamsarMapOverlay(
       });
     }
   } else if (!results.datum) {
+    // Datum tidak terhitung — jelaskan rantai yang kurang agar peta kosong
+    // selalu ada sebab (permintaan operator: hasil penghitungan tergambar
+    // sesuai panduan; MAP-01..MAP-03).
+    warnings.push(
+      'Datum belum terhitung — peta hanya menampilkan hasil yang sah. Lengkapi Datum worksheet (K-13): posisi A.3, drift interval B.2, arus TWC (K-22/WC K-26), leeway LW (K-28); input Total probable error (K-31) yang kosong memakai default panduan Tabel N-1/N-2/N-3 (GPS 0.1 NM, DR 15%, jarak DR 0).',
+    );
     warnings.push('E belum tersedia — lengkapi Total probable error of position worksheet (D.2) → Datum H.2.');
   }
 

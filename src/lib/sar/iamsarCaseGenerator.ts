@@ -458,6 +458,20 @@ export function buildIamsarApplyPlan(c: IamsarGeneratedCase): IamsarPlanEntry[] 
         intervalHours: String(c.driftIntervalH),
       },
     });
+
+    // Total probable error (K-31) — default panduan instruksi A.1/C.1
+    // (Tabel N-1/N-2: GPS fix error 0.1 NM; DR rate Tabel N-3; jarak DR 0 —
+    // posisi soal adalah fix). Tanpa ini rantai Datum → peta tidak jalan.
+    plan.push({
+      formId: 'iamsar-total-e',
+      values: {
+        fixErrorNm: '0.1',
+        drRatePct: '15',
+        drDistanceNm: '0',
+        facilityFixErrorNm: '0.1',
+      },
+      note: 'Default instruksi K-31: fix error Tabel N-1/N-2 (GPS 0.1 NM), DR rate Tabel N-3, jarak DR 0 (posisi fix).',
+    });
   }
 
   if (c.scenarioType === 'aeronautical' && c.aircraft) {

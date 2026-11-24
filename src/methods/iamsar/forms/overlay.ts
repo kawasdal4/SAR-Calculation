@@ -156,29 +156,58 @@ export function rawEditText(field: IamsarFormField, store: IamsarFormStore): str
   return raw;
 }
 
+/** Nilai derajat engine untuk field koordinat COMPUTED yang dikenal —
+ *  sumber belahan bila teks resolver tidak memuat huruf (format DMS kotak
+ *  tidak mengetik huruf; belahan ditandai lingkaran). B.14 mengikuti pass
+ *  aktif part B ('adw.pass' = p1/p2) — konsisten dengan resolver adw. */
+function computedCoordDeg(
+  fieldId: string,
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): number | null {
+  const passResult = store.values['adw.pass'] === 'p2' ? results.adwPass2 : results.adwPass1;
+  switch (fieldId) {
+    case 'B.14-lat':
+      return passResult?.endPos?.lat ?? null;
+    case 'B.14-lng':
+      return passResult?.endPos?.lng ?? null;
+    case 'C.12-lat':
+      return results.adwC?.endPos?.lat ?? null;
+    case 'C.12-lng':
+      return results.adwC?.endPos?.lng ?? null;
+    case 'G.1-lat':
+      return results.datum?.datumLeft.lat ?? null;
+    case 'G.1-lng':
+      return results.datum?.datumLeft.lng ?? null;
+    case 'G.2-lat':
+      return results.datum?.datumRight.lat ?? null;
+    case 'G.2-lng':
+      return results.datum?.datumRight.lng ?? null;
+    default:
+      return null;
+  }
+}
+
 function hemiOfAxis(
   field: IamsarFormField,
   store: IamsarFormStore,
   results: IamsarEngineResults,
+  resolve: IamsarFormResolver,
 ): 'N' | 'S' | 'W' | 'E' | null {
   const axis = coordinateAxis(field);
   if (field.kind === 'input' && field.storeKey) {
     return formatCoordDisplay(lookupValue(store, field.storeKey), axis).hemi;
   }
-  const datum = results.datum;
-  if (!datum) return null;
-  const deg =
-    field.id === 'G.1-lat'
-      ? datum.datumLeft.lat
-      : field.id === 'G.1-lng'
-        ? datum.datumLeft.lng
-        : field.id === 'G.2-lat'
-          ? datum.datumRight.lat
-          : field.id === 'G.2-lng'
-            ? datum.datumRight.lng
-            : null;
-  if (deg === null || !Number.isFinite(deg)) return null;
-  return formatDmsDisplay(deg, axis).hemi;
+  // 1) Teks resolver memuat huruf belahan tercetak (override store yang
+  //    menyertakan huruf, mis. "06° 30' 50\" S") → hormati apa adanya.
+  const resolved = resolve(field, { store, results }).trim();
+  const letter = resolved.match(/([NSEW])\s*$/)?.[1];
+  if (letter === 'N' || letter === 'S' || letter === 'W' || letter === 'E') return letter;
+  // 2) Data engine field koordinat computed yang dikenal (B.14/C.12/G.1/G.2)
+  //    — belahan mengikuti nilai yang benar-benar ditampilkan di kotak.
+  const deg = computedCoordDeg(field.id, store, results);
+  if (deg !== null && Number.isFinite(deg)) return formatDmsDisplay(deg, axis).hemi;
+  return null;
 }
 
 /**
@@ -273,7 +302,7 @@ export function computeOverlayItems(
     }
     const coordField = fieldById.get(circle.source.fieldId);
     if (!coordField) continue;
-    if (hemiOfAxis(coordField, store, results) !== circle.option) continue;
+    if (hemiOfAxis(coordField, store, results, resolve) !== circle.option) continue;
     const g = circleGeometry(circle.box);
     items.push({
       kind: 'circle',

@@ -45,8 +45,11 @@ export function polarToCartesian(
 /**
  * Skala "cantik" yang lazim di papan manuver (satuan per ring).
  * Daftar lebih rapat agar hasil skala otomatis selalu terasa pas.
+ * Nilai < 1 untuk rantai kecil (mis. drift datum TWC 0.4 ⊕ LW 0.7 kt) —
+ * tanpa ini skala otomatis papan kecil tidak punya pilihan cantik.
  */
 export const NICE_SCALES = [
+  0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8,
   1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15, 17.5, 20, 25, 30,
   35, 40, 45, 50, 60, 70, 80, 90, 100, 120, 150, 175, 200, 250, 300, 350, 400,
   450, 500, 600, 800, 1000,
@@ -57,7 +60,9 @@ function roundUpScale(scale: number): number {
   if (scale >= 100) return Math.ceil(scale / 2.5) * 2.5;
   if (scale >= 20) return Math.ceil(scale * 2) / 2; // langkah 0.5
   if (scale >= 1) return Math.ceil(scale * 10) / 10; // langkah 0.1
-  return Math.max(0.05, Math.ceil(scale * 20) / 20); // langkah 0.05
+  // Sub-1: langkah 0.01 — langkah 0.05 membuat rantai kecil terlalu longgar
+  // (0.0578 → 0.1 = plot hanya mengisi ±58% lingkaran; 0.06 → ±92%).
+  return Math.max(0.01, Math.ceil(scale * 100) / 100); // langkah 0.01
 }
 
 /**

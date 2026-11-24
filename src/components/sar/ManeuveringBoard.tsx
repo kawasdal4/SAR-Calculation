@@ -138,18 +138,22 @@ export default function ManeuveringBoard({
         }, 0)
       : 0;
     const fitCenter = autoOrigin ? pathPoints[anchorIndex] : { x: 0, y: 0 };
-    const extent = Math.max(...points.map((point) => Math.hypot(point.x - fitCenter.x, point.y - fitCenter.y)), 1);
     // Jarak terjauh titik terplot dari pusat PAPAN setelah penempatan final.
     // Saat O digeser (autoFitOrigin), pusat papan = pusat bbox rantai, bukan O —
     // inilah dasar pemilihan skala agar plot pas di dalam lingkaran.
+    // TANPA clamp 1: rantai kecil (mis. drift datum 0.4+0.7 kt, jarak maks
+    // 0.55 kt) dulu dipaksa radius ≥ 1 → skala otomatis 0.15 → gambar hanya
+    // mengisi ±3.7 ring (bug "tidak auto scale fit"). Radius 0 (tanpa vektor)
+    // tetap aman — autoScaleBoard mengembalikan skala 1 untuk magnitudo ≤ 0.
     const radiusCenter = autoOrigin ? center : fitCenter;
-    const boardRadius = Math.max(
-      ...points.map((point) => Math.hypot(point.x - radiusCenter.x, point.y - radiusCenter.y)),
-      1,
+    const rawRadius = points.reduce(
+      (maxDistance, point) => Math.max(maxDistance, Math.hypot(point.x - radiusCenter.x, point.y - radiusCenter.y)),
+      0,
     );
+    const boardRadius = rawRadius > 0 ? rawRadius : 1;
     const originOffset = autoOrigin ? { x: -center.x, y: -center.y } : { x: 0, y: 0 };
     const zeroOffset = autoOrigin ? fitCenter : { x: 0, y: 0 };
-    return { extent, boardRadius, originOffset, zeroOffset, anchorIndex, autoOrigin };
+    return { boardRadius, originOffset, zeroOffset, anchorIndex, autoOrigin };
   }, [vectors, autoFitOrigin, isChainedMode]);
 
   const calculatedAutoScale = useMemo(

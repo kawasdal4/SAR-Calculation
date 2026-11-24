@@ -637,16 +637,56 @@ export function adwGlideUncertaintyNm(results: DatumFeedResults): number | null 
  * override > engine > manual (aturan b.2; perilaku manual R1 dipertahankan
  * bila worksheet hulu belum lengkap).
  */
+/**
+ * DEFAULT PANDUAN IAMSAR input TPE (Total probable error of position
+ * worksheet, K-31) bila operator/AI belum mengisi — instruksi A.1/C.1:
+ * "Tables N-1 and N-2 provide estimates of probable navigational fix error…
+ * These values may be used when more accurate information is not available"
+ * (GPS 0.1 NM), A.2/C.2 DR error rate Tabel N-3 (15% tipikal), A.3/C.3
+ * jarak DR 0 — posisi awal FIX GPS (tanpa DR sejak fix; isi bila posisi
+ * hasil dead reckoning). Tanpa fallback ini rantai Datum → peta mati
+ * diam-diam (semua field TPE wajib terisi di buildMarineDatumInput).
+ */
+const IAMSAR_TPE_GUIDE_DEFAULTS = {
+  fixErrorNm: '0.1',
+  drRatePct: '15',
+  drDistanceNm: '0',
+  facilityFixErrorNm: '0.1',
+} as const;
+
 export function buildDatumEngineInput(
   store: IamsarFormStore,
   results: DatumFeedResults,
 ): ReturnType<typeof buildMarineDatumInput> {
   const legacy: IamsarWs1Inputs = { ...IAMSAR_WS1_DEFAULTS, ...store.values } as unknown as IamsarWs1Inputs;
 
-  // D — TWC efektif: override > jalur terpilih TWC > manual D.1/D.2
-  let twcDir = lookupValue(store, 'twcDir');
-  let twcSpeed = lookupValue(store, 'twcSpeed');
-  let twcError = lookupValue(store, 'twcError');
+  // GUARD ANTI-REKAAN: posisi awal (A.3) & drift interval (B.2) adalah DATA
+  // KASUS — wajib dari input operator/AI; contoh kerja App. Q di
+  // IAMSAR_WS1_DEFAULTS TIDAK boleh menggambar datum di peta bila store
+  // kosong (MAP-02: "plot satu hasil datum sesuai input"). TPE tetap boleh
+  // default panduan (diizinkan instruksi K-31 — Tabel N-1/N-2/N-3).
+  if (
+    lookupValue(store, 'lat').trim() === '' ||
+    lookupValue(store, 'lng').trim() === '' ||
+    lookupValue(store, 'intervalHours').trim() === ''
+  ) {
+    return null;
+  }
+
+  // Nilai efektif operator: override > store tercatat; kosong → fallback.
+  // (lookupValue mengembalikan '' untuk kunci yang belum pernah ditulis —
+  // tanpa fallback rantai Datum gagal diam-diam meski panduan memberi default.)
+  const storedOr = (key: string, fallback: string): string => {
+    const raw = lookupValue(store, key).trim();
+    return raw !== '' ? raw : fallback;
+  };
+
+  // D — TWC efektif: override > jalur terpilih TWC > manual D.1/D.2.
+  // Manual fallback TANPA contoh kerja (tidak ada arus rekaan pada kasus
+  // nyata — TWC adalah data terukur; engine/ operator yang menyediakan).
+  let twcDir = storedOr('twcDir', '');
+  let twcSpeed = storedOr('twcSpeed', '');
+  let twcError = storedOr('twcError', '');
   if (results.twc?.selected) {
     twcDir = lookupComputed(store, 'twcDir', String(results.twc.selected.dirDegT));
     twcSpeed = lookupComputed(store, 'twcSpeed', String(results.twc.selected.speedKts));
@@ -654,11 +694,11 @@ export function buildDatumEngineInput(
   }
 
   // E — LW efektif: override > engine LW > manual E.1/E.2/E.3
-  let lwLeftDir = lookupValue(store, 'lwLeftDir');
-  let lwLeftSpeed = lookupValue(store, 'lwLeftSpeed');
-  let lwRightDir = lookupValue(store, 'lwRightDir');
-  let lwRightSpeed = lookupValue(store, 'lwRightSpeed');
-  let lwError = lookupValue(store, 'lwError');
+  let lwLeftDir = storedOr('lwLeftDir', '');
+  let lwLeftSpeed = storedOr('lwLeftSpeed', '');
+  let lwRightDir = storedOr('lwRightDir', '');
+  let lwRightSpeed = storedOr('lwRightSpeed', '');
+  let lwError = storedOr('lwError', '');
   if (results.lw?.left && results.lw.right) {
     lwLeftDir = lookupComputed(store, 'lwLeftDir', String(results.lw.left.dirDegT));
     lwLeftSpeed = lookupComputed(store, 'lwLeftSpeed', String(results.lw.left.speedKts));
@@ -685,10 +725,10 @@ export function buildDatumEngineInput(
     lwRightDir,
     lwRightSpeed,
     lwError,
-    fixErrorNm: lookupValue(store, 'fixErrorNm'),
-    drRatePct: lookupValue(store, 'drRatePct'),
-    drDistanceNm: lookupValue(store, 'drDistanceNm'),
-    facilityFixErrorNm: lookupValue(store, 'facilityFixErrorNm'),
+    fixErrorNm: storedOr('fixErrorNm', IAMSAR_TPE_GUIDE_DEFAULTS.fixErrorNm),
+    drRatePct: storedOr('drRatePct', IAMSAR_TPE_GUIDE_DEFAULTS.drRatePct),
+    drDistanceNm: storedOr('drDistanceNm', IAMSAR_TPE_GUIDE_DEFAULTS.drDistanceNm),
+    facilityFixErrorNm: storedOr('facilityFixErrorNm', IAMSAR_TPE_GUIDE_DEFAULTS.facilityFixErrorNm),
   };
   const built = buildMarineDatumInput(merged);
   if (!built) return null;
