@@ -193,17 +193,19 @@ export function seedIamsarTpeDefaults(
 /**
  * SANITASI BARIS ASW (K-19) dari hasil ekstraksi AI — contoh pengisian
  * mengikuti profil AusSAR (permintaan operator):
- *  1. "Time of observation" → label tanggal "18 November" bila teks soal
- *     memuat tanggal (format apa pun); bila hanya jam → "HHMM" ("0700").
- *     Tanpa ini teks panjang dari soal ("18 November 2026 00.00 WIB")
- *     tidak muat pada kotak → kolom terlihat salah/kosong.
+ *  1. "Time of observation" → JAM observasi HHMM ("0000", "0600") — kolom
+ *     ini BUKAN tanggal (tanggal kasus ada di header worksheet), persis
+ *     worksheet ASW profil AusSAR. Tanpa ini teks panjang dari soal
+ *     ("18 November 2026 00.00 WIB") tidak muat pada kotak.
  *  2. "Time interval" ujung from/to → "HHMM" empat digit ("0000"–"0600"),
  *     format apa pun dari model dinormalkan (aturan template, contoh
  *     0000 – 0600); interval kosong dilengkapi dari urutan jam observasi.
- *  3. "Number of hours" (A) dibiarkan engine dari interval (kolom kosong
- *     sesuai contoh AusSAR; total (D) dihitung engine aswK19).
+ *  3. "Number of hours" (A) dihitung engine dari interval dan ditampilkan
+ *     resolver form (fallback) + panel hitung — kolom TIDAK kosong sesuai
+ *     contoh pengisian AusSAR; isian manual tetap menang.
  * Nilai "time" lama yang diisi AI juga diheal (bukan isian manual — manual
- * selalu menang) agar store lama sebelum fitur ini ikut membaik.
+ * selalu menang) agar store lama (termasuk label tanggal versi lama)
+ * ikut membaik menjadi jam HHMM.
  */
 export function sanitizeIamsarAswRows(
   inputValues: Record<string, string>,
@@ -222,17 +224,20 @@ export function sanitizeIamsarAswRows(
       const norm = aswNormalizeClockText(raw);
       if (norm) result[key] = norm;
     }
-    // (3) Number of hours baris (A) tidak diisi di sini — engine aswK19
-    //     menghitung dari interval (kolom A kosong sesuai contoh AusSAR).
+    // (3) Number of hours baris (A) tidak ditulis ke store di sini — engine
+    //     aswK19 menghitung dari interval; resolver form + panel hitung
+    //     menampilkannya (kolom A terisi, contoh pengisian profil AusSAR).
   }
   // (2) Interval kosong → dari urutan jam observasi (parser kini mengenali
   //     "0700", "0700 Z", tanggal lengkap, dll — bukan hanya "07.00").
   //     DIJALANKAN SEBELUM langkah (4): jam observasi masih format mentah
-  //     sehingga parseable; label tanggal menghilangkan jam-nya.
+  //     sehingga parseable.
   const enriched = autoEnrichIamsarAswIntervals(result, existingValues);
-  // (4) Time of observation → label tanggal / HHMM. Nilai baru dari model
-  //     dinormalkan; nilai lama diheal HANYA bila sebelumnya diisi AI
-  //     (isian manual selalu menang).
+  // (4) Time of observation → JAM observasi HHMM (bukan tanggal — contoh
+  //     pengisian profil AusSAR). Nilai baru dari model dinormalkan; nilai
+  //     lama diheal HANYA bila sebelumnya diisi AI (isian manual selalu
+  //     menang). Store lama ber-label tanggal "18 November" ikut pulih
+  //     menjadi jam HHMM karena parser jam-nya tetap terbaca.
   for (let r = 1; r <= 8; r += 1) {
     const timeKey = `asw.A.1-r${r}-time`;
     const rawNew = enriched[timeKey];
@@ -353,21 +358,56 @@ export function isIamsarCoordinateKey(key: string): boolean {
 }
 
 /**
- * Muat store form IAMSAR + SEMBUHkan koordinat lama (heal on load): nilai
- * koordinat yang masih desimal bertanda / format lain dari sesi sebelumnya
- * dinormalkan ke DMS kanonik ber-belahan ("06° 30' 50\" S") sehingga
- * lingkaran belahan N/S–E/W worksheet selalu SESUAI koordinat. Store disimpan
- * ulang hanya bila ada perubahan (sekali — bulir berikutnya sudah kanonik).
+ * Muat store form IAMSAR + SEMBUHkan nilai lama (heal on load):
+ *  1. Koordinat lama (desimal bertanda / format lain dari sesi sebelumnya)
+ *     → DMS kanonik ber-belahan ("06° 30' 50\" S") sehingga lingkaran
+ *     belahan N/S–E/W worksheet selalu SESUAI koordinat.
+ *  2. "Time of observation" ASW versi lama (label tanggal "18 November" /
+ *     teks soal utuh "18 November 2026 00.00 WIB") → jam observasi HHMM —
+ *     contoh pengisian profil AusSAR. Hanya kunci yang diisi AI (aiFilled);
+ *     isian manual operator tidak pernah disentuh.
+ * Store disimpan ulang hanya bila ada perubahan (sekali — bulir berikutnya
+ * sudah kanonik).
  */
 export function loadSanitizedIamsarFormStore(): IamsarFormStore {
   const store = loadIamsarFormStore();
-  const healed = sanitizeIamsarCoordinates(store.values);
+  const healedCoords = sanitizeIamsarCoordinates(store.values);
+  const healedTimes = healIamsarAswObsTimes(healedCoords, store.aiFilled ?? {});
+  // null = langkah heal itu tidak mengubah apa pun → pakai hasil langkah sebelumnya.
+  const healed = healedTimes ?? healedCoords;
   if (Object.keys(healed).some((k) => healed[k] !== store.values[k])) {
     const healedStore = { ...store, values: healed };
     saveIamsarFormStore(healedStore);
     return healedStore;
   }
   return store;
+}
+
+/**
+ * Heal on load khusus kolom "Time of observation" worksheet ASW (K-19):
+ * nilai lama berupa label tanggal ("18 November") atau teks soal utuh
+ * ("18 November 2026 00.00 WIB") diubah ke jam observasi HHMM ("0000") —
+ * kolom ini BUKAN tanggal (contoh pengisian profil AusSAR). Hanya kunci
+ * yang sebelumnya diisi AI (aiFilled) yang diheal; null bila tidak ada
+ * perubahan (pemanggil mempertahankan store lama).
+ */
+function healIamsarAswObsTimes(
+  values: Record<string, string>,
+  aiFilled: Record<string, string> = {},
+): Record<string, string> | null {
+  let changed = false;
+  const out = { ...values };
+  for (let r = 1; r <= 8; r += 1) {
+    const key = `asw.A.1-r${r}-time`;
+    const raw = out[key];
+    if (raw === undefined || raw.trim() === '' || !aiFilled[key]) continue;
+    const display = aswObsDisplay(raw);
+    if (display && display !== raw) {
+      out[key] = display;
+      changed = true;
+    }
+  }
+  return changed ? out : null;
 }
 
 /**

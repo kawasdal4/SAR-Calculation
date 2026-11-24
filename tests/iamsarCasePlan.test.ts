@@ -28,14 +28,19 @@ import {
 import { parseIamsarFieldsArgs, setIamsarFieldsToolDescription } from '../src/lib/ai/tools/iamsarFields';
 import {
   autoEnrichIamsarAswIntervals,
+  loadSanitizedIamsarFormStore,
   remapIamsarAdwPassKeys,
+  sanitizeIamsarAswRows,
 } from '../src/lib/sar/iamsarAiBridge';
 import { buildAswIntervals, computeAswFromRows } from '../src/lib/sar/iamsarAswIntervals';
 import { buildIamsarMapOverlay } from '../src/lib/sar/iamsarMapOverlay';
 import {
   buildIamsarResults,
+  formStoreFromValues,
+  saveIamsarFormStore,
   type IamsarFormStore,
 } from '../src/lib/sar/iamsarFormState';
+import { IAMSAR_ASW_FORM, resolveAswFieldValue } from '../src/methods/iamsar/forms/asw';
 import { IAMSAR_WS1_DEFAULTS } from '../src/lib/sar/iamsarWs1State';
 
 /** Teks inti soal PK-TAL (Final Test XL 2026) — verbatim dari PDF. */
@@ -160,6 +165,114 @@ describe('interval & vektor ASW (K-19)', () => {
     expect(enriched['asw.A.1-r1-intTo']).toBe('0600');
     expect(enriched['asw.A.1-r2-intFrom']).toBe('0600');
     expect(enriched['asw.A.1-r2-intTo']).toBe('1200');
+  });
+});
+
+describe('worksheet ASW = contoh pengisian profil AusSAR (Time of observation = JAM, Number of hours terisi)', () => {
+  it('sanitizeIamsarAswRows: obsTime lengkap dari soal → jam HHMM di Time of observation (BUKAN tanggal)', () => {
+    const out = sanitizeIamsarAswRows({
+      'asw.A.1-r1-time': '18 November 2026 00.00 WIB',
+      'asw.A.1-r1-dir': '50',
+      'asw.A.1-r1-spd': '5',
+      'asw.A.1-r2-time': '18 November 2026 06.00 WIB',
+      'asw.A.1-r2-dir': '69',
+      'asw.A.1-r2-spd': '10',
+    });
+    expect(out['asw.A.1-r1-time']).toBe('0000');
+    expect(out['asw.A.1-r2-time']).toBe('0600');
+    // interval tetap dilengkapi otomatis dari urutan jam observasi
+    expect(out['asw.A.1-r1-intFrom']).toBe('0000');
+    expect(out['asw.A.1-r1-intTo']).toBe('0600');
+  });
+
+  it('sanitizeIamsarAswRows: heal store lama ber-label tanggal menjadi jam HHMM', () => {
+    // Store versi lama: teks soal utuh di kunci time (tercatat aiFilled)
+    const healed = sanitizeIamsarAswRows(
+      {},
+      { 'asw.A.1-r1-time': '18 November 2026 06.00 WIB' },
+      { 'asw.A.1-r1-time': '18 November 2026 06.00 WIB' },
+    );
+    expect(healed['asw.A.1-r1-time']).toBe('0600');
+    // Label tanggal tanpa jam ("18 November") → tidak ada jam yang bisa
+    // diparse → kunci TIDAK ditulis (store tidak disentuh, aturan: jangan
+    // mengarang) — bukan menghapus isian lama.
+    const kept = sanitizeIamsarAswRows(
+      {},
+      { 'asw.A.1-r1-time': '18 November' },
+      { 'asw.A.1-r1-time': '18 November' },
+    );
+    expect(kept['asw.A.1-r1-time']).toBeUndefined();
+  });
+
+  it('loadSanitizedIamsarFormStore: heal on load label tanggal ASW versi lama → jam HHMM (isian manual tidak disentuh)', () => {
+    // bun test tanpa DOM — mock window.localStorage minimal (kontrak dipakai
+    // loadIamsarFormStore/saveIamsarFormStore saat runtime browser).
+    const mem = new Map<string, string>();
+    const g = globalThis as unknown as {
+      window?: unknown;
+      CustomEvent?: unknown;
+    };
+    g.window = {
+      localStorage: {
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => void mem.set(k, v),
+        removeItem: (k: string) => void mem.delete(k),
+      },
+      dispatchEvent: () => true,
+    };
+    g.CustomEvent = class { constructor(public type: string) {} };
+    try {
+      const legacy: IamsarFormStore = {
+        values: {
+          'asw.A.1-r1-time': '18 November 2026 00.00 WIB', // diisi AI (label tanggal versi lama)
+          'asw.A.1-r2-time': '19 November',                // diisi operator (bukan aiFilled)
+        },
+        overrides: [],
+        snapshots: {},
+        aiFilled: { 'asw.A.1-r1-time': '18 November 2026 00.00 WIB' },
+      };
+      // Tulis store legacy → load (heal on load) → baca balik.
+      saveIamsarFormStore(legacy);
+      const loaded = loadSanitizedIamsarFormStore();
+      expect(loaded.values['asw.A.1-r1-time']).toBe('0000'); // AI → jam HHMM
+      expect(loaded.values['asw.A.1-r2-time']).toBe('19 November'); // manual → utuh terjaga
+    } finally {
+      delete g.window;
+      delete g.CustomEvent;
+    }
+  });
+
+  it('rencana PK-TAL: Time of observation = 0000/0600/1200/1800/0000/0600 (bukan tanggal)', () => {
+    const facts = extractCaseFacts(PK_TAL_TEXT);
+    const aswEntry = buildIamsarCasePlan(facts, PK_TAL_TEXT).entries.find((e) => e.formId === 'iamsar-asw')!;
+    expect(aswEntry.values['asw.A.1-r1-time']).toBe('0000');
+    expect(aswEntry.values['asw.A.1-r2-time']).toBe('0600');
+    expect(aswEntry.values['asw.A.1-r3-time']).toBe('1200');
+    expect(aswEntry.values['asw.A.1-r4-time']).toBe('1800');
+    expect(aswEntry.values['asw.A.1-r5-time']).toBe('0000');
+    expect(aswEntry.values['asw.A.1-r6-time']).toBe('0600');
+  });
+
+  it('resolver form asli K-19: Number of hours (A) tampil dari engine bila store kosong; isian manual menang', () => {
+    const hoursField = IAMSAR_ASW_FORM.fields.find((f) => f.id === 'A.1-r1-hours')!;
+    const rowValues = {
+      ...IAMSAR_WS1_DEFAULTS,
+      'asw.A.1-r1-time': '0600',
+      'asw.A.1-r1-intFrom': '0600',
+      'asw.A.1-r1-intTo': '1200',
+      'asw.A.1-r1-dir': '250',
+      'asw.A.1-r1-spd': '15',
+    } as unknown as Record<string, string>;
+    // Kolom A kosong di store → resolver menampilkan jam dari engine (6.0),
+    // contoh pengisian profil AusSAR (kolom A terisi, bukan kosong).
+    const store = formStoreFromValues(rowValues);
+    expect(resolveAswFieldValue(hoursField, { store, results: buildIamsarResults(store) })).toBe('6.0');
+    // Isian manual tetap menang atas nilai engine.
+    const storeManual = formStoreFromValues({ ...rowValues, 'asw.A.1-r1-hours': '5.5' });
+    expect(resolveAswFieldValue(hoursField, { store: storeManual, results: buildIamsarResults(storeManual) })).toBe('5.5');
+    // Tanpa interval & tanpa isian manual → kolom kosong (tidak mengarang).
+    const storeEmpty = formStoreFromValues({ ...IAMSAR_WS1_DEFAULTS } as unknown as Record<string, string>);
+    expect(resolveAswFieldValue(hoursField, { store: storeEmpty, results: buildIamsarResults(storeEmpty) })).toBe('');
   });
 });
 

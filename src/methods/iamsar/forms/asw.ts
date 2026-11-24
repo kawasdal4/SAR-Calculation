@@ -44,8 +44,8 @@ function aswRowFields(): IamsarFormField[] {
   const ys = [603.99, 585.30, 566.60, 547.90, 529.21, 510.51, 491.81, 473.12];
   const cols = {
     // time x1 diperlebar 155.53 → 160.40 (masih jauh dari kolom interval
-    // 179.53) — label tanggal "Time of observation" ("18 November", contoh
-    // profil AusSAR; bulan terpanjang "18 September") muat tanpa overflow.
+    // 179.53) — jam observasi HHMM "Time of observation" (contoh pengisian
+    // profil AusSAR: "0000", "0600") muat tanpa overflow.
     time: [99.21, 160.4],
     intFrom: [179.53, 204.44],
     intTo: [215.53, 235.84],
@@ -58,10 +58,10 @@ function aswRowFields(): IamsarFormField[] {
   ys.forEach((y, i) => {
     const r = i + 1;
     fields.push(
-      { id: `A.1-r${r}-time`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-time`, line: { x0: cols.time[0], x1: cols.time[1], y }, noUnit: true, note: `A.1 baris ${r} — Time of observation (input format apa pun; dinormalkan ke label tanggal "18 November" atau HHMM — contoh profil AusSAR)` },
+      { id: `A.1-r${r}-time`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-time`, line: { x0: cols.time[0], x1: cols.time[1], y }, noUnit: true, note: `A.1 baris ${r} — Time of observation (input format apa pun; dinormalkan ke JAM observasi HHMM "0000" — contoh pengisian profil AusSAR, bukan tanggal)` },
       { id: `A.1-r${r}-intFrom`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-intFrom`, line: { x0: cols.intFrom[0], x1: cols.intFrom[1], y }, noUnit: true, note: `A.1 baris ${r} — Time interval awal (HHMM/jam, input)` },
       { id: `A.1-r${r}-intTo`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-intTo`, line: { x0: cols.intTo[0], x1: cols.intTo[1], y }, noUnit: true, note: `A.1 baris ${r} — Time interval akhir (HHMM/jam, input)` },
-      { id: `A.1-r${r}-hours`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-hours`, line: { x0: cols.hours[0], x1: cols.hours[1], y }, noUnit: true, note: `A.1 baris ${r} — Number of hours (A); dihitung engine dari interval, isian manual dipakai bila interval kosong` },
+      { id: `A.1-r${r}-hours`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-hours`, line: { x0: cols.hours[0], x1: cols.hours[1], y }, noUnit: true, note: `A.1 baris ${r} — Number of hours (A); dihitung engine dari interval dan TETAP DITAMPILKAN bila kolom kosong (contoh pengisian profil AusSAR), isian manual menang` },
       { id: `A.1-r${r}-dir`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-dir`, line: { x0: cols.dir[0], x1: cols.dir[1], y }, note: `A.1 baris ${r} — Wind direction (B, °T, input)` },
       { id: `A.1-r${r}-spd`, page: 361, kind: 'input', storeKey: `asw.A.1-r${r}-spd`, line: { x0: cols.spd[0], x1: cols.spd[1], y }, note: `A.1 baris ${r} — Wind speed (C, kts, input)` },
       { id: `A.1-r${r}-contrib`, page: 361, kind: 'computed', line: { x0: cols.contrib[0], x1: cols.contrib[1], y }, note: `A.1 baris ${r} — Wind contribution A×C (engine)` },
@@ -75,6 +75,9 @@ export type IamsarAswFieldId = (typeof IAMSAR_ASW_FORM.fields)[number]['id'];
 /**
  * Nilai overlay per field — fungsi MURNI, layar = ekspor. Input: override
  * tercatat > nilai mentah store; computed: override tercatat > engine.
+ * Pengecualian "Number of hours" (A) baris ASW: bila store kosong, kolom
+ * TETAP ditampilkan dari engine (jam interval) — contoh pengisian profil
+ * AusSAR; isian manual tetap menang.
  */
 export function resolveAswFieldValue(
   field: IamsarFormField,
@@ -82,10 +85,20 @@ export function resolveAswFieldValue(
 ): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') {
-    return field.storeKey ? lookupValue(store, field.storeKey) : '';
-  }
   const asw = results.asw;
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // Number of hours (A) baris ASW: bila tidak diisi manual, kolom TETAP
+    // DITAMPILKAN dari engine (jam = akhir − awal interval) — contoh
+    // pengisian profil AusSAR: kolom A terisi otomatis, bukan kosong.
+    const m = field.id.match(/^A\.1-r(\d)-hours$/);
+    if (m && asw) {
+      const h = asw.rows[parseInt(m[1]!, 10) - 1]?.hours ?? null;
+      if (h !== null) return fmt(h);
+    }
+    return manual;
+  }
   if (!asw) return '';
   const idx = field.id.startsWith('A.1-r') ? parseInt(field.id.match(/r(\d)/)?.[1] ?? '0', 10) - 1 : -1;
   switch (field.id) {

@@ -21,13 +21,6 @@ export function aswMinutesOfDay(raw: string): number | null {
   return parseObsMinutes(raw);
 }
 
-/** Nama bulan penuh Inggris — worksheet IAMSAR berbahasa Inggris, label
- *  "Time of observation" mengikuti contoh profil AusSAR ("18 November"). */
-const MONTH_NAMES_EN = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-] as const;
-
 /** Alias nama bulan ID/EN/singkatan → nomor bulan (1–12). */
 const MONTH_ALIAS: Record<string, number> = {
   jan: 1, januari: 1, january: 1,
@@ -102,46 +95,19 @@ function parseObsMinutes(raw: string): number | null {
   return null;
 }
 
-/** Label tanggal pengamatan ("18 November") dari teks waktu apa pun; null
- *  bila tanggal tidak terdeteksi (bulatkan ke HHMM oleh pemanggil). */
-export function aswObsDateLabel(raw: string): string | null {
-  const text = raw?.trim();
-  if (!text) return null;
-  // ISO "2026-11-18" (bulan-jari-hari eksplisit — tidak ambigu).
-  const iso = text.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
-  if (iso) {
-    const month = parseInt(iso[2]!, 10);
-    const day = parseInt(iso[3]!, 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${day} ${MONTH_NAMES_EN[month - 1]}`;
-    }
-  }
-  // Nama bulan: "18 November 2026", "17 Nov", "18 November, pukul 01.00".
-  const named = text.match(/(\d{1,2})\s+([A-Za-z]{3,10})\.?/);
-  if (named) {
-    const month = monthFromToken(named[2]!);
-    const day = parseInt(named[1]!, 10);
-    if (month !== null && day >= 1 && day <= 31) {
-      return `${day} ${MONTH_NAMES_EN[month - 1]}`;
-    }
-  }
-  return null;
-}
-
 /** Menit → "HHMM" (rollover tengah malam dibungkus; 24.00 → "0000"). */
 export function aswHhmm(minutes: number): string {
   const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}`;
 }
 
-/** Tampilan "Time of observation": label tanggal bila ada ("18 November"),
- *  selain itu HHMM jam observasi ("0700"); null bila teks tidak sah —
+/** Tampilan "Time of observation": JAM observasi HHMM ("0000", "0600") —
+ *  contoh pengisian profil AusSAR (kolom ini BUKAN tanggal; tanggal kasus
+ *  ada di header worksheet). null bila teks tidak memuat jam yang sah —
  *  pemanggil membiarkan teks asli (aturan: jangan mengarang). */
 export function aswObsDisplay(raw: string): string | null {
-  return aswObsDateLabel(raw) ?? (() => {
-    const minutes = parseObsMinutes(raw);
-    return minutes === null ? null : aswHhmm(minutes);
-  })();
+  const minutes = parseObsMinutes(raw);
+  return minutes === null ? null : aswHhmm(minutes);
 }
 
 /** Normalisasi teks ujung interval ("06.00", "0600", "6", "24") → "HHMM"

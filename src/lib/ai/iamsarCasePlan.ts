@@ -21,7 +21,7 @@
 import type { CaseTextFacts } from './caseTextEnrich';
 import { autoEnrichIamsarAwaIntervals } from '@/lib/sar/iamsarAiBridge';
 import { figureN1Lookup } from '@/lib/sar/iamsarCaseGenerator';
-import { buildAswIntervals, computeAswFromRows } from '@/lib/sar/iamsarAswIntervals';
+import { aswObsDisplay, buildAswIntervals, computeAswFromRows } from '@/lib/sar/iamsarAswIntervals';
 import { normalizeAngle } from '@/lib/sar/geo';
 import type { LatLng } from '@/lib/sar/geo';
 
@@ -209,7 +209,10 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     const asw: Record<string, string> = {};
     surface.slice(0, 8).forEach((row, i) => {
       const r = i + 1;
-      asw[`asw.A.1-r${r}-time`] = row.obsTime ?? '';
+      // Time of observation = JAM observasi HHMM (contoh pengisian profil
+      // AusSAR — kolom ini bukan tanggal); teks soal apa pun dinormalkan
+      // di sini supaya rencana = hasil bridge = worksheet.
+      asw[`asw.A.1-r${r}-time`] = aswObsDisplay(row.obsTime ?? '') ?? row.obsTime ?? '';
       const iv = intervals[i];
       if (iv) {
         asw[`asw.A.1-r${r}-intFrom`] = iv.intFrom;
