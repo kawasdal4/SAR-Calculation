@@ -29,8 +29,15 @@ import type { LatLng } from '@/lib/sar/geo';
 import { distanceNm, bearingDeg } from '@/lib/sar/geo';
 import { upsDirect } from '@/lib/sar/upsGeodesic';
 import { parseDegText } from './iamsarWs1State';
-import { computeIamsarSapCorners } from '@/methods/iamsar/engine/sapL23';
 import type { IamsarAeroPlot } from '@/lib/ai/iamsarCasePlan';
+import {
+  buildIamsarAreaShapes,
+  type IamsarAreaDatumKind,
+  type IamsarAreaExtension,
+  type IamsarAreaExtEnd,
+  type IamsarAreaShapeChoice,
+} from './iamsarAreaShapes';
+import { splitIamsarSubAreas, type IamsarSubAreaFacility } from './iamsarSubAreas';
 
 export interface IamsarMapMarker {
   position: LatLng;
@@ -42,6 +49,8 @@ export interface IamsarMapMarker {
   isDatum?: boolean;
   cross?: boolean;
   sequence?: number;
+  /** DATA LINEAGE (prompt §8.1): worksheet/field sumber nilai geometri. */
+  source?: string;
 }
 
 export interface IamsarMapLine {
@@ -54,6 +63,8 @@ export interface IamsarMapLine {
   weight?: number;
   opacity?: number;
   labelClassName?: string;
+  /** DATA LINEAGE: worksheet/field sumber arah/jarak vektor. */
+  source?: string;
 }
 
 export interface IamsarMapPolygon {
@@ -62,6 +73,11 @@ export interface IamsarMapPolygon {
   fillColor?: string;
   fillOpacity?: number;
   label?: string;
+  designation?: string;
+  /** Nama fasilitas penugasan (sub-area — prompt §6.1). */
+  facility?: string;
+  /** DATA LINEAGE: worksheet/field sumber dimensi/orientasi area. */
+  source?: string;
 }
 
 export interface IamsarMapCircle {
@@ -73,6 +89,8 @@ export interface IamsarMapCircle {
   label?: string;
   dashArray?: string | null;
   weight?: number;
+  /** DATA LINEAGE: worksheet/field sumber radius. */
+  source?: string;
 }
 
 export interface IamsarMapOverlay {
@@ -97,6 +115,10 @@ export interface IamsarMapOverlay {
   aero: IamsarAeroPlot;
   /** Pesan data yang belum lengkap (bukan error). */
   warnings: string[];
+  /** Catatan keputusan bentuk area leeway (Fig L-2/L-3) bila relevan. */
+  areaNote: string | null;
+  /** Pemilihan bentuk area leeway (null bila belum dipilih/dikonfirmasi). */
+  areaShape: 'rectangle' | 'squares' | null;
 }
 
 const COLOR_LKP = '#0ea5e9';
@@ -112,6 +134,18 @@ const COLOR_LWL = '#f97316';
 const COLOR_LWR = '#ea580c';
 const COLOR_DD = '#64748b';
 const COLOR_DL = '#111827';
+const COLOR_SUBAREA = '#0d9488';
+const COLOR_CONSTRUCTION = '#94a3b8';
+
+// Label lineage vektor rantai drift — worksheet & field sumber (prompt §3.1).
+const SRC_TWC = 'TWC worksheet A.2/B.5 — Datum D.1-D.2 (F = TWC + Leeway)';
+const SRC_LW = (side: string) => `Leeway worksheet 6.${side} — Datum E.1-E.3`;
+const SRC_DD = 'Datum worksheet G.1-G.3 (DD)';
+const SRC_E = 'Total probable error D.2 — Datum H.2 (E)';
+const SRC_DRIFT = 'Datum worksheet F.3 = F.2 × B.2 (drift interval)';
+const SRC_DATUM = 'Datum worksheet G.1/G.2 (chart/UPS/calculator)';
+const SRC_LKP = 'Datum worksheet A.1-A.3 (LKP/EIP/Previous Datum)';
+const SRC_ADW = (field: string) => `Aeronautical drift worksheet ${field}`;
 
 /** Pembulatan jarak label gaya AusSAR: 25.0 → "25", 12.34 → "12.3". */
 const fmtMapNm = (v: number): string => {
@@ -163,9 +197,10 @@ export function buildIamsarMapOverlay(
       showLabel: true,
       color: COLOR_LKP,
       isStart: true,
+      source: SRC_LKP,
     });
   } else {
-    warnings.push('LKP belum terisi (form Datum A.3 / ADW A.2).');
+    warnings.push('LKP belum terisi (form Datum A.3 / ADW A.2) — base position tidak dapat digambar.');
   }
 
   if (datumLeft) {
@@ -176,6 +211,7 @@ export function buildIamsarMapOverlay(
       color: COLOR_DATUM_L,
       isDatum: true,
       cross: true,
+      source: SRC_DATUM,
     });
   }
   if (datumRight) {
@@ -186,6 +222,7 @@ export function buildIamsarMapOverlay(
       color: COLOR_DATUM_R,
       isDatum: true,
       cross: true,
+      source: SRC_DATUM,
     });
   }
 
@@ -210,6 +247,7 @@ export function buildIamsarMapOverlay(
       weight: 3,
       arrow: true,
       label: fmtVecLabel('TWC', di.twc.dirDegT, di.twc.speedKts * hours),
+      source: `${SRC_TWC} · jarak = F.2 × drift interval B.2`,
     });
     lines.push({
       from: p1,
@@ -218,6 +256,7 @@ export function buildIamsarMapOverlay(
       weight: 3,
       arrow: true,
       label: fmtVecLabel('LWL', di.lw.left.dirDegT, di.lw.left.speedKts * hours),
+      source: `${SRC_LW('a')} · jarak = F.2 × drift interval B.2`,
     });
     lines.push({
       from: p1,
@@ -226,6 +265,7 @@ export function buildIamsarMapOverlay(
       weight: 3,
       arrow: true,
       label: fmtVecLabel('LWR', di.lw.right.dirDegT, di.lw.right.speedKts * hours),
+      source: `${SRC_LW('b')} · jarak = F.2 × drift interval B.2`,
     });
     lines.push({
       from: datumLeft,
@@ -234,6 +274,7 @@ export function buildIamsarMapOverlay(
       dashed: true,
       weight: 2,
       label: `DD - ${fmtMapNm(results.datum.ddNm)} nm`,
+      source: SRC_DD,
     });
     lines.push({
       from: chainOrigin,
@@ -241,6 +282,7 @@ export function buildIamsarMapOverlay(
       color: COLOR_DL,
       dashed: true,
       label: fmtVecLabel('d(L)', bearingDeg(chainOrigin, datumLeft), distanceNm(chainOrigin, datumLeft)),
+      source: SRC_DRIFT,
     });
     lines.push({
       from: chainOrigin,
@@ -248,6 +290,7 @@ export function buildIamsarMapOverlay(
       color: COLOR_DD,
       dashed: true,
       label: fmtVecLabel('d(R)', bearingDeg(chainOrigin, datumRight), distanceNm(chainOrigin, datumRight)),
+      source: SRC_DRIFT,
     });
   } else if (lkp && (datumLeft || datumRight)) {
     // Fallback parsial — datum terhitung tanpa input efektif (jalur override).
@@ -271,60 +314,142 @@ export function buildIamsarMapOverlay(
         fillOpacity: 0.08,
         label: `E - ${fmtMapNm(results.datum.e.E)} nm`,
         dashArray: '4 4',
+        source: SRC_E,
       });
     }
+  } else if (!results.datum) {
+    warnings.push('E belum tersedia — lengkapi Total probable error of position worksheet (D.2) → Datum H.2.');
   }
 
-  // Area pencarian dari EA L-7/L-8 (panjang/lebar) + orientasi operator.
+  // Area pencarian — GEOMETRI PER JENIS DATUM (prompt §5) via
+  // buildIamsarAreaShapes: lingkaran konstruksi R, persegi/rectangle/squares,
+  // line datum tanpa/satu/dua extension, leeway dengan pilihan bentuk yang
+  // WAJIB dikonfirmasi (warning Fig L-2/L-3), tanpa bentuk diam-diam.
   let searchArea: IamsarMapOverlay['searchArea'] = null;
-  const lengthNm = results.ea?.lengthNm ?? null;
-  const widthNm = results.ea?.widthNm ?? null;
   const orientationRaw = store.values['ea.orientation'] ?? '';
   const orientation = parseFloat(orientationRaw);
-  const areaCenter =
-    datumLeft && datumRight
-      ? {
-          lat: (datumLeft.lat + datumRight.lat) / 2,
-          lng: (datumLeft.lng + datumRight.lng) / 2,
-        }
-      : datumLeft ?? datumRight ?? lkp;
-  if (areaCenter && lengthNm !== null && widthNm !== null && lengthNm > 0 && widthNm > 0 && Number.isFinite(orientation)) {
-    const corners = computeIamsarSapCorners({
-      designation: 'A-1',
-      center: areaCenter,
-      lengthNm,
-      widthNm,
-      orientationDegT: orientation,
-    }).corners.map((c) => c.pos);
-    searchArea = {
-      center: areaCenter,
-      lengthNm,
-      widthNm,
-      orientationDegT: orientation,
-      corners,
-    };
+  const kindRaw = (store.values['ea.datumKind'] ?? '') as IamsarAreaDatumKind;
+  const areaShapes = buildIamsarAreaShapes({
+    datumKind: kindRaw === 'point' || kindRaw === 'leeway' || kindRaw === 'line' ? kindRaw : '',
+    datumLeft,
+    datumRight,
+    ddNm: results.datum?.ddNm ?? null,
+    eNm: results.datum ? results.datum.e.E : null,
+    rNm: results.ea?.rNm ?? null,
+    lengthNm: results.ea?.lengthNm ?? null,
+    widthNm: results.ea?.widthNm ?? null,
+    orientationDegT: Number.isFinite(orientation) ? orientation : null,
+    extension: (store.values['ea.ext'] ?? '') as IamsarAreaExtension,
+    extEnd: (store.values['ea.extEnd'] ?? '') as IamsarAreaExtEnd,
+    shapeChoice: (store.values['ea.areaShape'] ?? '') as IamsarAreaShapeChoice,
+    shapeConfirmed: (store.values['ea.areaShapeConfirmed'] ?? '') === 'ya',
+  });
+  for (const p of areaShapes.polygons) {
     polygons.push({
-      points: corners,
+      points: p.points,
       color: COLOR_AREA,
       fillColor: COLOR_AREA,
       fillOpacity: 0.12,
-      label: `Search Area ${lengthNm.toFixed(1)} × ${widthNm.toFixed(1)} NM`,
+      label: p.label,
+      designation: p.designation,
+      source: `Effort Allocation worksheet L-7/L-8 (R baris 13, length/width baris 14) + orientasi keputusan operator (ea.orientation)${areaShapes.sr !== null ? ` · SR = DD/E = ${areaShapes.sr.toFixed(2)}` : ''}`,
     });
-    markers.push({ position: areaCenter, label: 'Pusat SA', showLabel: true, color: COLOR_AREA });
-    // Pojok search area ber-marker huruf — pola corner marker AusSAR
-    // ("A · WS1" dst.), disesuaikan ke search area IAMSAR ("A · SA").
-    corners.forEach((pos, i) => {
+    // Pojok search area ber-marker huruf — pola corner marker AusSAR.
+    p.points.forEach((pos, i) => {
       markers.push({
         position: pos,
-        label: `${String.fromCharCode(65 + i)} · SA`,
+        label: `${String.fromCharCode(65 + i)} · ${p.designation}`,
         color: '#0f172a',
         showLabel: true,
+        source: 'Search Action Plan corner-point method (L-23) — geometri final',
       });
     });
-  } else if (lengthNm !== null && widthNm !== null && !Number.isFinite(orientation)) {
-    warnings.push('Orientasi area (ea.orientation) belum diisi — poligon search area tidak digambar.');
-  } else if (!datumLeft && !datumRight) {
-    warnings.push('Datum belum terhitung — isi rantai ASW/WC/TWC/LW/Datum terlebih dahulu.');
+    if (areaShapes.shape === 'rectangle' && searchArea === null) {
+      const c = p.points;
+      const lenFallback =
+        results.ea?.lengthNm ??
+        (areaShapes.ddNm !== null && results.ea?.rNm != null ? areaShapes.ddNm + 2 * results.ea.rNm : 0);
+      searchArea = {
+        center: {
+          lat: (c[0].lat + c[2].lat) / 2,
+          lng: (c[0].lng + c[2].lng) / 2,
+        },
+        lengthNm: lenFallback > 0 ? lenFallback : results.ea?.lengthNm ?? 0,
+        widthNm: results.ea?.widthNm ?? 2 * (results.ea?.rNm ?? 0),
+        orientationDegT: orientation,
+        corners: p.points,
+      };
+    }
+  }
+  for (const c of areaShapes.circles) {
+    // Lingkaran konstruksi R — bukan batas akhir area (prompt §5.2/§5.4).
+    circles.push({
+      center: c.center,
+      radiusNm: c.radiusNm,
+      color: COLOR_CONSTRUCTION,
+      fillOpacity: 0,
+      label: c.label,
+      dashArray: '6 5',
+      weight: 1.5,
+      source: 'Effort Allocation worksheet L-7 baris 13 (R) — lingkaran konstruksi pembentuk kotak',
+    });
+  }
+  if (areaShapes.note) warnings.push(areaShapes.note);
+  warnings.push(...areaShapes.warnings);
+
+  // Sub-area per fasilitas (prompt §6.1) — hanya pada geometri area FINAL
+  // (shape sudah sah) + S nearest assignable yang disahkan per fasilitas.
+  const saEnabled = (store.values['sa.enabled'] ?? '') === 'ya';
+  if (saEnabled && areaShapes.shape !== null && searchArea !== null && Number.isFinite(orientation)) {
+    const facilities: IamsarSubAreaFacility[] = [];
+    for (let i = 1; i <= 4; i += 1) {
+      const name = (store.values[`sa.fac.${i}.name`] ?? '').trim();
+      const v = parseFloat(store.values[`sa.fac.${i}.v`] ?? '');
+      const t = parseFloat(store.values[`sa.fac.${i}.t`] ?? '');
+      const s = parseFloat(store.values[`sa.fac.${i}.s`] ?? '');
+      if (!name && !Number.isFinite(v)) continue;
+      facilities.push({
+        name: name || `SRU ${i}`,
+        vKts: Number.isFinite(v) ? v : 0,
+        tHours: Number.isFinite(t) ? t : 0,
+        sNm: Number.isFinite(s) && s > 0 ? s : null,
+        soNm: results.ea?.soByColumn?.[i - 1] ?? null,
+      });
+    }
+    const split = splitIamsarSubAreas({
+      center: searchArea.center,
+      lengthNm: searchArea.lengthNm,
+      widthNm: searchArea.widthNm,
+      orientationDegT: orientation,
+      facilities,
+    });
+    for (const sa of split.subAreas) {
+      polygons.push({
+        points: sa.corners,
+        color: COLOR_SUBAREA,
+        fillColor: COLOR_SUBAREA,
+        fillOpacity: 0.1,
+        label: `${sa.designation} — ${sa.facilityName}: ${sa.lengthNm.toFixed(1)} × ${sa.widthNm.toFixed(1)} NM (S=${sa.trackSpacingNm} NM)`,
+        designation: sa.designation,
+        facility: sa.facilityName,
+        source: 'A = V × T × S (Total available search effort baris 3/6; S = EA baris 10) — lebar kelipatan S (L-13)',
+      });
+      if (sa.csp) {
+        markers.push({
+          position: sa.csp,
+          label: `CSP ${sa.designation}`,
+          showLabel: true,
+          color: COLOR_SUBAREA,
+          source: 'CSP ½S di dalam dari dua sisi pembentuk sudut (Vol II 5.5.8-5.5.10, Fig 5-6)',
+        });
+      }
+    }
+    warnings.push(...split.warnings);
+  } else if (saEnabled && areaShapes.shape === null) {
+    warnings.push('Sub-area ditahan — geometri adjusted area final belum sah (bentuk/konfirmasi/dimensi belum lengkap).');
+  }
+  if (!results.zta || results.zta.columns.every((c) => c.wNm === null)) {
+    warnings.push('W corrected (Total available search effort baris 12) belum ada — So/S tidak dapat dihitung (Effort Allocation baris 9/10).');
   }
 
   // Vektor ADW untuk UPS.
@@ -374,6 +499,7 @@ export function buildIamsarMapOverlay(
         bearingDeg(aero.incidentPos, aero.endGlidePos),
         distanceNm(aero.incidentPos, aero.endGlidePos),
       ),
+      source: `${SRC_ADW('B.8/B.9/B.10-B.12')} — glide ⊕ downwind (vektor-sum); heading B.9 bila diketahui`,
     });
     markers.push({
       position: aero.endGlidePos,
@@ -384,5 +510,19 @@ export function buildIamsarMapOverlay(
   }
 
   const center = searchArea?.center ?? lkp ?? datumLeft ?? datumRight ?? null;
-  return { center, lkp, datumLeft, datumRight, searchArea, markers, lines, polygons, circles, aero, warnings };
+  return {
+    center,
+    lkp,
+    datumLeft,
+    datumRight,
+    searchArea,
+    markers,
+    lines,
+    polygons,
+    circles,
+    aero,
+    warnings,
+    areaNote: areaShapes.note,
+    areaShape: areaShapes.shape,
+  };
 }

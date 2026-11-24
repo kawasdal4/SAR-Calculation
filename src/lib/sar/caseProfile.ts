@@ -60,3 +60,47 @@ export function parseIamsarStorePayload(state: unknown): IamsarFormStore | null 
     : {};
   return { values, overrides, snapshots, aiFilled };
 }
+
+/* ============================================================
+ * STATE POLA & PLOT (prompt §8 Save/Load, acceptance T13): state
+ * worksheet Pola & Plotting (CSP, kode pola, S, orientasi) hidup
+ * di storage `sar.iamsar.pattern.v1` (terpisah dari store form) —
+ * ikut disimpan & dipulihkan bersama kasus agar Load Case pulih
+ * identik. Payload OPSIONAL — kasus lama tanpa field ini tetap sah.
+ * ========================================================== */
+
+/** Storage key state pola (satu sumber dengan IamsarPatternWorksheet). */
+export const IAMSAR_PATTERN_STORAGE_KEY = 'sar.iamsar.pattern.v1';
+
+/** Baca state pola (raw payload) — null bila tidak ada/invalid. */
+export function readIamsarPatternPayload(): Record<string, unknown> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(IAMSAR_PATTERN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** True bila payload pola sah (objek dengan `inputs` objek). */
+export function isIamsarPatternPayload(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const inputs = (value as Record<string, unknown>)['inputs'];
+  return Boolean(inputs && typeof inputs === 'object' && !Array.isArray(inputs));
+}
+
+/** Tulis state pola hasil Load Case + broadcast (false bila tidak sah). */
+export function writeIamsarPatternPayload(payload: unknown): boolean {
+  if (typeof window === 'undefined' || !isIamsarPatternPayload(payload)) return false;
+  try {
+    window.localStorage.setItem(IAMSAR_PATTERN_STORAGE_KEY, JSON.stringify(payload));
+    window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
+    return true;
+  } catch {
+    return false;
+  }
+}

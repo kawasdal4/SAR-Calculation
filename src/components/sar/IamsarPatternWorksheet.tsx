@@ -57,6 +57,9 @@ export default function IamsarPatternWorksheet() {
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ inputs, snapshot }));
+      // Broadcast untuk overlay pola pada kontainer media (Peta Laut/Darat/
+      // ONC menggambar leg pola dari state yang SAMA — satu sumber).
+      window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
     } catch {
       /* storage penuh / diblokir — panel tetap berjalan tanpa persist */
     }

@@ -121,7 +121,7 @@ import type { AeroDriftResult } from '@/lib/sar/aeroDriftCalculations';
 import type { SetFieldsApplied, SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
 import { emitIamsarAiFieldUpdate, emitIamsarFormStoreReplace } from '@/lib/sar/iamsarAiBridge';
 import { loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
-import { isIamsarCaseState, parseIamsarStorePayload } from '@/lib/sar/caseProfile';
+import { isIamsarCaseState, parseIamsarStorePayload, readIamsarPatternPayload, writeIamsarPatternPayload } from '@/lib/sar/caseProfile';
 import type { CaseApplyStep } from '@/lib/ai/parseCase';
 import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
 import InterceptWorksheet from '@/components/sar/InterceptWorksheet';
@@ -760,7 +760,15 @@ export default function Home() {
   // pada toggle profil; state AusSAR tidak pernah ikut dalam kasus IAMSAR.
   const buildCaseState = useCallback(() => {
     if (activeProfile.id === 'iamsar') {
-      return { title: '', state: { profile: 'iamsar' as const, iamsarStore: loadIamsarFormStore() } };
+      return {
+        title: '',
+        state: {
+          profile: 'iamsar' as const,
+          iamsarStore: loadIamsarFormStore(),
+          // State pola & plotting (CSP/pola/S) ikut kasus — T13 Save/Load identik.
+          iamsarPattern: readIamsarPatternPayload(),
+        },
+      };
     }
     return buildState();
   }, [activeProfile.id, buildState]);
@@ -1090,6 +1098,10 @@ export default function Home() {
         return false;
       }
       emitIamsarFormStoreReplace(store);
+      // State pola & plotting opsional (kasus lama tanpa field ini tetap sah).
+      if ('iamsarPattern' in state) {
+        writeIamsarPatternPayload(state['iamsarPattern']);
+      }
       return true;
     }
     if (activeProfile.id !== 'aussar') {

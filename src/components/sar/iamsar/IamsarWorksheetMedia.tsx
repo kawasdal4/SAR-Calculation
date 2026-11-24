@@ -32,10 +32,10 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Map as MapIcon, Printer, Info } from 'lucide-react';
+import { Map as MapIcon, Printer, Info, Eye, EyeOff, Route } from 'lucide-react';
 import type { BoardVector } from '@/lib/sar/maneuveringBoard';
 import { IAMSAR_PLOT_MEDIA_PROVENANCE } from '@/methods/iamsar/plotMediaDomain';
 import ManeuveringBoard from '../ManeuveringBoard';
@@ -44,8 +44,15 @@ import { useFullscreen } from '@/hooks/use-fullscreen';
 import MediaPrintDialog, { type MediaPrintKind } from './MediaPrintDialog';
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
-import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
+import { buildIamsarMapOverlay, type IamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import { resolveIamsarMapDomainPlan } from '@/lib/sar/iamsarMapDomain';
+import {
+  computeIamsarPattern,
+  buildIamsarPatternOverlay,
+  type IamsarPatternInputs,
+  type IamsarPatternOverlay,
+} from '@/lib/sar/iamsarPatternState';
 
 // Leaflet butuh window → semua media peta didaftarkan dynamic ssr:false
 // (pola yang sama dengan pemakaian fitur peta di profil AusSAR).
@@ -55,6 +62,48 @@ const IamsarOncMap = dynamic(() => import('./IamsarOncMap'), { ssr: false });
 const IamsarUpsSheet = dynamic(() => import('./IamsarUpsSheet'), { ssr: false });
 
 type MediaKind = 'mobo' | 'laut' | 'darat' | 'onc' | 'ups';
+
+const PATTERN_STORAGE_KEY = 'sar.iamsar.pattern.v1';
+
+/** Kelompok layer (prompt §4.1.6/§8.2): visibility on/off per kelompok. */
+type LayerGroup = 'datum' | 'vektor' | 'area' | 'subarea' | 'konstruksi' | 'pola';
+
+const LAYER_GROUP_LABEL: Record<LayerGroup, string> = {
+  datum: 'Datum & LKP',
+  vektor: 'Vektor drift (TWC/LW/DD/E + ADW)',
+  area: 'Adjusted search area',
+  subarea: 'Sub-area & CSP',
+  konstruksi: 'Lingkaran konstruksi R',
+  pola: 'Search pattern (legs)',
+};
+
+/** Baca state pola dari storage pola (satu sumber dengan worksheet pola). */
+function readPatternInputs(): IamsarPatternInputs | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PATTERN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { inputs?: IamsarPatternInputs };
+    return parsed.inputs ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Live state pola — ikut berubah saat worksheet pola menyimpan. */
+function useIamsarPatternLive(): IamsarPatternInputs | null {
+  const [inputs, setInputs] = useState<IamsarPatternInputs | null>(readPatternInputs);
+  useEffect(() => {
+    const sync = () => setInputs(readPatternInputs());
+    window.addEventListener('sar:iamsar-pattern-changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('sar:iamsar-pattern-changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  return inputs;
+}
 
 /** Satu papan manuver (vektor dari store/engine worksheet yang sama). */
 export interface IamsarMbBoard {
@@ -165,9 +214,19 @@ export default function IamsarWorksheetMedia({
   results?: IamsarEngineResults;
 }) {
   const spec = WORKSHEET_MEDIA[worksheet];
-  const available = spec ? MEDIA_ORDER.filter((k) => spec.media.includes(k)) : [];
-  const [active, setActive] = useState<MediaKind>(available[0] ?? 'laut');
+  const baseAvailable = spec ? MEDIA_ORDER.filter((k) => spec.media.includes(k)) : [];
+  const [active, setActive] = useState<MediaKind>(baseAvailable[0] ?? 'laut');
   const [printKind, setPrintKind] = useState<MediaPrintKind | null>(null);
+  // Layer visibility (prompt §4.1.6): on/off per kelompok — default semua ON.
+  const [layers, setLayers] = useState<Record<LayerGroup, boolean>>({
+    datum: true,
+    vektor: true,
+    area: true,
+    subarea: true,
+    konstruksi: true,
+    pola: true,
+  });
+  const [showPatternOverlay, setShowPatternOverlay] = useState(true);
   // Selalu berlangganan store live: tab non-form (sap/search-pattern/ups)
   // tidak punya props store, tetapi harus menampilkan overlay kasus yang sama.
   const live = useIamsarFormStoreLive();
@@ -177,6 +236,76 @@ export default function IamsarWorksheetMedia({
     () => buildIamsarMapOverlay(effectiveStore, effectiveResults),
     [effectiveStore, effectiveResults],
   );
+  // PEMILIHAN PETA BERDASARKAN LKP (prompt §2): keputusan operator map.domain
+  // menentukan urutan media (utama dulu) — TIDAK dari jenis SRU.
+  const domainPlan = useMemo(
+    () => resolveIamsarMapDomainPlan(effectiveStore.values['map.domain']),
+    [effectiveStore.values],
+  );
+  const available = useMemo(
+    () =>
+      [...baseAvailable].sort(
+        (a, b) => domainPlan.mediaOrder.indexOf(a) - domainPlan.mediaOrder.indexOf(b),
+      ),
+    [baseAvailable, domainPlan],
+  );
+  // Overlay pola dari worksheet pola (satu sumber) — digambar saat toggle ON
+  // dan pola valid; pola mengikuti media aktif (laut/darat/ONC).
+  const patternInputs = useIamsarPatternLive();
+  const patternOverlay = useMemo<IamsarPatternOverlay | null>(() => {
+    if (!patternInputs) return null;
+    const computed = computeIamsarPattern(patternInputs);
+    return buildIamsarPatternOverlay(patternInputs, computed);
+  }, [patternInputs]);
+  // Filter overlay per kelompok layer + gabung pola (semua tetap satu geometri
+  // sumber; hanya tampilan yang difilter — geometri worksheet tidak berubah).
+  const shownOverlay = useMemo<IamsarMapOverlay>(() => {
+    const isSub = (p: (typeof overlay.polygons)[number]) => Boolean(p.facility || (p.designation ?? '').includes('-'));
+    const filtered: IamsarMapOverlay = {
+      ...overlay,
+      markers: overlay.markers.filter((m) => {
+        if (m.label.startsWith('CSP')) return layers.subarea;
+        if (m.source?.includes('L-23')) return layers.area;
+        if (m.label === 'Splash (B.14)') return layers.vektor;
+        return layers.datum;
+      }),
+      lines: overlay.lines.filter(() => layers.vektor),
+      polygons: overlay.polygons.filter((p) => (isSub(p) ? layers.subarea : layers.area)),
+      circles: overlay.circles.filter((c) => (c.color === '#f59e0b' ? layers.vektor : layers.konstruksi)),
+    };
+    return filtered;
+  }, [overlay, layers]);
+  const mergedMarkers = useMemo(() => {
+    if (!showPatternOverlay || !layers.pola || !patternOverlay) return shownOverlay.markers;
+    return [
+      ...shownOverlay.markers,
+      ...patternOverlay.markers.map((m) => ({
+        position: m.position,
+        label: m.label,
+        showLabel: m.showLabel,
+        color: m.color,
+        isStart: m.isStart,
+        source: m.source,
+      })),
+    ];
+  }, [shownOverlay, showPatternOverlay, layers.pola, patternOverlay]);
+  const mergedLines = useMemo(() => {
+    if (!showPatternOverlay || !layers.pola || !patternOverlay) return shownOverlay.lines;
+    return [
+      ...shownOverlay.lines,
+      ...patternOverlay.lines.map((l) => ({
+        from: l.from,
+        to: l.to,
+        color: l.color,
+        label: l.label,
+        dashed: l.dashed,
+        arrow: l.arrow,
+        weight: l.weight,
+        source: l.source,
+        labelClassName: 'sar-pattern-label',
+      })),
+    ];
+  }, [shownOverlay, showPatternOverlay, layers.pola, patternOverlay]);
   // Layar penuh kontainer: seluruh Card media memenuhi viewport (fitur
   // disetarakan dengan kartu Peta Laut AusSAR). Ref menempel pada wrapper
   // Card (fs-target) — media aktif memenuhi tinggi wrapper saat fullscreen.
@@ -226,18 +355,67 @@ export default function IamsarWorksheetMedia({
                     className="h-7 flex-none px-2.5 text-xs font-semibold"
                   >
                     {MEDIA_TAB_LABEL[k]}
+                    {domainPlan.primary === k && (
+                      <span className="ml-1 rounded bg-emerald-600 px-1 py-px text-[8px] font-bold text-white">UTAMA</span>
+                    )}
                   </TabsTrigger>
                 ))}
               </TabsList>
+              {/* Layer on/off + legenda (prompt §4.1.6/§8.2) — hanya media peta. */}
+              {leafletActive && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {(Object.keys(LAYER_GROUP_LABEL) as LayerGroup[]).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setLayers((prev) => ({ ...prev, [g]: !prev[g] }))}
+                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                        layers[g]
+                          ? 'border-slate-300 bg-white text-slate-700'
+                          : 'border-slate-200 bg-slate-100 text-slate-400 line-through'
+                      }`}
+                    >
+                      {layers[g] ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                      {LAYER_GROUP_LABEL[g]}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setShowPatternOverlay((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                      showPatternOverlay && patternOverlay
+                        ? 'border-violet-300 bg-violet-50 text-violet-700'
+                        : 'border-slate-200 bg-slate-100 text-slate-400'
+                    }`}
+                    title="Gambar leg pola dari worksheet Pola & Plotting pada peta"
+                  >
+                    <Route className="h-3 w-3" /> Pola {patternOverlay ? `(${patternOverlay.summary})` : '— belum ada'}
+                  </button>
+                </div>
+              )}
             </CardHeader>
             <CardContent className={`space-y-3 ${cardFs ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
+              {/* Aturan pemilihan peta berdasarkan LKP (prompt §2) — bukan SRU. */}
+              <div className={`flex items-start gap-2 rounded-lg border p-2.5 text-[11px] leading-relaxed ${
+                domainPlan.domain
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-amber-300 bg-amber-50 text-amber-900'
+              } ${cardFs ? 'shrink-0' : ''}`}>
+                <MapIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <div>
+                  <b>Pemilihan peta (domain LKP: {domainPlan.domain || 'belum diputuskan'}):</b>{' '}
+                  {domainPlan.ruleText}
+                  <div className="mt-0.5 text-[10px] opacity-80">{domainPlan.sourceNote}</div>
+                </div>
+              </div>
               <div className={`flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900 ${cardFs ? 'shrink-0' : ''}`}>
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <p>
                   <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
                   <span className="text-sky-700">
                     Overlay LKP/datum/search area/ADW berasal dari store form &amp; engine IAMSAR yang
-                    sama dengan worksheet (bukan peta bersih).
+                    sama dengan worksheet (bukan peta bersih); klik elemen untuk melihat sumber
+                    worksheet/field (data lineage).
                   </span>
                 </p>
               </div>
@@ -282,10 +460,10 @@ export default function IamsarWorksheetMedia({
                   zoom={mapZoom}
                   height={mediaHeight}
                   preferenceKey="iamsar-media-laut"
-                  markers={overlay.markers}
-                  lines={overlay.lines}
-                  polygons={overlay.polygons}
-                  circles={overlay.circles}
+                  markers={mergedMarkers}
+                  lines={mergedLines}
+                  polygons={shownOverlay.polygons}
+                  circles={shownOverlay.circles}
                   autoFitTo={
                     overlay.center
                       ? {
@@ -308,10 +486,10 @@ export default function IamsarWorksheetMedia({
                   zoom={mapZoom}
                   height={mediaHeight}
                   fill={cardFs}
-                  markers={overlay.markers}
-                  lines={overlay.lines}
-                  polygons={overlay.polygons}
-                  circles={overlay.circles}
+                  markers={mergedMarkers}
+                  lines={mergedLines}
+                  polygons={shownOverlay.polygons}
+                  circles={shownOverlay.circles}
                 />
               </TabsContent>
 
@@ -321,10 +499,10 @@ export default function IamsarWorksheetMedia({
                   zoom={mapZoom}
                   height={mediaHeight}
                   fill={cardFs}
-                  markers={overlay.markers}
-                  lines={overlay.lines}
-                  polygons={overlay.polygons}
-                  circles={overlay.circles}
+                  markers={mergedMarkers}
+                  lines={mergedLines}
+                  polygons={shownOverlay.polygons}
+                  circles={shownOverlay.circles}
                 />
               </TabsContent>
 
@@ -345,6 +523,12 @@ export default function IamsarWorksheetMedia({
                   aeroParachuteGlideVector={overlay.aero.parachuteGlideVector ?? undefined}
                   aeroParachuteWindVector={overlay.aero.parachuteWindVector ?? undefined}
                   aeroParachuteResultVector={overlay.aero.parachuteResultVector ?? undefined}
+                  ddNm={effectiveResults.datum?.ddNm ?? undefined}
+                  caseInfo={{
+                    environment: domainPlan.domain ? `LKP ${domainPlan.domain}` : 'belum diputuskan (map.domain)',
+                    originType: (effectiveStore.values['datum.A.1'] ?? effectiveStore.values['adw.A.1'] ?? '') || undefined,
+                  }}
+                  validationNote={domainPlan.warning ?? overlay.areaNote ?? undefined}
                   showDefaultLkp={Boolean(overlay.lkp)}
                 />
               </TabsContent>

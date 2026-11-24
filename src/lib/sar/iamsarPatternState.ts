@@ -200,3 +200,101 @@ export function computeIamsarPattern(inputs: IamsarPatternInputs): IamsarPattern
 
 /** Referensi edisi pola (untuk banner panel). */
 export const PATTERN_EDITION = IAMSAR_PATTERN_EDITION;
+
+/* ============================================================
+ * OVERLAY POLA KE PETA (prompt "Penggambaran search pattern di
+ * dalam sub-area" + §8.2 rendering): pola terhitung engine
+ * patternsN (CSP ½S, leg S) dipetakan ke geometri marker/garis
+ * format overlay peta (iamsarMapOverlay) — sinkron dengan label
+ * lineage worksheet/field per elemen.
+ * ========================================================== */
+
+const PATTERN_COLOR = '#7c3aed';
+const PATTERN_TURN_COLOR = '#a855f7';
+
+export interface IamsarPatternOverlayLine {
+  from: { lat: number; lng: number };
+  to: { lat: number; lng: number };
+  color: string;
+  label?: string;
+  dashed?: boolean;
+  arrow?: boolean;
+  weight?: number;
+  source?: string;
+}
+
+export interface IamsarPatternOverlayMarker {
+  position: { lat: number; lng: number };
+  label: string;
+  color?: string;
+  showLabel?: boolean;
+  isStart?: boolean;
+  source?: string;
+}
+
+export interface IamsarPatternOverlay {
+  lines: IamsarPatternOverlayLine[];
+  markers: IamsarPatternOverlayMarker[];
+  /** Ringkasan satu baris (legenda). */
+  summary: string;
+}
+
+/** Sumber lineage pola per kode (Vol II §5.5/§5.6; Vol III §12). */
+const patternSource = (code: string, s: number, mode: 'pattern' | 'trackline'): string =>
+  mode === 'trackline'
+    ? `Track line ${code} — Vol II §5.6 (kaki ±½S jalur); S = ${s} NM dari worksheet/Effort Allocation`
+    : `Pola ${code} — Vol II §5.5 (Fig 5-1..5-6); CSP ½S di dalam dua sisi sudut; antar-leg S = ${s} NM (EA baris 10); legs sejajar orientasi keputusan operator`;
+
+/**
+ * Bangun overlay pola dari hasil engine. MURNI — dipakai kontainer media
+ * untuk menggambar pola di peta (laut/darat/ONC) tanpa mengubah worksheet.
+ */
+export function buildIamsarPatternOverlay(
+  inputs: IamsarPatternInputs,
+  computed: { result: IamsarPatternResult | null; error: string | null },
+): IamsarPatternOverlay | null {
+  const result = computed.result;
+  if (!result) return null;
+  const lines: IamsarPatternOverlayLine[] = [];
+  const markers: IamsarPatternOverlayMarker[] = [];
+  const src = patternSource(inputs.code, Number(inputs.trackSpacingNm) || 0, inputs.mode);
+  for (const seg of result.segments) {
+    lines.push({
+      from: seg.from,
+      to: seg.to,
+      color: PATTERN_COLOR,
+      arrow: true,
+      weight: 2,
+      label: `Leg ${seg.legIndex} — ${seg.distanceNm.toFixed(1)} nm`,
+      source: src,
+    });
+  }
+  markers.push({
+    position: result.csp,
+    label: `CSP (${inputs.code})`,
+    color: PATTERN_COLOR,
+    showLabel: true,
+    isStart: true,
+    source: src,
+  });
+  // Turn points/waypoints antara (bukan CSP/exit yang sudah ber-marker).
+  result.waypoints.forEach((wp, i) => {
+    if (i === 0 || i === result.waypoints.length - 1) return;
+    markers.push({
+      position: wp,
+      label: `Turn ${i}`,
+      color: PATTERN_TURN_COLOR,
+      showLabel: false,
+      source: src,
+    });
+  });
+  markers.push({
+    position: result.exitPoint,
+    label: `Exit (${inputs.code})`,
+    color: PATTERN_TURN_COLOR,
+    showLabel: true,
+    source: src,
+  });
+  const summary = `${inputs.code} — ${result.segments.length} leg, total ${result.totalDistanceNm.toFixed(1)} nm, estimasi ${result.estimatedHours.toFixed(1)} jam @ ${inputs.speedKts} kts`;
+  return { lines, markers, summary };
+}

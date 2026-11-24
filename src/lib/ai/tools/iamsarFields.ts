@@ -52,7 +52,31 @@ export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
   'iamsar-adw': ['adw.pass'],
   'iamsar-zta': ['zta.unit'],
   'iamsar-wdd': ['wdd.path'],
-  'iamsar-ea': ['ea.source', 'ea.datumKind', 'ea.fsMode', 'ea.orientation'],
+  'iamsar-ea': [
+    'ea.source',
+    'ea.datumKind',
+    'ea.fsMode',
+    'ea.orientation',
+    // Keputusan plotting (prompt §2/§5/§6): domain LKP, bentuk area leeway +
+    // konfirmasi perencana/SMC (Fig L-2/L-3), ujung extension garis, sub-area.
+    'map.domain',
+    'ea.areaShape',
+    'ea.areaShapeConfirmed',
+    'ea.extEnd',
+    'sa.enabled',
+    'sa.fac.1.name',
+    'sa.fac.1.v',
+    'sa.fac.1.t',
+    'sa.fac.1.s',
+    'sa.fac.2.name',
+    'sa.fac.2.v',
+    'sa.fac.2.t',
+    'sa.fac.2.s',
+    'sa.fac.3.name',
+    'sa.fac.3.v',
+    'sa.fac.3.t',
+    'sa.fac.3.s',
+  ],
   'iamsar-eval': ['ev.mapId'],
 };
 

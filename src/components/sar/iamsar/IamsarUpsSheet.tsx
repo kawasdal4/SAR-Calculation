@@ -137,6 +137,19 @@ interface IamsarUpsSheetProps {
   aeroParachuteGlideVector?: Vector;
   aeroParachuteWindVector?: Vector;
   aeroParachuteResultVector?: Vector;
+  /** Info kasus (prompt §4.3.1): judul, datum no, waktu Z, environment, tipe titik awal. */
+  caseInfo?: {
+    caseTitle?: string;
+    datumNo?: string;
+    timeZ?: string;
+    environment?: string;
+    originType?: string;
+    northRef?: string;
+  };
+  /** Jarak DD datum kiri–kanan (NM) — garis pengukuran divergence (§4.3.5). */
+  ddNm?: number;
+  /** Catatan validasi (§4.3.6): mis. domain LKP belum diputuskan. */
+  validationNote?: string;
   /** Titik eksternal (mis. hasil engine Escort Sec. 19) — digabung ke lembar. */
   externalPoints?: EscortPlotPoint[];
   /** Segmen vektor eksternal (garis konstruksi/track/intercept) — digabung. */
@@ -167,6 +180,9 @@ export default function IamsarUpsSheet({
   aeroParachuteGlideVector,
   aeroParachuteWindVector,
   aeroParachuteResultVector,
+  caseInfo,
+  ddNm,
+  validationNote,
   externalPoints = [],
   externalSegs = [],
   externalCenter,
@@ -366,12 +382,26 @@ export default function IamsarUpsSheet({
       }
     }
 
-    // Hanyutan laut: LKP -> Datum L / Datum R
+    // Hanyutan laut: LKP -> Datum L / Datum R + garis pengukuran DD
     if (datumLeft && lkpBase) {
       segs.push({ key: 'lkp-dl', name: 'Datum L', from: lkpBase, to: datumLeft, color: '#dc2626', width: 5, marker: 'red', halo: true });
     }
     if (datumRight && lkpBase) {
       segs.push({ key: 'lkp-dr', name: 'Datum R', from: lkpBase, to: datumRight, color: '#ea580c', width: 5, marker: 'red', halo: true });
+    }
+    // Garis pengukuran DD antara kedua datum (prompt §4.3.5 — marine leeway
+    // divergence: kedua posisi datum dan garis pengukuran DD).
+    if (datumLeft && datumRight) {
+      segs.push({
+        key: 'dd-line',
+        name: ddNm != null ? `DD ${ddNm.toFixed(1)} NM` : 'DD',
+        from: datumLeft,
+        to: datumRight,
+        color: '#64748b',
+        width: 3,
+        dash: '8 6',
+        marker: 'result',
+      });
     }
 
     // Leg manual (bearing & jarak WGS-84)
@@ -401,7 +431,7 @@ export default function IamsarUpsSheet({
     lkp, aeroLandingPos, aeroIncidentPos, aeroEndGlidePos, aeroPlotPositions,
     aeroAircraftGlideVector, aeroAircraftWindVector, aeroParachuteGlideVector,
     aeroParachuteWindVector, aeroParachuteResultVector, datumLeft, datumRight,
-    manualPoints, displayPoints, externalSegs,
+    ddNm, manualPoints, displayPoints, externalSegs,
   ]);
 
   const searchArea = useMemo<UpsSearchArea | null>(() => {
@@ -549,6 +579,23 @@ export default function IamsarUpsSheet({
               <p className="text-xs text-slate-500 font-mono mt-0.5">
                 Mid-Latitude: {formatDMS(centerLat, false)} | Central Meridian: {formatDMS(centerLon, true)}
               </p>
+              {/* Info kasus (prompt §4.3.1): judul, datum no, waktu Z, environment,
+                  tipe titik awal, referensi utara True North — satu blok kecil. */}
+              {caseInfo && (
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-600">
+                  {caseInfo.caseTitle && <span><b>Kasus:</b> {caseInfo.caseTitle}</span>}
+                  {caseInfo.datumNo && <span><b>Datum No:</b> {caseInfo.datumNo}</span>}
+                  {caseInfo.timeZ && <span><b>Waktu:</b> {caseInfo.timeZ}</span>}
+                  {caseInfo.environment && <span><b>Environment:</b> {caseInfo.environment}</span>}
+                  {caseInfo.originType && <span><b>Titik awal:</b> {caseInfo.originType}</span>}
+                  <span><b>North:</b> {caseInfo.northRef ?? 'True North (°T dari worksheet)'}</span>
+                </div>
+              )}
+              {validationNote && (
+                <div className="mt-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-900">
+                  {validationNote}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

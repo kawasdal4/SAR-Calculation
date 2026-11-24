@@ -362,6 +362,10 @@ describe('overlay peta/UPS dari store+engine (akar masalah peta tidak tergambar)
         'ea.datumKind': 'leeway',
         'ea.fsMode': 'normal',
         'ea.orientation': '90',
+        // Prompt §5.3: bentuk leeway TIDAK pernah di-generate diam-diam —
+        // pilihan + konfirmasi perencana/SMC wajib sebelum area final digambar.
+        'ea.areaShape': 'rectangle',
+        'ea.areaShapeConfirmed': 'ya',
       },
       overrides: [],
       snapshots: {},
@@ -371,10 +375,23 @@ describe('overlay peta/UPS dari store+engine (akar masalah peta tidak tergambar)
     expect(overlay2.searchArea).not.toBeNull();
     expect(overlay2.searchArea!.corners).toHaveLength(4);
     expect(overlay2.polygons).toHaveLength(1);
+    expect(overlay2.areaShape).toBe('rectangle');
     expect(overlay2.searchArea!.lengthNm).toBeGreaterThan(0);
     expect(overlay2.searchArea!.widthNm).toBeGreaterThan(0);
-    // Lingkaran E tidak lagi digambar (area final sudah ada).
-    expect(overlay2.circles).toHaveLength(0);
+    // Lingkaran E tidak lagi digambar (area final sudah ada); lingkaran
+    // konstruksi R pada tiap datum tetap tampak (instruksi L-12).
+    expect(overlay2.circles.length).toBeGreaterThanOrEqual(1);
+    expect(overlay2.circles.every((c) => c.source!.includes('baris 13'))).toBe(true);
+    // Tanpa pilihan/konfirmasi → area final DITAHAN (fail-closed, T04).
+    const store2b: IamsarFormStore = {
+      values: { ...store2.values, 'ea.areaShape': '', 'ea.areaShapeConfirmed': '' },
+      overrides: [],
+      snapshots: {},
+    };
+    const overlay2b = buildIamsarMapOverlay(store2b, buildIamsarResults(store2b));
+    expect(overlay2b.areaShape).toBeNull();
+    expect(overlay2b.polygons.some((p) => !p.facility)).toBe(false);
+    expect(overlay2b.warnings.join(' ')).toContain('Pilih bentuk');
   });
 
   it('LKP dari ADW terbaca sebagai fallback bila Datum A.3 kosong', () => {

@@ -531,6 +531,7 @@ export default function IamsarFormChainTab({
         const lwSubs = Array.isArray(lwEntry?.leewayErrorKts) ? lwEntry.leewayErrorKts : [];
         const selectCls = 'mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs font-sans focus:border-emerald-500 focus:outline-none';
         return (
+          <>
           <div className="grid gap-2 text-[11px] sm:grid-cols-2">
             <label className="block">
               <span className="text-[10px] font-semibold text-slate-500">ADW pass aktif</span>
@@ -648,7 +649,171 @@ export default function IamsarFormChainTab({
                 className={selectCls}
               />
             </label>
+            {/* ---- Keputusan baru prompt §2/§5/§6/§7 ---- */}
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">Peta — domain LKP (map.domain)</span>
+              <select
+                value={lookupValue(store, 'map.domain')}
+                onChange={(e) => setDecision('map.domain', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— belum diputuskan —</option>
+                <option value="laut">Laut — peta laut utama (SRU apa pun)</option>
+                <option value="darat">Darat — peta darat + ONC konteks udara</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">EA — bentuk area leeway (ea.areaShape)</span>
+              <select
+                value={lookupValue(store, 'ea.areaShape')}
+                onChange={(e) => setDecision('ea.areaShape', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— pilih (saran: DD vs 4E) —</option>
+                <option value="rectangle">Single rectangle (teks/caption Fig L-2, DD&lt;4E)</option>
+                <option value="squares">Two squares (teks/caption Fig L-3, DD&gt;4E)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">EA — ujung extension garis (ea.extEnd)</span>
+              <select
+                value={lookupValue(store, 'ea.extEnd')}
+                onChange={(e) => setDecision('ea.extEnd', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— (hanya untuk extension satu ujung) —</option>
+                <option value="a">Ujung A (datum kiri)</option>
+                <option value="b">Ujung B (datum kanan)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">Sub-area — aktif (sa.enabled)</span>
+              <select
+                value={lookupValue(store, 'sa.enabled')}
+                onChange={(e) => setDecision('sa.enabled', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— tidak —</option>
+                <option value="ya">Ya — bagi area per fasilitas (V×T×S)</option>
+              </select>
+            </label>
           </div>
+          {/* Konfirmasi bentuk leeway + DD/E/SR (prompt §5.3 — tanpa generate
+              otomatis; teks/caption vs gambar Fig L-2/L-3 tertukar). */}
+          <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+            <div className="font-bold">Konfirmasi bentuk area leeway divergence (Appendix L-12, Fig L-2/L-3)</div>
+            <div className="mt-1 grid grid-cols-2 gap-1 font-mono sm:grid-cols-4">
+              <span>DD: {results.datum?.ddNm != null ? `${results.datum.ddNm.toFixed(1)} NM` : '—'}</span>
+              <span>E: {results.datum ? `${results.datum.e.E.toFixed(1)} NM` : '—'}</span>
+              <span>4×E: {results.datum ? `${(4 * results.datum.e.E).toFixed(1)} NM` : '—'}</span>
+              <span>SR: {results.datum && results.datum.e.E > 0 ? (results.datum.ddNm / results.datum.e.E).toFixed(2) : '—'}</span>
+            </div>
+            <div className="mt-1">
+              Saran teks/caption: {results.datum && results.datum.ddNm < 4 * results.datum.e.E ? 'single rectangle (DD<4E)' : results.datum && results.datum.ddNm > 4 * results.datum.e.E ? 'two squares (DD>4E)' : '— (DD=E·4 tepat atau data kurang)'}. Gambar pada
+              salinan manual tampak tertukar terhadap teks — pilihan wajib dikonfirmasi perencana/SMC.
+            </div>
+            <label className="mt-1.5 flex items-center gap-2 font-semibold">
+              <input
+                type="checkbox"
+                checked={lookupValue(store, 'ea.areaShapeConfirmed') === 'ya'}
+                onChange={(e) => setDecision('ea.areaShapeConfirmed', e.target.checked ? 'ya' : '')}
+              />
+              Konfirmasi perencana/SMC atas pilihan bentuk (area final baru digambar setelah ini)
+            </label>
+          </div>
+          {/* Pembagian sub-area per fasilitas (prompt §6.1): V/T/S + lebar
+              kelipatan S; S nearest assignable dari EA baris 10. */}
+          {lookupValue(store, 'sa.enabled') === 'ya' && (
+            <div className="mt-2 rounded-lg border border-teal-200 bg-teal-50/60 px-2.5 py-2 text-[11px] text-teal-900">
+              <div className="font-bold">Fasilitas sub-area — A = V × T × S (V baris 3, T baris 6, S baris 10)</div>
+              <div className="mt-1 space-y-1">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="grid grid-cols-4 gap-1">
+                    <input
+                      type="text"
+                      value={lookupValue(store, `sa.fac.${i}.name`)}
+                      onChange={(e) => setDecision(`sa.fac.${i}.name`, e.target.value)}
+                      placeholder={`Nama SRU ${i}`}
+                      className="col-span-2 rounded border border-slate-300 px-1.5 py-1"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={lookupValue(store, `sa.fac.${i}.v`)}
+                      onChange={(e) => setDecision(`sa.fac.${i}.v`, e.target.value)}
+                      placeholder="V kts"
+                      className="rounded border border-slate-300 px-1.5 py-1 font-mono"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={lookupValue(store, `sa.fac.${i}.t`)}
+                      onChange={(e) => setDecision(`sa.fac.${i}.t`, e.target.value)}
+                      placeholder="T jam"
+                      className="rounded border border-slate-300 px-1.5 py-1 font-mono"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={lookupValue(store, `sa.fac.${i}.s`)}
+                      onChange={(e) => setDecision(`sa.fac.${i}.s`, e.target.value)}
+                      placeholder="S nm (baris 10)"
+                      className="col-span-4 rounded border border-slate-300 px-1.5 py-1 font-mono"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1 text-[10px] text-teal-800">
+                Regu darat (jika ada): jarak antar-personel 5–8 m adalah pedoman normal Vol II 5.8.4 yang
+                diputuskan team leader di lapangan — BUKAN hasil rumus W/Co (field terpisah, bukan S udara/laut).
+              </div>
+            </div>
+          )}
+          {/* Lineage track spacing (prompt §7.4): W/Co/So/S tersimpan terpisah. */}
+          {(() => {
+            const ea = results.ea;
+            if (!ea) return null;
+            return (
+            <div className="mt-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] text-slate-700">
+              <div className="font-bold">Lineage track spacing (S tidak menimpa So — §7.1.6)</div>
+              <div className="mt-1 overflow-x-auto">
+                <table className="w-full border-collapse text-[10px]">
+                  <thead>
+                    <tr className="bg-slate-50 text-left">
+                      <th className="border border-slate-200 px-1.5 py-1">Kolom</th>
+                      <th className="border border-slate-200 px-1.5 py-1">W corrected (Zta b.12)</th>
+                      <th className="border border-slate-200 px-1.5 py-1">Co = Za/Ao (b.8)</th>
+                      <th className="border border-slate-200 px-1.5 py-1">So = W/Co (b.9)</th>
+                      <th className="border border-slate-200 px-1.5 py-1">S assignable (b.10)</th>
+                      <th className="border border-slate-200 px-1.5 py-1">A = V×T×S</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ea.columns.map((c, i) => {
+                      const w = results.zta?.columns[i]?.wNm ?? null;
+                      const so = ea.soByColumn[i] ?? null;
+                      const fmt = (v: number | null, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+                      return (
+                        <tr key={i}>
+                          <td className="border border-slate-200 px-1.5 py-1 font-mono">{i + 1}</td>
+                          <td className="border border-slate-200 px-1.5 py-1 font-mono">{fmt(w)} nm</td>
+                          <td className="border border-slate-200 px-1.5 py-1 font-mono">{fmt(ea.co)}</td>
+                          <td className="border border-slate-200 px-1.5 py-1 font-mono">{fmt(so)} nm</td>
+                          <td className="border border-slate-200 px-1.5 py-1 font-mono">{fmt(c.sNm)} nm</td>
+                          <td className="border border-slate-200 px-1.5 py-1 font-mono">{fmt(c.aNm2)} nm²</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-1 text-[10px] text-slate-500">
+                Actual track spacing diisi setelah operasi pada Search evaluation worksheet (field terpisah — bukan untuk perencanaan awal).
+              </div>
+            </div>
+            );
+          })()}
+          </>
         );
       })(),
     },

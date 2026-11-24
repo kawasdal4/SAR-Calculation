@@ -147,7 +147,8 @@ export function drawIamsarOverlayLayers(
         labelCandidates.push({ marker, tooltip, text: m.label, preferred: m.labelDirection });
       }
       marker.bindPopup(
-        `<b>${escapeHtml(m.label)}</b><br/>${formatDMS(m.position.lat, true)}, ${formatDMS(m.position.lng, false)}`,
+        `<b>${escapeHtml(m.label)}</b><br/>${formatDMS(m.position.lat, true)}, ${formatDMS(m.position.lng, false)}` +
+          (m.source ? `<br/><span style="font-size:10px;color:#475569">Sumber: ${escapeHtml(m.source)}</span>` : ''),
       );
     });
 
@@ -276,7 +277,10 @@ export function drawIamsarOverlayLayers(
       }
       // Hover pada garis menampilkan label (backup bila label rotasi tak muat).
       if (l.label) {
-        polyline.bindTooltip(l.label, { direction: 'top', className: 'sar-circle-label' });
+        polyline.bindTooltip(
+          l.label + (l.source ? `<br/><span style="font-size:10px;color:#475569">Sumber: ${l.source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : ''),
+          { direction: 'top', className: 'sar-circle-label' },
+        );
       }
       const pl = placements.get(idx);
       if (l.label && pl) {
@@ -309,7 +313,10 @@ export function drawIamsarOverlayLayers(
         fillOpacity: p.fillOpacity ?? 0.15,
       }).addTo(layer);
       if (p.label) {
-        poly.bindTooltip(p.label, { permanent: true, direction: 'center', className: 'sar-area-label' });
+        poly.bindTooltip(
+          p.label + (p.source ? `<br/><span style="font-size:10px;color:#e2e8f0">Sumber: ${p.source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : ''),
+          { permanent: true, direction: 'center', className: 'sar-area-label' },
+        );
       }
     });
 
@@ -326,7 +333,10 @@ export function drawIamsarOverlayLayers(
         dashArray: c.dashArray === null ? undefined : (c.dashArray ?? '3 3'),
       }).addTo(layer);
       if (c.label) {
-        circle.bindTooltip(c.label, { direction: 'top', className: 'sar-circle-label' });
+        circle.bindTooltip(
+          c.label + (c.source ? `<br/><span style="font-size:10px;color:#475569">Sumber: ${c.source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : ''),
+          { direction: 'top', className: 'sar-circle-label' },
+        );
       }
     });
 
