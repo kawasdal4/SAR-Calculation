@@ -18,6 +18,8 @@ import {
   aswNormalizeClockText,
   aswObsDisplay,
   buildAswIntervals,
+  buildAswWorksheetRows,
+  detectAswWindowMode,
 } from './iamsarAswIntervals';
 import { parseDegText } from './iamsarWs1State';
 import { formatBasarnasDateMmdd, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
@@ -134,21 +136,78 @@ export function autoEnrichIamsarAwaIntervals(
  * Otomatis melengkapi interval ASW (K-19) bila model hanya mengirim
  * time/dir/spd tanpa intFrom/intTo. Tanpa ini engine ASW tidak menghitung
  * kontribusi (jam interval kosong) → ASW, WC, TWC, Datum, dan peta tidak
- * terisi. Interval dihitung dari urutan jam observasi (rollover tengah malam).
+ * terisi.
+ *
+ * PRIORITAS (permintaan operator — "penghitungan time interval harusnya
+ * dimulai dari distress time dan diakhiri datum time"): bila waktu
+ * distress & datum tersedia (isian AI/store, format apa pun — parser
+ * Basarnas/liberal), baris DIPOTONG per jendela observasi sinkoptik gaya
+ * profil AusSAR — baris pertama mulai tepat di jam distress, baris
+ * terakhir berakhir tepat di jam datum (ujung parsial), sehingga Σ jam
+ * (D) = durasi distress→datum PERSIS. Angin diikat ulang per jam
+ * observasi jendela (alignment monotone — sama dengan panel ASW).
+ *
+ * Interval antar-observasi (blok penuh 0000–0600 …) hanya FALLBACK bila
+ * distress/datum tidak tersedia atau tidak bisa diparse.
  */
 export function autoEnrichIamsarAswIntervals(
   inputValues: Record<string, string>,
   existingValues: Record<string, string> = {},
 ): Record<string, string> {
   const result = { ...inputValues };
-  const rows: Array<{ r: number; obsTime: string }> = [];
+  const rows: Array<{ r: number; obsTime: string; dir: string; spd: string }> = [];
   for (let r = 1; r <= 8; r += 1) {
     const time = result[`asw.A.1-r${r}-time`] ?? existingValues[`asw.A.1-r${r}-time`] ?? '';
     const dir = result[`asw.A.1-r${r}-dir`] ?? existingValues[`asw.A.1-r${r}-dir`] ?? '';
     const spd = result[`asw.A.1-r${r}-spd`] ?? existingValues[`asw.A.1-r${r}-spd`] ?? '';
-    if (time && dir && spd) rows.push({ r, obsTime: time });
+    if (time && dir && spd) rows.push({ r, obsTime: time, dir, spd });
   }
   if (rows.length < 2) return result;
+
+  // ── Prioritas: potong jendela distress→datum ─────────────────────────
+  const distress = (result['asw.distressTime'] ?? existingValues['asw.distressTime'] ?? '').trim();
+  const datum = (result['asw.datumTime'] ?? existingValues['asw.datumTime'] ?? '').trim();
+  if (distress && datum) {
+    const surface = rows.map((row) => ({
+      obsTime: row.obsTime,
+      windDirFrom: parseFloat(row.dir) || 0,
+      windSpeedKts: parseFloat(row.spd) || 0,
+    }));
+    const modeRaw = (result['asw.obsIntervalMode'] ?? existingValues['asw.obsIntervalMode'] ?? '').trim();
+    const effMode = modeRaw === '3h' || modeRaw === '6h' ? modeRaw : detectAswWindowMode(surface);
+    const winRows = buildAswWorksheetRows(surface, distress, datum, effMode);
+    if (winRows) {
+      // Angin diikat ulang per JAM OBSERVASI jendela — teks asli AI dipakai
+      // apa adanya ("070" tetap 3 digit, template K-19), persis perilaku
+      // panel ASW saat "Potong Jendela".
+      const windByObs = new Map<string, { dir: string; spd: string }>();
+      rows.forEach((row) => {
+        const t = aswNormalizeClockText(row.obsTime) ?? row.obsTime.trim();
+        if (t) windByObs.set(t, { dir: row.dir, spd: row.spd });
+      });
+      for (let r = 1; r <= 8; r += 1) {
+        const wr = winRows[r - 1];
+        if (wr) {
+          result[`asw.A.1-r${r}-time`] = wr.timeObs;
+          result[`asw.A.1-r${r}-intFrom`] = wr.intFrom;
+          result[`asw.A.1-r${r}-intTo`] = wr.intTo;
+          result[`asw.A.1-r${r}-hours`] = String(wr.hours);
+          const w = windByObs.get(wr.timeObs);
+          result[`asw.A.1-r${r}-dir`] = w?.dir ?? '';
+          result[`asw.A.1-r${r}-spd`] = w?.spd ?? '';
+        } else {
+          for (const c of ['time', 'intFrom', 'intTo', 'hours', 'dir', 'spd']) {
+            result[`asw.A.1-r${r}-${c}`] = '';
+          }
+        }
+      }
+      // Banner panel ASW = pilihan yang benar-benar dipakai memotong.
+      result['asw.obsIntervalMode'] = effMode;
+      return result;
+    }
+  }
+
+  // ── Fallback: interval antar-observasi (blok penuh, perilaku lama) ──
   const intervals = buildAswIntervals(rows);
   if (intervals.length !== rows.length) return result;
   rows.forEach((row, i) => {

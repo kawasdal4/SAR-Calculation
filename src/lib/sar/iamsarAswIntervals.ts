@@ -293,9 +293,10 @@ export function buildAswWorksheetRows(
   surface: ReadonlyArray<{ obsTime: string; windDirFrom: number; windSpeedKts: number }>,
   distressText: string | null,
   datumText: string | null,
+  modeOverride?: '6h' | '3h',
 ): AswWorksheetRow[] | null {
   if (!distressText || !datumText || surface.length === 0) return null;
-  const mode = detectAswWindowMode(surface);
+  const mode = modeOverride ?? detectAswWindowMode(surface);
   const entries = surface.map((w) => ({
     obsTime: w.obsTime,
     windDirFrom: w.windDirFrom,

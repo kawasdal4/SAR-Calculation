@@ -18,7 +18,7 @@
  * Isian manual 'asw.distressTime' hanya dipakai fallback bila B.13
  * belum dapat dihitung (ADW kosong).
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { lookupValue } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
@@ -123,10 +123,11 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   // jendela 6 jam (21–03, 03–09, 09–15, 15–21), 3h per jendela 3 jam
   // (±1,5 jam sekitar jam observasi, batas setengah jam seperti 22.30–01.30).
   const mode = (v('asw.obsIntervalMode').trim() === '3h' ? '3h' : '6h') as '6h' | '3h';
+  const datumText = v('asw.datumTime').trim();
 
   const regenerateRows = (nextMode: '6h' | '3h' = mode) => {
     const distress = distressText;
-    const datum = v('asw.datumTime').trim();
+    const datum = datumText;
     if (!distress || !datum) return;
     const gen = generateAswObservationTimes(distress, datum, nextMode);
     if (gen.length === 0) return;
@@ -160,6 +161,23 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
     }
   };
 
+  // ── POTONG OTOMATIS (permintaan operator) ────────────────────────────
+  // "Penghitungan time interval harusnya dimulai dari distress time dan
+  // diakhiri datum time" — begitu sumber jendela berubah (distress turunan
+  // ADW B.13 ikut bergeser saat planner mengedit ADW, datum diketik/diterima
+  // AI, atau pilihan Interval BMKG diganti), baris DIPOTONG ULANG otomatis:
+  // baris pertama mulai tepat di distress, terakhir berakhir tepat di datum.
+  // Penanda terakhir mencegah pemotongan berulang pada render yang sama;
+  // suntingan manual interval hanya tertimpa saat sumber jendela berubah.
+  const lastCutRef = useRef<string>('');
+  useEffect(() => {
+    if (!distressText || !datumText) return;
+    const key = `${distressText}|${datumText}|${mode}`;
+    if (lastCutRef.current === key) return;
+    lastCutRef.current = key;
+    regenerateRows(mode);
+  }, [distressText, datumText, mode]);
+
   const clearRows = () => {
     rows.forEach((r) => {
       ['time', 'intFrom', 'intTo', 'hours', 'dir', 'spd'].forEach((c) =>
@@ -169,6 +187,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
     setValue('asw.distressTime', '');
     setValue('asw.datumTime', '');
     setValue('asw.obsIntervalMode', '6h');
+    lastCutRef.current = '';
   };
 
   return (
