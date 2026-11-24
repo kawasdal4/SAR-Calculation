@@ -489,6 +489,9 @@ describe('baris worksheet ASW gaya AusSAR (potongan jendela distress→datum)', 
     });
     expect(parsed.ok).toBe(true);
     // 2) Anchor menyertakan kunci pilihan jendela (banner panel terisi otomatis).
+    //    Nilai anchor meneruskan teks pemanggil apa adanya; FORMAT BASARNAS
+    //    "MMDD.HHMM Z" dijamin di batas penerapan parseIamsarFieldsArgs
+    //    (lihat tests/iamsarBasarnasDtg.test.ts).
     const anchor = formatIamsarAswCaseDataAnchor(series6h, {
       distressText: '18 November 2026 14.30 WIB',
       datumText: '19 November 2026 02.00 WIB',
@@ -545,8 +548,11 @@ describe('baris worksheet ASW gaya AusSAR (potongan jendela distress→datum)', 
     const plan = buildIamsarCasePlan(facts, '');
     const asw = plan.entries.find((e) => e.formId === 'iamsar-asw')?.values ?? {};
     expect(asw['asw.obsIntervalMode']).toBe('6h');
-    expect(asw['asw.distressTime']).toContain('14.30');
-    expect(asw['asw.datumTime']).toContain('02.00');
+    // Format tanggal-waktu Basarnas "MMDD.HHMM Z" (zona soal WIB dibuang
+    // composeAswTimeText → digit wall-clock dipertahankan, jendela tidak
+    // berubah).
+    expect(asw['asw.distressTime']).toBe('1118.1430 Z');
+    expect(asw['asw.datumTime']).toBe('1119.0200 Z');
     // Baris worksheet tetap konsisten dengan jendela 6 jam yang terpilih.
     expect(asw['asw.A.1-r1-intFrom']).toBe('1430');
     expect(asw['asw.A.1-r1-intTo']).toBe('1500');
