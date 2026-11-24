@@ -313,9 +313,14 @@ export function drawIamsarOverlayLayers(
         fillOpacity: p.fillOpacity ?? 0.15,
       }).addTo(layer);
       if (p.label) {
-        poly.bindTooltip(
-          p.label + (p.source ? `<br/><span style="font-size:10px;color:#e2e8f0">Sumber: ${p.source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : ''),
-          { permanent: true, direction: 'center', className: 'sar-area-label' },
+        // Label PERMANEN pendek (ukuran/posisi identik SeaMap AusSAR) —
+        // lineage sumber hanya di popup klik, bukan menempel di peta.
+        poly.bindTooltip(p.label, { permanent: true, direction: 'center', className: 'sar-area-label' });
+      }
+      if (p.source) {
+        poly.bindPopup(
+          `<b>${escapeHtml(p.designation ?? 'Area')}</b><br/>${escapeHtml(p.label ?? '')}` +
+            `<br/><span style="font-size:10px;color:#475569">Sumber: ${p.source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`,
         );
       }
     });

@@ -429,10 +429,12 @@ export function buildIamsarMapOverlay(
         color: COLOR_SUBAREA,
         fillColor: COLOR_SUBAREA,
         fillOpacity: 0.1,
-        label: `${sa.designation} — ${sa.facilityName}: ${sa.lengthNm.toFixed(1)} × ${sa.widthNm.toFixed(1)} NM (S=${sa.trackSpacingNm} NM)`,
+        // Label permanen pendek (ukuran/letak identik SeaMap AusSAR);
+        // dimensi lengkap & sumber di popup klik.
+        label: `${sa.designation} · ${sa.facilityName} (S=${sa.trackSpacingNm} NM)`,
         designation: sa.designation,
         facility: sa.facilityName,
-        source: 'A = V × T × S (Total available search effort baris 3/6; S = EA baris 10) — lebar kelipatan S (L-13)',
+        source: `${sa.facilityName}: ${sa.lengthNm.toFixed(1)} × ${sa.widthNm.toFixed(1)} NM — A = V × T × S (Total available search effort baris 3/6; S = EA baris 10) — lebar kelipatan S (L-13)`,
       });
       if (sa.csp) {
         markers.push({

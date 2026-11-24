@@ -736,9 +736,19 @@ function MoboBoardView({
 
   // ---- Penempatan label vektor: rotasi mengikuti vektor, hindari tabrakan ----
   // Font besar agar terbaca di layar & kertas; label panjang dipecah 2 baris.
+  // SINKRON PANJANG VEKTOR (permintaan operator): bila ada label yang tidak
+  // muat DI ATAS garis vektornya sendiri (vektor pendek), seluruh pass
+  // dihitung ulang pada font lebih kecil sampai semua muat (atau langkah
+  // terkecil tercapai — label terpendek tetap digeser ke samping). Papan
+  // AusSAR dengan vektor memenuhi lingkaran tetap memakai font dasar
+  // (pass pertama lulus tanpa pengecilan) — perilaku tidak berubah.
   const labelFont = isPrint ? 34 : 32;
+  const labelFontSteps = isPrint
+    ? [34, 28, 24, 20]
+    : [32, 26, 21, 16];
   const visibleVectors = plottedVectors.filter((v) => v.stepIndex <= activeStep);
   const labelPlacements: Map<string, LabelPlacement> = new Map();
+  const labelFontById: Map<string, number> = new Map();
   if (visibleVectors.length > 0) {
     const items = visibleVectors.map((v) => ({
       id: v.id,
@@ -771,14 +781,23 @@ function MoboBoardView({
       w: 'O (0)'.length * oFont * 0.62 + 8,
       h: oFont * 1.3,
     });
-    for (const pl of placeAlongLineLabels(items, {
-      fontSize: labelFont,
-      minPad: 6,
-      obstacleSegments,
-      staticObstacles,
-      sceneCenter: zeroPoint,
-    })) {
-      labelPlacements.set(pl.id, pl);
+    // Multi-pass: font dasar → lebih kecil bila label menonjol keluar garis.
+    for (const font of labelFontSteps) {
+      const placements = placeAlongLineLabels(items, {
+        fontSize: font,
+        minPad: 6,
+        obstacleSegments,
+        staticObstacles,
+        sceneCenter: zeroPoint,
+      });
+      labelPlacements.clear();
+      labelFontById.clear();
+      for (const pl of placements) {
+        labelPlacements.set(pl.id, pl);
+        labelFontById.set(pl.id, font);
+      }
+      const allFit = placements.every((pl) => pl.fitsOnLine);
+      if (allFit) break;
     }
   }
 
@@ -925,7 +944,8 @@ function MoboBoardView({
               {/* Vector Label Badge — dirotasi mengikuti arah vektor, digeser
                   bila vektor pendek agar tidak menutupi vektor/label lain */}
               {pl && (() => {
-                const lineH = labelFont * 1.15;
+                const font = labelFontById.get(v.id) ?? labelFont;
+                const lineH = font * 1.15;
                 return (
                   <g transform={`translate(${pl.x}, ${pl.y}) rotate(${pl.angleDeg})`}>
                     <rect
@@ -943,10 +963,10 @@ function MoboBoardView({
                       <text
                         key={`${v.id}-lbl-${i}`}
                         x="0"
-                        y={(i - (labelLines.length - 1) / 2) * lineH + labelFont * 0.36}
+                        y={(i - (labelLines.length - 1) / 2) * lineH + font * 0.36}
                         textAnchor="middle"
                         fill="#ffffff"
-                        fontSize={labelFont}
+                        fontSize={font}
                         fontWeight="bold"
                       >
                         {line}

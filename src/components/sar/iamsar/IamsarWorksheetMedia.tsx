@@ -440,6 +440,11 @@ export default function IamsarWorksheetMedia({
                         vectors={b.vectors}
                         unitLabel={b.unit}
                         printTargetId={b.target}
+                        // Titik awal O TIDAK harus di tengah papan — dipilih
+                        // verteks rantai terdekat pusat bbox agar seluruh
+                        // rantai kompak & memenuhi lingkaran (persis prop
+                        // yang dipakai papan AWA/ASW profil AusSAR).
+                        autoFitOrigin
                         embedded
                       />
                     ))}
@@ -490,6 +495,17 @@ export default function IamsarWorksheetMedia({
                   lines={mergedLines}
                   polygons={shownOverlay.polygons}
                   circles={shownOverlay.circles}
+                  autoFitTo={
+                    overlay.center
+                      ? {
+                          points: overlay.markers.map((m) => m.position),
+                          radiusNm: overlay.searchArea
+                            ? Math.max(overlay.searchArea.lengthNm, overlay.searchArea.widthNm) / 2
+                            : undefined,
+                          key: `iamsar-land-${worksheet}-${overlay.center.lat}-${overlay.center.lng}`,
+                        }
+                      : undefined
+                  }
                 />
               </TabsContent>
 
@@ -503,6 +519,17 @@ export default function IamsarWorksheetMedia({
                   lines={mergedLines}
                   polygons={shownOverlay.polygons}
                   circles={shownOverlay.circles}
+                  autoFitTo={
+                    overlay.center
+                      ? {
+                          points: overlay.markers.map((m) => m.position),
+                          radiusNm: overlay.searchArea
+                            ? Math.max(overlay.searchArea.lengthNm, overlay.searchArea.widthNm) / 2
+                            : undefined,
+                          key: `iamsar-onc-${worksheet}-${overlay.center.lat}-${overlay.center.lng}`,
+                        }
+                      : undefined
+                  }
                 />
               </TabsContent>
 

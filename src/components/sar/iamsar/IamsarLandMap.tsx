@@ -26,6 +26,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { upsDirect } from '@/lib/sar/upsGeodesic';
 import 'leaflet/dist/leaflet.css';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { FullscreenToggleButton } from '@/components/sar/FullscreenToggleButton';
@@ -131,6 +132,9 @@ interface IamsarLandMapProps {
   polygons?: MapPolygon[];
   circles?: MapCircle[];
   pattern?: LandPatternForMap | null;
+  /** Zoom otomatis mengikuti extent geometri overlay (sinkron panjang
+   *  vektor/area — pola autoFitTo SeaMap Peta Laut). */
+  autoFitTo?: { points: Array<{ lat: number; lng: number }>; radiusNm?: number; key: string };
   height?: string;
   /**
    * Mode FILL: peta mengisi PENUH parent ber-tinggi pasti (flex chain:
@@ -459,7 +463,7 @@ function createScaleControl(
   return new ScaleControl() as L.Control;
 }
 
-export default function IamsarLandMap({ center, zoom = 12, markers = [], lines = [], polygons = [], circles = [], pattern = null, height = '520px', fill = false }: IamsarLandMapProps) {
+export default function IamsarLandMap({ center, zoom = 12, markers = [], lines = [], polygons = [], circles = [], autoFitTo, pattern = null, height = '520px', fill = false }: IamsarLandMapProps) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const topStripRef = useRef<HTMLDivElement | null>(null);
   const bottomStripRef = useRef<HTMLDivElement | null>(null);
@@ -511,6 +515,33 @@ export default function IamsarLandMap({ center, zoom = 12, markers = [], lines =
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, []);
+
+  // ---- Zoom otomatis ke extent overlay (pola SeaMap): zoom mengikuti
+  // panjang vektor/area agar label proporsional terhadap geometri. ----
+  const autoFitKey = autoFitTo?.key;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !autoFitTo || !autoFitKey) return;
+    const pts = (autoFitTo.points ?? []).filter(
+      (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng),
+    );
+    if (pts.length === 0) return;
+    const bounds = L.latLngBounds(pts.map((p) => [p.lat, p.lng] as [number, number]));
+    const radiusNm = autoFitTo.radiusNm;
+    if (radiusNm && radiusNm > 0) {
+      // Perluas bounds dengan lingkaran radius (geodesik 4 arah).
+      const c = pts[pts.length - 1];
+      for (const brg of [0, 90, 180, 270]) {
+        const e = upsDirect(c, brg, radiusNm);
+        bounds.extend([e.lat, e.lng]);
+      }
+    }
+    try {
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+    } catch {
+      // bounds tidak valid — abaikan
+    }
+  }, [autoFitKey]);
 
   // ResizeObserver kontainer peta: invalidateSize pada resize APAPUN —
   // fullscreen KONTAINER media (bukan fullscreen peta ini), dialog cetak

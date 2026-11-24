@@ -96,7 +96,7 @@ export interface IamsarAreaShapesResult {
   note: string | null;
 }
 
-const RAD = 'R - baris 13 Effort Allocation worksheet (L-7)';
+const RAD = 'R — baris 13 Effort Allocation worksheet (L-7)';
 const cornerRect = (
   center: LatLng,
   lengthNm: number,
@@ -140,7 +140,7 @@ export function buildIamsarAreaShapes(input: IamsarAreaShapesInput): IamsarAreaS
     // (konstruksi pembentuk kotak, bukan batas akhir).
     if (input.rNm !== null && input.rNm > 0) {
       for (const [idx, d] of [input.datumLeft, input.datumRight].entries()) {
-        if (d) circles.push({ center: d, radiusNm: input.rNm, label: `R ${input.rNm.toFixed(1)} nm — ${RAD} (datum ${idx === 0 ? 'kiri' : 'kanan'})` });
+        if (d) circles.push({ center: d, radiusNm: input.rNm, label: `R ${input.rNm.toFixed(1)} nm` + (input.datumLeft && input.datumRight ? ` (datum ${idx === 0 ? 'kiri' : 'kanan'})` : '') });
       }
     }
     if (input.ddNm === null) warnings.push('DD belum terhitung (Datum G.3) — pilihan bentuk leeway divergence tidak dapat dinilai.');
@@ -172,7 +172,7 @@ export function buildIamsarAreaShapes(input: IamsarAreaShapesInput): IamsarAreaS
             : input.datumLeft ?? input.datumRight;
           if (center) {
             const pts = cornerRect(center, dims.lengthNm, dims.widthNm, orient);
-            polygons.push({ points: pts, designation: 'A', label: `Rectangle ${dims.lengthNm.toFixed(1)} × ${dims.widthNm.toFixed(1)} NM (2R + DD) — pilihan perencana` });
+            polygons.push({ points: pts, designation: 'A', label: `SA A — ${dims.lengthNm.toFixed(1)} × ${dims.widthNm.toFixed(1)} NM (2R + DD)` });
             warnings.length = 0; // sah — bersihkan warning penahan
             warnings.push(...postDrawNotes(input, suggested, sr));
             return { polygons, circles, corners: pts, shape: 'rectangle', suggestedShape: suggested, ddNm: input.ddNm, eNm: input.eNm, sr, warnings, note };
@@ -185,7 +185,7 @@ export function buildIamsarAreaShapes(input: IamsarAreaShapesInput): IamsarAreaS
           if (!d) continue;
           const des = i === 0 ? 'A-1' : 'A-2';
           const pts = cornerRect(d, size, size, orient);
-          polygons.push({ points: pts, designation: des, label: `Square ${size.toFixed(1)} × ${size.toFixed(1)} NM (2R) — datum ${i === 0 ? 'kiri' : 'kanan'}` });
+          polygons.push({ points: pts, designation: des, label: `SA ${des} — ${size.toFixed(1)} × ${size.toFixed(1)} NM (2R)` });
           ok = true;
         }
         if (ok) {
@@ -218,7 +218,7 @@ export function buildIamsarAreaShapes(input: IamsarAreaShapesInput): IamsarAreaS
       return { polygons, circles, corners: [], shape: null, suggestedShape: null, ddNm: input.ddNm, eNm: input.eNm, sr, warnings, note: null };
     }
     if (input.rNm !== null && input.rNm > 0) {
-      circles.push({ center, radiusNm: input.rNm, label: `R ${input.rNm.toFixed(1)} nm — ${RAD}` });
+      circles.push({ center, radiusNm: input.rNm, label: `R ${input.rNm.toFixed(1)} nm` });
     } else {
       warnings.push(`${RAD} belum terisi — lingkaran konstruksi & persegi adjusted area tidak digambar.`);
     }
@@ -231,7 +231,7 @@ export function buildIamsarAreaShapes(input: IamsarAreaShapesInput): IamsarAreaS
     }
     const size = input.lengthNm && input.widthNm ? Math.min(input.lengthNm, input.widthNm) : 2 * input.rNm;
     const pts = cornerRect(center, size, size, input.orientationDegT);
-    polygons.push({ points: pts, designation: 'A', label: `Persegi adjusted area ${size.toFixed(1)} × ${size.toFixed(1)} NM (2R × 2R)` });
+    polygons.push({ points: pts, designation: 'A', label: `SA A — ${size.toFixed(1)} × ${size.toFixed(1)} NM (2R × 2R)` });
     return { polygons, circles, corners: pts, shape: 'rectangle', suggestedShape: null, ddNm: input.ddNm, eNm: input.eNm, sr, warnings, note: null };
   }
 
@@ -269,11 +269,11 @@ export function buildIamsarAreaShapes(input: IamsarAreaShapesInput): IamsarAreaS
   // Lingkaran konstruksi: berpusat pada ujung BASE LINE yang diperpanjang —
   // bukan ujung datum line hasil ekstensi E (prompt §5.4 catatan).
   if (ext === 'one') {
-    circles.push({ center: input.extEnd === 'a' ? a : b, radiusNm: r, label: `R ${r.toFixed(1)} nm — ${RAD} (ujung base line diperpanjang)` });
+    circles.push({ center: input.extEnd === 'a' ? a : b, radiusNm: r, label: `R ${r.toFixed(1)} nm (base line diperpanjang)` });
   }
   if (ext === 'two') {
-    circles.push({ center: a, radiusNm: r, label: `R ${r.toFixed(1)} nm — ${RAD} (ujung base line A)` });
-    circles.push({ center: b, radiusNm: r, label: `R ${r.toFixed(1)} nm — ${RAD} (ujung base line B)` });
+    circles.push({ center: a, radiusNm: r, label: `R ${r.toFixed(1)} nm (base line A)` });
+    circles.push({ center: b, radiusNm: r, label: `R ${r.toFixed(1)} nm (base line B)` });
   }
   const p1 = upsDirect(lineStart, left, r);
   const p2 = upsDirect(lineStart, right, r);
@@ -285,7 +285,7 @@ export function buildIamsarAreaShapes(input: IamsarAreaShapesInput): IamsarAreaS
   polygons.push({
     points: pts,
     designation: 'A',
-    label: `Line datum — ${extLabel}: ${lengthNm.toFixed(1)} × ${(2 * r).toFixed(1)} NM (L=${lengthNm.toFixed(1)}, W=2R)`,
+    label: `SA A — ${lengthNm.toFixed(1)} × ${(2 * r).toFixed(1)} NM · ${extLabel}`,
   });
   return { polygons, circles, corners: pts, shape: 'rectangle', suggestedShape: null, ddNm: input.ddNm, eNm: input.eNm, sr, warnings, note: null };
 }

@@ -3085,7 +3085,7 @@ export default function Home() {
                 <p className="text-xs text-slate-300">
                   {activeProfile.id === 'aussar'
                     ? 'Alur: AWA → ADW (LKP) → ASW → WS 1 (Ao) → WS 2 & 8 → Alokasi Aset SRU & Pola Pencarian'
-                    : `Profil ${activeProfile.label} — ${activeProfile.edition}: kerangka navigasi, konten metode diisi bertahap`}
+                    : `Profil ${activeProfile.label} — ${activeProfile.edition}`}
                 </p>
               </div>
             </div>
@@ -3096,7 +3096,7 @@ export default function Home() {
               <div
                 role="group"
                 aria-label="Pilih profil metode SAR"
-                title={`Profil aktif: ${activeProfile.label} · ${activeProfile.edition}${activeProfile.notPopulated ? ' (kerangka, belum diisi)' : ''}`}
+                title={`Profil aktif: ${activeProfile.label} · ${activeProfile.edition}`}
                 className="inline-flex items-center rounded-lg border border-slate-600/60 bg-slate-800/70 p-0.5"
               >
                 {listProfiles().map((profile) => (
@@ -3112,9 +3112,6 @@ export default function Home() {
                     }`}
                   >
                     {profile.label}
-                    {profile.notPopulated && (
-                      <span className="ml-1 text-[9px] font-semibold uppercase tracking-wide text-amber-300">kerangka</span>
-                    )}
                   </button>
                 ))}
               </div>
