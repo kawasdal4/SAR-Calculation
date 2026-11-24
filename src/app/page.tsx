@@ -395,6 +395,24 @@ export default function Home() {
   const [ws2TrackSpacings, setWs2TrackSpacings] = useState<Record<string, { platform: 'fixed-wing' | 'helicopter' | null; spacingNm: number; selection: string }>>({});
   const [ws3TrackSpacings, setWs3TrackSpacings] = useState<Record<string, { platform: 'fixed-wing' | 'helicopter' | null; heights: readonly number[]; spacingByHeight: Array<number | null> }>>({});
   const [ws8TrackSpacings, setWs8TrackSpacings] = useState<Record<string, { spacingNm: number; selection: string }>>({});
+  // Latest-ref mirror lembar WS 2/3/8 untuk apply re-entrant. AI dapat mengirim
+  // BEBERAPA langkah ws2/ws3/ws8 (satu langkah per SRU) yang diterapkan
+  // BERURUTAN dalam satu tick — baik tombol "Terapkan" maupun tool-call chat.
+  // State closure `ws2Sheets` masih stale pada panggilan kedua, sehingga lembar
+  // SRU kedua MENIMPA lembar SRU pertama (bug: kasus 2 SRU udara mis. HR-3604 +
+  // PK-ELS hanya menampilkan 1 lembar WS 2). Handler apply membaca ref ini —
+  // diperbarui sinkron oleh panggilan sebelumnya dalam batch yang sama (di
+  // handler) dan oleh effect di bawah setiap commit (tambah/hapus lembar UI,
+  // open case, reset) — untuk memutuskan: perbarui lembar ada / pakai
+  // placeholder / tambah lembar baru.
+  const ws2SheetsRef = useRef(ws2Sheets);
+  const ws3SheetsRef = useRef(ws3Sheets);
+  const ws8SheetsRef = useRef(ws8Sheets);
+  useEffect(() => {
+    ws2SheetsRef.current = ws2Sheets;
+    ws3SheetsRef.current = ws3Sheets;
+    ws8SheetsRef.current = ws8Sheets;
+  });
 
   // Controlled LKP
   const [lkp, setLkp] = useState<LatLng>({ lat: 0, lng: 0 });
@@ -1645,22 +1663,33 @@ export default function Home() {
     // 1 alut = 1 lembar: perbarui lembar milik sruName bila sudah ada, selain
     // itu tambah lembar baru (terikat ke SRU daftar aset dengan platform cocok
     // yang belum punya lembar). Lembar SRU lain tidak tersentuh.
+    //
+    // RE-ENTRANT: apply kasus AI (batch "Terapkan"/tool-call) memanggil handler
+    // ini beberapa kali BERURUTAN dalam satu tick — satu langkah ws2 per SRU.
+    // Keputusan (lembar sudah ada? placeholder dipakai? tambah baru?) dibaca
+    // dari REF yang diperbarui sinkron oleh panggilan sebelumnya, bukan dari
+    // state closure `ws2Sheets` yang stale pada panggilan kedua (dulu: lembar
+    // HR-3604 dibuat panggilan ke-1 lalu DITIMPA lembar PK-ELS panggilan ke-2
+    // karena keduanya melihat placeholder 'default' yang sama → hanya 1 lembar
+    // WS 2 yang muncul padahal 2 SRU udara).
     const sruName = (data.sruName ?? '').trim();
-    const existing = sruName !== ''
-      ? ws2Sheets.find((sheet) => sheet.label.trim().toLowerCase() === sruName.toLowerCase())
-      : undefined;
     const requiredAssetType = data.searchPlatform === 'helicopter' ? 'helicopter' : 'fixed-wing-aircraft';
+    const prevSheets = ws2SheetsRef.current;
+    const existing = sruName !== ''
+      ? prevSheets.find((sheet) => sheet.label.trim().toLowerCase() === sruName.toLowerCase())
+      : undefined;
+    let nextSheets: Array<WorksheetSheet<Worksheet2InitialState>>;
     let focusAssetId: string | null = null;
     if (existing) {
-      setWs2Sheets((prev) => prev.map((sheet) => (sheet.key === existing.key ? { ...sheet, data } : sheet)));
+      nextSheets = prevSheets.map((sheet) => (sheet.key === existing.key ? { ...sheet, data } : sheet));
       setActiveWs2Key(existing.key);
       focusAssetId = existing.assetId;
     } else {
-      const boundIds = new Set(ws2Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null));
+      const boundIds = new Set(prevSheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null));
       const asset = assets.find((a) => a.type === requiredAssetType && !boundIds.has(a.id));
       const newSheet: WorksheetSheet<Worksheet2InitialState> = {
         key: `sheet-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        label: sruName || asset?.name?.trim() || `SRU ${ws2Sheets.length + 1}`,
+        label: sruName || asset?.name?.trim() || `SRU ${prevSheets.length + 1}`,
         assetId: asset?.id ?? null,
         data,
       };
@@ -1669,16 +1698,19 @@ export default function Home() {
       // DIPAKAI untuk lembar SRU pertama — kalau tidak, lembar kosong "SRU 1"
       // tetap nempel di depan dan tab WS 2 tampak "tidak terisi" setelah apply
       // kasus AI padahal datanya masuk ke lembar di belakangnya.
-      const placeholder = ws2Sheets.find((sheet) => sheet.key === 'default'
+      const placeholder = prevSheets.find((sheet) => sheet.key === 'default'
         && !sheet.data.sruName && !sheet.data.searchPlatform && !sheet.data.searchObject);
       if (placeholder) {
-        setWs2Sheets((prev) => prev.map((sheet) => (sheet.key === placeholder.key ? { ...newSheet, key: placeholder.key } : sheet)));
+        nextSheets = prevSheets.map((sheet) => (sheet.key === placeholder.key ? { ...newSheet, key: placeholder.key } : sheet));
         setActiveWs2Key(placeholder.key);
       } else {
-        setWs2Sheets((prev) => [...prev, newSheet]);
+        nextSheets = [...prevSheets, newSheet];
         setActiveWs2Key(newSheet.key);
       }
     }
+    // Sinkronkan ref SEBELUM panggilan berikutnya dalam batch yang sama.
+    ws2SheetsRef.current = nextSheets;
+    setWs2Sheets(nextSheets);
     setPatternEnvironment('water');
     setPatternWorksheetSource('ws2');
     const matchingAsset = (focusAssetId ? assets.find((asset) => asset.id === focusAssetId) : undefined)
@@ -1686,33 +1718,39 @@ export default function Home() {
     setPatternAssetId(matchingAsset?.id ?? '__case-derived__');
     setCaseVersion((version) => version + 1);
     setActiveTab('ws2');
-  }, [assets, ws2Sheets]);
+  }, [assets]);
 
   const handleApplyWS3 = useCallback((data: Worksheet3InitialState) => {
-    // 1 alut = 1 lembar (lihat handleApplyWS2).
+    // 1 alut = 1 lembar (lihat handleApplyWS2 — RE-ENTRANT via latest-ref:
+    // beberapa langkah ws3 dalam satu batch tidak saling menimpa).
     const sruName = (data.sruName ?? '').trim();
-    const existing = sruName !== ''
-      ? ws3Sheets.find((sheet) => sheet.label.trim().toLowerCase() === sruName.toLowerCase())
-      : undefined;
     const requiredAssetType = data.searchPlatform === 'helicopter' ? 'helicopter' : 'fixed-wing-aircraft';
+    const prevSheets = ws3SheetsRef.current;
+    const existing = sruName !== ''
+      ? prevSheets.find((sheet) => sheet.label.trim().toLowerCase() === sruName.toLowerCase())
+      : undefined;
+    let nextSheets: Array<WorksheetSheet<Worksheet3InitialState>>;
     let focusAssetId: string | null = null;
     if (existing) {
-      setWs3Sheets((prev) => prev.map((sheet) => (sheet.key === existing.key ? { ...sheet, data } : sheet)));
+      nextSheets = prevSheets.map((sheet) => (sheet.key === existing.key ? { ...sheet, data } : sheet));
       setActiveWs3Key(existing.key);
       focusAssetId = existing.assetId;
     } else {
-      const boundIds = new Set(ws3Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null));
+      const boundIds = new Set(prevSheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null));
       const asset = assets.find((a) => a.type === requiredAssetType && !boundIds.has(a.id));
       const newSheet: WorksheetSheet<Worksheet3InitialState> = {
         key: `sheet-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        label: sruName || asset?.name?.trim() || `SRU ${ws3Sheets.length + 1}`,
+        label: sruName || asset?.name?.trim() || `SRU ${prevSheets.length + 1}`,
         assetId: asset?.id ?? null,
         data,
       };
       focusAssetId = newSheet.assetId;
-      setWs3Sheets((prev) => [...prev, newSheet]);
+      nextSheets = [...prevSheets, newSheet];
       setActiveWs3Key(newSheet.key);
     }
+    // Sinkronkan ref SEBELUM panggilan berikutnya dalam batch yang sama.
+    ws3SheetsRef.current = nextSheets;
+    setWs3Sheets(nextSheets);
     setPatternEnvironment('land');
     setPatternWorksheetSource('ws3');
     const matchingAsset = (focusAssetId ? assets.find((asset) => asset.id === focusAssetId) : undefined)
@@ -1720,7 +1758,7 @@ export default function Home() {
     setPatternAssetId(matchingAsset?.id ?? '__case-derived__');
     setCaseVersion((version) => version + 1);
     setActiveTab('ws3');
-  }, [assets, ws3Sheets]);
+  }, [assets]);
 
   const handleApplyWS4 = useCallback((data: Worksheet4InitialState) => {
     setWs4State(data);
@@ -1729,38 +1767,45 @@ export default function Home() {
   }, []);
 
   const handleApplyWS8 = useCallback((data: Worksheet8InitialState) => {
-    // 1 alut = 1 lembar (lihat handleApplyWS2).
+    // 1 alut = 1 lembar (lihat handleApplyWS2 — RE-ENTRANT via latest-ref:
+    // beberapa langkah ws8 / beberapa kapal dalam satu batch tidak saling
+    // menimpa).
     const sruName = (data.sruName ?? '').trim();
+    const prevSheets = ws8SheetsRef.current;
     const existing = sruName !== ''
-      ? ws8Sheets.find((sheet) => sheet.label.trim().toLowerCase() === sruName.toLowerCase())
+      ? prevSheets.find((sheet) => sheet.label.trim().toLowerCase() === sruName.toLowerCase())
       : undefined;
+    let nextSheets: Array<WorksheetSheet<Worksheet8InitialState>>;
     let focusAssetId: string | null = null;
     if (existing) {
-      setWs8Sheets((prev) => prev.map((sheet) => (sheet.key === existing.key ? { ...sheet, data } : sheet)));
+      nextSheets = prevSheets.map((sheet) => (sheet.key === existing.key ? { ...sheet, data } : sheet));
       setActiveWs8Key(existing.key);
       focusAssetId = existing.assetId;
     } else {
-      const boundIds = new Set(ws8Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null));
+      const boundIds = new Set(prevSheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null));
       const asset = assets.find((a) => a.type === data.sruType && !boundIds.has(a.id));
       const newSheet: WorksheetSheet<Worksheet8InitialState> = {
         key: `sheet-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        label: sruName || asset?.name?.trim() || `SRU ${ws8Sheets.length + 1}`,
+        label: sruName || asset?.name?.trim() || `SRU ${prevSheets.length + 1}`,
         assetId: asset?.id ?? null,
         data,
       };
       focusAssetId = newSheet.assetId;
       // Lembar placeholder bawaan (data kosong) DIPAKAI untuk lembar SRU pertama
       // — lihat catatan handleApplyWS2 (tab WS 8 jangan tampak kosong setelah apply).
-      const placeholder = ws8Sheets.find((sheet) => sheet.key === 'default'
+      const placeholder = prevSheets.find((sheet) => sheet.key === 'default'
         && !sheet.data.sruName && !sheet.data.eyeHeight && !sheet.data.searchObject);
       if (placeholder) {
-        setWs8Sheets((prev) => prev.map((sheet) => (sheet.key === placeholder.key ? { ...newSheet, key: placeholder.key } : sheet)));
+        nextSheets = prevSheets.map((sheet) => (sheet.key === placeholder.key ? { ...newSheet, key: placeholder.key } : sheet));
         setActiveWs8Key(placeholder.key);
       } else {
-        setWs8Sheets((prev) => [...prev, newSheet]);
+        nextSheets = [...prevSheets, newSheet];
         setActiveWs8Key(newSheet.key);
       }
     }
+    // Sinkronkan ref SEBELUM panggilan berikutnya dalam batch yang sama.
+    ws8SheetsRef.current = nextSheets;
+    setWs8Sheets(nextSheets);
     setPatternEnvironment('');
     setPatternWorksheetSource('ws8');
     const matchingAsset = (focusAssetId ? assets.find((asset) => asset.id === focusAssetId) : undefined)
@@ -1768,7 +1813,7 @@ export default function Home() {
     setPatternAssetId(matchingAsset?.id ?? '__case-derived__');
     setCaseVersion((version) => version + 1);
     setActiveTab('ws8');
-  }, [assets, ws8Sheets]);
+  }, [assets]);
 
   const handleApplyAssetAllocation = useCallback((data: AssetAllocationCaseInput) => {
     // Worksheet Alokasi Aset: 1 alut = 1 lembar — tambahkan/perbarui aset milik
@@ -2038,8 +2083,21 @@ export default function Home() {
             ? prev.findIndex((sheet) => sheet.label.trim().toLowerCase() === needle
               || (typeof sheet.data.sruName === 'string' && sheet.data.sruName.toLowerCase() === needle))
             : 0;
-          const target = idx >= 0 ? idx : 0;
-          return prev.map((sheet, i) => i === target ? { ...sheet, data: { ...sheet.data, ...values } } : sheet);
+          if (idx >= 0) {
+            return prev.map((sheet, i) => i === idx ? { ...sheet, data: { ...sheet.data, ...values } } : sheet);
+          }
+          // sruName disebut AI tetapi belum punya lembar (mis. set_fields menyusul
+          // langkah ws2 yang gagal/gates) → buat lembar SRU tsb sendiri, JANGAN
+          // digabung ke lembar pertama (dulu: target = 0 sehingga data SRU lain
+          // salah lembar). Functional updater → aman untuk beberapa panggilan
+          // set_fields dalam satu batch.
+          const blank = {} as (typeof prev)[number]['data'];
+          return [...prev, {
+            key: `sheet-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            label: needle,
+            assetId: null,
+            data: { ...blank, ...values },
+          }];
         });
         // Search number (Figure I-12) = keputusan SATU kasus: bila AI mengisi
         // searchNumber di satu lembar, lembar SRU lain + fs Worksheet 1 ikut
@@ -3511,6 +3569,12 @@ export default function Home() {
                 onAssetsChange={setAssets}
                 ws2Initial={activeWs2Data}
                 ws3Initial={activeWs3Data}
+                /* Semua lembar WS 2/3/8 (1 SRU = 1 lembar) — salinan read-only
+                   di summary merender SETIAP SRU (kasus 2 SRU udara → 2 lembar
+                   WS 2), bukan hanya lembar yang sedang aktif di tab. */
+                ws2SheetsAll={ws2Sheets}
+                ws3SheetsAll={ws3Sheets}
+                ws8SheetsAll={ws8Sheets}
                 ws4AreaNm2={ws4State?.searchAreaNm2 ?? null}
                 ws8Initial={activeWs8Data}
                 /* Data live untuk lembar AWA/ASW/ADW di summary view + deteksi

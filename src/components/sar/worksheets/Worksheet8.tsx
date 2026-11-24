@@ -14,6 +14,10 @@ export interface Worksheet8InitialState {
   /** Nama SRU/alut pemilik lembar ini (multi-SRU: 1 alut = 1 lembar). Komponen mengabaikannya. */
   sruName?: string;
   sruType?: 'rescue-vessel' | 'patrol-boat' | 'rib' | 'sea-rider';
+  /** Label "Search Platform:" header lembar — CALLSIGN KAPAL pemilik lembar
+   *  yang dianalisa AI Asisten (1 SRU laut = 1 lembar WS 8). Bila kosong,
+   *  komponen memakai sruName (callsign) sebagai fallback. */
+  searchPlatform?: string;
   eyeHeight?: '8' | '14' | 'MERSHIP';
   searchObject?: W8Target;
   visibilityKm?: string;
@@ -79,7 +83,9 @@ export default function Worksheet8({
   const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? '-');
   const [plannerName, setPlannerName] = useState('-');
   const [searchDate, setSearchDate] = useState('-');
-  const [searchPlatform, setSearchPlatform] = useState('');
+  // "Search Platform" = callsign kapal pemilik lembar (diisi AI Asisten dari
+  // analisis kasus; fallback sruName). Editable oleh planner (input dotted).
+  const [searchPlatform, setSearchPlatform] = useState(initialState?.searchPlatform ?? initialState?.sruName ?? '');
   const [eyeHeight, setEyeHeight] = useState<''|'8'|'14'|'MERSHIP'>(initialState?.eyeHeight ?? '');
   const [searchObject, setSearchObject] = useState<W8Target|''>(initialState?.searchObject ?? '');
   const [visibilityKm, setVisibilityKm] = useState(initialState?.visibilityKm ?? '');
@@ -173,6 +179,7 @@ export default function Worksheet8({
       caseTitle,
       sruName: initialState?.sruName,
       sruType: initialState?.sruType,
+      searchPlatform: searchPlatform || initialState?.sruName || undefined,
       eyeHeight: eyeHeight || undefined,
       searchObject: searchObject || undefined,
       visibilityKm,
@@ -187,7 +194,7 @@ export default function Worksheet8({
       wuOverrides,
     });
   }, [
-    onStateChange, caseTitle, eyeHeight, searchObject, visibilityKm,
+    onStateChange, caseTitle, searchPlatform, eyeHeight, searchObject, visibilityKm,
     isFatigue, searchNumber, vesselSpeedKts, hoursAvailable,
     initialState?.sruName, initialState?.sruType, initialState?.caseWindDirFrom,
     initialState?.caseWindSpeed, initialState?.caseWaveHeightM, fwOverride, wuOverrides,
@@ -305,7 +312,15 @@ export default function Worksheet8({
           <div className="grid grid-cols-1 sm:grid-cols-3 border-b-2 border-slate-900 p-2.5 bg-slate-50/40 text-[11px] gap-2">
             <div>
               <span className="text-slate-600">Search Platform: </span>
-              <span>Maritime vessel (Worksheet 8)</span>
+              <input
+                type="text"
+                value={searchPlatform}
+                placeholder="Maritime vessel (Worksheet 8)"
+                disabled={readOnly}
+                suppressHydrationWarning
+                onChange={(e) => setSearchPlatform(e.target.value)}
+                className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-2/3"
+              />
             </div>
             <div>
               <span className="text-slate-600">Vessel Speed (V): </span>

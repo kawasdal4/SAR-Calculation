@@ -15,6 +15,7 @@ import InterceptWorksheet from './InterceptWorksheet';
 import BriefingForm from './BriefingForm';
 import RenopsForm from './RenopsForm';
 import AssetAllocationWorksheet from './AssetAllocationWorksheet';
+import { type WorksheetSheet } from './worksheets/WorksheetSheetBar';
 import { type SruAssetInput } from '@/lib/sar/assetAllocation';
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import type { DatumData, DatumResults } from '@/components/sar/DatumWorksheet';
@@ -56,6 +57,12 @@ interface AllWorksheetsViewProps {
    *  hasil apply AI hanya terlihat di AWA/ASW/ADW sedangkan WS 2/3/8 kosong. */
   ws2Initial?: Worksheet2InitialState | null;
   ws3Initial?: Worksheet3InitialState | null;
+  /** SELURUH lembar WS 2/3/8 (1 SRU = 1 lembar) — salinan read-only summary
+   *  merender SETIAP lembar SRU (kasus 2 SRU udara mis. HR-3604 + PK-ELS →
+   *  2 lembar WS 2 berlabel callsign), bukan hanya lembar yang aktif di tab. */
+  ws2SheetsAll?: Array<WorksheetSheet<Worksheet2InitialState>>;
+  ws3SheetsAll?: Array<WorksheetSheet<Worksheet3InitialState>>;
+  ws8SheetsAll?: Array<WorksheetSheet<Worksheet8InitialState>>;
   /** Nilai A hasil hitung Worksheet 4 (NM²) — sumber A salinan read-only WS 3. */
   ws4AreaNm2?: number | null;
   ws8Initial?: Worksheet8InitialState | null;
@@ -91,6 +98,9 @@ export default function AllWorksheetsView({
   aeroState = null,
   ws2Initial = null,
   ws3Initial = null,
+  ws2SheetsAll = [],
+  ws3SheetsAll = [],
+  ws8SheetsAll = [],
   ws4AreaNm2 = null,
   ws8Initial = null,
   aeroHasResults = false,
@@ -147,10 +157,10 @@ export default function AllWorksheetsView({
     'sec-aero': aeroHasResults,
     'sec-asw': (aswState?.observations?.length ?? 0) > 0,
     'sec-ws1': datumData != null,
-    'sec-ws2': (datumData != null && ws1Ao > 0) || ws2Initial != null,
-    'sec-ws8': ws1Ao > 0 || ws8Initial != null,
+    'sec-ws2': (datumData != null && ws1Ao > 0) || ws2Initial != null || ws2SheetsAll.length > 0,
+    'sec-ws8': ws1Ao > 0 || ws8Initial != null || ws8SheetsAll.length > 0,
     'sec-assets': assets.length > 0,
-    'sec-ws3': ws3Initial != null || (ws4AreaNm2 != null && ws4AreaNm2 > 0),
+    'sec-ws3': ws3Initial != null || ws3SheetsAll.length > 0 || (ws4AreaNm2 != null && ws4AreaNm2 > 0),
     'sec-ws4': ws4AreaNm2 != null && ws4AreaNm2 > 0,
     'sec-intercept': interceptHasData,
     'sec-briefing': datumResults != null || searchResults != null,
@@ -305,16 +315,28 @@ export default function AllWorksheetsView({
               Evaluasi lebar sapuan multi-ketinggian (500, 1000, 1500, 2000 ft), coverage C, POD, dan alokasi luas pencarian (Ao) dari Worksheet 1.
             </p>
           </div>
-          <Worksheet2
-            lkp={lkp}
-            datumData={datumData}
-            datumResults={datumResults}
-            aswDirFrom={aswDirFrom}
-            aswSpeedKts={aswSpeed}
-            ws1Ao={ws1Ao}
-            initialState={ws2Initial ?? undefined}
-            readOnly
-          />
+          {(ws2SheetsAll.length > 0
+            ? ws2SheetsAll
+            : (ws2Initial ? [{ key: 'active', label: '', assetId: null, data: ws2Initial }] : [])
+          ).map((sheet, index) => (
+            <div key={sheet.key} className={index > 0 ? 'mt-6' : ''}>
+              {ws2SheetsAll.length > 1 ? (
+                <p className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
+                  Lembar SRU {index + 1}: {sheet.label || `SRU ${index + 1}`}
+                </p>
+              ) : null}
+              <Worksheet2
+                lkp={lkp}
+                datumData={datumData}
+                datumResults={datumResults}
+                aswDirFrom={aswDirFrom}
+                aswSpeedKts={aswSpeed}
+                ws1Ao={ws1Ao}
+                initialState={sheet.data}
+                readOnly
+              />
+            </div>
+          ))}
         </section>
 
         {/* 6. WORKSHEET 8 (VESSEL SWEEP WIDTH EVALUATION USING AO) */}
@@ -327,14 +349,26 @@ export default function AllWorksheetsView({
               Evaluasi sapuan kapal laut (Eye height 8 ft, 14 ft, MERSHIP), coverage C, POD, dan alokasi luas pencarian (Ao) dari Worksheet 1.
             </p>
           </div>
-          <Worksheet8
-            ws1Ao={ws1Ao}
-            windKts={aswSpeed || (datumData?.aswSpeed ?? 0)}
-            initialC={searchResults?.C ?? 0}
-            initialPod={searchResults?.POD ?? 0}
-            initialState={ws8Initial ?? undefined}
-            readOnly
-          />
+          {(ws8SheetsAll.length > 0
+            ? ws8SheetsAll
+            : (ws8Initial ? [{ key: 'active', label: '', assetId: null, data: ws8Initial }] : [])
+          ).map((sheet, index) => (
+            <div key={sheet.key} className={index > 0 ? 'mt-6' : ''}>
+              {ws8SheetsAll.length > 1 ? (
+                <p className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
+                  Lembar SRU {index + 1}: {sheet.label || `SRU ${index + 1}`}
+                </p>
+              ) : null}
+              <Worksheet8
+                ws1Ao={ws1Ao}
+                windKts={aswSpeed || (datumData?.aswSpeed ?? 0)}
+                initialC={searchResults?.C ?? 0}
+                initialPod={searchResults?.POD ?? 0}
+                initialState={sheet.data}
+                readOnly
+              />
+            </div>
+          ))}
         </section>
 
         {/* 7. ALOKASI ASET SRU & KAPABILITAS UPAYA CARI */}
@@ -363,11 +397,23 @@ export default function AllWorksheetsView({
               Worksheet No. 3 (Land) — Appendix K-4 (Mandiri)
             </span>
           </div>
-          <Worksheet3
-            initialState={ws3Initial ?? undefined}
-            ws4AreaNm2={ws4AreaNm2}
-            readOnly
-          />
+          {(ws3SheetsAll.length > 0
+            ? ws3SheetsAll
+            : (ws3Initial ? [{ key: 'active', label: '', assetId: null, data: ws3Initial }] : [])
+          ).map((sheet, index) => (
+            <div key={sheet.key} className={index > 0 ? 'mt-6' : ''}>
+              {ws3SheetsAll.length > 1 ? (
+                <p className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
+                  Lembar SRU {index + 1}: {sheet.label || `SRU ${index + 1}`}
+                </p>
+              ) : null}
+              <Worksheet3
+                initialState={sheet.data}
+                ws4AreaNm2={ws4AreaNm2}
+                readOnly
+              />
+            </div>
+          ))}
         </section>
 
         {/* 7. WORKSHEET 4 (SEARCH RADIUS - STANDALONE) */}

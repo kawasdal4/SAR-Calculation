@@ -264,6 +264,8 @@ export function stateToCase(snapshot: AppWorksheetStateSnapshot | undefined | nu
     sru.sheet = {
       kind: 'ws8',
       sruType: normalizeWs8SruType(data.sruType),
+      // Label "Search Platform" header WS 8 = callsign kapal pemilik lembar.
+      searchPlatformLabel: str(data.searchPlatform),
       eyeHeight: normalizeEyeHeight(data.eyeHeight),
       searchObject: str(data.searchObject),
       visibilityKm: str(data.visibilityKm),

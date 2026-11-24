@@ -345,6 +345,14 @@ export default function Worksheet2({
                 onChange={(e) => setSearchPlatform(e.target.value as '' | 'fixed-wing' | 'helicopter')}
                 className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 w-44"
               ><option value="">Pilih platform</option><option value="fixed-wing">Fixed Wing</option><option value="helicopter">Helicopter</option></select>
+              {/* Call sign SRU pemilik lembar (1 SRU udara = 1 lembar WS 2) —
+                  diisi AI Asisten dari analisis kasus, tampil di belakang
+                  pilihan platform: "Helicopter — HR-3604". */}
+              {initialState?.sruName ? (
+                <span className="ml-1.5 font-bold text-blue-900 whitespace-nowrap">
+                  — {initialState.sruName}
+                </span>
+              ) : null}
             </div>
             <div>
               <span className="text-slate-600">Search Platform TAS: </span>

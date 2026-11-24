@@ -482,6 +482,9 @@ export function buildCaseWorksheetSeeds(
           caseTitle: sarCase.caseTitle,
           sruName: sru.callsign,
           sruType: sheet?.sruType ?? sruTypeFromCase(sru),
+          // "Search Platform" header WS 8 = callsign kapal pemilik lembar
+          // (1 SRU laut = 1 lembar WS 8 — diisi AI Asisten dari analisis kasus).
+          searchPlatform: sheet?.searchPlatformLabel ?? sru.callsign,
           eyeHeight: sheet?.eyeHeight ?? eyeHeightForVessel(sru),
           searchObject: sheet?.searchObject ?? target,
           visibilityKm: sheet?.visibilityKm ?? visibilityKm,

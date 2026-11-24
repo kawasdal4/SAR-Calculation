@@ -232,6 +232,10 @@ export const sruSheetSchema = z.object({
   kind: z.enum(['ws2', 'ws8']).optional(),
   /** WS 8: jenis kapal (mata gambar/label Tabel I-3/I-4). */
   sruType: z.enum(['rescue-vessel', 'patrol-boat', 'rib', 'sea-rider']).optional(),
+  /** WS 8: label "Search Platform" header lembar = callsign kapal pemilik
+   *  lembar (diisi AI Asisten). Terpisah dari searchPlatform WS 2 (enum
+   *  fixed-wing/helicopter) supaya dua makna tidak tertukar. */
+  searchPlatformLabel: z.string().optional(),
   /** WS 2: platform pencari udara. */
   searchPlatform: z.enum(['fixed-wing', 'helicopter']).optional(),
   /** Id objek pencarian Tabel I-3..I-6 (mis. raft6, piw, ship27). */
