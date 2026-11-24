@@ -34,7 +34,28 @@ const FORM_INDEX: FormIndexEntry[] = Object.entries(IAMSAR_FORM_REGISTRY).map(([
 }));
 
 export const IAMSAR_FORM_IDS: string[] = FORM_INDEX.map((f) => f.formId);
-const VALID_KEYS = new Set(FORM_INDEX.flatMap((f) => f.inputKeys));
+
+/**
+ * KEPUTUSAN RANTAI — kunci store yang BUKAN field form asli (tidak punya
+ * kotak isian pada halaman PDF) tetapi menentukan hasil engine: entri leeway,
+ * hemisfer WC, jalur TWC, pass ADW, sumber alokasi EA, dll.
+ *
+ * Sebelumnya kunci ini sama sekali tidak bisa diisi AI (VALID_KEYS hanya dari
+ * registry form) sehingga LW/WC/TWC/EA tidak pernah bisa dihitung dari hasil
+ * ekstraksi soal. Kunci tetap dibatasi per form agar tidak menjadi lubang
+ * bebas menulis storeKey arbitrer.
+ */
+export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
+  'iamsar-lw': ['lw.entry', 'lw.errSub'],
+  'iamsar-wc': ['wc.hemi'],
+  'iamsar-twc': ['twc.path'],
+  'iamsar-adw': ['adw.pass'],
+  'iamsar-zta': ['zta.unit'],
+  'iamsar-wdd': ['wdd.path'],
+  'iamsar-ea': ['ea.source', 'ea.datumKind', 'ea.fsMode', 'ea.orientation'],
+  'iamsar-eval': ['ev.mapId'],
+};
+
 const MAX_FIELDS_PER_CALL = 80;
 const MAX_VALUE_LENGTH = 120;
 
@@ -69,7 +90,13 @@ function compressKeys(keys: string[]): string {
 
 /** Ringkasan kunci per form (dipakai deskripsi tool + pesan error). */
 export function iamsarFormKeysSummary(): string {
-  return FORM_INDEX.map((f) => `${f.formId}: ${compressKeys(f.inputKeys) || '(tidak ada field input)'}`).join('\n');
+  return FORM_INDEX.map((f) => {
+    const decisions = IAMSAR_DECISION_KEYS[f.formId] ?? [];
+    const decisionText = decisions.length
+      ? ` — keputusan rantai: ${decisions.join(', ')}`
+      : '';
+    return `${f.formId}: ${compressKeys(f.inputKeys) || '(tidak ada field input)'}${decisionText}`;
+  }).join('\n');
 }
 
 /** Deskripsi tool set_iamsar_fields — dibangun dari registry, bukan hardcode. */
@@ -219,11 +246,17 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
     errors.push(`values berisi ${entries.length} storeKey — maksimal ${MAX_FIELDS_PER_CALL} per panggilan; pecah ke beberapa panggilan per form.`);
   }
   const values: Record<string, string> = {};
+  // Validasi PER FORM: field input form aktif + kunci keputusan rantainya.
+  const formEntry = FORM_INDEX.find((f) => f.formId === formId);
+  const validKeys = new Set([
+    ...(formEntry?.inputKeys ?? []),
+    ...(IAMSAR_DECISION_KEYS[formId] ?? []),
+  ]);
   for (const [rawKey, raw] of entries) {
     let key = rawKey.trim();
     // Normalisasi bila model/riwayat menghasilkan format double-r (mis. awa.A.1-rr1-dir -> awa.A.1-r1-dir)
     key = key.replace(/-rr(\d+)-/, '-r$1-');
-    if (!VALID_KEYS.has(key)) {
+    if (!validKeys.has(key)) {
       errors.push(`storeKey "${key}" tidak terdaftar — gunakan daftar kunci pada deskripsi tool (formId ${formId}).`);
       continue;
     }

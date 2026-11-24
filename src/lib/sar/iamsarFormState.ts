@@ -116,6 +116,9 @@ export function saveIamsarFormStore(store: IamsarFormStore): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(IAMSAR_FORMS_STORAGE_KEY, JSON.stringify(store));
+    // Beri tahu konsumen lintas-tab (media peta/UPS) bahwa store berubah —
+    // tanpa ini peta di tab non-form tetap menampilkan overlay lama.
+    window.dispatchEvent(new CustomEvent('sar:iamsar-store-changed'));
   } catch {
     /* kuota penuh → biarkan (state tetap di memori) */
   }

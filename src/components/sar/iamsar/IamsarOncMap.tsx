@@ -23,6 +23,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { FullscreenToggleButton } from '@/components/sar/FullscreenToggleButton';
+import type {
+  IamsarMapCircle,
+  IamsarMapLine,
+  IamsarMapMarker,
+  IamsarMapPolygon,
+} from '@/lib/sar/iamsarMapOverlay';
 
 /** Tile ONC — disalin verbatim dari SeaMap (fitur yang sama). */
 const ONC_URL =
@@ -34,7 +40,7 @@ const ONC_NOTICE =
   'Peta ONC referensi; bukan pengganti chart/produk aeronautika resmi. Referensi navigasi udara bersama Peta Darat — bukan peta utama area pencarian (MAP-17).';
 
 interface IamsarOncMapProps {
-  /** Pusat awal peta bersih (default Indonesia — bukan wiring kasus). */
+  /** Pusat awal peta (default Indonesia). Diperbarui saat overlay berubah. */
   center?: { lat: number; lng: number };
   zoom?: number;
   height?: string;
@@ -46,6 +52,11 @@ interface IamsarOncMapProps {
    * ancestor ber-height auto → peta hilang (bug fullscreen kontainer).
    */
   fill?: boolean;
+  /** Overlay kasus dari store/engine IAMSAR (opsional — tanpa prop = peta bersih). */
+  markers?: IamsarMapMarker[];
+  lines?: IamsarMapLine[];
+  polygons?: IamsarMapPolygon[];
+  circles?: IamsarMapCircle[];
 }
 
 export default function IamsarOncMap({
@@ -53,9 +64,14 @@ export default function IamsarOncMap({
   zoom = 5,
   height = '420px',
   fill = false,
+  markers = [],
+  lines = [],
+  polygons = [],
+  circles = [],
 }: IamsarOncMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const overlayRef = useRef<L.LayerGroup | null>(null);
   const { ref: fsRootRef, isFullscreen: mapFullscreen, toggle: toggleMapFullscreen } = useFullscreen<HTMLDivElement>();
 
   useEffect(() => {
@@ -72,14 +88,86 @@ export default function IamsarOncMap({
     // Layer ONC — fitur yang di-copy (tile + atribusi verbatim SeaMap).
     L.tileLayer(ONC_URL, { attribution: ONC_ATTR, minZoom: 3, maxZoom: 10 }).addTo(map);
     L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+    overlayRef.current = L.layerGroup().addTo(map);
 
     return () => {
       // Remove penuh saat unmount — tanpa kebocoran instance.
       mapRef.current = null;
+      overlayRef.current = null;
       map.remove();
     };
     // Center/zoom hanya nilai awal media bersih — bukan wiring data.
   }, []);
+
+  // Pusat peta mengikuti kasus (LKP/datum) — tanpa ini overlay muncul di luar
+  // viewport default Indonesia.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setView([center.lat, center.lng], zoom, { animate: false });
+  }, [center.lat, center.lng, zoom]);
+
+  // Overlay kasus (marker/garis/poligon/lingkaran) dari store/engine IAMSAR.
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = overlayRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    for (const circle of circles) {
+      L.circle([circle.center.lat, circle.center.lng], {
+        radius: Math.max(1, circle.radiusNm * 1852),
+        color: circle.color,
+        fillColor: circle.fillColor ?? circle.color,
+        fillOpacity: circle.fillOpacity ?? 0.1,
+        weight: circle.weight ?? 1.5,
+        dashArray: circle.dashArray === null ? undefined : circle.dashArray ?? '3 3',
+      })
+        .bindTooltip(circle.label ?? '', { direction: 'top' })
+        .addTo(layer);
+    }
+    for (const polygon of polygons) {
+      L.polygon(
+        polygon.points.map((p) => [p.lat, p.lng] as [number, number]),
+        {
+          color: polygon.color,
+          fillColor: polygon.fillColor ?? polygon.color,
+          fillOpacity: polygon.fillOpacity ?? 0.12,
+          weight: 2,
+        },
+      )
+        .bindTooltip(polygon.label ?? '', { direction: 'top' })
+        .addTo(layer);
+    }
+    for (const line of lines) {
+      L.polyline(
+        [
+          [line.from.lat, line.from.lng],
+          [line.to.lat, line.to.lng],
+        ],
+        {
+          color: line.color,
+          weight: line.weight ?? 2,
+          opacity: line.opacity ?? 1,
+          dashArray: line.dashed ? '6 4' : undefined,
+        },
+      )
+        .bindTooltip(line.label ?? '', { direction: 'top' })
+        .addTo(layer);
+    }
+    for (const marker of markers) {
+      const m = L.circleMarker([marker.position.lat, marker.position.lng], {
+        radius: marker.isDatum ? 7 : 6,
+        color: marker.color ?? '#0284c7',
+        fillColor: marker.color ?? '#0284c7',
+        fillOpacity: 0.85,
+        weight: 2,
+      });
+      if (marker.label) {
+        m.bindTooltip(marker.label, { permanent: marker.showLabel !== false, direction: 'top' });
+      }
+      m.addTo(layer);
+    }
+  }, [markers, lines, polygons, circles]);
 
   // Leaflet meng-cache ukuran internal — invalidateSize dua tahap setelah
   // transisi fullscreen (masuk ATAU keluar, termasuk fullscreen KONTAINER

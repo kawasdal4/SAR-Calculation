@@ -14,6 +14,7 @@
  * "wiring" hanya di dalam profil IAMSAR (AI → form IAMSAR).
  */
 import { loadIamsarFormStore, saveIamsarFormStore, type IamsarFormStore } from './iamsarFormState';
+import { buildAswIntervals } from './iamsarAswIntervals';
 
 export interface IamsarAiFieldUpdate {
   /** Form tujuan (informasi/log) — nilai ditulis per storeKey global. */
@@ -123,6 +124,63 @@ export function autoEnrichIamsarAwaIntervals(
 }
 
 /**
+ * Otomatis melengkapi interval ASW (K-19) bila model hanya mengirim
+ * time/dir/spd tanpa intFrom/intTo. Tanpa ini engine ASW tidak menghitung
+ * kontribusi (jam interval kosong) → ASW, WC, TWC, Datum, dan peta tidak
+ * terisi. Interval dihitung dari urutan jam observasi (rollover tengah malam).
+ */
+export function autoEnrichIamsarAswIntervals(
+  inputValues: Record<string, string>,
+  existingValues: Record<string, string> = {},
+): Record<string, string> {
+  const result = { ...inputValues };
+  const rows: Array<{ r: number; obsTime: string }> = [];
+  for (let r = 1; r <= 8; r += 1) {
+    const time = result[`asw.A.1-r${r}-time`] ?? existingValues[`asw.A.1-r${r}-time`] ?? '';
+    const dir = result[`asw.A.1-r${r}-dir`] ?? existingValues[`asw.A.1-r${r}-dir`] ?? '';
+    const spd = result[`asw.A.1-r${r}-spd`] ?? existingValues[`asw.A.1-r${r}-spd`] ?? '';
+    if (time && dir && spd) rows.push({ r, obsTime: time });
+  }
+  if (rows.length < 2) return result;
+  const intervals = buildAswIntervals(rows);
+  if (intervals.length !== rows.length) return result;
+  rows.forEach((row, i) => {
+    const iv = intervals[i]!;
+    const fromKey = `asw.A.1-r${row.r}-intFrom`;
+    const toKey = `asw.A.1-r${row.r}-intTo`;
+    if (!(result[fromKey] ?? existingValues[fromKey])) result[fromKey] = iv.intFrom;
+    if (!(result[toKey] ?? existingValues[toKey])) result[toKey] = iv.intTo;
+  });
+  return result;
+}
+
+/**
+ * ADW part B dipakai DUA KALI (pass 1 pesawat / pass 2 parasut): registry
+ * memakai kunci generik `adw.pass.B.x` (satu kotak pada halaman asli), tetapi
+ * engine membaca `adw.p1.B.x` / `adw.p2.B.x`. Tanpa pemetaan ini isian AI ADW
+ * menulis ke kunci mati (bug nyata: worksheet ADW terisi di layar tetapi
+ * B.3–B.14 tidak pernah terhitung). Pass tujuan = nilai 'adw.pass' terbaru
+ * (dari update, lalu store, default 'p1') — jalur manual form sudah menulis
+ * ke kunci pass aktif sehingga tidak diubah.
+ */
+export function remapIamsarAdwPassKeys(
+  inputValues: Record<string, string>,
+  existingValues: Record<string, string> = {},
+): Record<string, string> {
+  if (!Object.keys(inputValues).some((k) => k.startsWith('adw.pass.'))) return inputValues;
+  const pass = (inputValues['adw.pass'] ?? existingValues['adw.pass'] ?? 'p1') === 'p2' ? 'p2' : 'p1';
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(inputValues)) {
+    if (key.startsWith('adw.pass.')) {
+      out[key.replace('adw.pass.', `adw.${pass}.`)] = value;
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/**
  * Terapkan nilai hasil ekstraksi AI ke store form IAMSAR: persist ke
  * localStorage lebih dulu (aman bila tidak ada form ter-mount), lalu
  * broadcast ke semua instance form yang aktif. Provenance dicatat: setiap
@@ -132,9 +190,16 @@ export function autoEnrichIamsarAwaIntervals(
 export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   if (!update.values || Object.keys(update.values).length === 0) return;
   const store = loadIamsarFormStore();
-  const valuesToMerge = update.formId === 'iamsar-awa' || Object.keys(update.values).some((k) => k.startsWith('awa.A.1-'))
-    ? autoEnrichIamsarAwaIntervals(update.values, store.values)
-    : update.values;
+  const keys = Object.keys(update.values);
+  let valuesToMerge = update.values;
+  if (update.formId === 'iamsar-awa' || keys.some((k) => k.startsWith('awa.A.1-'))) {
+    valuesToMerge = autoEnrichIamsarAwaIntervals(update.values, store.values);
+  } else if (update.formId === 'iamsar-asw' || keys.some((k) => k.startsWith('asw.A.1-'))) {
+    valuesToMerge = autoEnrichIamsarAswIntervals(update.values, store.values);
+  }
+  if (update.formId === 'iamsar-adw' || keys.some((k) => k.startsWith('adw.pass.'))) {
+    valuesToMerge = remapIamsarAdwPassKeys(valuesToMerge, store.values);
+  }
 
   const now = new Date().toISOString();
   const filledAt: Record<string, string> = {};

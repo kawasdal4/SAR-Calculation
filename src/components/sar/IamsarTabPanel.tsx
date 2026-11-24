@@ -11,6 +11,7 @@
  */
 
 import type { JSX } from 'react';
+import { useMemo } from 'react';
 import ProfileSkeletonPage from './ProfileSkeletonPage';
 import IamsarWs1FormTab from './iamsarForm/IamsarWs1FormTab';
 import IamsarAwaFormTab from './iamsarForm/IamsarAwaFormTab';
@@ -35,6 +36,34 @@ import ChartDistanceGuide from './chart-distance/ChartDistanceGuide';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
+import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
+
+/** UPS dengan overlay kasus live (store/engine yang sama dengan worksheet). */
+function IamsarCaseUps() {
+  const { store, results } = useIamsarFormStoreLive();
+  const overlay = useMemo(() => buildIamsarMapOverlay(store, results), [store, results]);
+  return (
+    <IamsarUpsSheet
+      lkp={overlay.lkp ?? undefined}
+      datumLeft={overlay.datumLeft ?? undefined}
+      datumRight={overlay.datumRight ?? undefined}
+      searchAreaCenter={overlay.searchArea?.center}
+      searchAreaLength={overlay.searchArea?.lengthNm}
+      searchAreaWidth={overlay.searchArea?.widthNm}
+      searchAreaOrientation={overlay.searchArea?.orientationDegT}
+      aeroIncidentPos={overlay.aero.incidentPos ?? undefined}
+      aeroEndGlidePos={overlay.aero.endGlidePos ?? undefined}
+      aeroLandingPos={overlay.aero.landingPos ?? undefined}
+      aeroAircraftGlideVector={overlay.aero.aircraftGlideVector ?? undefined}
+      aeroAircraftWindVector={overlay.aero.aircraftWindVector ?? undefined}
+      aeroParachuteGlideVector={overlay.aero.parachuteGlideVector ?? undefined}
+      aeroParachuteWindVector={overlay.aero.parachuteWindVector ?? undefined}
+      aeroParachuteResultVector={overlay.aero.parachuteResultVector ?? undefined}
+      showDefaultLkp={Boolean(overlay.lkp)}
+    />
+  );
+}
 
 const PANELS: Record<string, () => JSX.Element> = {
   // Batch 1: form asli App. K penuh — AWA (K-10), ADW (K-6/K-7), ASW (K-19)
@@ -206,10 +235,11 @@ const PANELS: Record<string, () => JSX.Element> = {
           Untuk penjumlahan vektor (AWA, ASW, TWC), plotting posisi datum, dan pengukuran DD
           (IAMSAR App. K: chart, UPS atau calculator). UPS bukan peta dasar operasional —
           hasil koordinat/geometri dipakai kembali di layer peta area pencarian (Peta Laut/Peta Darat
-          mengikuti lokasi LKP), bukan penggantinya.
+          mengikuti lokasi LKP), bukan penggantinya. LKP/datum/area/vektor ADW di bawah otomatis
+          dari worksheet IAMSAR yang sama (tanpa nilai rekaan).
         </p>
       </div>
-      <IamsarUpsSheet />
+      <IamsarCaseUps />
     </div>
   ),
 };

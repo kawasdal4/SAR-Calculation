@@ -91,6 +91,48 @@ Label wajib tiap nilai: `IAMSAR 2022` / `Workbook implementation` /
   PDF, full-text search ditunda sampai Vol I–III terinspeksi; (3a) keluaran
   TAHAP 5 = `docs/IAMSAR_INVENTORY.md`.
 
+## Catatan 2026-11-24 — perbaikan akar masalah: profil IAMSAR tidak mengisi semua worksheet & tidak tergambar di UPS/peta
+
+Laporan pengguna: setelah upload soal kasus (PK-TAL Final Test XL 2026) via AI
+asisten pada profil IAMSAR, worksheet lain tidak terisi dan UPS/peta tidak
+tergambar — tidak seperti profil AusSAR. Deep-search menemukan EMPAT akar
+masalah (semua diperbaiki tanpa menyentuh mesin AusSAR):
+
+1. **Kunci keputusan rantai ditolak tool.** `parseIamsarFieldsArgs`
+   (src/lib/ai/tools/iamsarFields.ts) hanya menerima storeKey field INPUT
+   registry — padahal engine LW/WC/TWC/EA/ADW membaca kunci keputusan
+   (`lw.entry`, `lw.errSub`, `wc.hemi`, `twc.path`, `adw.pass`, `zta.unit`,
+   `wdd.path`, `ea.source|datumKind|fsMode|orientation`, `ev.mapId`) yang
+   TIDAK punya kotak pada halaman PDF. Akibatnya LW/WC/TWC tidak pernah bisa
+   diisi AI → Datum/E/Zta tidak terhitung. Kini diterima per form
+   (`IAMSAR_DECISION_KEYS`) + panel UI "Keputusan rantai" di
+   IamsarFormChainTab agar operator juga bisa mengisinya.
+2. **Sintesis server hanya AWA.** `/api/chat` hanya mensintesis panggilan
+   `set_iamsar_fields` untuk `iamsar-awa`; form lain bergantung pada kemauan
+   model. Kini `buildIamsarCasePlan` (src/lib/ai/iamsarCasePlan.ts) membangun
+   rencana deterministik SEMUA form App. K dari `CaseTextFacts` teks soal
+   (LKP, glide, heading→True, interval drift kejadian→datum time, angin atas
+   & permukaan, arus, objek leeway, fix error GPS) dan server mensintesis
+   panggilan per form (nilai deterministik menang atas isian model).
+3. **Isian ADW menulis ke kunci mati.** Registry memakai `adw.pass.B.*`
+   (satu kotak, dua pass) sedangkan engine membaca `adw.p1.B.*`/`adw.p2.B.*`
+   → `remapIamsarAdwPassKeys` di bridge (src/lib/sar/iamsarAiBridge.ts).
+   Ditambah `autoEnrichIamsarAswIntervals`: interval ASW dihitung otomatis
+   dari jam observasi (tanpa ini kontribusi ASW = null → Datum mati).
+4. **Media plot instance "bersih".** IamsarWorksheetMedia memasang
+   SeaMap/LandMap/ONC/UPS tanpa properti; kini `buildIamsarMapOverlay`
+   (src/lib/sar/iamsarMapOverlay.ts) membangun marker/garis/poligon/lingkaran
+   + vektor ADW dari store & engine yang sama dengan worksheet, dipakai
+   IamsarWorksheetMedia (semua tab, via `useIamsarFormStoreLive` — update live
+   dari bridge AI + event `sar:iamsar-store-changed` + event `storage`) dan
+   tab `ups` (IamsarCaseUps). IamsarOncMap menerima overlay + setView ke LKP.
+
+Verifikasi: `bun test` 1460+28 lulus 0 fail (28 test baru di
+tests/iamsarCasePlan.test.ts — PK-TAL verbatim); `bun run lint` bersih;
+build sukses. Error tsc yang tersisa (page.tsx/WsTip/Worksheet8, 9 buah)
+sudah ada sebelum perubahan (baseline sama) dan berada di profil AusSAR yang
+dibekukan. `awaParsing.test.mjs` gagal juga di HEAD asli (resolusi ESM node).
+
 ## Catatan refactor TAHAP 3
 
 - Struktur baru: `src/methods/` — `profile.ts` (kontrak SarProfile),

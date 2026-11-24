@@ -1976,48 +1976,48 @@ ${describeDependencyGraph()}`;
       }
     }
 
-    // SINTESIS DETERMINISTIK IAMSAR AWA (K-10): jika profil IAMSAR dan teks soal memuat
-    // tabel angin per ketinggian (>= 2 baris), pastikan panggilan set_iamsar_fields
-    // form "iamsar-awa" ada di daftar functionCalls.
-    if (isIamsarProfile && extractedFacts?.windLayers?.value && extractedFacts.windLayers.value.length >= 2) {
-      const existingAwaCall = functionCalls.find((fc) => {
-        if (fc.name !== 'set_iamsar_fields') return false;
-        const a = fc.arguments as Record<string, unknown> | undefined;
-        return a?.formId === 'iamsar-awa';
-      });
-
-      let hasValidAwaRows = false;
-      if (existingAwaCall && existingAwaCall.arguments && typeof existingAwaCall.arguments === 'object') {
-        const a = existingAwaCall.arguments as Record<string, unknown>;
-        const v = a.values as Record<string, unknown> | undefined;
-        if (v && Object.keys(v).some((k) => k.startsWith('awa.A.1-'))) {
-          hasValidAwaRows = true;
+    // SINTESIS DETERMINISTIK IAMSAR (App. K): dari fakta teks soal, bangun
+    // rencana isian SEMUA form yang bisa diisi (AWA, ASW, ADW, Datum, WC,
+    // TWC, LW, E) lalu pastikan panggilan set_iamsar_fields ada untuk
+    // masing-masing. Sebelumnya hanya iamsar-awa yang disintesis — form lain
+    // bergantung pada kemauan model memanggil tool satu per satu, sehingga
+    // kasus nyata berhenti di AWA dan Datum/UPS/peta tidak tergambar
+    // (akar masalah "worksheet tidak terisi otomatis seperti AusSAR").
+    // Nilai deterministik MENANG atas isian model (aturan GEMINI §1:
+    // angka SELALU dari kode deterministik).
+    if (isIamsarProfile && caseTextForFacts.trim()) {
+      try {
+        const { buildIamsarCasePlan } = await import('@/lib/ai/iamsarCasePlan');
+        const facts = extractedFacts ?? (await import('@/lib/ai/caseTextEnrich')).extractCaseFacts(caseTextForFacts);
+        const plan = buildIamsarCasePlan(facts, caseTextForFacts);
+        for (const entry of plan.entries) {
+          const existing = functionCalls.find((fc) => {
+            if (fc.name !== 'set_iamsar_fields') return false;
+            const a = fc.arguments as Record<string, unknown> | undefined;
+            return a?.formId === entry.formId;
+          });
+          if (existing && existing.arguments && typeof existing.arguments === 'object') {
+            const a = existing.arguments as Record<string, unknown>;
+            const v = (a.values ?? {}) as Record<string, unknown>;
+            a.values = { ...v, ...entry.values };
+          } else {
+            functionCalls.push({
+              type: 'function_call',
+              name: 'set_iamsar_fields',
+              arguments: {
+                formId: entry.formId,
+                values: entry.values,
+              },
+            } as GeminiFunctionCallStep);
+          }
         }
-      }
-
-      if (!existingAwaCall || !hasValidAwaRows) {
-        const awaValues: Record<string, string> = {};
-        extractedFacts.windLayers.value.slice(0, 8).forEach((row, i) => {
-          const r = i + 1;
-          awaValues[`awa.A.1-r${r}-alt`] = row.altitudeFt === 0 ? 'Surface' : String(row.altitudeFt);
-          awaValues[`awa.A.1-r${r}-dir`] = String(row.windDirFrom);
-          awaValues[`awa.A.1-r${r}-spd`] = String(row.windSpeedKts);
-        });
-
-        if (existingAwaCall && existingAwaCall.arguments && typeof existingAwaCall.arguments === 'object') {
-          const a = existingAwaCall.arguments as Record<string, unknown>;
-          a.values = { ...(a.values as Record<string, unknown> || {}), ...awaValues };
-        } else {
-          functionCalls.push({
-            type: 'function_call',
-            name: 'set_iamsar_fields',
-            arguments: {
-              formId: 'iamsar-awa',
-              values: awaValues,
-            },
-          } as GeminiFunctionCallStep);
+        if (plan.entries.length > 0) {
+          console.info(
+            `[AI chat] IAMSAR: ${plan.entries.length} form disintesis deterministik dari teks soal (${plan.entries.map((e) => e.formId).join(', ')}).`,
+          );
         }
-        console.info('[AI chat] IAMSAR AWA: panggilan set_iamsar_fields form "iamsar-awa" disintesis server dari fakta teks soal.');
+      } catch (planErr) {
+        console.warn('[AI chat] Sintesis rencana IAMSAR gagal (dilanjutkan tanpa sintesis penuh):', planErr);
       }
     }
 

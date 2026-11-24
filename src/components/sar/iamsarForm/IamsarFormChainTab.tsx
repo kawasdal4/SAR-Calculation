@@ -53,6 +53,7 @@ import {
   buildIamsarDatumFVectors,
 } from '@/lib/sar/iamsarMobo';
 import IamsarManualDialog from '../IamsarManualDialog';
+import { IAMSAR_LEEWAY_ENTRIES } from '@/methods/iamsar/leewayN';
 
 export type IamsarMoboKind = 'asw' | 'awa' | 'twc' | 'datumF';
 
@@ -194,6 +195,15 @@ export default function IamsarFormChainTab({
       delete aiFilled[key];
       return { ...prev, values: { ...prev.values, [key]: value }, aiFilled };
     });
+
+  // Keputusan rantai (bukan field form asli): entri leeway, hemisfer WC,
+  // jalur TWC, pass ADW, sumber alokasi EA. Tanpa panel ini nilai tersebut
+  // tidak bisa diubah dari UI sama sekali (bukan kotak di halaman PDF).
+  const setDecision = (key: string, value: string) => setStore((prev) => {
+    const aiFilled = { ...(prev.aiFilled ?? {}) };
+    delete aiFilled[key];
+    return { ...prev, values: { ...prev.values, [key]: value }, aiFilled };
+  });
 
   const onFieldInput = (fieldId: string, value: string) => {
     const field = form.fields.find((f) => f.id === fieldId);
@@ -467,6 +477,137 @@ export default function IamsarFormChainTab({
       ),
     },
     {
+      id: 'panel-decisions',
+      title: 'Keputusan rantai (LW / WC / TWC / ADW / EA)',
+      open: true,
+      content: (() => {
+        const lwEntryId = lookupValue(store, 'lw.entry');
+        const lwEntry = IAMSAR_LEEWAY_ENTRIES.find((e) => e.id === lwEntryId);
+        const lwSubs = Array.isArray(lwEntry?.leewayErrorKts) ? lwEntry.leewayErrorKts : [];
+        const selectCls = 'mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs font-sans focus:border-emerald-500 focus:outline-none';
+        return (
+          <div className="grid gap-2 text-[11px] sm:grid-cols-2">
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">ADW pass aktif</span>
+              <select
+                value={lookupValue(store, 'adw.pass') || 'p1'}
+                onChange={(e) => setDecision('adw.pass', e.target.value)}
+                className={selectCls}
+              >
+                <option value="p1">Pass 1 — pesawat</option>
+                <option value="p2">Pass 2 — parasut</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">LW — entri leeway (Figure N-2/N-3)</span>
+              <select
+                value={lwEntryId}
+                onChange={(e) => setDecision('lw.entry', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— pilih entri objek —</option>
+                {IAMSAR_LEEWAY_ENTRIES.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.figure} · {e.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {lwSubs.length > 0 && (
+              <label className="block">
+                <span className="text-[10px] font-semibold text-slate-500">LW — sub-kasus error</span>
+                <select
+                  value={lookupValue(store, 'lw.errSub')}
+                  onChange={(e) => setDecision('lw.errSub', e.target.value)}
+                  className={selectCls}
+                >
+                  <option value="">— pilih sub-kasus —</option>
+                  {lwSubs.map((s) => (
+                    <option key={s.label} value={s.label}>
+                      {s.label} ({s.leewayErrorKts} kt)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">WC — hemisfer (aturan ± divergence)</span>
+              <select
+                value={lookupValue(store, 'wc.hemi')}
+                onChange={(e) => setDecision('wc.hemi', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— pilih hemisfer —</option>
+                <option value="north">Utara (north)</option>
+                <option value="south">Selatan (south)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">TWC — jalur ke Datum D</span>
+              <select
+                value={lookupValue(store, 'twc.path')}
+                onChange={(e) => setDecision('twc.path', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— otomatis (computed bila ada) —</option>
+                <option value="computed">Computed (part B)</option>
+                <option value="observed">Observed (part A)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">EA — sumber Za</span>
+              <select
+                value={lookupValue(store, 'ea.source')}
+                onChange={(e) => setDecision('ea.source', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— Zta (default) —</option>
+                <option value="zta">Zta (L-1)</option>
+                <option value="wdd-left">WDD kiri</option>
+                <option value="wdd-right">WDD kanan</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">EA — jenis datum</span>
+              <select
+                value={lookupValue(store, 'ea.datumKind')}
+                onChange={(e) => setDecision('ea.datumKind', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— pilih jenis datum —</option>
+                <option value="point">Titik (point)</option>
+                <option value="leeway">Leeway divergence</option>
+                <option value="line">Garis (line)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">EA — kondisi kurva fs</span>
+              <select
+                value={lookupValue(store, 'ea.fsMode')}
+                onChange={(e) => setDecision('ea.fsMode', e.target.value)}
+                className={selectCls}
+              >
+                <option value="">— pilih kondisi —</option>
+                <option value="ideal">Ideal</option>
+                <option value="normal">Normal</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-semibold text-slate-500">EA — orientasi area (°T)</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={lookupValue(store, 'ea.orientation')}
+                onChange={(e) => setDecision('ea.orientation', e.target.value)}
+                placeholder="mis. 90"
+                className={selectCls}
+              />
+            </label>
+          </div>
+        );
+      })(),
+    },
+    {
       id: 'panel-hasil',
       title: 'Hasil antara (identik form/MB/ekspor) — input manual + tooltip provenance',
       open: true,
@@ -695,6 +836,7 @@ export default function IamsarFormChainTab({
         pageLabels={pageLabels}
         jumpLinks={[
           { id: 'panel-applicability', label: 'Status' },
+          { id: 'panel-decisions', label: 'Keputusan rantai' },
           { id: 'panel-hasil', label: 'Hasil antara' },
           ...(extraPanel ? [{ id: 'panel-kumulatif', label: 'POSc kumulatif' }] : []),
           ...(mapBuilder ? [{ id: 'panel-peta', label: 'Peta area' }] : []),
@@ -721,7 +863,7 @@ export default function IamsarFormChainTab({
           form di atas (layar = ekspor). Tab tanpa media: mediaWorksheet
           kosong → tidak dirender. */}
       {mediaWorksheet && (
-        <IamsarWorksheetMedia worksheet={mediaWorksheet} mbBoards={mbBoards} />
+        <IamsarWorksheetMedia worksheet={mediaWorksheet} mbBoards={mbBoards} store={store} results={results} />
       )}
       <IamsarManualDialog open={manualOpen} onOpenChange={setManualOpen} />
     </>

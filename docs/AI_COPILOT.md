@@ -39,6 +39,9 @@ menghitung ulang atau mengubah angka. Dua kemampuan terintegrasi:
 | `src/lib/ai/evalGolden.ts` | Comparator akurasi per field (golden set vs hasil ekstraksi) — pure |
 | `scripts/evalParseCase.ts` | Runner eval (`bun run eval:ai`) |
 | `src/lib/sar/kansarBoundaries.ts` / `transportFacilities.ts` | Data referensi peta (43 batas KANSAR, 170 fasilitas, 44 posisi kantor SAR) |
+| `src/lib/ai/iamsarCasePlan.ts` | Profil IAMSAR: rencana isian DETERMINISTIK semua form App. K (AWA/ASW/ADW/Datum/WC/TWC/LW/E) dari `CaseTextFacts` teks soal — dipakai `/api/chat` untuk mensintesis `set_iamsar_fields` per form bila model tidak memanggil semuanya |
+| `src/lib/sar/iamsarAswIntervals.ts` | Interval ASW (K-19) otomatis dari urutan jam observasi (rollover tengah malam) + vektor ASW untuk Figure N-1 |
+| `src/lib/sar/iamsarMapOverlay.ts` / `useIamsarFormStoreLive.ts` | Overlay peta/UPS IAMSAR (LKP, datum kiri/kanan, DD, search area EA, vektor ADW) dibangun dari store+engine yang SAMA dengan worksheet; hook live (bridge AI + event `sar:iamsar-store-changed` + event `storage`) |
 
 ## 3. Konfigurasi environment (semua server-side)
 

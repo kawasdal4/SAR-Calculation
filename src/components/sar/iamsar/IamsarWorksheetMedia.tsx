@@ -32,7 +32,7 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Map as MapIcon, Printer, Info } from 'lucide-react';
@@ -42,6 +42,10 @@ import ManeuveringBoard from '../ManeuveringBoard';
 import { FullscreenToggleButton } from '../FullscreenToggleButton';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import MediaPrintDialog, { type MediaPrintKind } from './MediaPrintDialog';
+import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
+import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
+import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
+import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 
 // Leaflet butuh window → semua media peta didaftarkan dynamic ssr:false
 // (pola yang sama dengan pemakaian fitur peta di profil AusSAR).
@@ -149,15 +153,30 @@ const MEDIA_LABEL: Record<MediaKind, string> = {
 export default function IamsarWorksheetMedia({
   worksheet,
   mbBoards = [],
+  store: storeProp,
+  results: resultsProp,
 }: {
   worksheet: string;
   /** Papan manuver dari IamsarFormChainTab (store/engine yang sama). */
   mbBoards?: IamsarMbBoard[];
+  /** Store form terpusat — bila kosong, dibaca live dari localStorage/bridge. */
+  store?: IamsarFormStore;
+  /** Hasil engine — bila kosong, dihitung dari store live. */
+  results?: IamsarEngineResults;
 }) {
   const spec = WORKSHEET_MEDIA[worksheet];
   const available = spec ? MEDIA_ORDER.filter((k) => spec.media.includes(k)) : [];
   const [active, setActive] = useState<MediaKind>(available[0] ?? 'laut');
   const [printKind, setPrintKind] = useState<MediaPrintKind | null>(null);
+  // Selalu berlangganan store live: tab non-form (sap/search-pattern/ups)
+  // tidak punya props store, tetapi harus menampilkan overlay kasus yang sama.
+  const live = useIamsarFormStoreLive();
+  const effectiveStore = storeProp ?? live.store;
+  const effectiveResults = resultsProp ?? live.results;
+  const overlay = useMemo(
+    () => buildIamsarMapOverlay(effectiveStore, effectiveResults),
+    [effectiveStore, effectiveResults],
+  );
   // Layar penuh kontainer: seluruh Card media memenuhi viewport (fitur
   // disetarakan dengan kartu Peta Laut AusSAR). Ref menempel pada wrapper
   // Card (fs-target) — media aktif memenuhi tinggi wrapper saat fullscreen.
@@ -166,6 +185,8 @@ export default function IamsarWorksheetMedia({
 
   const leafletActive = active === 'laut' || active === 'darat' || active === 'onc';
   const mediaHeight = cardFs ? '100%' : '420px';
+  const defaultCenter = overlay.center ?? { lat: -2.5, lng: 118 };
+  const mapZoom = overlay.center ? 9 : 5;
 
   return (
     <>
@@ -215,11 +236,19 @@ export default function IamsarWorksheetMedia({
                 <p>
                   <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
                   <span className="text-sky-700">
-                    Fitur media dicopy dari profil AusSAR sebagai instance mandiri IAMSAR — tanpa wiring
-                    state/worksheet antar-profil.
+                    Overlay LKP/datum/search area/ADW berasal dari store form &amp; engine IAMSAR yang
+                    sama dengan worksheet (bukan peta bersih).
                   </span>
                 </p>
               </div>
+              {overlay.warnings.length > 0 && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <div>
+                    <b>Data media belum lengkap:</b> {overlay.warnings.join(' ')}
+                  </div>
+                </div>
+              )}
 
               {/* MoBo — vektor dari IamsarFormChainTab (MB = form = store = ekspor).
                   Mode embedded: TANPA Card sendiri → SATU KONTAINER dengan media. */}
@@ -245,29 +274,79 @@ export default function IamsarWorksheetMedia({
                 )}
               </TabsContent>
 
-              {/* Peta Laut digital — tampilan sama dengan kartu Peta Laut bawah
-                  halaman (OSM + OpenSeaMap), instance mandiri tanpa wiring. */}
+              {/* Peta Laut digital — overlay kasus (LKP/datum/area/ADW) dari
+                  store & engine yang SAMA dengan worksheet (bukan peta bersih). */}
               <TabsContent value="laut" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
                 <SeaMapMount
-                  center={{ lat: -2.5, lng: 118 }}
-                  zoom={5}
+                  center={defaultCenter}
+                  zoom={mapZoom}
                   height={mediaHeight}
                   preferenceKey="iamsar-media-laut"
+                  markers={overlay.markers}
+                  lines={overlay.lines}
+                  polygons={overlay.polygons}
+                  circles={overlay.circles}
+                  autoFitTo={
+                    overlay.center
+                      ? {
+                          points: overlay.markers.map((m) => m.position),
+                          radiusNm: overlay.searchArea
+                            ? Math.max(overlay.searchArea.lengthNm, overlay.searchArea.widthNm) / 2
+                            : undefined,
+                          key: `iamsar-${worksheet}-${overlay.center.lat}-${overlay.center.lng}`,
+                        }
+                      : undefined
+                  }
                 />
               </TabsContent>
 
               <TabsContent value="darat" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
                 {/* fill saat layar penuh kontainer — tanpa fill, height:100%
                     kolaps (parent auto) → peta hilang di layar penuh. */}
-                <IamsarLandMap center={{ lat: -2.5, lng: 118 }} zoom={6} height={mediaHeight} fill={cardFs} />
+                <IamsarLandMap
+                  center={defaultCenter}
+                  zoom={mapZoom}
+                  height={mediaHeight}
+                  fill={cardFs}
+                  markers={overlay.markers}
+                  lines={overlay.lines}
+                  polygons={overlay.polygons}
+                  circles={overlay.circles}
+                />
               </TabsContent>
 
               <TabsContent value="onc" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
-                <IamsarOncMap height={mediaHeight} fill={cardFs} />
+                <IamsarOncMap
+                  center={defaultCenter}
+                  zoom={mapZoom}
+                  height={mediaHeight}
+                  fill={cardFs}
+                  markers={overlay.markers}
+                  lines={overlay.lines}
+                  polygons={overlay.polygons}
+                  circles={overlay.circles}
+                />
               </TabsContent>
 
               <TabsContent value="ups" className={`mt-0 ${cardFs ? 'flex-1 min-h-0 overflow-y-auto' : ''}`}>
-                <IamsarUpsSheet />
+                <IamsarUpsSheet
+                  lkp={overlay.lkp ?? undefined}
+                  datumLeft={overlay.datumLeft ?? undefined}
+                  datumRight={overlay.datumRight ?? undefined}
+                  searchAreaCenter={overlay.searchArea?.center}
+                  searchAreaLength={overlay.searchArea?.lengthNm}
+                  searchAreaWidth={overlay.searchArea?.widthNm}
+                  searchAreaOrientation={overlay.searchArea?.orientationDegT}
+                  aeroIncidentPos={overlay.aero.incidentPos ?? undefined}
+                  aeroEndGlidePos={overlay.aero.endGlidePos ?? undefined}
+                  aeroLandingPos={overlay.aero.landingPos ?? undefined}
+                  aeroAircraftGlideVector={overlay.aero.aircraftGlideVector ?? undefined}
+                  aeroAircraftWindVector={overlay.aero.aircraftWindVector ?? undefined}
+                  aeroParachuteGlideVector={overlay.aero.parachuteGlideVector ?? undefined}
+                  aeroParachuteWindVector={overlay.aero.parachuteWindVector ?? undefined}
+                  aeroParachuteResultVector={overlay.aero.parachuteResultVector ?? undefined}
+                  showDefaultLkp={Boolean(overlay.lkp)}
+                />
               </TabsContent>
             </CardContent>
           </Tabs>
