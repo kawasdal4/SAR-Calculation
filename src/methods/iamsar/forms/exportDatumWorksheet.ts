@@ -9,7 +9,13 @@
  */
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { sanitizeWinAnsiText, type OverlayItem } from './overlay';
-import { CIRCLE_STROKE, FILL_COLOR, FILL_COLOR_DERIVED, hexToRgb } from './styleGuide';
+import {
+  CIRCLE_STROKE,
+  FILL_COLOR,
+  FILL_COLOR_DERIVED,
+  NOTE_COLOR,
+  hexToRgb,
+} from './styleGuide';
 
 export interface ExportOverlayField {
   /** Halaman PDF fisik sumber. */
@@ -77,7 +83,7 @@ export async function overlayFormItems(
   sourceBytes: Uint8Array,
   items: readonly OverlayItem[],
   pageMap?: Record<number, number>,
-): Promise<{ bytes: Uint8Array; drawn: number; circled: number }> {
+): Promise<{ bytes: Uint8Array; drawn: number; circled: number; notes: number }> {
   const source = await PDFDocument.load(sourceBytes);
   const out = await PDFDocument.create();
   const indexOf = (n: number) => (pageMap ? pageMap[n] : n - 1);
@@ -87,10 +93,13 @@ export async function overlayFormItems(
   const outPosOfSrc = new Map(srcIndices.map((si, i) => [si, i]));
 
   const bold = await out.embedFont(StandardFonts.HelveticaBold);
+  const oblique = await out.embedFont(StandardFonts.HelveticaOblique);
   const fillColor = rgb(...hexToRgb(FILL_COLOR));
   const derivedColor = rgb(...hexToRgb(FILL_COLOR_DERIVED));
+  const noteColor = rgb(...hexToRgb(NOTE_COLOR));
   let drawn = 0;
   let circled = 0;
+  let notes = 0;
   for (const it of items) {
     const pos = outPosOfSrc.get(indexOf(it.page));
     if (pos === undefined) continue;
@@ -104,6 +113,17 @@ export async function overlayFormItems(
         color: it.color === 'fill' ? fillColor : derivedColor,
       });
       drawn += 1;
+    } else if (it.kind === 'note') {
+      // Penjabaran pembulatan B.7 (permintaan operator) — italic kecil
+      // di kanan satuan tercetak; teks sudah sanitasi WinAnsi di overlay.
+      page.drawText(it.text, {
+        x: it.x,
+        y: it.baselineY,
+        size: it.size,
+        font: oblique,
+        color: noteColor,
+      });
+      notes += 1;
     } else {
       page.drawEllipse({
         x: it.cx,
@@ -117,5 +137,5 @@ export async function overlayFormItems(
       circled += 1;
     }
   }
-  return { bytes: await out.save(), drawn, circled };
+  return { bytes: await out.save(), drawn, circled, notes };
 }

@@ -31,6 +31,7 @@ import {
   FILL_COLOR,
   FILL_COLOR_DERIVED,
 } from './styleGuide';
+import { activeAdwPassOf, buildAdwB7NoteSeed, fitNoteText } from './adwNotes';
 
 export type OverlayColorKey = 'fill' | 'derived';
 
@@ -57,6 +58,23 @@ export type OverlayItem =
       rx: number;
       ry: number;
       color: OverlayColorKey;
+    }
+  | {
+      /**
+       * CATATAN PENJABARAN — permintaan operator: penjabaran pembulatan
+       * B.7 worksheet ADW tampil juga pada template asli (layar = ekspor);
+       * italic kecil di kanan satuan tercetak, tanpa garis/border.
+       */
+      kind: 'note';
+      fieldId: string;
+      page: number;
+      text: string;
+      /** Jangkar KIRI teks (pt, x). */
+      x: number;
+      /** Baseline (pt, y-naik). */
+      baselineY: number;
+      size: number;
+      width: number;
     };
 
 export interface CalibrationWarning {
@@ -221,7 +239,12 @@ function hemiOfAxis(
  * WinAnsi → '?' — ekspor tidak pernah crash karena karakter isian.
  */
 export function sanitizeWinAnsiText(text: string): string {
-  const checked = text.replace(/[✓✔☑]/g, 'v');
+  const checked = text
+    // Panah → tidak ada di WinAnsi — dipakai penjabaran B.7 gaya AusSAR
+    // ("4797 ÷ 186.4 → 26 min"); layar memakai bentuk ekspor ('->') agar
+    // identik di semua media.
+    .replace(/→/g, '->')
+    .replace(/[✓✔☑]/g, 'v');
   // ASCII tercetak + Latin-1 + tanda baca/ quotation WinAnsi umum.
   return checked.replace(/[^\x20-\x7E\u00A0-\u00FF\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u20AC]/g, '?');
 }
@@ -288,6 +311,42 @@ export function computeOverlayItems(
       width: fit.width,
       color: field.kind === 'input' ? 'fill' : 'derived',
     });
+  }
+
+  // CATATAN PENJABARAN PEMBULATAN B.7 (worksheet ADW, permintaan operator):
+  // penjabaran gaya worksheet ADW AusSAR tampil juga pada template asli —
+  // hanya bila kotak B.7 benar-benar bernilai (aturan B.8: kosong tidak
+  // menggambar apa pun) dan hasil engine pass AKTIF (adw.pass) lengkap.
+  const b7Field = fieldById.get('B.7');
+  if (b7Field) {
+    const b7Shown = items.some((it) => it.kind === 'text' && it.fieldId === 'B.7');
+    const pass = activeAdwPassOf(store.values);
+    const passResult = pass === 'p1' ? results.adwPass1 : results.adwPass2;
+    const seed = b7Shown ? buildAdwB7NoteSeed(b7Field, form.pageSize.w, passResult) : null;
+    if (seed) {
+      const text = sanitizeWinAnsiText(seed.text);
+      const fit = fitNoteText(text, seed.maxW);
+      if (!fit) {
+        warnings.push({
+          fieldId: 'B.7',
+          kind: 'overflow',
+          message: `Penjabaran B.7 "${text}" tidak muat pada ruang kanan satuan (${seed.maxW.toFixed(
+            1,
+          )} pt) — perlu kalibrasi.`,
+        });
+      } else {
+        items.push({
+          kind: 'note',
+          fieldId: 'B.7',
+          page: b7Field.page,
+          text,
+          x: seed.x,
+          baselineY: seed.baselineY,
+          size: fit.size,
+          width: fit.width,
+        });
+      }
+    }
   }
 
   // Lingkaran "circle one" (aturan C.2) — hanya bila nilai sumber cocok.

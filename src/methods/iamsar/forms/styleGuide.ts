@@ -24,6 +24,15 @@ export const FILL_UNIT_GAP = 4;
 export const FILL_COLOR = '#1a2a6c';
 /** Warna field turunan read-only — kontras ≥ 4.5:1 di atas putih (aturan B.7). */
 export const FILL_COLOR_DERIVED = '#3b5bdb';
+/**
+ * CATATAN PENJABARAN (annotation) — permintaan operator B.7 worksheet ADW:
+ * penjabaran pembulatan tampil juga pada template asli. Ukuran & warna
+ * SATU SUMBER layar = ekspor; kontras slate-600 di atas putih ≈ 7.4:1.
+ */
+export const NOTE_FONT_MAX = 6.5;
+export const NOTE_FONT_MIN = 4.5;
+export const NOTE_FONT_STEP = 0.25;
+export const NOTE_COLOR = '#475569';
 /** Lingkaran "circle one": goresan (pt) & padding (pt) — aturan C.2. */
 export const CIRCLE_STROKE = 0.8;
 export const CIRCLE_PADDING = 2;

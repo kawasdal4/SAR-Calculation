@@ -242,15 +242,42 @@ describe('worksheet ASW = contoh pengisian profil AusSAR (Time of observation = 
     }
   });
 
-  it('rencana PK-TAL: Time of observation = 0000/0600/1200/1800/0000/0600 (bukan tanggal)', () => {
+  it('rencana PK-TAL: baris ASW = potongan jendela distress→datum gaya AusSAR (Σ jam = durasi persis)', () => {
+    // Kontrak a6d7b09 (AusSAR Manual §4.7.59 — rata-rata per periode sinkoptik
+    // "or part thereof"): jendela 6 jam MELIPUTI ±3 jam di sekitar jam observasi
+    // (obs 12.00 → 09.00–15.00 dst.), baris pertama mulai tepat di jam distress
+    // (13.50), baris terakhir berakhir tepat di jam datum (07.00), angin
+    // dipasangkan per jam observasi jendela (entri sebelum distress dilewati).
     const facts = extractCaseFacts(PK_TAL_TEXT);
     const aswEntry = buildIamsarCasePlan(facts, PK_TAL_TEXT).entries.find((e) => e.formId === 'iamsar-asw')!;
-    expect(aswEntry.values['asw.A.1-r1-time']).toBe('0000');
-    expect(aswEntry.values['asw.A.1-r2-time']).toBe('0600');
-    expect(aswEntry.values['asw.A.1-r3-time']).toBe('1200');
-    expect(aswEntry.values['asw.A.1-r4-time']).toBe('1800');
-    expect(aswEntry.values['asw.A.1-r5-time']).toBe('0000');
-    expect(aswEntry.values['asw.A.1-r6-time']).toBe('0600');
+    const v = aswEntry.values;
+    // 4 jendela: 1350–1500 (obs 12) | 1500–2100 (obs 18) | 2100–0300 (obs 00) | 0300–0700 (obs 06)
+    expect(v['asw.A.1-r1-time']).toBe('1200');
+    expect(v['asw.A.1-r1-intFrom']).toBe('1350');
+    expect(v['asw.A.1-r1-intTo']).toBe('1500');
+    expect(v['asw.A.1-r1-dir']).toBe('80'); // angin 12.00 (80°/12) — bukan 00.00 (50°/5)
+    expect(v['asw.A.1-r1-spd']).toBe('12');
+    expect(v['asw.A.1-r2-time']).toBe('1800');
+    expect(v['asw.A.1-r2-intFrom']).toBe('1500');
+    expect(v['asw.A.1-r2-intTo']).toBe('2100');
+    expect(v['asw.A.1-r2-dir']).toBe('96');
+    expect(v['asw.A.1-r2-spd']).toBe('10');
+    expect(v['asw.A.1-r3-time']).toBe('0000');
+    expect(v['asw.A.1-r3-intFrom']).toBe('2100');
+    expect(v['asw.A.1-r3-intTo']).toBe('0300');
+    expect(v['asw.A.1-r3-dir']).toBe('102'); // 00.00 hari 19 (sesudah distress), bukan 50°/5 hari 18
+    expect(v['asw.A.1-r3-spd']).toBe('7');
+    expect(v['asw.A.1-r4-time']).toBe('0600');
+    expect(v['asw.A.1-r4-intFrom']).toBe('0300');
+    expect(v['asw.A.1-r4-intTo']).toBe('0700'); // ujung parsial tepat di jam datum
+    expect(v['asw.A.1-r4-dir']).toBe('90');
+    expect(v['asw.A.1-r4-spd']).toBe('9');
+    // Rentang distress→datum hanya meliputi 4 jendela — baris 5+ tidak diisi.
+    expect(v['asw.A.1-r5-time']).toBeUndefined();
+    // Anchor jendela + mode tersimpan untuk panel ASW (Per 6 Jam / Per 3 Jam).
+    expect(v['asw.distressTime']).toBe('18 November 2026 13.50');
+    expect(v['asw.datumTime']).toBe('19 November 2026 07.00');
+    expect(v['asw.obsIntervalMode']).toBe('6h');
   });
 
   it('resolver form asli K-19: Number of hours (A) tampil dari engine bila store kosong; isian manual menang', () => {
