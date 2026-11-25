@@ -4939,7 +4939,11 @@ export default function Home() {
                 )}
               </div>
 
-              <div className={`relative ${pickMode ? 'ring-2 ring-emerald-500 ring-inset' : pickSruMode ? 'ring-2 ring-purple-500 ring-inset' : ''} ${petaLautFullscreen ? 'flex-1 min-h-0' : ''}`}>
+              {/* isolate = stacking context sendiri: pane Leaflet (z-index 200–1000)
+                  tidak lagi ikut root stacking → tidak bisa menembus overlay
+                  layar penuh Monte Carlo (mcScreen, position:fixed z-60) saat
+                  halaman di-scroll (bug "peta laut profil ikut muncul di MC"). */}
+              <div className={`relative isolate ${pickMode ? 'ring-2 ring-emerald-500 ring-inset' : pickSruMode ? 'ring-2 ring-purple-500 ring-inset' : ''} ${petaLautFullscreen ? 'flex-1 min-h-0' : ''}`}>
                 {/* Tombol layar penuh melayang di atas peta (tengah atas) —
                     selalu terlihat, tidak bertabrakan dengan kontrol Leaflet
                     (layer kanan-atas, koordinat kiri-atas, Tampilan kanan-bawah).

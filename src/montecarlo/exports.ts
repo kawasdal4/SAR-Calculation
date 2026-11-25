@@ -5,7 +5,7 @@
  */
 
 import { COASTLINE_ATTRIBUTION, coastlineRingsForBbox } from './coastline';
-import { fmtDms, fmtUtc, polygonsAreaNm2 } from './geo';
+import { fmtBasarnas, fmtBasarnasZ, fmtDms, fmtUtc, polygonsAreaNm2 } from './geo';
 import { getLeewayCategory } from './leeway';
 import { AIRCRAFT_LABEL, SKENARIO_LABEL } from './types';
 import type { LatLonRing, McResult } from './types';
@@ -117,13 +117,13 @@ export function buildReport(result: McResult): string {
   const cat = p.objectCategoryId ? getLeewayCategory(p.objectCategoryId) : undefined;
   const lines: string[] = [];
   lines.push('LAPORAN SIMULASI MONTE CARLO — PROFIL MONTE CARLO (MANDIRI)');
-  lines.push(`Dibuat: ${fmtUtc(Date.now())}`);
+  lines.push(`Dibuat: ${fmtBasarnas(Date.now())} / ${fmtBasarnasZ(Date.now())}`);
   lines.push('');
   lines.push('== INPUT ==');
   lines.push(`Datum: ${fmtDms(result.datumLat, true)} ${fmtDms(result.datumLon, false)} (${result.datumLat.toFixed(5)}, ${result.datumLon.toFixed(5)})`);
-  lines.push(`T_distress: ${fmtUtc(result.tDistressMs)} (${p.tDistress.tz}) — ${p.tDistress.local}`);
-  lines.push(`T_datum:    ${fmtUtc(result.tDatumMs)} (${p.tDatum.tz}) — ${p.tDatum.local}`);
-  lines.push(`T_end:      ${fmtUtc(result.tEndMs)} (horizon maks ${Math.max(...p.horizonsHours)} jam)`);
+  lines.push(`T_distress: ${fmtBasarnas(result.tDistressMs)} (${p.tDistress.tz} — input: ${p.tDistress.local}) / UTC ${fmtBasarnasZ(result.tDistressMs)}`);
+  lines.push(`T_datum:    ${fmtBasarnas(result.tDatumMs)} (${p.tDatum.tz} — input: ${p.tDatum.local}) / UTC ${fmtBasarnasZ(result.tDatumMs)}`);
+  lines.push(`T_end:      ${fmtBasarnas(result.tEndMs)} / UTC ${fmtBasarnasZ(result.tEndMs)} (horizon maks ${Math.max(...p.horizonsHours)} jam)`);
   lines.push(`Skenario: ${SKENARIO_LABEL[p.skenario] ?? p.skenario}${p.skenario !== 'maritim' ? ` @ ${p.incidentAltitudeFt} ft (${AIRCRAFT_LABEL[p.aircraft] ?? p.aircraft})` : ''}`);
   lines.push(`Objek: ${cat ? `${cat.label} (Fig ${cat.figure}, divergensi ±${cat.divergenceDeg}°, probable leeway error ${cat.probableLeewayErrorKts} kt, garis ${cat.lineId})` : '(tanpa leeway)'}`);
   lines.push(`Error posisi X = ${p.positionErrorNm} NM; error waktu = ${p.timeErrorHours} jam; konversi = ${p.errorConversion} (σ = X/${p.errorConversion === 'iamsar_radial' ? '1.1774' : '0.6745'})`);
@@ -134,7 +134,7 @@ export function buildReport(result: McResult): string {
   lines.push('');
   lines.push('== HASIL ==');
   for (const h of result.horizons) {
-    lines.push(`Horizon +${h.hours} jam (${fmtUtc(h.t)}):`);
+    lines.push(`Horizon +${h.hours} jam (${fmtBasarnas(h.t)}):`);
     lines.push(`  Area snapshot ${p.confidencePct}%: ${h.snapshotAreaNm2.toFixed(0)} NM² (${h.snapshotAreaKm2.toFixed(0)} km²) — posisi objek pada saat itu`);
     lines.push(`  Area envelope ${p.confidencePct}%: ${h.envelopeAreaNm2.toFixed(0)} NM² (${h.envelopeAreaKm2.toFixed(0)} km²) — gabungan seluruh snapshot sampai horizon`);
     lines.push(`  Pusat sebaran: ${fmtDms(h.centerLat, true)} ${fmtDms(h.centerLon, false)}`);
@@ -271,7 +271,7 @@ export function exportSchemaPng(
     `Objek: ${result.params.objectCategoryId || '-'}`,
     `Partikel: ${result.params.particles} · seed ${result.params.seed} · dt ${result.params.dtMinutes} mnt`,
     `Snapshot (ungu): ${(snap?.areaNm2 ?? 0).toFixed(0)} NM² — Envelope (oranye): ${(env?.areaNm2 ?? 0).toFixed(0)} NM²`,
-    `Datum ${fmtDms(result.datumLat, true)} ${fmtDms(result.datumLon, false)} — waktu ${fmtUtc(hz?.t ?? result.tEndMs)}`,
+    `Datum ${fmtDms(result.datumLat, true)} ${fmtDms(result.datumLon, false)} — waktu ${fmtBasarnas(hz?.t ?? result.tEndMs)}`,
     'Hasil PREDIKSI untuk perencanaan pencarian — bukan jaminan lokasi.',
     'Garis pantai 1:50m (Natural Earth) — bukan untuk navigasi/pelayaran.',
   ];

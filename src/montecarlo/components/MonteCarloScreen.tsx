@@ -16,7 +16,7 @@ import CoordinateInput from '@/components/sar/CoordinateInput';
 import MCMap from './MCMap';
 import { createRunner } from '../client';
 import { exportSchemaPng, buildCsv, buildGeoJson, buildReport } from '../exports';
-import { fmtDms, fmtUtc } from '../geo';
+import { fmtBasarnas, fmtBasarnasZ, fmtDms, fmtTw } from '../geo';
 import { LEEWAY_DATA, listLeewayCategories } from '../leeway';
 import { clearBmkgCache, fetchBmkgSeries, isProxyConfigured, mergeSeries } from '../providers/bmkg';
 import { fetchOpenEnvSeries } from '../providers/openenv';
@@ -342,6 +342,9 @@ export default function MonteCarloScreen({ onClose }: Props) {
     showSnapshot: true,
     showLevels: false,
     showTrack: true,
+    showOffices: false,
+    showKansar: false,
+    showVectors: true,
     particleCount: 2000,
   });
   const toggleLayer = (k: keyof typeof layers): void =>
@@ -440,7 +443,9 @@ export default function MonteCarloScreen({ onClose }: Props) {
           </div>
           {Number.isFinite(tDistressMs) && Number.isFinite(tDatumMs) && (
             <div className={styles.mcNote}>
-              UTC: distress {fmtUtc(tDistressMs)} · datum {fmtUtc(tDatumMs)}
+              Basarnas: distress {fmtBasarnas(tDistressMs)} · datum {fmtBasarnas(tDatumMs)}
+              <br />
+              UTC: {fmtBasarnasZ(tDistressMs)} · {fmtBasarnasZ(tDatumMs)}
             </div>
           )}
           {timeWindow?.fatal && <div className={styles.mcErr}>{timeWindow.fatal}</div>}
@@ -737,9 +742,9 @@ export default function MonteCarloScreen({ onClose }: Props) {
                   ))}
                 </div>
                 <div className={styles.mcTimelineLabels}>
-                  <span>T_distress {fmtUtc(timeline.t0)}</span>
-                  <span>T_datum {fmtUtc(timeline.t1)}</span>
-                  <span>T_end {fmtUtc(timeline.t2)}</span>
+                  <span>T_distress {fmtTw(timeline.t0)}</span>
+                  <span>T_datum {fmtTw(timeline.t1)}</span>
+                  <span>T_end {fmtTw(timeline.t2)}</span>
                 </div>
               </>
             )}
@@ -755,12 +760,21 @@ export default function MonteCarloScreen({ onClose }: Props) {
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showEnvelope} onChange={() => toggleLayer('showEnvelope')} /> Area envelope</label>
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showLevels} onChange={() => toggleLayer('showLevels')} /> Kontur 50/90/95</label>
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showTrack} onChange={() => toggleLayer('showTrack')} /> Lintasan pusat</label>
+              <label className={styles.mcCheckbox} title="Vektor drift LKP → pusat sebaran (T_datum & per horizon) — hanya bila simulasi menghasilkan pergeseran">
+                <input type="checkbox" checked={layers.showVectors} onChange={() => toggleLayer('showVectors')} /> Vektor drift
+              </label>
+              <label className={styles.mcCheckbox} title="Lokasi seluruh Kantor SAR (KANSAR) + Kantor Pusat Basarnas — data profil AusSAR (audit koordinat 44 lokasi)">
+                <input type="checkbox" checked={layers.showOffices} onChange={() => toggleLayer('showOffices')} /> Kantor SAR ({'44'})
+              </label>
+              <label className={styles.mcCheckbox} title="Batas wilayah kerja 43 KANSAR — KMZ batas wilayah 9 Okt 2021 (referensi latihan)">
+                <input type="checkbox" checked={layers.showKansar} onChange={() => toggleLayer('showKansar')} /> Batas wilayah KANSAR
+              </label>
             </div>
           </div>
           <MCMap result={result} layers={layers} />
 
           {/* Hasil */}
-          <div className={styles.mcPanel}>
+          <div className={`${styles.mcPanel} ${styles.mcPanelResult}`}>
             {result ? (
               <>
                 <div className={styles.mcSectionTitle}>Hasil (prediksi — bukan jaminan lokasi)</div>
@@ -778,7 +792,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
                     {result.horizons.map((h) => (
                       <tr key={h.hours}>
                         <td>Hari {h.hours / 24} (+{h.hours} j)</td>
-                        <td style={{ fontFamily: 'monospace' }}>{fmtUtc(h.t)}</td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 10 }}>{fmtBasarnas(h.t)}</td>
                         <td>
                           {h.snapshotAreaNm2.toFixed(0)} NM² / {h.snapshotAreaKm2.toFixed(0)} km²
                         </td>

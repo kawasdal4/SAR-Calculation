@@ -10,15 +10,36 @@
  * angka panel hasil tidak pernah berbeda (§3.7).
  *
  * Animasi: putar/jeda, kecepatan (1/3/6/12 jam simulasi per detik), loop,
- * slider waktu, langkah per jam, label WIB/UTC; hormati prefers-reduced-motion
+ * slider waktu (kontrol penuh user, label T_distress/T_datum/T_end), langkah
+ * per jam, label waktu format Basarnas (TW); hormati prefers-reduced-motion
  * (mulai jeda). Ekspor WebM (MediaRecorder) + rangkaian PNG per jam.
+ *
+ * Perbaikan 2026-11-25:
+ *  - ResizeObserver → map.invalidateSize(): peta tidak lagi "hilang"/abu-abu
+ *    saat container berubah ukuran (penuh layar, layout berubah).
+ *  - Fullscreen peta (Fullscreen API, hook use-fullscreen yang sama dengan
+ *    Peta Laut profil) — kontrol + slider ikut tampil di layar penuh.
+ *  - Layer Kantor SAR + Kantor Pusat Basarnas (44 titik, src/data/sarOffices
+ *    via lib transportFacilities) dan layer Batas wilayah KANSAR (43 poligon,
+ *    lazy fetch /api/kansar-boundaries — sumber sama dengan Peta Laut profil).
+ *  - Vektor drift (hanya bila hasil simulasi benar-benar menghasilkan
+ *    pergeseran): LKP → pusat sebaran T_datum + per horizon, garis berwarna
+ *    berbeda per vektor + mata panah + tooltip arah/jarak.
+ *  - Semua tampilan tanggal-waktu memakai format Basarnas (TW, geo.ts).
  */
 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import type { FeatureCollection } from 'geojson';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { fmtUtc } from '../geo';
+import useFullscreen from '@/hooks/use-fullscreen';
+import {
+  FACILITY_LAYER_COLORS,
+  SAR_OFFICES,
+  facilityTooltip,
+} from '@/lib/sar/transportFacilities';
+import { fmtBasarnas, fmtTw, fmtTwZ, haversineNm } from '../geo';
 import type { LatLonRing, McResult } from '../types';
 import styles from '../styles/montecarlo.module.css';
 
@@ -29,10 +50,23 @@ export interface McLayerConfig {
   showSnapshot: boolean;
   showLevels: boolean;
   showTrack: boolean;
+  showOffices: boolean;
+  showKansar: boolean;
+  showVectors: boolean;
   particleCount: number;
 }
 
 const HORIZON_COLORS: Record<number, string> = { 24: '#2563eb', 48: '#f59e0b', 72: '#dc2626' };
+
+// Cache data batas KANSAR per proses browser — sekali fetch, dipakai toggle berulang.
+let kansarCache: FeatureCollection | null = null;
+async function ensureKansarData(): Promise<FeatureCollection | null> {
+  if (kansarCache) return kansarCache;
+  const res = await fetch('/api/kansar-boundaries');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  kansarCache = (await res.json()) as FeatureCollection;
+  return kansarCache;
+}
 
 interface Props {
   result: McResult | null;
@@ -42,11 +76,15 @@ interface Props {
 
 export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const { ref: wrapRef, isFullscreen: isFullscreen, toggle: toggleFullscreen } = useFullscreen<HTMLDivElement>();
   const mapRef = useRef<L.Map | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const contoursRef = useRef<L.LayerGroup | null>(null);
   const trackRef = useRef<L.LayerGroup | null>(null);
   const markerRef = useRef<L.LayerGroup | null>(null);
+  const vectorsRef = useRef<L.LayerGroup | null>(null);
+  const officesRef = useRef<L.LayerGroup | null>(null);
+  const kansarRef = useRef<L.LayerGroup | null>(null);
   const [timeIdx, setTimeIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(3); // jam simulasi per detik
@@ -59,46 +97,18 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ---- inisialisasi peta (sekali) ------------------------------------------
-  useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current, {
-      center: [-6.1, 112.3],
-      zoom: 8,
-      attributionControl: true,
-      zoomControl: true,
-      preferCanvas: true,
-    });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors',
-      crossOrigin: true,
-    }).addTo(map);
-    contoursRef.current = L.layerGroup().addTo(map);
-    trackRef.current = L.layerGroup().addTo(map);
-    markerRef.current = L.layerGroup().addTo(map);
-    mapRef.current = map;
-    // sinkronkan ukuran canvas dengan container peta
-    const resize = (): void => {
-      const canvas = canvasRef.current;
-      const el = containerRef.current;
-      if (!canvas || !el) return;
-      canvas.width = el.clientWidth;
-      canvas.height = el.clientHeight;
-    };
-    map.on('move zoom resize viewreset', () => {
-      resize();
-      drawRef.current?.();
-    });
-    setTimeout(() => {
-      resize();
-      drawRef.current?.();
-    }, 80);
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
+  const resizeCanvas = useCallback((): void => {
+    const canvas = canvasRef.current;
+    const el = containerRef.current;
+    if (!canvas || !el) return;
+    const w = el.clientWidth;
+    const h = el.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
   }, []);
+
 
   // ---- gambar partikel + heatmap di canvas ---------------------------------
   const drawParticles = useCallback((): void => {
@@ -170,27 +180,154 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       }
     }
     ctx.globalAlpha = 1;
-  }, [result, layers.showParticles, layers.showHeatmap, layers.showEnvelope, playing]);
+  }, [result, layers.showParticles, layers.showHeatmap, layers.showEnvelope, layers.particleCount, playing]);
 
   const drawRef = useRef<(() => void) | null>(null);
-  drawRef.current = drawParticles;
+  useEffect(() => {
+    drawRef.current = drawParticles;
+  }, [drawParticles]);
+
+  // ---- inisialisasi peta (sekali) ------------------------------------------
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const map = L.map(containerRef.current, {
+      center: [-6.1, 112.3],
+      zoom: 8,
+      attributionControl: true,
+      zoomControl: true,
+      preferCanvas: true,
+    });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors',
+      crossOrigin: true,
+    }).addTo(map);
+    contoursRef.current = L.layerGroup().addTo(map);
+    trackRef.current = L.layerGroup().addTo(map);
+    markerRef.current = L.layerGroup().addTo(map);
+    vectorsRef.current = L.layerGroup().addTo(map);
+    officesRef.current = L.layerGroup().addTo(map);
+    kansarRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    // sinkronkan ukuran canvas dengan container peta
+    const resize = (): void => {
+      resizeCanvas();
+      drawRef.current?.();
+    };
+    map.on('move zoom resize viewreset', resize);
+    setTimeout(resize, 80);
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [resizeCanvas]);
+
+  // ---- invalidateSize saat container berubah ukuran -------------------------
+  // Dulu: peta digambar sekali saat init; begitu layout berubah (panel hasil
+  // muncul, layar penuh) Leaflet memakai ukuran lama → ubin berhenti & peta
+  // tampak "hilang". ResizeObserver memaksa Leaflet hitung ulang selalu.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      mapRef.current?.invalidateSize({ animate: false });
+      drawRef.current?.();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // layar penuh: ukuran berubah besar — invalidate beberapa kali (transisi UA)
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const t1 = setTimeout(() => {
+      resizeCanvas();
+      mapRef.current?.invalidateSize({ animate: false });
+      drawRef.current?.();
+    }, 120);
+    const t2 = setTimeout(() => mapRef.current?.invalidateSize({ animate: false }), 450);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [isFullscreen, resizeCanvas]);
 
   // redraw saat slider/layers berubah
   useEffect(() => {
     drawParticles();
   }, [drawParticles, timeIdx, layers]);
 
-  // ---- kontur & marker & track (Leaflet vector layers) ---------------------
+  // ---- layer Kantor SAR + Kantor Pusat Basarnas -----------------------------
+  useEffect(() => {
+    const group = officesRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!layers.showOffices) return;
+    for (const office of SAR_OFFICES) {
+      const marker = L.circleMarker([office.lat, office.lng], {
+        radius: office.category === 'kantor-pusat' ? 7 : 5.5,
+        color: '#ffffff',
+        weight: 1,
+        fillColor: FACILITY_LAYER_COLORS[office.category],
+        fillOpacity: 0.9,
+      });
+      marker.bindTooltip(facilityTooltip(office), { direction: 'top', offset: [0, -4] });
+      group.addLayer(marker);
+    }
+  }, [layers.showOffices]);
+
+  // ---- layer Batas wilayah KANSAR (lazy fetch, cache per browser) -----------
+  useEffect(() => {
+    const group = kansarRef.current;
+    if (!group) return;
+    if (!layers.showKansar) {
+      group.clearLayers();
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await ensureKansarData();
+        if (cancelled || !data || !group) return;
+        group.clearLayers();
+        L.geoJSON(data, {
+          style: () => ({
+            color: '#92400e',
+            weight: 1.5,
+            opacity: 0.8,
+            dashArray: '5 4',
+            fillColor: '#f59e0b',
+            fillOpacity: 0.05,
+          }),
+          onEachFeature: (feature, layer) => {
+            const name = (feature?.properties?.kansar ?? '') as string;
+            const path = layer as unknown as L.Path;
+            path.bindTooltip(`Batas wilayah KANSAR ${name}`, { sticky: true });
+            path.on('mouseout', () => path.closeTooltip());
+          },
+        }).addTo(group);
+      } catch {
+        // data gagal dimuat — layer tetap tidak aktif, checkbox bisa dicoba lagi
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [layers.showKansar]);
+
+  // ---- kontur & marker & track & vektor (Leaflet vector layers) -------------
   useEffect(() => {
     const lg = contoursRef.current;
     const tg = trackRef.current;
     const mg = markerRef.current;
+    const vg = vectorsRef.current;
     const map = mapRef.current;
     const res = result;
-    if (!lg || !tg || !mg || !map || !res) return;
+    if (!lg || !tg || !mg || !vg || !map || !res) return;
     lg.clearLayers();
     tg.clearLayers();
     mg.clearLayers();
+    vg.clearLayers();
 
     const addPoly = (poly: LatLonRing[], color: string, weight: number, fillOpacity: number, dash?: string): void => {
       const rings = poly.map((r) => r.pts.map(([lat, lon]) => [lat, lon] as [number, number]));
@@ -229,7 +366,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
             fillOpacity: 0.9,
           })
             .addTo(tg)
-            .bindTooltip(`Pusat sebaran ${fmtUtc(h.t)}`);
+            .bindTooltip(`Pusat sebaran ${fmtTw(h.t)}`);
         }
       }
     }
@@ -242,6 +379,49 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     })
       .addTo(mg)
       .bindTooltip(`Datum ${res.datumLat.toFixed(4)}, ${res.datumLon.toFixed(4)}`);
+
+    // ---- vektor drift (hanya yang benar-benar dihasilkan simulasi) ----------
+    // LKP(datum) → pusat sebaran pada T_datum (emerald) dan per horizon
+    // (biru/amber/merah). Pergeseran < 0,05 NM → tidak digambar (tanpa vektor
+    // buatan); warna berbeda antar vektor + mata panah + tooltip arah/jarak.
+    if (layers.showVectors) {
+      const addVector = (targetLat: number, targetLon: number, color: string, label: string): void => {
+        const distNm = haversineNm(res.datumLat, res.datumLon, targetLat, targetLon);
+        if (distNm < 0.05) return; // tidak ada pergeseran berarti — bukan vektor
+        const dLat = targetLat - res.datumLat;
+        const dLon = targetLon - res.datumLon;
+        const bearing = ((Math.atan2(dLon * Math.cos((res.datumLat * Math.PI) / 180), dLat) * 180) / Math.PI + 360) % 360;
+        L.polyline([[res.datumLat, res.datumLon], [targetLat, targetLon]], {
+          color,
+          weight: 3,
+          opacity: 0.95,
+        })
+          .addTo(vg)
+          .bindTooltip(`${label} — arah ${bearing.toFixed(0)}° · jarak ${distNm.toFixed(1)} NM`, { sticky: true });
+        L.marker([targetLat, targetLon], {
+          icon: L.divIcon({
+            className: styles.mcVectorArrow,
+            html: `<div style="transform:rotate(${bearing.toFixed(1)}deg);width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid ${color};"></div>`,
+            iconSize: [12, 12],
+            iconAnchor: [6, 6],
+          }),
+          interactive: false,
+        }).addTo(vg);
+      };
+      const hd = res.headers.find((h) => h.t === res.tDatumMs);
+      if (hd) {
+        addVector(res.datumLat + hd.cy / 60, res.datumLon + hd.cx / 60, '#059669', 'Vektor drift ke T_datum');
+      }
+      for (const h of res.horizons) {
+        addVector(
+          h.centerLat,
+          h.centerLon,
+          HORIZON_COLORS[h.hours] ?? '#7c3aed',
+          `Vektor drift Hari ${h.hours / 24} (+${h.hours} j)`,
+        );
+      }
+    }
+
     // fit bounds sekali setelah result baru
     const pts: [number, number][] = [];
     for (const c of res.contourEnvelope) {
@@ -249,7 +429,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     }
     pts.push([res.datumLat, res.datumLon]);
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
-  }, [result, layers.showEnvelope, layers.showSnapshot, layers.showLevels, layers.showTrack]);
+  }, [result, layers.showEnvelope, layers.showSnapshot, layers.showLevels, layers.showTrack, layers.showVectors]);
 
   // ---- animasi --------------------------------------------------------------
   useEffect(() => {
@@ -280,7 +460,6 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     };
     rafRef.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, speed, loop, result, drawParticles]);
 
   const onSlider = (v: number): void => {
@@ -342,18 +521,14 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     }
   };
 
-  // label waktu aktif (WIB & UTC) + fase
+  // label waktu aktif (format Basarnas) + fase
   const maxIdx = result ? result.snapX.length - 1 : 0;
   const curIdx = Math.min(maxIdx, Math.round(timeIdx));
   const activeTime = result ? result.headers[curIdx].t : 0;
   const phase = result ? (activeTime <= result.tDatumMs ? 'Sampai datum time' : 'Prediksi') : '';
-  const wibTime =
-    activeTime > 0
-      ? new Date(activeTime + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' ')
-      : '';
 
   return (
-    <div className={styles.mcMapWrap}>
+    <div ref={wrapRef} className={`${styles.mcMapWrap} ${isFullscreen ? styles.mcMapWrapFs : ''}`}>
       <div ref={containerRef} className={styles.mcMapCanvas}>
         <canvas ref={canvasRef} className={styles.mcMapOverlay} />
       </div>
@@ -362,7 +537,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
           type="button"
           className={`${styles.mcBtn} ${styles.mcBtnSmall}`}
           onClick={() => setPlaying((p) => !p)}
-          title={reducedMotion ? 'prefers-reduced-motion aktif — gunakan langkah per jam' : 'Putar/jeda animasi'}
+          title={reducedMotion ? 'prefers-reduced-motion aktif — gunakan langkah per jam' : 'Putar/jeda animasi drift per jam'}
         >
           {playing ? 'Jeda' : 'Putar'}
         </button>
@@ -385,11 +560,19 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
           <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} /> Loop
         </label>
         {phase && (
-          <span className={`${styles.mcPhase}`} title="Fase animasi & waktu aktif">
-            {phase} · {fmtUtc(activeTime)} · {wibTime} WIB
+          <span className={`${styles.mcPhase}`} title="Fase animasi & waktu aktif (format Basarnas)">
+            {phase} · {fmtBasarnas(activeTime)} · {fmtTwZ(activeTime)}
           </span>
         )}
         <span className={styles.mcSpacer} />
+        <button
+          type="button"
+          className={`${styles.mcBtn} ${styles.mcBtnSmall}`}
+          onClick={toggleFullscreen}
+          title={isFullscreen ? 'Keluar layar penuh (Esc)' : 'Layar penuh peta (kontrol & slider tetap tampil)'}
+        >
+          {isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+        </button>
         <button type="button" className={`${styles.mcBtn} ${styles.mcBtnSmall}`} onClick={recordWebm} disabled={!result || recording}>
           {recording ? 'Merekam…' : 'Rekam WebM'}
         </button>
@@ -404,8 +587,23 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
         value={curIdx}
         onChange={(e) => onSlider(Number(e.target.value))}
         className={styles.mcSlider}
-        aria-label="Slider waktu simulasi"
+        aria-label="Slider waktu simulasi drift per jam"
       />
+      <div className={styles.mcSliderLabels}>
+        {result && result.headers.length > 0 ? (
+          <>
+            <span>T_distress {fmtTw(result.headers[0].t)}</span>
+            <span>T_datum {fmtTw(result.tDatumMs)}</span>
+            <span>T_end {fmtTw(result.headers[result.headers.length - 1].t)}</span>
+          </>
+        ) : (
+          <>
+            <span>T_distress</span>
+            <span>T_datum</span>
+            <span>T_end</span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

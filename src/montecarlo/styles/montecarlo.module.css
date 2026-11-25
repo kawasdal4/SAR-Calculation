@@ -60,12 +60,25 @@
   min-height: 0;
 }
 
+/* Panel HASIL di kolom utama — tidak boleh mengecil (dulu terpangkas 110px
+   oleh flex-shrink, isi panel jadi ikut scroll di dalamnya sendiri); kolom
+   utama (mcMain) yang scroll. */
+.mcPanelResult {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
 .mcMain {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   min-height: 0;
+  /* Kolom utama BISA scroll — sebelumnya tanpa overflow, panel hasil yang
+     tinggi memaksa flex item peta (mcMapWrap flex:1 + min-height:0)
+     menciut ke ~0: "peta hilang setelah hitung" (terverifikasi 2026-11-25). */
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .mcSectionTitle {
@@ -301,14 +314,35 @@
 /* --- peta ------------------------------------------------------------------ */
 
 .mcMapWrap {
-  flex: 1;
+  /* Tinggi TETAP (bukan flex:1) — kolom utama yang scroll. Dulu flex:1 +
+     min-height:0 sehingga peta menciut/menghilang saat panel hasil muncul. */
+  flex: 0 0 auto;
+  height: 520px;
   display: flex;
   flex-direction: column;
-  min-height: 0;
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   overflow: hidden;
+}
+
+/* Fullscreen API — wrap memenuhi layar; kontrol + slider (anak wrap ini)
+   tetap tampil di dalamnya (permintaan: slider ada saat full screen). */
+.mcMapWrap:fullscreen,
+.mcMapWrap:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+}
+
+.mcMapWrapFs {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
 }
 
 .mcMapCanvas {
@@ -350,8 +384,23 @@
 
 .mcSlider {
   width: 100%;
-  padding: 4px 10px 10px;
+  padding: 4px 10px 2px;
   box-sizing: border-box;
+}
+
+.mcSliderLabels {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 9px;
+  color: #64748b;
+  padding: 0 12px 8px;
+  font-family: ui-monospace, monospace;
+}
+
+.mcVectorArrow {
+  background: transparent;
+  border: none;
 }
 
 .mcInline {

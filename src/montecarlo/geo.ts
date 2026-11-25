@@ -116,3 +116,44 @@ export function fmtWib(t: number): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} WIB`;
 }
+
+// ---------------------------------------------------------------------------
+// Format tanggal-waktu BASARNAS (TW — konvensi repo src/lib/sar/dtg.mjs):
+//   TW MMDD HHMM X  →  bulan-tanggal, jam-menit, huruf zona NATO
+//   (G = WIB, H = WITA, I = WIT, Z = UTC). Varian "Full" menambahkan
+//   keterangan tanggal lengkap agar tahun terbaca di tabel/laporan.
+// ---------------------------------------------------------------------------
+
+const MONTH_SHORT_TW = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function twStamp(t: number, offsetMinutes: number): string {
+  const d = new Date(t + offsetMinutes * 60_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `TW ${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())} ${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
+}
+
+function fullSuffix(t: number, offsetMinutes: number, zona: string): string {
+  const d = new Date(t + offsetMinutes * 60_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCDate()} ${MONTH_SHORT_TW[d.getUTCMonth()]} ${d.getUTCFullYear()} ${p(d.getUTCHours())}.${p(d.getUTCMinutes())} ${zona}`;
+}
+
+/** TW Basarnas zona WIB — "TW 1125 1430 G". */
+export function fmtTw(t: number): string {
+  return `${twStamp(t, 420)} G`;
+}
+
+/** TW Basarnas zona UTC — "TW 1125 0730 Z". */
+export function fmtTwZ(t: number): string {
+  return `${twStamp(t, 0)} Z`;
+}
+
+/** TW Basarnas + keterangan lengkap WIB — "TW 1125 1430 G · 25 Nov 2026 14.30 WIB". */
+export function fmtBasarnas(t: number): string {
+  return `${twStamp(t, 420)} G · ${fullSuffix(t, 420, 'WIB')}`;
+}
+
+/** TW Basarnas + keterangan lengkap UTC — "TW 1125 0730 Z · 25 Nov 2026 07.30 UTC". */
+export function fmtBasarnasZ(t: number): string {
+  return `${twStamp(t, 0)} Z · ${fullSuffix(t, 0, 'UTC')}`;
+}
