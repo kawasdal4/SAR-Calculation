@@ -17,14 +17,17 @@ import {
 } from '../src/lib/sar/caseProfile';
 
 describe('caseProfile (Save/Load Case per profil)', () => {
-  it('normalizeCaseProfile menerima hanya aussar|iamsar', () => {
+  it('normalizeCaseProfile menerima hanya aussar|iamsar|montecarlo', () => {
     expect(normalizeCaseProfile('aussar')).toBe('aussar');
     expect(normalizeCaseProfile('iamsar')).toBe('iamsar');
+    // Profil Monte Carlo (jalur Save/Open Case layar MC — setiap akun punya
+    // jalur sendiri, permintaan operator).
+    expect(normalizeCaseProfile('montecarlo')).toBe('montecarlo');
     expect(normalizeCaseProfile('AusSAR')).toBeNull();
     expect(normalizeCaseProfile('worksheet')).toBeNull();
     expect(normalizeCaseProfile(undefined)).toBeNull();
     expect(normalizeCaseProfile(null)).toBeNull();
-    expect(CASE_PROFILE_IDS).toEqual(['aussar', 'iamsar']);
+    expect(CASE_PROFILE_IDS).toEqual(['aussar', 'iamsar', 'montecarlo']);
   });
 
   it('isIamsarCaseState: marker profile=iamsar; kasus lama tanpa marker = AusSAR', () => {

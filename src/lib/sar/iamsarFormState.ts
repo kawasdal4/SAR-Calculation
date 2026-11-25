@@ -112,9 +112,23 @@ const IAMSAR_STORE_DATA_CASE_EMPTY_KEYS: ReadonlyArray<keyof IamsarWs1Inputs> = 
   'facilityFixErrorNm',
 ];
 
-/** Nilai store awal: bentuk kunci legacy W1 dengan data kasus KOSONG. */
+/**
+ * Kunci identitas kasus header worksheet (L-7 dkk.) — default EDITABLE yang
+ * di-seed store (aturan b.2 tetap berlaku: ketikan operator/AI menimpa):
+ *  - id.caseNumber / id.datumNumber = "01";
+ *  - id.searchPlan = "A" (lingkaran Search plan A worksheet L-7);
+ * id.caseTitle / id.date / id.planner TIDAK di-seed (diisi AI asisten,
+ * derivasi tanggal resolver, dan seed nama akun login).
+ */
+export const IAMSAR_IDENTITY_DEFAULTS: Readonly<Record<string, string>> = {
+  'id.caseNumber': '01',
+  'id.datumNumber': '01',
+  'id.searchPlan': 'A',
+};
+
+/** Nilai store awal: bentuk kunci legacy W1 dengan data kasus KOSONG + seed identitas header. */
 function storeValuesFromDefaults(): Record<string, string> {
-  const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS };
+  const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS, ...IAMSAR_IDENTITY_DEFAULTS };
   for (const key of IAMSAR_STORE_DATA_CASE_EMPTY_KEYS) values[key] = '';
   return values;
 }
@@ -184,6 +198,36 @@ export function saveIamsarFormStore(store: IamsarFormStore): void {
   } catch {
     /* kuota penuh → biarkan (state tetap di memori) */
   }
+}
+
+// ============================================================================
+// Identitas header — Planner's name dari akun login (permintaan operator)
+// ============================================================================
+
+/**
+ * Seed kotak "Planner's name" (id.planner, header worksheet L-7) dengan nama
+ * akun login. ATURAN supaya suntingan manual selalu dihormati:
+ *  1. kotak kosong → isi nama akun + catat pelacak auto (id.plannerAuto);
+ *  2. nilai masih PERSIS seed auto sebelumnya dan akun berganti → ikuti akun
+ *     baru (planner otomatis mengikuti login);
+ *  3. nilai sudah disunting operator/AI (≠ pelacak auto) → JANGAN disentuh.
+ * Fungsi MURNI; mengembalikan null bila tidak ada perubahan (pemanggil
+ * mempertahankan store lama — tanpa persist/push state sia-sia).
+ */
+export function seedIamsarIdentityPlanner(
+  store: IamsarFormStore,
+  account: string,
+): IamsarFormStore | null {
+  const acc = account.trim();
+  if (!acc) return null;
+  const cur = (store.values['id.planner'] ?? '').trim();
+  const auto = (store.values['id.plannerAuto'] ?? '').trim();
+  if (cur !== '' && !(auto !== '' && cur === auto && auto !== acc)) return null;
+  if (cur === auto && auto === acc) return null;
+  return {
+    ...store,
+    values: { ...store.values, 'id.planner': acc, 'id.plannerAuto': acc },
+  };
 }
 
 // ============================================================================

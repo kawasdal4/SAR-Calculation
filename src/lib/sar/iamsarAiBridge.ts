@@ -389,6 +389,9 @@ export function sanitizeIamsarAdwDateTime(
     'adw.C.11-date',
     'datum.A.2-date',
     'datum.B.1-date',
+    // Identitas header worksheet (L-7 dkk. — permintaan operator): tanggal
+    // kasus format apa pun dari soal/AI → Basarnas MMDD ("27 Maret" → "0327").
+    'id.date',
   ];
   for (const key of dateKeys) {
     const raw = out[key];

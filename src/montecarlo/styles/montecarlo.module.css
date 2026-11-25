@@ -371,12 +371,13 @@
      urutan gambar benar: tile (tilePane 200) < partikel (mcParticles 350) <
      vektor/area (overlayPane 400) < label sudut (markerPane 600). Jadi kotak
      search area, vektor drift, dan label A–D selalu terbaca di atas partikel.
-     Dulu canvas = SAUDARA mapPane dengan z-index 350 — padahal .leaflet-map-
-     pane sendiri z 400 (rule .leaflet-pane) → SELURUH peta (tile + pane
-     vektor) menggambar di atas canvas: partikel/heatmap TAK PERNAH terlihat
-     (akar masalah "partikel tidak bergerak", terverifikasi runtime
-     2026-11-25). Koordinat gambar memakai latLngToLayerPoint supaya presisi
-     saat peta digeser/zoom (pane ikut transform mapPane — pola L.Canvas). */
+     Dulu canvas = SAUDARA mapPane dengan z-index 350 — padahal pane peta
+     (map-pane) sendiri z 400 (rule pane pada css leaflet) → SELURUH peta
+     (tile + pane vektor) menggambar di atas canvas: partikel/heatmap TAK
+     PERNAH terlihat (akar masalah "partikel tidak bergerak", terverifikasi
+     runtime 2026-11-25). Koordinat gambar memakai latLngToLayerPoint supaya
+     presisi saat peta digeser/zoom (pane ikut transform mapPane — pola
+     canvas bawaan Leaflet). */
 }
 
 /* Legenda warna partikel "efek kontur" — overlay kiri-bawah peta (non-

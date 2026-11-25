@@ -41,6 +41,7 @@ import {
   lookupValue,
   removeOverride,
   saveIamsarFormStore,
+  seedIamsarIdentityPlanner,
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
@@ -206,6 +207,26 @@ export default function IamsarFormChainTab({
       aiFilled: { ...(prev.aiFilled ?? {}), ...(upd.filledAt ?? {}) },
     }));
   }), []);
+
+  // Identitas header worksheet (permintaan operator): "Planner's name" diisi
+  // SESUAI NAMA AKUN login (/api/auth/me). Seed hanya mengisi kotak kosong
+  // atau nilai auto yang belum disunting manual (lihat
+  // seedIamsarIdentityPlanner) — ketikan operator/AI selalu dihormati.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { u?: unknown } | null) => {
+        if (cancelled || !d || typeof d.u !== 'string' || !d.u.trim()) return;
+        setStore((prev) => seedIamsarIdentityPlanner(prev, d.u as string) ?? prev);
+      })
+      .catch(() => {
+        /* tanpa sesi → planner tetap kosong (operator isi manual) */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const results = useMemo(() => buildIamsarResults(store), [store]);
   const registered = IAMSAR_FORM_REGISTRY[activeFormId] ?? IAMSAR_FORM_REGISTRY[chain[0]];

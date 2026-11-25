@@ -2,12 +2,51 @@
  * RESOLVER NILAI OVERLAY FORM APPENDIX L (Batch 2) — fungsi MURNI per form;
  * input: override tercatat > nilai mentah store; computed: override tercatat
  * > engine. Dipakai identik layar & ekspor (aturan B.10).
+ *
+ * IDENTITAS HEADER L-7 (permintaan operator): kotak input yang kosong diisi
+ * DERIVASI OTOMATIS — Case number/Datum number default "01", Date = tanggal
+ * kasus MMDD Basarnas dari worksheet hulu yang sudah ter-input (Distress
+ * Time ASW → kotak date Datum/ADW), Search plan "A", dan Datum left/right =
+ * koordinat G.1/G.2 hasil engine Datum (DMS tanpa huruf belahan). Ketikan
+ * operator/AI SELALU menang atas derivasi (aturan b.2 — pola identik kotak
+ * A.2/B.1/A.3/B.2 worksheet Datum K-13).
  */
 import type { IamsarFormField, IamsarResolveContext } from './types';
 import { iamsarChainFeed, lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { formatDmsDisplay } from './overlay';
+import { parseBasarnasDistressText } from './datumAutoFill';
 
 const fmt = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
+
+/** MMDD sah (01-12 bulan, 01-31 hari) → terima apa adanya; selain itu ''. */
+function validMmdd(raw: string): string {
+  const s = raw.trim();
+  if (!/^\d{4}$/.test(s)) return '';
+  const month = parseInt(s.slice(0, 2), 10);
+  const day = parseInt(s.slice(2), 10);
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31 ? s : '';
+}
+
+/**
+ * Tanggal kasus format Basarnas MMDD untuk header L-7 dari worksheet hulu
+ * yang sudah ter-input (urutan: Distress Time ASW → Datum Time ASW → kotak
+ * date Datum A.2/B.1 → ADW A.1/C.2). Nilai DTG "MMDD.HHMM Z" diambil
+ * bagian tanggalnya; kotak date sudah MMDD divalidasi. Null bila belum ada.
+ */
+export function deriveIamsarHeaderDateMmdd(
+  get: (key: string) => string,
+): string | null {
+  for (const key of ['asw.distressTime', 'asw.datumTime']) {
+    const parsed = parseBasarnasDistressText(get(key));
+    if (parsed?.dateMmdd) return parsed.dateMmdd;
+  }
+  for (const key of ['datum.A.2-date', 'datum.B.1-date', 'adw.A.1-date', 'adw.C.2-date']) {
+    const mmdd = validMmdd(get(key));
+    if (mmdd) return mmdd;
+  }
+  return null;
+}
 
 // ============================================================================
 // L-1 — Zta
@@ -67,7 +106,32 @@ export function resolveL4FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
 export function resolveL7FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak kosong (permintaan operator; precedensi b.2 —
+    // isian operator/AI selalu menang, derivasi hanya mengisi yang kosong):
+    const getVal = (key: string): string => lookupValue(store, key);
+    switch (field.id) {
+      case 'header-case-number':
+        return '01';
+      case 'header-date':
+        return deriveIamsarHeaderDateMmdd(getVal) ?? '';
+      case 'header-datum-number':
+        return '01';
+      case 'header-search-plan':
+        return 'A';
+      case 'datum-left-lat':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lat, 'lat').text : '';
+      case 'datum-left-lng':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lng, 'lng').text : '';
+      case 'datum-right-lat':
+        return results.datum ? formatDmsDisplay(results.datum.datumRight.lat, 'lat').text : '';
+      case 'datum-right-lng':
+        return results.datum ? formatDmsDisplay(results.datum.datumRight.lng, 'lng').text : '';
+    }
+    return manual;
+  }
   const ea = results.ea;
   if (!ea) return '';
   const colM = field.id.match(/^(9-so|10-s|11-a)-c(\d)$/);
