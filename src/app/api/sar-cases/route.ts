@@ -5,11 +5,27 @@ import { conciseRouteError, normalizeCaseFields } from '@/lib/dbErrors';
 import { withSchemaHeal } from '@/lib/dbSchema';
 import { getSession, unauthorized } from '@/lib/auth';
 
-/** GET /api/sar-cases?profile=aussar|iamsar — daftar kasus (terbaru dulu).
+/** PEMISAHAN AKUN Save/Load Case: setiap akun punya jalur simpan/muat
+ *  sendiri untuk SEMUA profil (aussar, iamsar, montecarlo). Kasus difilter
+ *  berdasarkan identifier akun sesi (session.u) — akun lain tidak pernah
+ *  melihat kasus milik akun ini.
+ *  ARSIP LAMA: kasus dengan owner kosong (dibuat sebelum fitur per-akun)
+ *  tidak ditampilkan ke operator; role developer masih melihatnya agar
+ *  data warisan tetap bisa diakses/dipindah oleh admin. */
+function ownerScope(identifier: string, role: string) {
+  return role === 'developer'
+    ? { OR: [{ owner: identifier }, { owner: '' }] }
+    : { owner: identifier };
+}
+
+/** GET /api/sar-cases?profile=aussar|iamsar|montecarlo — daftar kasus milik
+ *  akun sesi (terbaru dulu).
  *  PEMISAHAN PROFIL: dengan param = hanya kasus profil tersebut (save/load
- *  mengikuti toggle profil); tanpa param = semua (kompatibel pembaca lama). */
+ *  mengikuti toggle profil / layar Monte Carlo); tanpa param = semua profil
+ *  milik akun (kompatibel pembaca lama). */
 export async function GET(req: NextRequest) {
-  if (!getSession(req)) return unauthorized();
+  const session = getSession(req);
+  if (!session) return unauthorized();
   try {
     // Self-heal skema: sinkron di awal (memoized); bila query kena drift
     // (tabel/kolom hilang) → push ulang + regenerate klien + retry sekali.
@@ -17,7 +33,10 @@ export async function GET(req: NextRequest) {
       const profile = normalizeCaseProfile(req.nextUrl.searchParams.get('profile'));
       const cases = await db.sarCase.findMany({
         orderBy: { updatedAt: 'desc' },
-        where: profile ? { profile } : undefined,
+        where: {
+          ...ownerScope(session.u, session.r),
+          ...(profile ? { profile } : {}),
+        },
         select: {
           id: true,
           title: true,
@@ -26,6 +45,7 @@ export async function GET(req: NextRequest) {
           phase: true,
           notes: true,
           profile: true,
+          owner: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -40,9 +60,11 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** POST /api/sar-cases — create a new SAR case. */
+/** POST /api/sar-cases — create a new SAR case.
+ *  PEMISAHAN AKUN: kasus baru selalu dicatat milik akun sesi (owner). */
 export async function POST(req: NextRequest) {
-  if (!getSession(req)) return unauthorized();
+  const session = getSession(req);
+  if (!session) return unauthorized();
   try {
     return await withSchemaHeal(async () => {
       const body = await req.json();
@@ -62,6 +84,9 @@ export async function POST(req: NextRequest) {
         data: {
           ...fields,
           profile,
+          // Jalur simpan per akun: owner dari sesi, bukan dari body —
+          // klien tidak bisa menimpan atas nama akun lain.
+          owner: session.u,
           state: typeof body.state === 'string' ? body.state : JSON.stringify(body.state),
         },
       });

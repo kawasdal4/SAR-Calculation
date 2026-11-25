@@ -9,12 +9,15 @@
  * - Payload profil IAMSAR SELALU membawa marker:
  *   { profile:'iamsar', iamsarStore:{ values, overrides, snapshots, aiFilled } } —
  *   store form asli App. K/L/M (IamsarFormStore), BUKAN worksheet AusSAR.
+ * - Payload profil MONTE CARLO membawa marker:
+ *   { profile:'montecarlo', mcInputs:{…}, env?:EnvSeries, aloft?:AloftResult } —
+ *   snapshot seluruh input layar MC + data lingkungan yang sudah diambil.
  * - Kasus profil lain TIDAK BOLEH dimuat di profil aktif (guard client +
  *   filter API server) — kontrol pada toggle profil.
  */
 import type { IamsarFormStore } from './iamsarFormState';
 
-export const CASE_PROFILE_IDS = ['aussar', 'iamsar'] as const;
+export const CASE_PROFILE_IDS = ['aussar', 'iamsar', 'montecarlo'] as const;
 export type CaseProfileId = (typeof CASE_PROFILE_IDS)[number];
 
 /** Normalisasi nilai profil (request DB/storage) → CaseProfileId | null. */
@@ -88,7 +91,7 @@ export function readIamsarPatternPayload(): Record<string, unknown> | null {
 
 /** True bila payload pola sah (objek dengan `inputs` objek). */
 export function isIamsarPatternPayload(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (!value || typeof value === 'object' || Array.isArray(value)) return false;
   const inputs = (value as Record<string, unknown>)['inputs'];
   return Boolean(inputs && typeof inputs === 'object' && !Array.isArray(inputs));
 }
