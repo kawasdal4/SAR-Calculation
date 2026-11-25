@@ -26,9 +26,11 @@ const FORECAST_TTL_MS = 30 * 60 * 1000; // prakiraan BMKG: 30 menit
 const WALK_CACHE_TTL_MS = 60 * 60 * 1000; // hasil walk per sel koordinat: 1 jam
 const NEG_TTL_MS = 6 * 60 * 60 * 1000; // adm4 yang pernah 404: skip 6 jam
 const FETCH_TIMEOUT_MS = 15_000;
-const WALK_BATCH = 12; // probe paralel per batch
+const WALK_BATCH = 3; // probe paralel per batch — BMKG membatasi laju (HTTP 429
+// terverifikasi 2026-11: ±13 request beruntun dalam ~3 detik sudah diblokir,
+// burst 12 paralel pasti kena), jadi batch kecil + jeda panjang.
 const WALK_MAX_CANDIDATES = 72; // batas total desa yang di-probe per permintaan
-const WALK_BATCH_DELAY_MS = 250; // jeda antar batch — sopan ke server BMKG
+const WALK_BATCH_DELAY_MS = 800; // jeda antar batch — sopan ke server BMKG
 const RATE_LIMIT_TTL_MS = 5 * 60 * 1000; // sel koordinat dipause 5 menit saat 429
 
 /** BMKG membatasi laju permintaan (HTTP 429) — sementara, bukan tak tercakup. */
@@ -89,7 +91,8 @@ const cacheRef: {
   districtsIndex: { recs: DistrictRec[]; t: number } | null;
   villagesByProv: Map<string, { recs: VillageRec[]; t: number }>;
 } = { districtsIndex: null, villagesByProv: new Map() };
-const walkCache = new Map<string, { data: BmkgForecast | null; t: number }>();
+type WalkReason = 'covered' | 'no-coverage' | 'rate-limited' | 'error';
+const walkCache = new Map<string, { data: BmkgForecast | null; reason?: WalkReason; t: number }>();
 const negativeAdm4 = new Map<string, number>();
 
 function freshT(store: { t: number } | undefined | null, ttl: number): boolean {
@@ -270,21 +273,62 @@ async function probeAdm4(v: VillageRec): Promise<BmkgForecast | null> {
  * di-cache 1 jam (positif maupun negatif) agar klik berulang instan.
  * Melempar error jaringan; mengembalikan null bila BMKG tidak mencakup titik ini.
  */
+export interface BmkgWalkResult {
+  forecast: BmkgForecast | null;
+  /** covered | no-coverage | rate-limited (BMKG 429) | error jaringan */
+  reason: WalkReason;
+  message?: string;
+}
+
 export async function resolveBmkgSurfaceWind(
   lat: number,
   lng: number,
+  opts?: { maxCandidates?: number },
 ): Promise<BmkgForecast | null> {
+  return (await resolveBmkgSurfaceWindDetailed(lat, lng, opts)).forecast;
+}
+
+/**
+ * Resolve prakiraan BMKG untuk sebuah koordinat BESERTA alasan bila gagal —
+ * MC route perlu membedakan "titik tak tercakup" (akhiri dengan GFS, tenang)
+ * dari "BMKG membatasi laju 429" (coba lagi nanti) dan "error jaringan".
+ */
+export async function resolveBmkgSurfaceWindDetailed(
+  lat: number,
+  lng: number,
+  opts?: { maxCandidates?: number },
+): Promise<BmkgWalkResult> {
   const cellKey = `${(Math.round(lat * 20) / 20).toFixed(2)},${(Math.round(lng * 20) / 20).toFixed(2)}`;
   const cached = walkCache.get(cellKey);
-  if (freshT(cached, WALK_CACHE_TTL_MS) && cached) return cached.data;
-  if (freshT(walkCache.get(`rate:${cellKey}`), RATE_LIMIT_TTL_MS)) return null; // baru saja 429
+  if (freshT(cached, WALK_CACHE_TTL_MS) && cached) {
+    return { forecast: cached.data, reason: cached.data ? 'covered' : cached.reason ?? 'no-coverage' };
+  }
+  if (freshT(walkCache.get(`rate:${cellKey}`), RATE_LIMIT_TTL_MS)) {
+    return { forecast: null, reason: 'rate-limited' };
+  }
 
   const sorted = await nearestVillages(lat, lng);
   let best: { forecast: BmkgForecast; km: number } | null = null;
 
+  // Cakupan BMKG berbasis KOTA (kotkab): terverifikasi 2026-11 — se-kota
+  // Surabaya tercakup (termasuk desa pesisir utara), kabupaten tetangga tidak.
+  // Jadi kandidat diurutkan: 1 desa TERDEKAT per kotkab dulu (jangkauan jauh
+  // dengan sedikit probe), baru sisa desa berurutan jarak (presisi dalam kota
+  // yang sudah ketahuan tercakup bila masih ada anggaran probe).
+  const seenKotkab = new Set<string>();
+  const cityFirsts: VillageRec[] = [];
+  for (const v of sorted) {
+    if (!seenKotkab.has(v.kotkab)) {
+      seenKotkab.add(v.kotkab);
+      cityFirsts.push(v);
+    }
+  }
+  const cityIds = new Set(cityFirsts.map((v) => v.id));
+  const ordered = [...cityFirsts, ...sorted.filter((v) => !cityIds.has(v.id))];
+
   try {
-    for (let start = 0; start < Math.min(sorted.length, WALK_MAX_CANDIDATES); start += WALK_BATCH) {
-      const batch = sorted.slice(start, start + WALK_BATCH);
+    for (let start = 0; start < Math.min(ordered.length, opts?.maxCandidates ?? WALK_MAX_CANDIDATES); start += WALK_BATCH) {
+      const batch = ordered.slice(start, start + WALK_BATCH);
       if (start > 0) await new Promise((r) => setTimeout(r, WALK_BATCH_DELAY_MS));
       const probed = await Promise.all(
         batch.map(async (v) => {
@@ -302,19 +346,23 @@ export async function resolveBmkgSurfaceWind(
   } catch (err) {
     if (isRateLimited(err)) {
       // Jangan menghajar BMKG saat dibatasi: pause sel koordinat ini sebentar.
-      walkCache.set(`rate:${cellKey}`, { data: null, t: Date.now() });
-      return null;
+      walkCache.set(`rate:${cellKey}`, { data: null, reason: 'rate-limited', t: Date.now() });
+      return { forecast: null, reason: 'rate-limited' };
     }
-    throw err;
+    return {
+      forecast: null,
+      reason: 'error',
+      message: err instanceof Error ? err.message : 'kesalahan jaringan',
+    };
   }
 
   if (best) {
     best.forecast.location.distanceKm = Math.round(best.km * 10) / 10;
-    walkCache.set(cellKey, { data: best.forecast, t: Date.now() });
-    return best.forecast;
+    walkCache.set(cellKey, { data: best.forecast, reason: 'covered', t: Date.now() });
+    return { forecast: best.forecast, reason: 'covered' };
   }
-  walkCache.set(cellKey, { data: null, t: Date.now() });
-  return null;
+  walkCache.set(cellKey, { data: null, reason: 'no-coverage', t: Date.now() });
+  return { forecast: null, reason: 'no-coverage' };
 }
 
 /** Cari entri jam persis; bila tidak ada, jam terdekat maksimum ±1 jam. */

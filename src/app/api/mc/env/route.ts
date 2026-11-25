@@ -1,31 +1,44 @@
 /**
- * Server-side fallback LIVE environment data (angin + arus laut) untuk profil
- * Monte Carlo — proxy ke Open-Meteo (model GFS + Marine API).
+ * Data lingkungan LIVE untuk profil Monte Carlo — angin + arus laut.
  *
- * WHY THIS EXISTS (sumber jujur, aturan repo "dilarang mengarang nilai"):
- * API BMKG Maritim (maritim.bmkg.go.id/pusmar/api23/arr_req — InaFlows/InaWaves)
- * berada di balik Cloudflare MANAGED challenge. Terverifikasi 2026-11-25:
- * respons origin memuat header `cf-mitigated: challenge` dan tetap 403 untuk
- * (a) curl UA generik, (b) UA browser terkini, (c) impersonasi TLS Chrome
- * penuh (curl_cffi chrome131/124, safari184), dan (d) egress Cloudflare
- * Worker (bmkg-maritim-sar-proxy.kawasdal4.workers.dev, dengan Referer/
- * Sec-Fetch same-origin). Managed challenge wajib eksekusi JavaScript browser
- * sungguhan — tidak ada client server-side yang bisa lolos. Karena itu
- * provider BMKG (`src/montecarlo/providers/bmkg.ts`) tidak dapat dijangkau
- * dari server app ini juga; fallback ini adalah padanan terhormat terdekat,
- * pola yang sama dengan /api/weather/surface-wind (BMKG → fallback GFS).
+ * ANGIN — BMKG DULU, baru pengisi global (perbaikan 2026-11-25):
+ *   API resmi BMKG yang TERBUKA (api.bmkg.go.id/publik/prakiraan-cuaca,
+ *   prakiraan angin 10 m per jam, 3 hari) diakses server-side dan TELAH
+ *   TERVERIFIKASI BERFUNGSI — panel ASW memakainya sejak lama. Titik prakiraan
+ *   berbasis desa (adm4) dan cakupannya sparse, jadi untuk koordinat laut kode
+ *   adm4 diresolve dengan WALK desa terdekat berkoordinat (dataset terbuka
+ *   80.534 desa) lalu probe sampai BMKG menjawab 200; dipilih titik TERDEKAT.
+ *   Jam yang tercakup BMKG dipakai APA ADANYA (konversi km/jam→knot; wd = arah
+ *   DARI), jam di luar cakupan/prakiraan (masa lalu, ujung 3 hari) diisi GFS
+ *   10 m Open-Meteo. Jarak titik BMKG dicantumkan mentah-mentah di respons —
+ *   bila > MC_BMKG_MAX_DISTANCE_KM titik dianggap tak representatif dan angin
+ *   GFS di titik yang diminta yang dipakai (penyebabnya dijelaskan di `note`).
+ *
+ * ARUS — tetap Open-Meteo Marine (model hidrodinamika global):
+ *   API BMKG Maritim (maritim.bmkg.go.id/pusmar/api23/arr_req — InaFlows)
+ *   berada di balik Cloudflare MANAGED challenge. Terverifikasi 2026-11-25:
+ *   header `cf-mitigated: challenge`, tetap 403 untuk (a) curl UA generik,
+ *   (b) UA browser terkini, (c) impersonasi TLS Chrome penuh (curl_cffi
+ *   chrome131/124, safari184), dan (d) egress Cloudflare Worker (proxy
+ *   cloudflare/bmkg-proxy dengan Referer/Sec-Fetch same-origin). Tidak ada
+ *   client server-side yang bisa lolos — jadi arus BMKG hanya mungkin bila
+ *   BMKG memberi whitelist/akses resmi (proxy siap dipasang saat itu).
  *
  * Contract:
  *   GET /api/mc/env?lat=-6.1&lng=112.3&start=2026-11-25T00:00Z&end=2026-11-25T12:00Z
  *   - start/end: jendela waktu distress→end ISO UTC (maks 30 hari).
  *   - Response: {
  *       ok, status: 'ok' | 'upstream-error',
- *       source, fetchedAt, note,
+ *       source,        // label gabungan siap-tampil (jujur per sumber)
+ *       windSource: 'bmkg' | 'bmkg+openmeteo' | 'openmeteo' | 'none',
+ *       currentSource: 'openmeteo' | 'none',
+ *       windBmkgMeta?, // provenance BMKG saat angin BMKG terpakai
+ *       fetchedAt, note,
  *       wind:    { times: string[], speedKts: number[], dirFromDeg: number[] },
  *       current: { times: string[], speedKts: number[], dirToDeg: number[] },
- *       windError?: string, currentError?: string,
+ *       windError?, currentError?,
  *     }
- *   - ANGIN: arah DARI (0–360°T), kecepatan knots (GFS 10 m) — konvensi repo.
+ *   - ANGIN: arah DARI (0–360°T), kecepatan knots.
  *   - ARUS: arah MENUJU (0–360°T), kecepatan knots. Open-Meteo
  *     ocean_current_direction = "where the current is heading towards"
  *     (0° = menuju utara, 90° = menuju timur) — cocok dengan dirToUV repo.
@@ -33,26 +46,34 @@
  *     teruji) → dikonversi ke knots di sini.
  *
  * Caching: in-memory TTL 30 menit per (lat,lng,start,end) — tombol MC dipakai
- * berulang saat latihan tanpa memukul upstream berulangnya.
+ * berulang saat latihan tanpa memukul upstream berulangnya. Walk BMKG punya
+ * cache sendiri per sel 0,05° (1 jam) di helper surface-wind.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  resolveBmkgSurfaceWindDetailed,
+  type BmkgForecast,
+  type BmkgWalkResult,
+} from '../../weather/surface-wind/bmkg';
 import { getSession, unauthorized } from '@/lib/auth';
 
 const OM_FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const OM_MARINE = 'https://marine-api.open-meteo.com/v1/marine';
-const DATA_SOURCE_LABEL = 'Open-Meteo · GFS angin 10 m + Marine API arus (live)';
-const NOTE =
-  'BMKG Maritim (InaFlows/InaWaves) tertutup Cloudflare managed challenge — ' +
-  'akses otomatis server-side terverifikasi mustahil (cf-mitigated: challenge, ' +
-  '2026-11-25). Data ini fallback Open-Meteo: angin 10 m model GFS dan arus laut ' +
-  'Marine API (model hidrodinamika global, BUKAN InaFlows) tepat di koordinat ' +
-  'datum, per jam UTC. Sumber dicantumkan jujur di status & laporan MC.';
+const WALK_MAX_CANDIDATES_MC = 24; // batas probe MC — jaga latensi rute (<15 dtk)
+const MC_BMKG_MAX_DISTANCE_KM = 120; // di atas ini angin desa tak representatif
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 300;
 const KMH_PER_KT = 1.852;
 const MAX_SPAN_DAYS = 30;
 const FETCH_TIMEOUT_MS = 15_000;
+
+const NOTE_ARUS =
+  'ARUS dari Open-Meteo Marine (model hidrodinamika global, BUKAN InaFlows) ' +
+  'tepat di koordinat, per jam UTC — API BMKG Maritim (InaFlows) tertutup ' +
+  'Cloudflare managed challenge (cf-mitigated: challenge; UA browser, ' +
+  'impersonasi TLS, dan egress Cloudflare Worker sama-sama 403, terverifikasi ' +
+  '2026-11-25), akses otomatis mustahil tanpa whitelist resmi BMKG.';
 
 interface HourlyPayload {
   times: string[];
@@ -60,10 +81,32 @@ interface HourlyPayload {
   dirDeg: number[];
 }
 
+interface WindBmkgMeta {
+  desa: string;
+  kecamatan: string;
+  kotkab: string;
+  provinsi: string;
+  adm4: string;
+  lat: number;
+  lon: number;
+  distanceKm: number;
+  analysisDate: string;
+  jamBmkg: number;
+  jamGfs: number;
+  jamPertamaBmkg: string;
+  jamTerakhirBmkg: string;
+}
+
+type WindSource = 'bmkg' | 'bmkg+openmeteo' | 'openmeteo' | 'none';
+type CurrentSource = 'openmeteo' | 'none';
+
 interface EnvPayload {
   ok: boolean;
   status: 'ok' | 'upstream-error';
   source: string;
+  windSource: WindSource;
+  currentSource: CurrentSource;
+  windBmkgMeta?: WindBmkgMeta;
   fetchedAt: string;
   note: string;
   wind: HourlyPayload;
@@ -86,14 +129,28 @@ function cachePrune(): void {
 
 const EMPTY: HourlyPayload = { times: [], speedKts: [], dirDeg: [] };
 
-async function fetchJson(url: string): Promise<Record<string, unknown>> {
+const floorHourMs = (t: number): number => Math.floor(t / 3_600_000) * 3_600_000;
+
+async function fetchJsonOnce(url: string): Promise<Record<string, unknown>> {
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'sar-workbench/1.0 (mc env fallback)' },
+    headers: { 'User-Agent': 'sar-workbench/1.0 (mc env)' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     cache: 'no-store',
   });
   if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
   return (await res.json()) as Record<string, unknown>;
+}
+
+/** fetchJson + 1 coba ulang untuk error jaringan sesaat (bukan HTTP status). */
+async function fetchJson(url: string): Promise<Record<string, unknown>> {
+  try {
+    return await fetchJsonOnce(url);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (/HTTP \d/.test(msg)) throw err; // HTTP status pasti — jangan ulang
+    await new Promise((r) => setTimeout(r, 1_200));
+    return await fetchJsonOnce(url);
+  }
 }
 
 /** Ambil dua variabel polar hourly Open-Meteo → {times, speedKts, dirDeg}. */
@@ -128,6 +185,56 @@ async function fetchPolar(opts: {
     out.dirDeg.push(((dir % 360) + 360) % 360);
   }
   return out;
+}
+
+/**
+ * Timpa/sisipkan jam BMKG ke dalam seri angin GFS. BMKG tidak punya data masa
+ * lalu — hanya jam prakiraan (mulai analysis_date) yang dipakai; jam lain
+ * tetap milik GFS. Mengembalikan provenance (null bila BMKG tidak berkontribusi).
+ */
+function mergeBmkgWind(
+  wind: HourlyPayload,
+  bmkg: BmkgForecast,
+  winStartMs: number,
+  winEndMs: number,
+): { jamBmkg: number; jamGfs: number; pertama: string; terakhir: string } | null {
+  const idxByHour = new Map<string, number>();
+  wind.times.forEach((t, i) => idxByHour.set(t.slice(0, 13), i));
+
+  const additions: Array<{ time: string; kn: number; dir: number }> = [];
+  let jamBmkg = 0;
+  let pertama = '';
+  let terakhir = '';
+  for (const e of bmkg.entries) {
+    const tMs = Date.parse(`${e.hourKey}:00:00Z`);
+    if (!Number.isFinite(tMs) || tMs < winStartMs || tMs > winEndMs) continue;
+    const kn = Math.round((e.wsKmh / KMH_PER_KT) * 100) / 100;
+    const i = idxByHour.get(e.hourKey);
+    if (i !== undefined) {
+      wind.speedKts[i] = kn;
+      wind.dirDeg[i] = e.wdDeg;
+    } else {
+      additions.push({ time: `${e.hourKey}:00`, kn, dir: e.wdDeg });
+    }
+    jamBmkg++;
+    if (!pertama) pertama = e.hourKey;
+    terakhir = e.hourKey;
+  }
+  if (jamBmkg === 0) return null;
+
+  if (additions.length > 0) {
+    const rows: Array<[string, number, number]> = [
+      ...wind.times.map((t, i) => [t, wind.speedKts[i], wind.dirDeg[i]] as [string, number, number]),
+      ...additions.map((a) => [a.time, a.kn, a.dir] as [string, number, number]),
+    ];
+    rows.sort((a, b) => a[0].localeCompare(b[0]));
+    wind.times = rows.map((r) => r[0]);
+    wind.speedKts = rows.map((r) => r[1]);
+    wind.dirDeg = rows.map((r) => r[2]);
+  }
+
+  const jamGfs = wind.times.length - jamBmkg;
+  return { jamBmkg, jamGfs: Math.max(0, jamGfs), pertama, terakhir };
 }
 
 export async function GET(req: NextRequest) {
@@ -172,12 +279,15 @@ export async function GET(req: NextRequest) {
   const lngStr = lng.toFixed(4);
 
   const fetchedAt = new Date(now).toISOString();
-  let wind = EMPTY;
-  let current = EMPTY;
-  let windError: string | undefined;
-  let currentError: string | undefined;
+  const winStart = floorHourMs(startMs);
+  const winEnd = floorHourMs(endMs) + 3_600_000;
 
-  // Angin GFS 10 m (arah DARI; kn langsung via wind_speed_unit=kn).
+  // Diambil BERURUTAN — beberapa klien fetch di sandbox/host ini gagal
+  // ("fetch failed") saat 3 upstream paralel; urut: GFS → Marine → walk BMKG.
+  let wind = EMPTY;
+  let windError: string | undefined;
+  let current = EMPTY;
+  let currentError: string | undefined;
   try {
     wind = await fetchPolar({
       lat: latStr,
@@ -191,8 +301,8 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     windError = err instanceof Error ? err.message : 'gagal jaringan';
+    wind = EMPTY;
   }
-  // Arus laut Marine API (arah MENUJU; km/h → kn — unit param kn tidak berpengaruh).
   try {
     current = await fetchPolar({
       lat: latStr,
@@ -206,23 +316,115 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     currentError = err instanceof Error ? err.message : 'gagal jaringan';
+    current = EMPTY;
+  }
+  let bmkgRaw: BmkgWalkResult;
+  try {
+    bmkgRaw = await resolveBmkgSurfaceWindDetailed(lat, lng, { maxCandidates: WALK_MAX_CANDIDATES_MC });
+  } catch (err) {
+    bmkgRaw = {
+      forecast: null,
+      reason: 'error',
+      message: err instanceof Error ? err.message : 'kesalahan jaringan',
+    };
   }
 
+  // --- merge angin BMKG ------------------------------------------------------
+  let windSource: WindSource = wind.times.length > 0 ? 'openmeteo' : 'none';
+  let windBmkgMeta: WindBmkgMeta | undefined;
+  let bmkgNote = '';
+  if (bmkgRaw.reason === 'error') {
+    bmkgNote = `Angin BMKG (API terbuka) gagal diambil: ${bmkgRaw.message ?? 'kesalahan jaringan'} — angin dipakai dari GFS 10 m Open-Meteo.`;
+  } else if (bmkgRaw.reason === 'rate-limited') {
+    bmkgNote =
+      'Angin BMKG (API terbuka): BMKG sedang membatasi laju permintaan (HTTP 429) — ' +
+      'coba lagi beberapa menit; sementara angin dipakai dari GFS 10 m Open-Meteo.';
+  } else if (bmkgRaw.reason === 'no-coverage' || bmkgRaw.forecast === null) {
+    bmkgNote =
+      'Angin BMKG (API terbuka): tidak ada titik desa tercakup BMKG dalam 24 kota/desa ' +
+      'terdekat (cakupan titik prakiraan BMKG per kota, sparse — terutama untuk ' +
+      'koordinat laut jauh dari pantai) — angin dipakai dari GFS 10 m Open-Meteo.';
+  } else {
+    const bmkg = bmkgRaw.forecast as BmkgForecast;
+    if (bmkg.location.distanceKm > MC_BMKG_MAX_DISTANCE_KM) {
+      bmkgNote =
+        `Angin BMKG (API terbuka): titik tercakup terdekat ${bmkg.location.desa} ` +
+        `(${bmkg.location.distanceKm} km) melebihi batas ${MC_BMKG_MAX_DISTANCE_KM} km — ` +
+        'terlalu jauh untuk mewakili titik datum, angin dipakai dari GFS 10 m Open-Meteo.';
+    } else {
+      const merged = mergeBmkgWind(wind, bmkg, winStart, winEnd);
+      if (merged) {
+        const loc = bmkg.location;
+        windBmkgMeta = {
+          desa: loc.desa,
+          kecamatan: loc.kecamatan,
+          kotkab: loc.kotkab,
+          provinsi: loc.provinsi,
+          adm4: loc.adm4,
+          lat: loc.lat,
+          lon: loc.lon,
+          distanceKm: loc.distanceKm,
+          analysisDate: bmkg.analysisDate,
+          jamBmkg: merged.jamBmkg,
+          jamGfs: merged.jamGfs,
+          jamPertamaBmkg: merged.pertama,
+          jamTerakhirBmkg: merged.terakhir,
+        };
+        windSource = merged.jamGfs === 0 ? 'bmkg' : 'bmkg+openmeteo';
+        bmkgNote =
+          `ANGIN = prakiraan resmi BMKG via API terbuka (api.bmkg.go.id — titik tercakup ` +
+          `terdekat: desa ${loc.desa}, kec ${loc.kecamatan}, ${loc.kotkab}, ${loc.provinsi}; ` +
+          `adm4 ${loc.adm4}; jarak ${loc.distanceKm} km; ${merged.jamBmkg} jam BMKG ` +
+          `(${merged.pertama}–${merged.terakhir} UTC), ${merged.jamGfs} jam pengisi GFS 10 m ` +
+          `untuk masa lalu/ujung prakiraan yang tak dicakup BMKG).`;
+      } else {
+        bmkgNote =
+          'Angin BMKG (API terbuka): titik tercakup ditemukan tetapi tidak memuat jam pada ' +
+          'jendela ini — angin dipakai dari GFS 10 m Open-Meteo.';
+      }
+    }
+  }
+
+  // --- label & note ----------------------------------------------------------
   const windFailed = wind.times.length === 0;
   const currentFailed = current.times.length === 0;
+  const currentSource: CurrentSource = currentFailed ? 'none' : 'openmeteo';
+
+  const bmkgPart = windBmkgMeta
+    ? windSource === 'bmkg'
+      ? 'BMKG (API terbuka)'
+      : `BMKG ${windBmkgMeta.jamBmkg} jam + GFS pengisi`
+    : windFailed
+      ? 'GFS tidak tersedia'
+      : 'GFS 10 m Open-Meteo';
+  const source = `Angin: ${bmkgPart} · Arus: Open-Meteo Marine`;
+
+  const note =
+    (bmkgNote.trim() || 'Angin dari GFS 10 m Open-Meteo tepat di koordinat, per jam UTC.') +
+    ' ' +
+    NOTE_ARUS +
+    ' Atribusi BMKG wajib dan dicantumkan di UI/laporan.';
+
   const payload: EnvPayload = {
     ok: !(windFailed && currentFailed),
     status: windFailed && currentFailed ? 'upstream-error' : 'ok',
-    source: DATA_SOURCE_LABEL,
+    source,
+    windSource,
+    currentSource,
+    ...(windBmkgMeta ? { windBmkgMeta } : {}),
     fetchedAt,
-    note: NOTE,
+    note,
     wind: windFailed ? EMPTY : wind,
     current: currentFailed ? EMPTY : current,
     windError: windFailed ? (windError ?? 'tidak ada data') : undefined,
     currentError: currentFailed ? (currentError ?? 'tidak ada data') : undefined,
   };
 
-  cache.set(cacheKey, { payload, t: now });
-  cachePrune();
+  // Payload gagal (kedua upstream kosong) TIDAK di-cache — klik berikutnya
+  // langsung mencoba lagi; kegagalan sesaat tidak boleh mengunci 30 menit.
+  if (payload.ok) {
+    cache.set(cacheKey, { payload, t: now });
+    cachePrune();
+  }
   return NextResponse.json(payload);
 }

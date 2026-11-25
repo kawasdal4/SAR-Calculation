@@ -1,23 +1,24 @@
 /**
- * MONTE CARLO — provider fallback Open-Meteo (angin GFS 10 m + arus Marine API).
+ * MONTE CARLO — provider data lingkungan LIVE via server (angin + arus).
  *
- * Dipakai ketika provider BMKG (providers/bmkg.ts) gagal — API BMKG Maritim
- * tertutup Cloudflare managed challenge (terverifikasi 2026-11-25,
- * `cf-mitigated: challenge`; akses server-side otomatis mustahil — lihat
- * /api/mc/env dan cloudflare/bmkg-proxy/README.md).
+ * Perbaikan 2026-11-25: server /api/mc/env kini mengambil ANGIN resmi BMKG
+ * lewat API terbuka BMKG (api.bmkg.go.id/publik/prakiraan-cuaca — walk desa
+ * terdekat tercakup) dan mengisi jam tak tercakup dengan GFS 10 m; ARUS tetap
+ * Open-Meteo Marine karena API BMKG Maritim (InaFlows) tertutup Cloudflare
+ * managed challenge (terverifikasi 2026-11-25, `cf-mitigated: challenge`;
+ * akses server-side otomatis mustahil — lihat /api/mc/env dan
+ * cloudflare/bmkg-proxy/README.md).
  *
- * Sumber data jujur:
- *  - Angin: model GFS 10 m via Open-Meteo Forecast API — arah DARI (°T), kn.
- *  - Arus : Open-Meteo Marine API (model hidrodinamika global, BUKAN InaFlows)
- *           — arah MENUJU (°T), dikirim km/h lalu dikonversi ke knots.
- * Konversi ke komponen u/v memakai konvensi yang sama dengan input manual:
- *  - angin  → dirFromUV (vektor MENUJU = dari + 180°)
- *  - arus   → dirToUV   (Open-Meteo ocean_current_direction = arah menuju)
+ * Konvensi sumber (jujur, aturan repo "dilarang mengarang nilai"):
+ *  - Angin BMKG/GFS: arah DARI (°T), kn → dirFromUV (vektor MENUJU = dari+180°).
+ *  - Arus Marine   : arah MENUJU (°T) → dirToUV.
+ *  - series.source = 'bmkg-open' saat BMKG berkontribusi pada angin,
+ *    'openmeteo' saat angin sepenuhnya GFS. Arus TIDAK pernah InaFlows saat
+ *    ini — dicatat eksplisit di meta & asumsi engine.
  *
- * Respons server /api/mc/env menyediakan seri polar per jam; penyambungan
- * angin & arus memakai mergeSeries dari provider BMKG (fill NaN antar seri),
- * lalu sampel yang masih memuat NaN (ujung jangkauan model) dibuang — sampler
- * engine melakukan interpolasi linear dan tidak NaN-aman.
+ * Penyambungan angin & arus memakai mergeSeries dari provider BMKG (fill NaN
+ * antar seri), lalu sampel yang masih memuat NaN (ujung jangkauan model)
+ * dibuang — sampler engine melakukan interpolasi linear dan tidak NaN-aman.
  */
 
 import { dirFromUV, dirToUV } from '../leeway';
@@ -30,10 +31,29 @@ interface HourlyPolar {
   dirDeg: number[];
 }
 
+interface WindBmkgMeta {
+  desa: string;
+  kecamatan: string;
+  kotkab: string;
+  provinsi: string;
+  adm4: string;
+  lat: number;
+  lon: number;
+  distanceKm: number;
+  analysisDate: string;
+  jamBmkg: number;
+  jamGfs: number;
+  jamPertamaBmkg: string;
+  jamTerakhirBmkg: string;
+}
+
 interface EnvPayload {
   ok: boolean;
   status: 'ok' | 'upstream-error';
   source: string;
+  windSource: 'bmkg' | 'bmkg+openmeteo' | 'openmeteo' | 'none';
+  currentSource: 'openmeteo' | 'none';
+  windBmkgMeta?: WindBmkgMeta;
   fetchedAt: string;
   note: string;
   wind: HourlyPolar;
@@ -79,8 +99,9 @@ export interface OpenEnvResult {
 }
 
 /**
- * Ambil seri angin + arus fallback untuk jendela [tStart, tEnd] di titik
- * (lat, lon). Melempar Error bila kedua upstream gagal / hasil kosong.
+ * Ambil seri angin (BMKG API terbuka → pengisi GFS) + arus (Open-Meteo Marine)
+ * untuk jendela [tStart, tEnd] di titik (lat, lon). Melempar Error bila kedua
+ * upstream gagal / hasil kosong.
  */
 export async function fetchOpenEnvSeries(opts: {
   lat: number;
@@ -94,12 +115,12 @@ export async function fetchOpenEnvSeries(opts: {
     `/api/mc/env?lat=${opts.lat.toFixed(4)}&lng=${opts.lon.toFixed(4)}` +
     `&start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}`;
 
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`Fallback Open-Meteo HTTP ${res.status}`);
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error(`Data lingkungan HTTP ${res.status}`);
   const data = (await res.json()) as EnvPayload;
   if (!data.ok) {
     throw new Error(
-      `Fallback Open-Meteo gagal: ${data.windError ?? '-'} / ${data.currentError ?? '-'}`,
+      `Data lingkungan gagal: ${data.windError ?? '-'} / ${data.currentError ?? '-'}`,
     );
   }
 
@@ -107,38 +128,53 @@ export async function fetchOpenEnvSeries(opts: {
   if (data.windError) warnings.push(`Angin GFS tidak tersedia: ${data.windError}.`);
   if (data.currentError) warnings.push(`Arus Marine tidak tersedia: ${data.currentError}.`);
 
+  const bmkgWind = data.windSource === 'bmkg' || data.windSource === 'bmkg+openmeteo';
+  const meta = data.windBmkgMeta;
+  if (bmkgWind && meta && meta.distanceKm > 100) {
+    warnings.push(
+      `Titik BMKG jarak ${meta.distanceKm} km (desa ${meta.desa}) — angin mewakili wilayah itu, bukan persis di datum.`,
+    );
+  }
+
   // Angin → komponen arah DARI (windU/windV = vektor MENUJU, konsisten engine).
   const windSamples = polarToSamples(data.wind, (kn, deg) => dirFromUV(kn, deg), 'wind');
   // Arus → komponen arah MENUJU (dirToUV).
   const curSamples = polarToSamples(data.current, (kn, deg) => dirToUV(kn, deg), 'cur');
 
+  const baserunDipakai = bmkgWind && meta
+    ? `BMKG prakiraan-cuaca ${meta.analysisDate || '-'} (adm4 ${meta.adm4}, desa ${meta.desa}, ${meta.distanceKm} km; ${meta.jamBmkg} jam BMKG ${meta.jamPertamaBmkg}–${meta.jamTerakhirBmkg} UTC + ${meta.jamGfs} jam GFS) · Marine ${data.fetchedAt}`
+    : `GFS 10 m + OM-Marine (${data.fetchedAt})`;
+
   const baseMeta = {
-    model: 'GFS 10 m angin + OM-Marine arus',
+    model: bmkgWind ? 'BMKG prakiraan-cuaca (angin) + OM-Marine arus' : 'GFS 10 m angin + OM-Marine arus',
     param: 'wind+cur',
-    baserun_dipakai: `open-meteo (${data.fetchedAt})`,
+    baserun_dipakai: baserunDipakai,
+    sumber_ringkas: data.source,
   };
+
+  const seriesSource: EnvSeries['source'] = bmkgWind ? 'bmkg-open' : 'openmeteo';
 
   const windSeries: EnvSeries = {
     lat: opts.lat,
     lon: opts.lon,
-    source: 'openmeteo',
+    source: seriesSource,
     samples: windSamples,
     meta: { ...baseMeta, jumlah_dtime: String(data.wind.times.length), jumlah_ok: String(windSamples.length) },
   };
   const curSeries: EnvSeries = {
     lat: opts.lat,
     lon: opts.lon,
-    source: 'openmeteo',
+    source: seriesSource,
     samples: curSamples,
     meta: { ...baseMeta, jumlah_dtime: String(data.current.times.length), jumlah_ok: String(curSamples.length) },
   };
 
   if (windSamples.length === 0 && curSamples.length === 0) {
-    throw new Error('Fallback Open-Meteo tidak mengembalikan sampel terbaca untuk jendela waktu ini.');
+    throw new Error('Data lingkungan tidak mengembalikan sampel terbaca untuk jendela waktu ini.');
   }
 
   const merged = mergeSeries(windSeries, curSeries);
-  merged.source = 'openmeteo';
+  merged.source = seriesSource;
   merged.meta = { ...merged.meta, note: data.note };
   // buang ujung jangkauan yang masih NaN — sampler engine tidak NaN-aman
   merged.samples = merged.samples.filter(
@@ -147,7 +183,7 @@ export async function fetchOpenEnvSeries(opts: {
   merged.meta.jumlah_dtime = String(merged.samples.length);
   merged.meta.jumlah_ok = String(merged.samples.length);
   if (merged.samples.length === 0) {
-    throw new Error('Fallback Open-Meteo: tidak ada jam yang mencakup angin DAN arus sekaligus.');
+    throw new Error('Tidak ada jam yang mencakup angin DAN arus sekaligus.');
   }
   return { series: merged, warnings };
 }

@@ -151,7 +151,7 @@ export interface EnvSeries {
   lat: number;
   lon: number;
   samples: EnvSample[];
-  source: 'bmkg' | 'manual' | 'openmeteo';
+  source: 'bmkg' | 'bmkg-open' | 'manual' | 'openmeteo';
   /** Info provenance untuk UI (baserun, umur data, dll). */
   meta: Record<string, string>;
 }

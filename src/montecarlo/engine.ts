@@ -55,7 +55,7 @@ interface EnvSampler {
   curV(t: number): number;
   clampedBefore: boolean;
   clampedAfter: boolean;
-  source: 'bmkg' | 'manual' | 'openmeteo';
+  source: 'bmkg' | 'bmkg-open' | 'manual' | 'openmeteo';
   meta: Record<string, string>;
 }
 
@@ -162,11 +162,13 @@ export function runMonteCarlo(
     );
   }
   assumptions.push(
-    env.source === 'bmkg'
-      ? 'Arus InaFlows diperlakukan SUDAH memuat efek angin → wind current IAMSAR default MATI saat sumber arus BMKG (keputusan final §8 no.2; forcing angin/pasut InaFlows belum terdokumentasi publik — asumsi dapat ditinjau).'
-      : env.source === 'openmeteo'
-        ? 'Sumber arus fallback Open-Meteo Marine (model hidrodinamika global, BUKAN InaFlows — BMKG Maritim tertutup Cloudflare managed challenge) → diperlakukan memuat efek angin model seperti InaFlows: wind current IAMSAR default MATI (asumsi dapat ditinjau).'
-        : 'Arus dari input manual/atlas → wind current IAMSAR (Fig N-1) diterapkan sesuai toggle (§3.4).',
+    env.source === 'bmkg-open'
+      ? 'Angin = prakiraan resmi BMKG via API terbuka (api.bmkg.go.id, titik desa tercakup terdekat — jaraknya dicantumkan; jam masa lalu/ujung prakiraan diisi GFS 10 m) dan arus = Open-Meteo Marine (BMKG Maritim InaFlows tertutup Cloudflare managed challenge, terverifikasi 2026-11-25) → arus diperlakukan memuat efek angin model: wind current IAMSAR default MATI (asumsi dapat ditinjau).'
+      : env.source === 'bmkg'
+        ? 'Arus InaFlows diperlakukan SUDAH memuat efek angin → wind current IAMSAR default MATI saat sumber arus BMKG (keputusan final §8 no.2; forcing angin/pasut InaFlows belum terdokumentasi publik — asumsi dapat ditinjau).'
+        : env.source === 'openmeteo'
+          ? 'Sumber arus fallback Open-Meteo Marine (model hidrodinamika global, BUKAN InaFlows — BMKG Maritim tertutup Cloudflare managed challenge) → diperlakukan memuat efek angin model seperti InaFlows: wind current IAMSAR default MATI (asumsi dapat ditinjau).'
+          : 'Arus dari input manual/atlas → wind current IAMSAR (Fig N-1) diterapkan sesuai toggle (§3.4).',
   );
   assumptions.push(
     'Angin & arus disampler linear-waktu dan seragam-spasial di sekitar datum (v1); interpolasi bilinear ruang aktif bila data grid tersedia.',

@@ -173,7 +173,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
   const catsN2 = cats.filter((c) => c.figure === 'N-2');
   const catsN3 = cats.filter((c) => c.figure === 'N-3');
 
-  // ---- ambil data BMKG (fallback Open-Meteo bila BMKG tertutup challenge) ----
+  // ---- ambil data lingkungan (angin BMKG API terbuka → pengisi GFS; arus model) ----
   const fetchBmkg = useCallback(async () => {
     setEnvBusy(true);
     setEnvStatus([]);
@@ -182,8 +182,22 @@ export default function MonteCarloScreen({ onClose }: Props) {
     const lon = datumLon;
     const tStart = timeWindow?.tDistressMs ?? Date.now() - 12 * 3600_000;
     const tEnd = timeWindow?.tEndMs ?? Date.now() + 24 * 3600_000;
-    try {
-      setEnvStatus((s) => [...s, 'Mengambil daftar modelrun BMKG…']);
+
+    const fetchLive = async (): Promise<void> => {
+      setEnvStatus((s) => [...s, 'Mengambil angin BMKG (API terbuka) + arus model global via server…']);
+      const fb = await fetchOpenEnvSeries({ lat, lon, tStart, tEnd });
+      const m = fb.series.meta;
+      setEnv(fb.series);
+      setEnvStatus((s) => [
+        ...s,
+        `OK: ${fb.series.samples.length} jam data angin+arus.`,
+        String(m.sumber_ringkas ?? ''),
+        ...fb.warnings.slice(0, 3),
+      ].filter(Boolean));
+    };
+
+    const fetchMaritimDirect = async (): Promise<void> => {
+      setEnvStatus((s) => [...s, 'Mengambil daftar modelrun BMKG Maritim (via proxy)…']);
       const cur = await fetchBmkgSeries({ lat, lon, tStart, tEnd, model: 'inaflows', param: 'cur', depth: 0 });
       setEnvStatus((s) => [...s, `Arus InaFlows (depth 0 m): ${cur.series.samples.length} dtime OK.`]);
       const wind = await fetchBmkgSeries({ lat, lon, tStart, tEnd, model: 'inawaves', param: 'wind' });
@@ -191,34 +205,31 @@ export default function MonteCarloScreen({ onClose }: Props) {
       const merged = mergeSeries(cur.series, wind.series);
       setEnv(merged);
       setEnvStatus((s) => [...s, ...cur.warnings.slice(0, 3), ...wind.warnings.slice(0, 3)]);
-    } catch (bmkgErr) {
-      // BMKG Maritim tertutup Cloudflare managed challenge (terverifikasi
-      // 2026-11-25, header cf-mitigated: challenge — UA browser, impersonasi
-      // TLS, dan egress Cloudflare Worker sama-sama 403; akses server-side
-      // otomatis mustahil). Fallback jujur: Open-Meteo GFS angin 10 m +
-      // Marine API arus; sumber tetap ditampilkan & masuk asumsi laporan.
-      const msg = bmkgErr instanceof Error ? bmkgErr.message : 'gagal';
+    };
+
+    try {
+      if (isProxyConfigured()) {
+        // Proxy resmi BMKG Maritim terkonfigurasi — InaFlows/inawaves asli dulu,
+        // bila gagal baru jalur API terbuka.
+        try {
+          await fetchMaritimDirect();
+        } catch (marErr) {
+          const msg = marErr instanceof Error ? marErr.message : 'gagal';
+          setEnvStatus((s) => [...s, `BMKG Maritim gagal: ${msg} — mencoba angin API terbuka BMKG + arus model…`]);
+          await fetchLive();
+        }
+      } else {
+        await fetchLive();
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'gagal';
       setEnvStatus((s) => [
         ...s,
-        `BMKG gagal: ${msg} — mencoba fallback Open-Meteo (GFS angin + Marine arus)…`,
+        `Gagal: ${msg}.`,
+        isProxyConfigured()
+          ? 'Proxy terkonfigurasi — periksa log proxy.'
+          : 'Gunakan input manual (Sumber: Manual), atau coba lagi nanti (BMKG membatasi laju permintaan sementara).',
       ]);
-      try {
-        const fb = await fetchOpenEnvSeries({ lat, lon, tStart, tEnd });
-        setEnv(fb.series);
-        setEnvStatus((s) => [
-          ...s,
-          `Fallback Open-Meteo OK: ${fb.series.samples.length} jam data (angin GFS 10 m, arus Marine API — BUKAN InaFlows).`,
-          ...fb.warnings.slice(0, 3),
-        ]);
-      } catch (fbErr) {
-        setEnvStatus((s) => [
-          ...s,
-          `Fallback Open-Meteo juga gagal: ${fbErr instanceof Error ? fbErr.message : 'gagal'}.`,
-          isProxyConfigured()
-            ? 'Proxy terkonfigurasi — periksa log proxy.'
-            : 'Gunakan input manual (Sumber: Manual), atau tunggu akses resmi BMKG / whitelist Cloudflare.',
-        ]);
-      }
     } finally {
       setEnvBusy(false);
     }
@@ -578,23 +589,24 @@ export default function MonteCarloScreen({ onClose }: Props) {
           <div className={styles.mcField}>
             <label className={styles.mcLabel}>Sumber</label>
             <select className={styles.mcSelect} value={sumber} onChange={(e) => setSumber(e.target.value as 'bmkg' | 'manual')}>
-              <option value="bmkg">BMKG (InaFlows arus 0 m + inawaves angin 10 m)</option>
+              <option value="bmkg">BMKG (angin API terbuka bila tercakup; arus model global)</option>
               <option value="manual">Manual (tanpa internet)</option>
             </select>
           </div>
           {!isProxyConfigured() && sumber === 'bmkg' && (
             <div className={styles.mcWarn}>
-              Catatan: akses otomatis ke API BMKG Maritim tertutup Cloudflare managed challenge — terverifikasi
-              2026-11-25 (header <code>cf-mitigated: challenge</code>; UA browser, impersonasi TLS, dan egress
-              Cloudflare Worker sama-sama 403). Tombol ambil data mencoba BMKG lalu otomatis beralih ke fallback
-              Open-Meteo (GFS angin 10 m + Marine API arus) dengan label sumber jujur. Worker proxy tetap tersedia
-              di <code>cloudflare/bmkg-proxy</code> untuk bila BMKG memberi whitelist/akses resmi.
+              Catatan: API BMKG Maritim (arus InaFlows &amp; angin maritim inawaves) tertutup Cloudflare managed
+              challenge — terverifikasi 2026-11-25 (<code>cf-mitigated: challenge</code>; UA browser, impersonasi TLS,
+              egress Cloudflare Worker sama-sama 403). Tombol ambil data mengambil <b>angin resmi BMKG lewat API
+              terbuka BMKG</b> (api.bmkg.go.id) bila titik tercakup — jarak titiknya dicantumkan; jam di luar cakupan
+              diisi GFS 10 m. <b>Arus</b> tetap dari model global Open-Meteo Marine dengan label sumber jujur. Worker
+              proxy tetap tersedia di <code>cloudflare/bmkg-proxy</code> untuk bila BMKG memberi whitelist/akses resmi.
               {LEEWAY_DATA.meta.verification_page && <span>Data yang lebih tua dari 6 jam / simulasi melewati ujung prakiraan ditandai di bilah waktu.</span>}
             </div>
           )}
           <div className={styles.mcRow}>
             <button type="button" className={`${styles.mcBtn} ${styles.mcBtnSecondary}`} onClick={fetchBmkg} disabled={envBusy || !timeWindow || !!timeWindow.fatal}>
-              {envBusy ? 'Mengambil…' : 'Ambil data cuaca (BMKG → fallback Open-Meteo)'}
+              {envBusy ? 'Mengambil…' : 'Ambil data cuaca (angin BMKG + arus model)'}
             </button>
           </div>
           {envStatus.length > 0 && (
@@ -602,7 +614,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
               {envStatus.map((s, i) => <div key={i}>{s}</div>)}
               {env && (
                 <div style={{ marginTop: 4 }}>
-                  baserun: {env.meta.baserun_dipakai || '-'} · sampel OK: {env.meta.jumlah_ok ?? env.samples.length} · umur ujung data:{' '}
+                  sumber data: {env.meta.baserun_dipakai || '-'} · sampel OK: {env.meta.jumlah_ok ?? env.samples.length} · umur ujung data:{' '}
                   {envAgeHours === null ? '-' : `${envAgeHours.toFixed(1)} jam`}
                 </div>
               )}
@@ -637,7 +649,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
             <input type="checkbox" checked={addWindCurrent} onChange={(e) => setAddWindCurrent(e.target.checked)} />
             Tambahkan wind current IAMSAR (Fig N-1) —{' '}
             {sumber === 'bmkg'
-              ? 'MATI untuk InaFlows (arus model memuat efek angin)'
+              ? 'MATI untuk arus model (memuat efek angin model)'
               : 'MENYALA untuk arus manual/atlas'}
           </label>
 
@@ -794,7 +806,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
                   </span>
                   <span className={styles.mcBadge}>Seed: {result.params.seed} (reproduksibel)</span>
                   <span className={styles.mcBadge}>
-                    Sumber: {result.params.sumber === 'bmkg' ? `BMKG (${env?.meta.baserun_dipakai ?? '-'})` : 'manual'}
+                    Sumber: {result.params.sumber === 'manual' ? 'manual' : String(env?.meta.sumber_ringkas ?? 'BMKG')}
                   </span>
                 </div>
                 {result.warnings.length > 0 && (

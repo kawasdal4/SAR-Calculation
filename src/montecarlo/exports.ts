@@ -129,7 +129,7 @@ export function buildReport(result: McResult): string {
   lines.push(`Error posisi X = ${p.positionErrorNm} NM; error waktu = ${p.timeErrorHours} jam; konversi = ${p.errorConversion} (σ = X/${p.errorConversion === 'iamsar_radial' ? '1.1774' : '0.6745'})`);
   lines.push(`Error angin prakiraan = ${p.windForecastErrorKts} kt; total error arus = ${p.currentErrorKts} kt`);
   lines.push(`Partikel N = ${p.particles}; dt = ${p.dtMinutes} menit; seed = ${p.seed}; grid = ${p.gridCellDeg}°; confidence = ${p.confidencePct}%`);
-  lines.push(`Sumber cuaca: ${p.sumber === 'bmkg' ? 'BMKG (inaflows/inawaves via proxy bila dikonfigurasi)' : 'manual'}; wind current IAMSAR: ${p.addWindCurrent ? 'DITERAPKAN' : 'TIDAK (default InaFlows memuat efek angin — keputusan §8 no.2)'}`);
+  lines.push(`Sumber cuaca: ${p.sumber === 'bmkg' ? 'BMKG — angin via API terbuka BMKG (api.bmkg.go.id, titik desa tercakup terdekat beserta jaraknya; jam di luar cakupan diisi GFS 10 m) + arus Open-Meteo Marine (arus InaFlows BMKG Maritim tertutup Cloudflare managed challenge — lihat rincian di Asumsi)' : 'manual'}; wind current IAMSAR: ${p.addWindCurrent ? 'DITERAPKAN' : 'TIDAK (arus model memuat efek angin — keputusan §8 no.2)'}`);
   if (p.aloftMean) lines.push(`Angin lapisan atas rata-rata: ${p.aloftMean.speedKts.toFixed(1)} kt dari ${p.aloftMean.dirDeg.toFixed(0)}° (${p.aloftMean.source})`);
   lines.push('');
   lines.push('== HASIL ==');
