@@ -16,6 +16,18 @@
  * ./identityHeader): case title = analisis AI asisten dari soal; Case
  * number default "01"; Date = TANGGAL SAAT INPUT (hari ini) MMDD Basarnas
  * (instruksi operator).
+ *
+ * BARIS DATUM (permintaan operator — worksheet terlampir): empat kotak
+ * terikat kunci `eg.*` (input dua arah, editable) + DERIVASI OTOMATIS saat
+ * kosong di resolveL18FieldValue (lResolvers):
+ *  - Latitude/Longitude = koordinat titik G.1 worksheet Datum K-13
+ *    (engine; halaman L-18 hanya memuat SATU pasang kotak Datum — dipakai
+ *    titik G.1/datum kiri, pola kotak Datum left L-7);
+ *  - Time = waktu DATUM DTG Basarnas "DDHHMM Z" dari kunci bersama
+ *    id.dateTime (kartu Datum time kolom chat) / Datum Time ASW
+ *    (deriveIamsarDatumTimeDtg — kotak sempit dikalibrasi B5 khusus DTG);
+ *  - Total probable error of position E = H.2 worksheet Datum K-13 (NM).
+ *  Ketikan operator/AI selalu menang (aturan b.2).
  */
 import type { IamsarFormField, IamsarFormDef } from './types';
 
@@ -35,14 +47,14 @@ export const IAMSAR_L18_FORM = {
     { id: 'header-case-title', page: 404, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.80, x1: 322.87, y: 739.64 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
     { id: 'header-case-number', page: 404, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 387.87, x1: 466.87, y: 739.64 }, note: 'Header — Case number (default "01", editable; input)' },
     { id: 'header-date', page: 404, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 739.64 }, note: 'Header — Date: tanggal SAAT INPUT (hari ini) format Basarnas MMDD (ketikan operator/AI menang; input)' },
-    { id: 'datum-lat', page: 404, kind: 'input', storeKey: 'eg.lat', line: { x0: 110.87, x1: 198.87, y: 715.53 }, note: 'Datum — Latitude (input)' },
-    { id: 'datum-lng', page: 404, kind: 'input', storeKey: 'eg.lng', line: { x0: 213.87, x1: 301.87, y: 715.53 }, note: 'Datum — Longitude (input)' },
+    { id: 'datum-lat', page: 404, kind: 'input', storeKey: 'eg.lat', line: { x0: 110.87, x1: 198.87, y: 715.53 }, note: 'Datum — Latitude: koordinat titik G.1 worksheet Datum (kosong = otomatis hasil engine Datum, DMS tanpa huruf belahan; input)' },
+    { id: 'datum-lng', page: 404, kind: 'input', storeKey: 'eg.lng', line: { x0: 213.87, x1: 301.87, y: 715.53 }, note: 'Datum — Longitude: koordinat titik G.1 worksheet Datum (kosong = otomatis hasil engine Datum; input)' },
     // Keputusan kalibrasi B5: time diperlebar +10,9 pt (347.12 → 358.00) ke
     // gap cetak kosong — terverifikasi hlm 404 tanpa kata/garis cetak pada
     // x 347.6..358 di baris datum (skrip batch5_calib.py); margin 4,1 pt ke
     // kotak E (362.12). DTG DDHHMM (6 digit) kini muat ≥ 8,5 pt floor.
-    { id: 'datum-time', page: 404, kind: 'input', storeKey: 'eg.time', line: { x0: 316.87, x1: 358.00, y: 715.53 }, note: 'Datum — Time (input; kotak diperlebar keputusan B5)', noUnit: true },
-    { id: 'datum-e', page: 404, kind: 'input', storeKey: 'eg.e', line: { x0: 362.12, x1: 552.76, y: 715.53 }, note: 'Datum — Total probable error of position E (NM, input)' },
+    { id: 'datum-time', page: 404, kind: 'input', storeKey: 'eg.time', line: { x0: 316.87, x1: 358.00, y: 715.53 }, note: 'Datum — Time: waktu DATUM format DTG Basarnas "DDHHMM Z" (kosong = derivasi Datum time kartu chat/ASW; kotak diperlebar keputusan B5; input)', noUnit: true },
+    { id: 'datum-e', page: 404, kind: 'input', storeKey: 'eg.e', line: { x0: 362.12, x1: 552.76, y: 715.53 }, note: 'Datum — Total probable error of position E = H.2 worksheet Datum (NM; kosong = otomatis hasil engine Datum; input)' },
     { id: 'search-object', page: 404, kind: 'input', storeKey: 'id.searchObject', line: { x0: 350.89, x1: 519.76, y: 661.29 }, note: 'Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
     { id: '1-zta', page: 404, kind: 'computed', line: { x0: 453.79, x1: E, y: 637.24 }, note: '1 — Total available search effort Zta (baca-balik L-1 baris 14, read-only)' },
     { id: '2-check', page: 404, kind: 'input', storeKey: 'eg.check2', line: { x0: 486.52, x1: E, y: 612.99 }, note: '2 — Prepare probability map (check ✓)' },

@@ -19,7 +19,7 @@
 import type { IamsarFormField, IamsarResolveContext } from './types';
 import { iamsarChainFeed, lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
 import { formatDmsDisplay } from './overlay';
-import { deriveIamsarIdentityHeader, deriveIamsarHeaderDateMmdd } from './identityHeader';
+import { deriveIamsarIdentityHeader, deriveIamsarDatumTimeDtg, deriveIamsarHeaderDateMmdd } from './identityHeader';
 
 // Kompatibilitas ekspor (uji header identitas) — implementasi di identityHeader.
 export { deriveIamsarHeaderDateMmdd };
@@ -208,9 +208,37 @@ export function resolveL18FieldValue(field: IamsarFormField, ctx: IamsarResolveC
   if (field.kind === 'input') {
     const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
     if (manual.trim() !== '') return manual;
-    // DERIVASI OTOMATIS kotak header L-18 yang kosong (./identityHeader —
-    // Case number "01", Date MMDD); trial/kolom tak punya derivasi.
-    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+    // DERIVASI OTOMATIS kotak L-18 yang KOSONG (permintaan operator —
+    // precedensi b.2, ketikan operator/AI selalu menang, derivasi hanya
+    // mengisi kotak kosong):
+    //  - header Case number "01" / Date TANGGAL SAAT INPUT MMDD Basarnas
+    //    (./identityHeader — kunci bersama id.caseNumber/id.date);
+    //  - baris Datum (worksheet terlampir L-18 — instruksi operator):
+    //    · Latitude/Longitude = koordinat titik G.1 worksheet Datum K-13
+    //      (hasil engine, DMS tanpa huruf belahan — belahan dilingkari
+    //      template, pola kotak Datum left L-7). Halaman L-18 hanya memuat
+    //      SATU pasang kotak Datum (satu titik datum) → dipakai titik G.1
+    //      (datum kiri); G.2 tetap terbaca penuh di worksheet Datum K-13;
+    //    · Time = waktu DATUM format DTG Basarnas "DDHHMM Z" (kotak sempit
+    //      dikalibrasi B5 khusus 6 digit) — dari kunci bersama id.dateTime
+    //      (kartu Datum time kolom chat) / Datum Time ASW hasil analisis AI;
+    //    · Total probable error of position E = H.2 worksheet Datum K-13
+    //      (NM, engine, 2 desimal — persis kotak H.2).
+    const getVal = (k: string): string => lookupValue(store, k);
+    const identity = deriveIamsarIdentityHeader(field.id, getVal);
+    if (identity !== '') return identity;
+    switch (field.id) {
+      case 'datum-lat':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lat, 'lat').text : '';
+      case 'datum-lng':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lng, 'lng').text : '';
+      case 'datum-time':
+        return deriveIamsarDatumTimeDtg(getVal);
+      case 'datum-e':
+        return results.datum ? results.datum.e.E.toFixed(2) : '';
+    }
+    // Trial/kolom L-18 lain tak punya derivasi → tetap kosong tanpa rekaan.
+    return '';
   }
   const eg = results.eg;
   if (!eg) return '';

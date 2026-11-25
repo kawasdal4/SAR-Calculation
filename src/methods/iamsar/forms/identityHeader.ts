@@ -105,6 +105,30 @@ export function deriveIamsarDatumDateTime(get: (key: string) => string): string 
 }
 
 /**
+ * Derivasi kotak "Time" baris Datum L-18 (worksheet EA generalized
+ * distribution) yang kosong — waktu DATUM format DTG Basarnas "DDHHMM Z"
+ * (instruksi operator "Time: waktu dari Datum, format waktu dan zona waktu
+ * Basarnas"; kotak sempit L-18 dikalibrasi keputusan B5 khusus 6 digit DTG
+ * — format panjang "MMDD.HHMM Z" tidak muat di sana).
+ *
+ * Sumber (urut): kunci bersama id.dateTime (pilihan kartu Datum time kolom
+ * chat / tulisan bersama worksheet lampiran L) → Datum Time ASW
+ * (asw.datumTime) hasil analisis AI asisten. Hari (DD) = tanggal datum pada
+ * sumber; bila sumber berformat jam saja, tanggal diambil dari tanggal
+ * kasus worksheet hulu (deriveIamsarHeaderDateMmdd); bila tak ada juga →
+ * tanpa hari ("HHMM Z"). '' bila belum ada — kotak tidak pernah di-rekaan.
+ */
+export function deriveIamsarDatumTimeDtg(get: (key: string) => string): string {
+  for (const key of ['id.dateTime', 'asw.datumTime']) {
+    const parsed = parseBasarnasDistressText(get(key));
+    if (!parsed) continue;
+    const dd = (parsed.dateMmdd ?? deriveIamsarHeaderDateMmdd(get))?.slice(2, 4) ?? '';
+    return `${dd}${parsed.timeHhmm} Z`;
+  }
+  return '';
+}
+
+/**
  * Derivasi kotak identitas header yang KOSONG — sumber tunggal untuk semua
  * resolver form ber-header. Id field header seragam `header-case-title`,
  * `header-case-number`, `header-date`, `header-planner`,
