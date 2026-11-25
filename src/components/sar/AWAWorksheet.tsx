@@ -2,8 +2,10 @@
 
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useState, useMemo, useEffect } from 'react';
-import { Plus, Trash2, Printer, CheckCircle2, Plane } from 'lucide-react';
+import { Plus, Trash2, Printer, CheckCircle2, Plane, Wind } from 'lucide-react';
+import { toast } from 'sonner';
 import { computeAWA, parseAltitudeFt, type AWAObservation, type AWAResult } from '@/lib/sar/sarCalculations';
+import type { LatLng } from '@/lib/sar/geo';
 
 export type { AWAObservation };
 
@@ -38,6 +40,9 @@ interface AWAWorksheetProps {
   searchPlan?: 'A' | 'B' | 'C';
   /** Laporkan pilihan Search plan ke halaman agar worksheet lain mengikuti. */
   onSearchPlanChange?: (plan: 'A' | 'B' | 'C') => void;
+  /** Koordinat ADW point A.2 (Incident latitude/longitude) dari worksheet ADW —
+   *  lokasi pengambilan angin ketinggian live (tombol "Ambil Angin Ketinggian"). */
+  incidentPos?: LatLng | null;
 }
 
 const AWA_OBSERVATION_LEVELS_FT = [0, 3000, 6000, 9000, 12000, 18000, 24000, 30000] as const;
@@ -57,6 +62,7 @@ export default function AWAWorksheet({
   className = '',
   searchPlan,
   onSearchPlanChange,
+  incidentPos,
 }: AWAWorksheetProps) {
   // CONTOH 1 (Slide Basarnas I Kadek Dedi K.: Pesawat tempur PD-ABC bail out 10.000 ft)
   const defaultObsEx1: AWAObservation[] = [
@@ -203,6 +209,110 @@ export default function AWAWorksheet({
   const handlePrint = () => {
     if (typeof window !== 'undefined') printActiveWorksheetFit();
   };
+
+  // ===== Angin ketinggian live (koordinat ADW point A.2) =====
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const liveLat = incidentPos?.lat;
+  const liveLng = incidentPos?.lng;
+  const hasLiveCoordinate = Number.isFinite(liveLat) && Number.isFinite(liveLng);
+
+  /** Altitude (ft) sebuah baris pengamatan — kolom "Altitude of observation". */
+  const rowAltitudeFt = (observation: AWAObservation): number =>
+    parseAltitudeFt(
+      typeof observation.altObs === 'string'
+        ? observation.altObs
+        : String(observation.altitudeFt ?? observation.altLow ?? ''),
+    );
+
+  const handleFetchLiveWind = async () => {
+    if (!hasLiveCoordinate || liveLoading) return;
+    const lat = Number(liveLat);
+    const lng = Number(liveLng);
+    setLiveLoading(true);
+    setLiveStatus(null);
+    try {
+      // Level permintaan = ketinggian baris yang ADA di lembar ini
+      // ("sesuai interval ketinggian pada worksheet AWA"). Bila lembar
+      // masih kosong, buat baris standar Surface sampai level pada/di atas
+      // ketinggian bail out (atau 12.000 ft bila bail out belum diisi).
+      let rows = observations;
+      let createdRows = false;
+      let requestedLevels = Array.from(
+        new Set(rows.map(rowAltitudeFt).filter((alt) => Number.isFinite(alt))),
+      ).sort((a, b) => a - b);
+      if (requestedLevels.length === 0) {
+        const cap =
+          distressAltFt > 0
+            ? (AWA_OBSERVATION_LEVELS_FT.find((level) => level >= distressAltFt) ?? 30000)
+            : 12000;
+        rows = AWA_OBSERVATION_LEVELS_FT.filter((level) => level <= cap).map(
+          (level) => ({ altObs: String(level), windDirFrom: Number.NaN, windSpeed: Number.NaN }) as AWAObservation,
+        );
+        createdRows = true;
+        requestedLevels = rows.map(rowAltitudeFt);
+      }
+
+      const res = await fetch(
+        `/api/weather/wind-aloft?lat=${lat}&lng=${lng}&levels=${requestedLevels.join(',')}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error ?? `HTTP ${res.status}`);
+      }
+      if (json.status !== 'ok') {
+        throw new Error(json.error ?? 'layanan data angin tidak merespons');
+      }
+
+      const byLevel = new Map<number, { dir: number; speed: number }>(
+        (json.levels as Array<{ levelFt: number; dirFromDeg: number; speedKts: number }>).map((entry) => [
+          entry.levelFt,
+          { dir: entry.dirFromDeg, speed: entry.speedKts },
+        ]),
+      );
+
+      // Aturan repo: arah angin DARI (0–360°T), kecepatan knots — dipakai
+      // apa adanya, aplikasi tidak menambah 180°.
+      const merged = rows.map((observation) => {
+        const hit = byLevel.get(rowAltitudeFt(observation));
+        if (!hit) return observation;
+        return {
+          ...observation,
+          windDirFrom: Math.round(hit.dir),
+          windSpeed: Math.round(hit.speed * 10) / 10,
+        };
+      });
+      const next = [...merged].sort((a, b) => getObservationAltitude(a) - getObservationAltitude(b));
+      setObservations(next);
+      setForecastSource(json.source ?? 'Open-Meteo · model GFS (live)');
+      setForecastValidTime(json.validTime ?? '');
+
+      const filled = byLevel.size;
+      const missing = (json.missingLevels as number[]) ?? [];
+      const missingText = missing.length > 0 ? ` · tidak tersedia: ${missing.join(', ')} ft` : '';
+      setLiveStatus(
+        `Angin live terisi ${filled} level di koordinat A.2 (${lat.toFixed(4)}, ${lng.toFixed(4)})` +
+          ` · sumber: ${json.source} · valid: ${json.validTime || '-'}${missingText}`,
+      );
+      toast.success(`Angin ketinggian live terisi untuk ${filled} level`, {
+        description: `Koordinat ADW A.2: ${lat.toFixed(4)}, ${lng.toFixed(4)}${missingText}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'gagal mengambil data angin live';
+      setLiveStatus(`Gagal mengambil angin live: ${message}`);
+      toast.error('Ambil angin ketinggian gagal', { description: message });
+    } finally {
+      setLiveLoading(false);
+    }
+  };
+
+  const liveButtonTitle = !hasLiveCoordinate
+    ? 'Isi dulu koordinat A.2 (Incident latitude/longitude) di worksheet ADW — tab "2. Aero Drift (ADW)" — lalu tombol ini aktif'
+    : 'Ambil angin live sesuai ketinggian tiap baris lembar ini, di koordinat ADW point A.2. ' +
+      'Catatan sumber: API terbuka BMKG belum menyediakan angin ketinggian berbentuk data titik ' +
+      '(produk BMKG berupa peta), sehingga data diambil dari model global GFS via Open-Meteo; ' +
+      'sumber dan waktu valid tercatat otomatis pada kolom Forecast.';
 
   return (
     <div className={`space-y-4 ${className} text-slate-900 font-sans`}>
@@ -419,6 +529,15 @@ export default function AWAWorksheet({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={handleFetchLiveWind}
+                disabled={readOnly || liveLoading || !hasLiveCoordinate}
+                title={liveButtonTitle}
+                className="text-[11px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-2.5 py-1 rounded border border-sky-700 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Wind className="h-3 w-3" /> {liveLoading ? 'Mengambil angin…' : 'Ambil Angin Ketinggian (Live)'}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setObservations([]);
                 }}
@@ -437,6 +556,12 @@ export default function AWAWorksheet({
                 <Plus className="h-3 w-3 text-emerald-600" /> {hasAvailableObservationLevel ? 'Tambah Ketinggian Pengamatan' : 'Semua Ketinggian Ditambahkan'}
               </button>
             </div>
+          </div>
+        )}
+
+        {liveStatus && (
+          <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[11px] text-sky-950 print:hidden">
+            {liveStatus} — API terbuka BMKG belum menyediakan angin ketinggian (data titik); sumber live dipakai dan dicatat jujur pada Forecast source.
           </div>
         )}
 

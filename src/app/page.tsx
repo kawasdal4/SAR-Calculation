@@ -3754,6 +3754,11 @@ export default function Home() {
                 initialState={loadedInitialState?.awa}
                 searchPlan={searchPlanCase}
                 onSearchPlanChange={setSearchPlanCase}
+                /* Koordinat ADW point A.2 — lokasi tombol "Ambil Angin
+                   Ketinggian (Live)" di worksheet AWA. Diambil dari draft
+                   ADW yang sedang diedit (update saat mengetik), fallback
+                   ke initialState kasus yang dimuat. */
+                incidentPos={aeroDraft?.incidentPos ?? loadedInitialState?.aero?.incidentPos ?? undefined}
               />
               <div className="print-companion-page">
                 <ManeuveringBoard
