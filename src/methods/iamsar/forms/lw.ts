@@ -28,7 +28,7 @@ export const IAMSAR_LW_FORM = {
     { id: 'header-planner', page: 370, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 325.78, y: 720.89 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
     { id: 'header-datum-number', page: 370, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 399.44, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (default "01", editable; input)' },
     { id: 'header-search-plan', page: 370, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },
-    { id: 'header-search-object', page: 370, kind: 'unbound', line: { x0: 134.33, x1: 322.87, y: 697.89 }, note: 'Header — Search object (identitas, menunggu store v2)' },
+    { id: 'search-object', page: 370, kind: 'input', storeKey: 'id.searchObject', line: { x0: 134.33, x1: 322.87, y: 697.89 }, note: 'Header — Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
     { id: '1-dir', page: 370, kind: 'computed', line: { x0: 340.87, x1: 410.87, y: 652.89 }, note: '1 — ASW arah (°T, readback Datum C.1, read-only)' },
     { id: '1-spd', page: 370, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 652.89 }, note: '1 — ASW laju (kts, readback Datum C.1, read-only)' },
     { id: '2', page: 370, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 630.39 }, note: '2 — Downwind direction = ASW ± 180° (°T, engine)' },

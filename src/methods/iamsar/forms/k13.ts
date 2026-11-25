@@ -14,11 +14,31 @@
  *
  * Field yang TIDAK ada di registry (tidak memiliki kunci store/engine atau
  * kotaknya berada di worksheet lain, bukan di K-13/K-14):
- *  - identitas kasus (Case title/number/Date/Planner/Datum number/Search
- *    plan) dan A.1 (Type of position) — menunggu store v2;
+ *  - A.1 (Type of position LKP/EIP/PD) — sementara keputusan operator
+ *    (identitas) yang belum punya kunci store.
  *  - X (E-A.6), Y (E-C.5), De (E-B.3) dihitung engine tetapi kotaknya ada
  *    di worksheet "Total probable error of position (E)" terpisah —
  *    ditampilkan read-only di panel samping hingga form itu dipetakan.
+ *
+ * IDENTITAS HEADER K-13 (permintaan operator — worksheet terlampir): 7 kotak
+ * header hlm 355 terikat kunci `id.*` (input dua arah + derivasi bersama
+ * ./identityHeader) YANG SAMA dengan worksheet AWA/ADW/ASW/EA — satu store,
+ * worksheet terlampir otomatis mengikuti:
+ *  - id.caseTitle  — judul kasus ringkas hasil analisis AI asisten dari soal
+ *    (mis. "PK-TAL Lost Contact"); isian operator/AI selalu menang;
+ *  - id.caseNumber / id.datumNumber — default "01" (editable);
+ *  - id.date — tanggal kasus format Basarnas MMDD; kosong = derivasi dari
+ *    tanggal ter-input worksheet hulu, bila belum ada → TANGGAL SAAT INPUT
+ *    (hari ini, MMDD Basarnas);
+ *  - id.planner — nama perencana mengikuti akun login (seed chain tab);
+ *  - id.searchPlan — huruf search plan (default "A"); lingkaran A/B/C
+ *    tergambar mengikuti nilai (source decision, aturan C.2);
+ *  - id.searchObject — objek pencarian dari analisis AI asisten; diterapkan
+ *    SETELAH operator mengonfirmasi pilihan di kartu konfirmasi kolom chat
+ *    (IamsarSearchObjectCard — pola kartu konfirmasi profil AusSAR).
+ * Koordinat garis isian header diekstrak dari path vektor hlm 355
+ * (scripts/k13_header_calib.py — PyMuPDF, konvensi y-naik yang sama
+ * batch5_calib.py).
  *
  * A.2 (Position Date/time), B.1 (Commence search date/time) dan B.2 (Drift
  * interval) TERIKAT store + DERIVASI OTOMATIS (permintaan operator —
@@ -32,6 +52,7 @@ import type { IamsarFormField, IamsarFormDef, IamsarFormLine, IamsarResolveConte
 import { formatDmsDisplay } from './overlay';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
 import { deriveAswDistressFromAdwB13 } from './aswDistress';
+import { deriveIamsarIdentityHeader } from './identityHeader';
 import {
   datumIntervalHoursFromAsw,
   deriveDatumDistressDateTime,
@@ -54,6 +75,17 @@ export const IAMSAR_K13_FORM = {
   pageSize: { w: 651.968, h: 898.583 },
   printedPageLabels: { 355: 'K-13', 356: 'K-14' },
   fields: [
+    // ---- halaman 355 (K-13): identitas header (kunci id.* bersama) ----
+    // Koordinat = path vektor halaman asli (scripts/k13_header_calib.py);
+    // layout baris: y 741.4 Case title/number/Date, y 719.9 Planner/Datum
+    // number/Search plan, y 696.4 Search object.
+    { id: 'header-case-title', page: 355, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 147.21, x1: 351.21, y: 741.39 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
+    { id: 'header-case-number', page: 355, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 419.14, x1: 495.21, y: 741.39 }, note: 'Header — Case number (default "01", editable; input)' },
+    { id: 'header-date', page: 355, kind: 'input', storeKey: 'id.date', line: { x0: 522.11, x1: 581.10, y: 741.39 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
+    { id: 'header-planner', page: 355, kind: 'input', storeKey: 'id.planner', line: { x0: 169.58, x1: 351.21, y: 719.89 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
+    { id: 'header-datum-number', page: 355, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 427.79, x1: 459.21, y: 719.89 }, note: 'Header — Datum number (default "01", editable; input)' },
+    { id: 'header-search-plan', page: 355, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 546.21, x1: 581.10, y: 719.89 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },
+    { id: 'header-search-object', page: 355, kind: 'input', storeKey: 'id.searchObject', line: { x0: 162.68, x1: 351.21, y: 696.39 }, note: 'Header — Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; input)' },
     // ---- halaman 355 (K-13): bagian A–E (input) ----
     // A.2 Position Date/time & B.1 Commence search date/time — kotak PERTAMA
     // (huruf Z tercetak sesudahnya, x 444.47) = JAM HHMM; kotak KEDUA =
@@ -104,8 +136,9 @@ export const IAMSAR_K13_FORM = {
    * Target "circle one" TERCETAK (kotak huruf per karakter — diekstrak
    * scripts/r2cal_chars.py dari hlm 355/356). Lingkaran digambar HANYA bila
    * nilai sumber cocok (aturan C.2): hemisfer A.3 dari lat/lng store,
-   * hemisfer G.1/G.2 dari hasil engine; LKP/EIP/PD + Search plan A/B/C
-   * menunggu store v2 → sementara tidak pernah digambar (tanpa teks palsu).
+   * hemisfer G.1/G.2 dari hasil engine; Search plan A/B/C = decision kunci
+   * id.searchPlan (default "A" seed store); LKP/EIP/PD menunggu kunci store
+   * → sementara tidak pernah digambar (tanpa teks palsu).
    */
   circles: [
     // ---- hlm 355 · A.3 (belahan dari input pengguna) ----
@@ -113,13 +146,16 @@ export const IAMSAR_K13_FORM = {
     { id: 'A.3-lat-S', page: 355, option: 'S', source: { kind: 'coord', fieldId: 'A.3-lat' }, box: { x0: 455.69, x1: 460.94, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan latitude (S tercetak)' },
     { id: 'A.3-lng-W', page: 355, option: 'W', source: { kind: 'coord', fieldId: 'A.3-lng' }, box: { x0: 554.5, x1: 565.0, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan longitude (W tercetak)' },
     { id: 'A.3-lng-E', page: 355, option: 'E', source: { kind: 'coord', fieldId: 'A.3-lng' }, box: { x0: 567.69, x1: 572.94, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan longitude (E tercetak)' },
-    // ---- hlm 355 · A.1 Type of position + Search plan (identitas, v2) ----
-    { id: 'A.1-LKP', page: 355, option: 'LKP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 476.51, y0: 640.09, y1: 652.58 }, note: 'A.1 — LKP (menunggu store v2)' },
-    { id: 'A.1-EIP', page: 355, option: 'EIP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.21, x1: 472.87, y0: 627.59, y1: 640.08 }, note: 'A.1 — EIP (menunggu store v2)' },
-    { id: 'A.1-PD', page: 355, option: 'PD', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 473.09, y0: 615.09, y1: 627.59 }, note: 'A.1 — PD (menunggu store v2)' },
-    { id: 'header-plan-A', page: 355, option: 'A', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 517.04, x1: 524.04, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan A (menunggu store v2)' },
-    { id: 'header-plan-B', page: 355, option: 'B', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 526.96, x1: 533.38, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan B (menunggu store v2)' },
-    { id: 'header-plan-C', page: 355, option: 'C', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 536.3, x1: 543.3, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan C (menunggu store v2)' },
+    // ---- hlm 355 · A.1 Type of position (identitas, keputusan operator) ----
+    { id: 'A.1-LKP', page: 355, option: 'LKP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 476.51, y0: 640.09, y1: 652.58 }, note: 'A.1 — LKP (menunggu kunci store)' },
+    { id: 'A.1-EIP', page: 355, option: 'EIP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.21, x1: 472.87, y0: 627.59, y1: 640.08 }, note: 'A.1 — EIP (menunggu kunci store)' },
+    { id: 'A.1-PD', page: 355, option: 'PD', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 473.09, y0: 615.09, y1: 627.59 }, note: 'A.1 — PD (menunggu kunci store)' },
+    // ---- hlm 355 · Search plan A/B/C — decision kunci id.searchPlan
+    //      (default "A" seed store — aturan C.2; kotak huruf tercetak hlm 355
+    //      terekalibrasi sejak R2 — identik worksheet ASW/AWA/ADW). ----
+    { id: 'header-plan-A', page: 355, option: 'A', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 517.04, x1: 524.04, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan A (tergambar bila id.searchPlan = "A")' },
+    { id: 'header-plan-B', page: 355, option: 'B', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 526.96, x1: 533.38, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan B (tergambar bila id.searchPlan = "B")' },
+    { id: 'header-plan-C', page: 355, option: 'C', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 536.3, x1: 543.3, y0: 718.09, y1: 730.58 }, note: 'Header — Search plan C (tergambar bila id.searchPlan = "C")' },
     // ---- hlm 356 · G.1/G.2 (belahan dari hasil engine WGS-84) ----
     { id: 'G.1-lat-N', page: 356, option: 'N', source: { kind: 'coord', fieldId: 'G.1-lat' }, box: { x0: 416.13, x1: 424.3, y0: 531.69, y1: 544.19 }, note: 'G.1 — belahan datum kiri latitude (N tercetak)' },
     { id: 'G.1-lat-S', page: 356, option: 'S', source: { kind: 'coord', fieldId: 'G.1-lat' }, box: { x0: 427.32, x1: 432.57, y0: 531.69, y1: 544.19 }, note: 'G.1 — belahan datum kiri latitude (S tercetak)' },
@@ -147,6 +183,12 @@ export function resolveK13FieldValue(
   if (field.kind === 'input') {
     const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
     if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (permintaan operator —
+    // ./identityHeader: Case/Datum number "01", Date MMDD, Search plan "A");
+    // kotak A.2/B.1/A.3/B.2 memakai derivasi datumAutoFill di switch bawah.
+    if (field.id.startsWith('header-')) {
+      return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+    }
     // DERIVASI OTOMATIS kotak kosong (permintaan operator — datumAutoFill;
     // precedensi aturan b.2: isian operator/AI di atas selalu menang):
     //   A.2/B.1 = tanggal-waktu Distress Time worksheet ASW

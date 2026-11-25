@@ -96,14 +96,19 @@ describe('B6 — registry form asli App. M', () => {
     expect(IAMSAR_MPM_POINT_FORM.pageSize).toEqual({ w: 651.968, h: 898.583 });
   });
 
-  test('M-1: 18 field (7 unbound header + 9 computed + 2 input check)', () => {
+  test('M-1: 18 field (3 unbound header + 9 computed + 6 input: 4 header id.* + 2 check)', () => {
     const kinds = { unbound: 0, computed: 0, input: 0 } as Record<string, number>;
     for (const f of IAMSAR_MPM_POINT_FORM.fields) kinds[f.kind] += 1;
-    expect(kinds).toEqual({ unbound: 7, computed: 9, input: 2 });
+    expect(kinds).toEqual({ unbound: 3, computed: 9, input: 6 });
     expect(IAMSAR_MPM_POINT_FORM.fields.length).toBe(18);
-    // Identitas kasus tetap unbound (kebijakan store v2).
+    // Datum lat/lng/time header tetap unbound (kebijakan store v2).
     expect(IAMSAR_MPM_POINT_FORM.fields.filter((f) => f.kind === 'unbound').map((f) => f.id)).toEqual([
-      'h-case', 'h-planner', 'h-date', 'h-lat', 'h-lng', 'h-time', 'h-so',
+      'h-lat', 'h-lng', 'h-time',
+    ]);
+    // Identitas kasus TERIKAT kunci id.* bersama (permintaan operator —
+    // case title/planner/date/search object ikut worksheet ber-header lain).
+    expect(IAMSAR_MPM_POINT_FORM.fields.filter((f) => f.id.startsWith('h-') && f.kind === 'input').map((f) => f.storeKey)).toEqual([
+      'id.caseTitle', 'id.planner', 'id.date', 'id.searchObject',
     ]);
     // Baris 7 = dua kotak kiri/kanan "=" tercetak.
     const l7 = IAMSAR_MPM_POINT_FORM.fields.filter((f) => f.id.startsWith('7-scale'));
@@ -441,14 +446,15 @@ describe('B6 — M-7 area uniform + resolver overlay', () => {
       IAMSAR_FORM_REGISTRY['iamsar-mpm-point'].resolve,
     );
     const texts = out.items.filter((it) => it.kind === 'text');
-    // 9 computed + 1 input check8 terisi = 10 teks; unbound tidak dirender.
-    expect(texts.length).toBe(10);
+    // 9 computed + 1 input check8 terisi + h-date (derivasi identityHeader —
+    // tanggal saat input MMDD) = 11 teks; unbound & id.* kosong tidak dirender.
+    expect(texts.length).toBe(11);
     expect(texts.map((it) => (it.kind === 'text' ? it.text : '')).filter((t) => t === 'A').length).toBe(1);
     expect(out.items.every((it) => it.page === 419)).toBe(true);
     expect(out.warnings).toEqual([]);
   });
 
-  test('ekspor overlayFormItems pada PDF sintetis — 10 teks tergambar', async () => {
+  test('ekspor overlayFormItems pada PDF sintetis — 11 teks tergambar', async () => {
     const src = await PDFDocument.create();
     src.addPage([651.968, 898.583]);
     await src.embedFont(StandardFonts.Helvetica);
@@ -461,7 +467,7 @@ describe('B6 — M-7 area uniform + resolver overlay', () => {
       IAMSAR_FORM_REGISTRY['iamsar-mpm-point'].resolve,
     );
     const exp = await overlayFormItems(await src.save(), out.items, { 419: 0 });
-    expect(exp.drawn).toBe(10);
+    expect(exp.drawn).toBe(11);
     expect(exp.bytes.length).toBeGreaterThan(500);
     // M-8 tanpa field → 0 item, ekspor tetap sukses (halaman asli disalin).
     const outM8 = computeOverlayItems(

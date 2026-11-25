@@ -110,9 +110,12 @@ describe('R2-2 — flip vertikal kotak input (regresi posisi isian)', () => {
 describe('R2-2 — aturan B.3/B.4/E.6(iii)-(v): penempatan & jarak', () => {
   const { items, warnings } = itemsOf();
 
-  test('semua 27 field terisi golden menghasilkan item teks (tanpa yang dilewati)', () => {
+  test('semua field terisi golden menghasilkan item teks (tanpa yang dilewati)', () => {
     const texts = items.filter((it): it is Extract<OverlayItem, { kind: 'text' }> => it.kind === 'text');
-    expect(texts.length).toBe(27);
+    // 27 nilai golden + 4 identitas header id.* (01/01/A + Date MMDD derivasi
+    // identityHeader — permintaan operator; case title/planner/search object
+    // kosong tanpa AI/kartu chat).
+    expect(texts.length).toBe(31);
     expect(warnings.length).toBe(0);
   });
 
@@ -213,8 +216,9 @@ describe('R2-2 — aturan C.1/C.2: koordinat & lingkaran belahan', () => {
     const { items } = itemsOf(inputs, null);
     expect(items.some((it) => it.kind === 'text' && it.fieldId.startsWith('A.3'))).toBe(false);
     expect(items.some((it) => it.kind === 'circle' && it.fieldId.startsWith('A.3'))).toBe(false);
-    // tanpa hasil engine → hanya 12 input; computed & lingkaran G tidak ada
-    expect(items.filter((it) => it.kind === 'text').length).toBe(10);
+    // tanpa hasil engine → hanya 12 input; computed & lingkaran G tidak ada;
+    // + 4 identitas header id.* (01/01/A/MMDD — derivasi identityHeader)
+    expect(items.filter((it) => it.kind === 'text').length).toBe(14);
     expect(items.filter((it) => it.kind === 'circle').length).toBe(0);
   });
 });
@@ -292,7 +296,10 @@ describe('R2-2 — aturan E.6(vii): ekspor bebas zoom & deterministik', () => {
     const { items } = itemsOf();
     const a = await overlayFormItems(synthBytes, items, pageMap);
     const b = await overlayFormItems(synthBytes, items, pageMap);
-    expect(a.drawn).toBe(27);
+    // 31 teks (27 golden + 4 header id.* 01/01/A/MMDD) + 6 lingkaran belahan
+    // (store uji = WS1 mentah tanpa seed id.searchPlan → lingkaran plan A
+    // tidak digambar di sini; kontrak lingkaran plan di iamsarSearchObject.test)
+    expect(a.drawn).toBe(31);
     expect(a.circled).toBe(6);
     expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true);
     const out = await PDFDocument.load(a.bytes);

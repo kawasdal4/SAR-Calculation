@@ -1,7 +1,9 @@
 /**
  * RESOLVER NILAI OVERLAY FORM APP. M (Batch 6) — fungsi MURNI per field;
- * input: override tercatat > nilai mentah store; computed: override
- * tercatat > engine. Dipakai identik layar & ekspor (aturan B.10).
+ * input: override tercatat > nilai mentah store > derivasi header
+ * (./identityHeader — kotak h-date kosong = tanggal saat input MMDD
+ * Basarnas); computed: override tercatat > engine. Dipakai identik layar
+ * & ekspor (aturan B.10).
  * Sumber engine: computeIamsarMapPrep (M-1/M-4, results.mpm) dan
  * cell POC area uniform = 100/cells (M-7).
  *
@@ -12,14 +14,29 @@
  */
 import type { IamsarFormField, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { deriveIamsarIdentityHeader } from './identityHeader';
 
 const fmt = (v: number | null | undefined, d = 2): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
 
+/** Pemetaan id header M → id derivasi identityHeader (header-*) — kotak
+ *  kosong diisi derivasi bersama (Case/Datum number "01" via seed store,
+ *  Date = tanggal kasus atau TANGGAL SAAT INPUT MMDD Basarnas). */
+const M_HEADER_DERIVE_ID: Record<string, string> = { 'h-date': 'header-date' };
+
 export function resolveMpmFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader — id
+    // h-* dipetakan ke id derivasi header-*; kotak lain tanpa derivasi).
+    return deriveIamsarIdentityHeader(
+      M_HEADER_DERIVE_ID[field.id] ?? field.id,
+      (k) => lookupValue(store, k),
+    );
+  }
   const mpm = results.mpm;
   if (!mpm) return '';
 

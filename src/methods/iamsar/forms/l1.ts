@@ -36,7 +36,7 @@ export const IAMSAR_L1_FORM = {
     { id: 'datum-left-lng', page: 387, kind: 'input', storeKey: 'zta.leftLng', line: { x0: 242.21, x1: 330.21, y: 649.00 }, note: 'Datum (left) — Longitude (input)' },
     { id: 'datum-right-lat', page: 387, kind: 'input', storeKey: 'zta.rightLat', line: { x0: 385.21, x1: 472.21, y: 649.00 }, note: 'Datum (right) — Latitude (input)' },
     { id: 'datum-right-lng', page: 387, kind: 'input', storeKey: 'zta.rightLng', line: { x0: 487.21, x1: 581.10, y: 649.00 }, note: 'Datum (right) — Longitude (input)' },
-    { id: 'search-object', page: 387, kind: 'input', storeKey: 'zta.object', line: { x0: 162.68, x1: 423.21, y: 605.20 }, note: 'Search object (input identitas)' },
+    { id: 'search-object', page: 387, kind: 'input', storeKey: 'id.searchObject', line: { x0: 162.68, x1: 423.21, y: 605.20 }, note: 'Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
     { id: 'date-time', page: 387, kind: 'input', storeKey: 'zta.dateTime', line: { x0: 472.75, x1: 581.10, y: 605.20 }, note: 'Date/time (input identitas)' },
     ...ztaColumnFields(),
     { id: '14-zta', page: 387, kind: 'computed', line: { x0: 454.10, x1: 543.10, y: 282.08 }, note: '14 — Total available search effort Zta = ΣZ (NM², engine) → L-4 baris 1, EA baris 1' },

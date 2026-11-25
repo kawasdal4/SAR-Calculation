@@ -66,6 +66,7 @@ server.log
 !scripts/batch5_calib.py
 !scripts/batch6_golden.py
 !scripts/batch6_calib.py
+!scripts/k13_header_calib.py
 !build_mef.py
 !test_build_mef.py
 .mef_cache/

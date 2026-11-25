@@ -98,10 +98,11 @@ describe('R2-1/B1 — registry rantai datum (8 form)', () => {
     });
     const total = ALL_FORMS.reduce((n, d) => n + d.fields.length, 0);
     expect(total).toBe(267);
-    // + K-13/K-14 (33 setelah A.2/B.1 date-time) = seluruh registry 300 field
+    // + K-13/K-14 (40 = 33 setelah A.2/B.1 date-time + 7 identitas header
+    // id.* permintaan operator) = seluruh registry 307 field
     const k13 = IAMSAR_FORM_REGISTRY['iamsar-k13-datum'].def.fields.length;
-    expect(k13).toBe(33);
-    expect(total + k13).toBe(300);
+    expect(k13).toBe(40);
+    expect(total + k13).toBe(307);
   });
 
   test('kind konsisten: input wajib storeKey; computed/unbound tanpa storeKey', () => {
@@ -242,11 +243,13 @@ describe('R2-1/B1 — ekspor paket rantai pada PDF sintetis (tanpa dokumen asli)
     //   — worksheet terlampir ikut terisi (permintaan operator):
     //   AWA K-10 + ADW K-6 = 4×2 (01/01/A + Date TANGGAL SAAT INPUT MMDD)
     //   ASW K-19 + TWC K-22 + WC K-26 + LW K-28 + E K-31 = 4×5 (idem)
-    //   = 8 × 4 = 32 → total 40 + 32 = 72 − 4 (Case title & Planner kosong
-    //   tanpa AI/akun di 8 form … tetap 01/01/A/MMDD per form = 32)
+    //   K-13 hlm 355 kini IKUT: 7 kotak header id.* — 01/01/A/MMDD terisi
+    //   (case title/planner/search object kosong tanpa AI/kartu chat) = +4
+    //   → total 40 + 32 + 4 = 76 − 4 (Case title & Planner kosong tanpa
+    //   AI/akun di 8 form … tetap 01/01/A/MMDD per form).
     //   Catatan: per form hanya 4 kotak terisi dari 6 kotak header —
     //   id.caseTitle/id.planner tetap kosong (jujur, menunggu AI/seed akun).
-    expect(drawn).toBe(68);
+    expect(drawn).toBe(72);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe('%PDF-');
 
     const out = await PDFDocument.load(bytes);

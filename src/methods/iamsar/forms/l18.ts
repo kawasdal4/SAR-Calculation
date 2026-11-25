@@ -43,7 +43,7 @@ export const IAMSAR_L18_FORM = {
     // kotak E (362.12). DTG DDHHMM (6 digit) kini muat ≥ 8,5 pt floor.
     { id: 'datum-time', page: 404, kind: 'input', storeKey: 'eg.time', line: { x0: 316.87, x1: 358.00, y: 715.53 }, note: 'Datum — Time (input; kotak diperlebar keputusan B5)', noUnit: true },
     { id: 'datum-e', page: 404, kind: 'input', storeKey: 'eg.e', line: { x0: 362.12, x1: 552.76, y: 715.53 }, note: 'Datum — Total probable error of position E (NM, input)' },
-    { id: 'search-object', page: 404, kind: 'input', storeKey: 'eg.object', line: { x0: 350.89, x1: 519.76, y: 661.29 }, note: 'Search object (input identitas)' },
+    { id: 'search-object', page: 404, kind: 'input', storeKey: 'id.searchObject', line: { x0: 350.89, x1: 519.76, y: 661.29 }, note: 'Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
     { id: '1-zta', page: 404, kind: 'computed', line: { x0: 453.79, x1: E, y: 637.24 }, note: '1 — Total available search effort Zta (baca-balik L-1 baris 14, read-only)' },
     { id: '2-check', page: 404, kind: 'input', storeKey: 'eg.check2', line: { x0: 486.52, x1: E, y: 612.99 }, note: '2 — Prepare probability map (check ✓)' },
     { id: '3-cw', page: 404, kind: 'input', storeKey: 'eg.cellW', line: { x0: B, x1: 478.87, y: 588.75 }, note: '3 — Probability map cell size, lebar (input)', noUnit: true },

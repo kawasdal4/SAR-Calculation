@@ -48,7 +48,9 @@ import { resolveDatumTimeValue } from '@/lib/ai/caseTextEnrich';
 import type { SarCaseSchema } from '@/lib/sar/caseSchema';
 import type { DocumentSnapshot } from '@/lib/sar/dataBank';
 import type { SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
-import { parseIamsarFieldsArgs } from '@/lib/ai/tools/iamsarFields';
+import { parseIamsarFieldsArgs, splitIamsarSearchObjectProposal, IAMSAR_SEARCH_OBJECT_KEY } from '@/lib/ai/tools/iamsarFields';
+import { loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
+import IamsarSearchObjectCard from '@/components/sar/iamsarForm/IamsarSearchObjectCard';
 import type { ReferenceChoicePayload } from '@/lib/ai/tools/referenceChoice';
 import ReferenceChoiceCard, { type ReferenceSelectionResult } from '@/components/sar/ReferenceChoiceCard';
 
@@ -114,6 +116,15 @@ interface ChatMessage {
   /** Field referensi yang sudah DIKONFIRMASI pengguna di pesan ini
    *  (USER_CONFIRMED_REFERENCE — diterapkan via set_fields + change-log). */
   referenceConfirmed?: Array<{ fieldPath: string; referenceId: string; label: string; selectedBy: 'ai' | 'manual'; sourceTable: string }>;
+  /** === Kartu konfirmasi Search object (profil IAMSAR): usulan objek
+   *  pencarian hasil analisis AI menunggu pilihan operator — nilai TIDAK
+   *  diterapkan ke worksheet sebelum dikonfirmasi di kartu (pola kartu
+   *  konfirmasi profil AusSAR). === */
+  iamsarObjectProposal?: { proposed: string; formId: string };
+  /** Objek yang sudah DIKONFIRMASI operator dan diterapkan (kartu ditutup). */
+  iamsarObjectConfirmed?: string;
+  /** Kartu dilewati operator — Search object diisi manual di worksheet. */
+  iamsarObjectSkipped?: boolean;
   /** === Kartu pilihan tanggal/waktu (parse-case): tanggal ambigu / ≥2 kandidat === */
   timeClarifications?: ExtractionTimeClarificationCard[];
   /** Tanggal terpilih pengguna di kartu Waktu Kejadian (A.1) pesan ini —
@@ -515,7 +526,7 @@ export default function AIChatPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const applyFunctionCalls = useCallback((calls: ChatMessage['functionCalls']) => {
-    if (!calls?.length) return { applied: false, invalidIntercept: false, attempted: false, appliedWorksheetNames: [] as string[], failedWorksheets: [] as string[], incompleteWorksheetNames: [] as string[], preferredWorksheet: '' };
+    if (!calls?.length) return { applied: false, invalidIntercept: false, attempted: false, appliedWorksheetNames: [] as string[], failedWorksheets: [] as string[], incompleteWorksheetNames: [] as string[], preferredWorksheet: '', iamsarObjectProposal: null as { proposed: string; formId: string } | null };
     let applied = false;
     let invalidIntercept = false;
     let attempted = false;
@@ -525,6 +536,10 @@ export default function AIChatPanel({
     // — visibilitas/kelelahan/TAS/safety factor). Dilaporkan ke pengguna agar
     // tahu field apa yang harus dilengkapi manual di worksheet.
     const incompleteWorksheets: string[] = [];
+    // Usulan Search object pertama dari set_iamsar_fields (profil IAMSAR) —
+    // TIDAK diterapkan langsung; ditampilkan sebagai kartu konfirmasi di kolom
+    // chat (pola kartu AusSAR) dan baru ditulis ke store setelah operator memilih.
+    let iamsarObjectProposal: { proposed: string; formId: string } | null = null;
     for (const call of calls) {
       // Normalisasi argumen SEBELUM gate validasi: angka-string ("140"),
       // varian enum ("Fixed Wing", "no", "20 km"), dan teks target bebas
@@ -561,7 +576,14 @@ export default function AIChatPanel({
             failedWorksheets.push(`set_iamsar_fields: ${parsedIamsar.errors[0] ?? 'argumen tidak valid'}`);
             break;
           }
-          const appliedIamsarOk = onApplyIamsarFields?.(parsedIamsar.applied) ?? false;
+          // Search object dari AI DITAHAN sebagai usulan kartu konfirmasi
+          // (id.searchObject tidak ditulis ke store sebelum operator memilih).
+          const { values: applyValues, proposal } = splitIamsarSearchObjectProposal(parsedIamsar.applied.values);
+          if (proposal !== null && !iamsarObjectProposal) {
+            iamsarObjectProposal = { proposed: proposal, formId: parsedIamsar.applied.formId };
+          }
+          if (Object.keys(applyValues).length === 0) break; // panggilan hanya usulan objek
+          const appliedIamsarOk = onApplyIamsarFields?.({ formId: parsedIamsar.applied.formId, values: applyValues }) ?? false;
           if (appliedIamsarOk) {
             applied = true;
             appliedWorksheets.push(parsedIamsar.applied.formId);
@@ -886,7 +908,7 @@ export default function AIChatPanel({
         : appliedWorksheets.includes('awa') || appliedWorksheets.includes('iamsar-awa') ? 'awa'
           : appliedWorksheets.includes('asw') || appliedWorksheets.includes('iamsar-asw') ? 'asw' : '';
     if (preferredWorksheet) onFocusWorksheet?.(preferredWorksheet);
-    return { applied, invalidIntercept, attempted, appliedWorksheetNames: appliedWorksheets, failedWorksheets, incompleteWorksheetNames: incompleteWorksheets, preferredWorksheet };
+    return { applied, invalidIntercept, attempted, appliedWorksheetNames: appliedWorksheets, failedWorksheets, incompleteWorksheetNames: incompleteWorksheets, preferredWorksheet, iamsarObjectProposal };
   }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplySearchPattern, onApplyIntercept, onApplySetFields, onApplyIamsarFields, onFocusWorksheet]);
 
   // Load session ID & chat history from localStorage — PER PROFIL (AusSAR dan
@@ -1565,8 +1587,28 @@ export default function AIChatPanel({
       const partialNote = incomplete.length > 0
         ? `\n\n✍️ Diterapkan dengan data parsial — lengkapi pilihan planner berikut langsung di worksheet: ${incomplete.join('; ')}.`
         : '';
+      // Kartu konfirmasi Search object (profil IAMSAR — pola kartu AusSAR):
+      // usulan AI (ditahan saat apply) atau — bila AI tidak mengusulkan dan
+      // store belum punya nilai — kartu pilihan manual; objek diterapkan ke
+      // store HANYA setelah operator memilih di kartu.
+      let objectProposal = result.iamsarObjectProposal;
+      if (profileId === 'iamsar' && !objectProposal) {
+        const appliedNames = result.appliedWorksheetNames ?? [];
+        if (appliedNames.some((name) => name.startsWith('iamsar-'))) {
+          const storeObject = (loadIamsarFormStore().values['id.searchObject'] ?? '').trim();
+          if (!storeObject) {
+            objectProposal = {
+              proposed: '',
+              formId: appliedNames.find((name) => name.startsWith('iamsar-')) ?? 'iamsar-k13-datum',
+            };
+          }
+        }
+      }
+      const objectNote = objectProposal
+        ? '\n\n🔎 Pilih Search object di kartu di bawah — usulan hasil analisis baru diterapkan ke worksheet setelah Anda konfirmasi.'
+        : '';
       if (result.applied && result.failedWorksheets.length === 0) {
-        setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, applied: true, content: partialNote ? m.content + partialNote : m.content } : m)));
+        setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, applied: true, ...(objectProposal ? { iamsarObjectProposal: objectProposal } : {}), content: (partialNote ? m.content + partialNote : m.content) + objectNote } : m)));
         // SAR Workflow Memory: konfirmasi pengguna = keputusan tercatat di konteks.
         onLogConversation?.(
           'approved-action',
@@ -1585,9 +1627,47 @@ export default function AIChatPanel({
       } else {
         note = `\n\n⚠️ Data ${result.failedWorksheets.length ? result.failedWorksheets.join(', ') : 'worksheet'} belum dapat diterapkan karena ada nilai wajib yang kurang atau tidak valid. Lengkapi datanya, lalu minta asisten mengekstrak ulang.`;
       }
-      setMessages((prev) => prev.map((m, i) => (i === idx && !m.content.includes('⚠️') ? { ...m, content: m.content + note } : m)));
+      setMessages((prev) => prev.map((m, i) => (i === idx && !m.content.includes('⚠️') ? { ...m, ...(objectProposal ? { iamsarObjectProposal: objectProposal } : {}), content: m.content + note + objectNote } : m)));
     },
-    [applyFunctionCalls, onLogConversation, onAiBatchStart, onAiBatchEnd]
+    [applyFunctionCalls, onLogConversation, onAiBatchStart, onAiBatchEnd, profileId]
+  );
+
+  /** Konfirmasi Search object dari kartu kolom chat (profil IAMSAR): nilai
+   *  terpilih ditulis ke kunci bersama id.searchObject lewat handler halaman
+   *  yang SAMA (bridge → store → semua worksheet terlampir ber-header terisi).
+   *  Satu klik = SATU batch (change-log + Undo konsisten dengan apply lain). */
+  const handleConfirmIamsarObject = useCallback(
+    (msgIndex: number, formId: string, value: string) => {
+      const chosen = value.trim();
+      if (!chosen) return;
+      onAiBatchStart?.();
+      const ok = onApplyIamsarFields?.({ formId, values: { [IAMSAR_SEARCH_OBJECT_KEY]: chosen } }) ?? false;
+      onAiBatchEnd?.(['iamsar-search-object'], ok);
+      setMessages((prev) => prev.map((message, index) => index === msgIndex && message.role === 'assistant'
+        ? {
+            ...message,
+            ...(ok ? { iamsarObjectConfirmed: chosen } : {}),
+            content: ok
+              ? `${message.content}\n\n✅ Search object dikonfirmasi: "${chosen}" — kotak "Search object" seluruh worksheet terlampir ber-header terisi (tetap editable).`
+              : `${message.content}\n\n❌ Gagal menerapkan Search object — coba lagi atau isi manual di worksheet.`,
+          }
+        : message));
+      if (ok) {
+        onLogConversation?.('approved-action', `Pengguna MENGONFIRMASI Search object dari kartu chat: "${chosen}" — diterapkan ke kunci bersama id.searchObject (header worksheet terlampir IAMSAR) via ${formId}.`);
+      }
+    },
+    [onApplyIamsarFields, onAiBatchStart, onAiBatchEnd, onLogConversation],
+  );
+
+  /** Kartu Search object dilewati operator — objek diisi manual di worksheet. */
+  const handleSkipIamsarObject = useCallback(
+    (msgIndex: number) => {
+      setMessages((prev) => prev.map((message, index) => index === msgIndex && message.role === 'assistant'
+        ? { ...message, iamsarObjectSkipped: true, content: `${message.content}\n\n⏭ Kartu Search object dilewati — isi manual di worksheet.` }
+        : message));
+      onLogConversation?.('decision', 'Pengguna melewat kartu konfirmasi Search object (akan diisi manual di worksheet).');
+    },
+    [onLogConversation],
   );
 
   /** PHASE 5: batalkan pratinjau — tandai pesan dismissed tanpa menerapkan apa pun. */
@@ -2063,6 +2143,18 @@ export default function AIChatPanel({
                       onFieldValue={(field, rawValue) => handleCaseFieldValue(idx, field, rawValue)}
                       onApproveMissing={(field) => handleApproveMissing(idx, field)}
                       onRunReview={() => handleRunCaseReview(idx)}
+                    />
+                  )}
+
+                  {/* Kartu konfirmasi Search object (profil IAMSAR): usulan
+                      objek hasil analisis soal menunggu pilihan operator —
+                      pola kartu konfirmasi kolom chat profil AusSAR. */}
+                  {msg.iamsarObjectProposal && !msg.iamsarObjectConfirmed && !msg.iamsarObjectSkipped && (
+                    <IamsarSearchObjectCard
+                      proposal={msg.iamsarObjectProposal.proposed}
+                      busy={isLoading}
+                      onConfirm={(value) => handleConfirmIamsarObject(idx, msg.iamsarObjectProposal!.formId, value)}
+                      onSkip={() => handleSkipIamsarObject(idx)}
                     />
                   )}
 

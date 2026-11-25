@@ -19,6 +19,29 @@ import { toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 
 export const IAMSAR_SET_FIELDS_TOOL_NAME = 'set_iamsar_fields';
 
+/** Kunci store Search object (header worksheet ber-header, kunci bersama).
+ *  Nilai dari AI TIDAK langsung diterapkan — dipegang sebagai usulan dan
+ *  diterapkan hanya SETELAH operator mengonfirmasi pilihan objek di kartu
+ *  kolom chat (IamsarSearchObjectCard — pola konfirmasi profil AusSAR). */
+export const IAMSAR_SEARCH_OBJECT_KEY = 'id.searchObject';
+
+/**
+ * PISAHKAN usulan Search object dari pasangan nilai set_iamsar_fields
+ * (satu sumber aturan dengan AIChatPanel — uji bun): kunci bersama
+ * id.searchObject dikembalikan sebagai PROPOSAL (belum diterapkan ke store)
+ * dan sisa nilai siap apply langsung. Proposal null bila panggilan tidak
+ * menyertakan kunci itu.
+ */
+export function splitIamsarSearchObjectProposal(
+  values: Record<string, string>,
+): { values: Record<string, string>; proposal: string | null } {
+  const proposed = values[IAMSAR_SEARCH_OBJECT_KEY];
+  if (proposed === undefined) return { values, proposal: null };
+  const rest = { ...values };
+  delete rest[IAMSAR_SEARCH_OBJECT_KEY];
+  return { values: rest, proposal: proposed };
+}
+
 interface FormIndexEntry {
   formId: string;
   shortLabel: string;
@@ -123,6 +146,20 @@ function normalizeStoreKey(rawKey: string): string {
   return rawKey.trim().replace(/-rr(\d+)-/, '-r$1-');
 }
 
+/**
+ * Pemilik kunci untuk pemecah panggilan gabungan. Kunci bersama id.searchObject
+ * tidak punya pemilik di form yang halaman aslinya tanpa garis "Search object"
+ * (AWA K-10, ASW K-19, TWC K-22, WC K-26, K-31) — tetap dirutekan ke form
+ * panggilan (usulan ditahan di client lewat splitIamsarSearchObjectProposal)
+ * agar panggilan identitas gabungan tidak terbelah/dibuang.
+ */
+function ownersOfStoreKey(key: string, knownFormId: string | null): string[] | null {
+  const owners = KEY_OWNERS.get(key);
+  if (owners && owners.length > 0) return owners;
+  if (key === IAMSAR_SEARCH_OBJECT_KEY) return [knownFormId ?? 'iamsar-k13-datum'];
+  return null;
+}
+
 /** Koersi nilai isian ke string bersih (angka/boolean diterima, kosong → ''). */
 function coerceFieldValue(raw: unknown): string {
   const value = typeof raw === 'string'
@@ -173,7 +210,7 @@ export function splitIamsarFieldsCall(rawArgs: unknown): IamsarFieldsCallPart[] 
   const unknownKeys: string[] = [];
   for (const [rawKey, raw] of Object.entries(sourceValues as Record<string, unknown>)) {
     const key = normalizeStoreKey(rawKey);
-    const owners = KEY_OWNERS.get(key);
+    const owners = ownersOfStoreKey(key, knownFormId);
     if (!owners) {
       // Kunci kontrol variasi (windData/observations) sudah dicerna normalizer;
       // sisanya benar-benar tidak dikenal — catat dan buang.
@@ -241,7 +278,7 @@ export function iamsarFormKeysSummary(): string {
 
 /** Deskripsi tool set_iamsar_fields — dibangun dari registry, bukan hardcode. */
 export function setIamsarFieldsToolDescription(): string {
-  return `Isi field form IAMSAR (form asli App. K/L/M — IAMSAR Manual 2022) — SATU form per panggilan. ATURAN: formId wajib salah satu dari ${IAMSAR_FORM_IDS.join(', ')}; values = objek {storeKey: nilai string} — HANYA storeKey terdaftar di bawah. Angka ditulis apa adanya tanpa satuan bila kolomnya sudah bersatuan (mis. "250", "14", "0.8"); arah angin/arus dalam derajat True. KOORDINAT (kunci berakhiran -lat/-lng atau lat/lng) WAJIB menyertakan huruf belahan (N/S untuk latitude, E/W untuk longitude) atau derajat desimal bertanda (S/W negatif) — contoh benar: "06° 30' 50\" S", "-6.513889"; contoh SALAH: "06° 30' 50\"" tanpa belahan (belahan worksheet dilingkari otomatis dari nilai ini, jadi belahan wajib ada). TANGGAL kunci *-date = format apa pun dari soal (mis. "18 November 2026"); JAM kunci *-time = format apa pun dari soal (zona apa pun dikonversi aplikasi ke UTC). JAM OBSERVASI baris ASW (asw.A.1-r{n}-time) = format apa pun dari soal dan WAJIB menyertakan tanggal bila soal memberinya (mis. "18 November 2026 00.00 WIB") — worksheet menormalkan sendiri ke JAM observasi HHMM pada kolom "Time of observation" (contoh "0000", "0600" — kolom ini BUKAN tanggal, persis contoh pengisian profil AusSAR) dan interval HHMM. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu) — isi semua baris yang datanya ada di soal, JANGAN mengarang baris kosong. IDENTITAS HEADER (SEMUA form ber-header iamsar — id.caseTitle/id.date/id.caseNumber/id.datumNumber/id.planner/id.searchPlan = kunci BERSAMA satu store seluruh worksheet, cukup diisi pada SATU panggilan form mana pun — WAJIB diisi dari analisis soal): id.caseTitle = JUDUL KASUS RINGKAS hasil analisismu atas soal (penanda kasus + jenis kejadian, contoh "PK-TAL Lost Contact", "KM Sinar Jaya Terbakar" — BUKAN kutipan panjang soal); id.date = tanggal kasus (format apa pun — aplikasi mengonversi ke MMDD Basarnas; kosong = otomatis tanggal saat input); id.caseNumber & id.datumNumber = nomor kasus/datum (default "01" — isi bila soal menyebut); id.planner = nama perencana HANYA bila soal menyebut (kosongkan = otomatis nama akun); id.searchPlan = huruf search plan A/B/C (default "A" — dilingkari otomatis). Satu kasus dengan beberapa form → panggil tool SEKALI PER FORM, semua panggilan dalam satu respons. Daftar form & kunci:\n${iamsarFormKeysSummary()}`;
+  return `Isi field form IAMSAR (form asli App. K/L/M — IAMSAR Manual 2022) — SATU form per panggilan. ATURAN: formId wajib salah satu dari ${IAMSAR_FORM_IDS.join(', ')}; values = objek {storeKey: nilai string} — HANYA storeKey terdaftar di bawah. Angka ditulis apa adanya tanpa satuan bila kolomnya sudah bersatuan (mis. "250", "14", "0.8"); arah angin/arus dalam derajat True. KOORDINAT (kunci berakhiran -lat/-lng atau lat/lng) WAJIB menyertakan huruf belahan (N/S untuk latitude, E/W untuk longitude) atau derajat desimal bertanda (S/W negatif) — contoh benar: "06° 30' 50\" S", "-6.513889"; contoh SALAH: "06° 30' 50\"" tanpa belahan (belahan worksheet dilingkari otomatis dari nilai ini, jadi belahan wajib ada). TANGGAL kunci *-date = format apa pun dari soal (mis. "18 November 2026"); JAM kunci *-time = format apa pun dari soal (zona apa pun dikonversi aplikasi ke UTC). JAM OBSERVASI baris ASW (asw.A.1-r{n}-time) = format apa pun dari soal dan WAJIB menyertakan tanggal bila soal memberinya (mis. "18 November 2026 00.00 WIB") — worksheet menormalkan sendiri ke JAM observasi HHMM pada kolom "Time of observation" (contoh "0000", "0600" — kolom ini BUKAN tanggal, persis contoh pengisian profil AusSAR) dan interval HHMM. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu) — isi semua baris yang datanya ada di soal, JANGAN mengarang baris kosong. IDENTITAS HEADER (SEMUA form ber-header iamsar — id.caseTitle/id.date/id.caseNumber/id.datumNumber/id.planner/id.searchPlan/id.searchObject = kunci BERSAMA satu store seluruh worksheet, cukup diisi pada SATU panggilan form mana pun — WAJIB diisi dari analisis soal): id.caseTitle = JUDUL KASUS RINGKAS hasil analisismu atas soal (penanda kasus + jenis kejadian, contoh "PK-TAL Lost Contact", "KM Sinar Jaya Terbakar" — BUKAN kutipan panjang soal); id.date = tanggal kasus (format apa pun — aplikasi mengonversi ke MMDD Basarnas; kosong = otomatis tanggal saat input); id.caseNumber & id.datumNumber = nomor kasus/datum (default "01" — isi bila soal menyebut); id.planner = nama perencana HANYA bila soal menyebut (kosongkan = otomatis nama akun); id.searchPlan = huruf search plan A/B/C (default "A" — dilingkari otomatis); id.searchObject = OBJEK PENCARIAN hasil analisis soal (mis. "PK-TAL B737-500", "Person in water — 3 orang", "KM Sinar Jaya + 12 crew") — WAJIB dikirim (usulanmu TAMPIL sebagai kartu KONFIRMASI PILIHAN OBJEK di kolom chat dan baru diterapkan setelah operator memilih, jadi usulkan objek yang paling tepat dari soal, JANGAN mengarang). Satu kasus dengan beberapa form → panggil tool SEKALI PER FORM, semua panggilan dalam satu respons. Daftar form & kunci:\n${iamsarFormKeysSummary()}`;
 }
 
 /** Parameter JSON Schema (subset OpenAPI — tipe UPPERCASE, dinormalisasi server). */
@@ -383,7 +420,11 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
     let key = rawKey.trim();
     // Normalisasi bila model/riwayat menghasilkan format double-r (mis. awa.A.1-rr1-dir -> awa.A.1-r1-dir)
     key = key.replace(/-rr(\d+)-/, '-r$1-');
-    if (!validKeys.has(key)) {
+    // Kunci bersama id.searchObject sah untuk FORM MANA PUN (instruksi AI:
+    // identitas header cukup SEKALI pada salah satu panggilan — form tanpa
+    // garis "Search object" di halaman asli tidak menolak seluruh panggilan;
+    // nilai ditahan client sebagai usulan kartu konfirmasi).
+    if (!validKeys.has(key) && key !== IAMSAR_SEARCH_OBJECT_KEY) {
       errors.push(`storeKey "${key}" tidak terdaftar — gunakan daftar kunci pada deskripsi tool (formId ${formId}).`);
       continue;
     }
@@ -422,4 +463,4 @@ export const IAMSAR_TOOL_NAMES = [IAMSAR_SET_FIELDS_TOOL_NAME, 'ask_for_case_dat
  * Instruksi paksa (jaring pengaman soal kasus tanpa panggilan tool) profil
  * IAMSAR — pasangan FORCED_RETRY_INSTRUCTION AusSAR.
  */
-export const IAMSAR_FORCED_RETRY_INSTRUCTION = 'PENTING: ini soal kasus perencanaan SAR metode IAMSAR. Panggil SEKARANG, pada respons ini, tool set_iamsar_fields untuk SETIAP form IAMSAR yang relevan dengan data dari soal — satu panggilan per form, SEMUA dalam SATU respons (mis. iamsar-awa untuk angin atas K-10, iamsar-adw untuk drift K-6/K-7, iamsar-k13-datum untuk Datum K-13/K-14, iamsar-asw untuk lebar sapuan K-19, iamsar-zta untuk usaha pencarian total L-2, iamsar-ea untuk alokasi usaha L-7/L-8, iamsar-total-e untuk Total probable error K-31 bila soal menyebut alat navigasi/GPS). Pada form ber-header mana pun yang kamu panggil (mis. iamsar-awa, iamsar-asw, iamsar-ea) isi JUGA identitas header dari analisis soal — cukup SEKALI pada salah satu panggilan (kunci id.* dibagi seluruh worksheet): id.caseTitle (judul kasus ringkas, mis. "PK-TAL Lost Contact"), id.date (tanggal kasus), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut) dan id.searchPlan ("A" bila tidak menyebut). HANYA storeKey terdaftar yang boleh diisi. FAKTA soal yang wajib dan benar-benar tidak ada JANGAN dikarang: sebutkan di jawaban dan tanyakan via ask_for_case_data; form lain yang datanya lengkap tetap dipanggil. Pilihan planner (trial C, kurva POD, kondisi kurva fs) pakai default standar IAMSAR tanpa bertanya dan nyatakan sebagai asumsi.';
+export const IAMSAR_FORCED_RETRY_INSTRUCTION = 'PENTING: ini soal kasus perencanaan SAR metode IAMSAR. Panggil SEKARANG, pada respons ini, tool set_iamsar_fields untuk SETIAP form IAMSAR yang relevan dengan data dari soal — satu panggilan per form, SEMUA dalam SATU respons (mis. iamsar-awa untuk angin atas K-10, iamsar-adw untuk drift K-6/K-7, iamsar-k13-datum untuk Datum K-13/K-14, iamsar-asw untuk lebar sapuan K-19, iamsar-zta untuk usaha pencarian total L-2, iamsar-ea untuk alokasi usaha L-7/L-8, iamsar-total-e untuk Total probable error K-31 bila soal menyebut alat navigasi/GPS). Pada form ber-header mana pun yang kamu panggil (mis. iamsar-awa, iamsar-asw, iamsar-ea) isi JUGA identitas header dari analisis soal — cukup SEKALI pada salah satu panggilan (kunci id.* dibagi seluruh worksheet): id.caseTitle (judul kasus ringkas, mis. "PK-TAL Lost Contact"), id.date (tanggal kasus), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut), id.searchPlan ("A" bila tidak menyebut) dan id.searchObject (objek pencarian hasil analisis soal — diterapkan aplikasi setelah operator konfirmasi pilihan di kartu chat, jadi kirim usulan terbaik dari soal). HANYA storeKey terdaftar yang boleh diisi. FAKTA soal yang wajib dan benar-benar tidak ada JANGAN dikarang: sebutkan di jawaban dan tanyakan via ask_for_case_data; form lain yang datanya lengkap tetap dipanggil. Pilihan planner (trial C, kurva POD, kondisi kurva fs) pakai default standar IAMSAR tanpa bertanya dan nyatakan sebagai asumsi.';

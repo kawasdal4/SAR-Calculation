@@ -8,34 +8,38 @@
  *    POC per sel = estimasi manual operator; TERCATAT di note).
  *
  * Koordinat: garis isian vektor halaman asli (scripts/batch6_calib.py,
- * PyMuPDF; sistem y-naik pt — layar = ekspor). Field identitas kasus
- * (case title/planner/date/datum/search object) tetap UNBOUND sesuai
- * kebijakan store v2 (R2). E header = duplikat nilai baris 1 (computed
- * sama). Baris 7 M-1: dua kotak di kiri/kanan "=" tercetak.
+ * PyMuPDF; sistem y-naik pt — layar = ekspor). Identitas kasus header
+ * M-1/M-4 (Case title, Planner's name, Date, Search object) TERIKAT kunci
+ * `id.*` bersama seluruh worksheet ber-header (permintaan operator —
+ * ./identityHeader; derivasi Date via resolver h-date). Kotak Datum
+ * Latitude/Longitude/Time header tetap UNBOUND (kebijakan store v2, R2).
+ * E header = duplikat nilai baris 1 (computed sama). Baris 7 M-1: dua
+ * kotak di kiri/kanan "=" tercetak.
  */
 import type { IamsarFormField, IamsarFormDef } from './types';
 
 const PAGE_SIZE = { w: 651.968, h: 898.583 } as const;
 
-/** Field header identitas — unbound (kebijakan store v2), geometri final. */
+/** Field header identitas — kunci id.* bersama (permintaan operator);
+ *  geometri final. Datum lat/lng/time header tetap unbound (kebijakan R2). */
 const m1Header: IamsarFormField[] = [
-  { id: 'h-case', page: 419, kind: 'unbound', line: { x0: 143.15, x1: 351.21, y: 702.87 }, note: 'Header — Case title (identitas, unbound)' },
-  { id: 'h-planner', page: 419, kind: 'unbound', line: { x0: 424.5, x1: 531.21, y: 702.87 }, note: "Header — Planner's name (identitas, unbound)" },
-  { id: 'h-date', page: 419, kind: 'unbound', line: { x0: 558.11, x1: 581.1, y: 702.87 }, note: 'Header — Date (identitas, unbound)' },
+  { id: 'h-case', page: 419, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 143.15, x1: 351.21, y: 702.87 }, note: 'Header — Case title (kunci bersama id.caseTitle — analisis AI asisten; input)' },
+  { id: 'h-planner', page: 419, kind: 'input', storeKey: 'id.planner', line: { x0: 424.5, x1: 531.21, y: 702.87 }, note: "Header — Planner's name (kunci bersama id.planner — otomatis nama akun login; input)" },
+  { id: 'h-date', page: 419, kind: 'input', storeKey: 'id.date', line: { x0: 558.11, x1: 581.1, y: 702.87 }, noUnit: true, note: 'Header — Date (kunci bersama id.date — Basarnas MMDD; kosong = tanggal saat input; kotak sempit tanpa satuan tercetak → margin 1 pt aturan B.5; input)' },
   { id: 'h-lat', page: 419, kind: 'unbound', line: { x0: 139.21, x1: 227.21, y: 680.5 }, note: 'Header — Datum Latitude (identitas, unbound)' },
   { id: 'h-lng', page: 419, kind: 'unbound', line: { x0: 242.21, x1: 330.21, y: 680.5 }, note: 'Header — Datum Longitude (identitas, unbound)' },
   { id: 'h-time', page: 419, kind: 'unbound', line: { x0: 345.21, x1: 375.47, y: 680.5 }, note: 'Header — Datum Time (identitas, unbound)' },
-  { id: 'h-so', page: 419, kind: 'unbound', line: { x0: 451.23, x1: 548.1, y: 628.0 }, note: 'Header — Search object (identitas, unbound)' },
+  { id: 'h-so', page: 419, kind: 'input', storeKey: 'id.searchObject', line: { x0: 451.23, x1: 548.1, y: 628.0 }, note: 'Header — Search object (kunci bersama id.searchObject — analisis AI asisten setelah konfirmasi kartu chat; input)' },
 ];
 
 const m4Header: IamsarFormField[] = [
-  { id: 'h-case', page: 422, kind: 'unbound', line: { x0: 114.8, x1: 322.87, y: 751.39 }, note: 'Header — Case title (identitas, unbound)' },
-  { id: 'h-planner', page: 422, kind: 'unbound', line: { x0: 396.16, x1: 502.87, y: 751.39 }, note: "Header — Planner's name (identitas, unbound)" },
-  { id: 'h-date', page: 422, kind: 'unbound', line: { x0: 529.76, x1: 552.76, y: 751.39 }, note: 'Header — Date (identitas, unbound)' },
+  { id: 'h-case', page: 422, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.8, x1: 322.87, y: 751.39 }, note: 'Header — Case title (kunci bersama id.caseTitle — analisis AI asisten; input)' },
+  { id: 'h-planner', page: 422, kind: 'input', storeKey: 'id.planner', line: { x0: 396.16, x1: 502.87, y: 751.39 }, note: "Header — Planner's name (kunci bersama id.planner — otomatis nama akun login; input)" },
+  { id: 'h-date', page: 422, kind: 'input', storeKey: 'id.date', line: { x0: 529.76, x1: 552.76, y: 751.39 }, noUnit: true, note: 'Header — Date (kunci bersama id.date — Basarnas MMDD; kosong = tanggal saat input; kotak sempit tanpa satuan tercetak → margin 1 pt aturan B.5; input)' },
   { id: 'h-lat', page: 422, kind: 'unbound', line: { x0: 110.87, x1: 198.87, y: 729.02 }, note: 'Header — Datum Latitude (identitas, unbound)' },
   { id: 'h-lng', page: 422, kind: 'unbound', line: { x0: 213.87, x1: 301.87, y: 729.02 }, note: 'Header — Datum Longitude (identitas, unbound)' },
   { id: 'h-time', page: 422, kind: 'unbound', line: { x0: 316.87, x1: 347.12, y: 729.02 }, note: 'Header — Datum Time (identitas, unbound)' },
-  { id: 'h-so', page: 422, kind: 'unbound', line: { x0: 422.89, x1: 519.76, y: 676.52 }, note: 'Header — Search object (identitas, unbound)' },
+  { id: 'h-so', page: 422, kind: 'input', storeKey: 'id.searchObject', line: { x0: 422.89, x1: 519.76, y: 676.52 }, note: 'Header — Search object (kunci bersama id.searchObject — analisis AI asisten setelah konfirmasi kartu chat; input)' },
 ];
 
 export const IAMSAR_MPM_POINT_FORM = {

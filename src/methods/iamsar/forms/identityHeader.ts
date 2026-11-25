@@ -17,7 +17,11 @@
  *  - id.planner    → tanpa derivasi resolver (seed nama akun login oleh
  *    chain tab — seedIamsarIdentityPlanner);
  *  - id.datumNumber→ "01";
- *  - id.searchPlan → "A" (lingkaran Search plan A/B/C = decision kunci ini).
+ *  - id.searchPlan → "A" (lingkaran Search plan A/B/C = decision kunci ini);
+ *  - id.searchObject → tanpa derivasi resolver (usulan objek pencarian dari
+ *    analisis AI asisten; DITERAPKAN hanya setelah operator MENGONFIRMASI
+ *    pilihan di kartu konfirmasi Search object pada kolom chat —
+ *    IamsarSearchObjectCard — pola kartu konfirmasi profil AusSAR).
  *
  * Fungsi MURNI — dipakai identik layar & ekspor PDF (aturan B.10) oleh
  * resolver setiap form ber-header (AWA K-10, EA L-7/L-8, …).
@@ -69,8 +73,9 @@ export function basarnasTodayMmdd(now: Date = new Date()): string {
  * Derivasi kotak identitas header yang KOSONG — sumber tunggal untuk semua
  * resolver form ber-header. Id field header seragam `header-case-title`,
  * `header-case-number`, `header-date`, `header-planner`,
- * `header-datum-number`, `header-search-plan` di seluruh registry.
- * Kotak tanpa derivasi (case title, planner) → '' (menunggu AI/seed akun).
+ * `header-datum-number`, `header-search-plan`, `header-search-object`
+ * di seluruh registry. Kotak tanpa derivasi (case title, planner, search
+ * object) → '' (menunggu AI/seed akun/kartu konfirmasi objek chat).
  */
 export function deriveIamsarIdentityHeader(
   fieldId: string,
@@ -87,6 +92,11 @@ export function deriveIamsarIdentityHeader(
       return '01';
     case 'header-search-plan':
       return 'A';
+    case 'header-search-object':
+      // Search object TIDAK pernah di-rekaan: diisi dari analisis AI asisten
+      // SETELAH operator mengonfirmasi pilihan objek di kartu chat
+      // (IamsarSearchObjectCard) atau mengetik manual di worksheet.
+      return '';
     default:
       return '';
   }
