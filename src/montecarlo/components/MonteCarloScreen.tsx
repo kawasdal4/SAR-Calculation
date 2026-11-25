@@ -12,8 +12,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import CoordinateInput from '@/components/sar/CoordinateInput';
+import { toast } from 'sonner';
 
 import MCMap from './MCMap';
+import McCaseManager from './McCaseManager';
 import { createRunner } from '../client';
 import { exportSchemaPng, buildCsv, buildGeoJson, buildReport } from '../exports';
 import { fmtBasarnas, fmtBasarnasZ, fmtDms, fmtTw } from '../geo';
@@ -111,8 +113,16 @@ export default function MonteCarloScreen({ onClose }: Props) {
     return () => r.dispose();
   }, []);
 
-  // wind current default mengikuti sumber (§3.4 / §8 no.2)
+  // wind current default mengikuti sumber (§3.4 / §8 no.2). Saat memuat
+  // kasus tersimpan, nilai addWindCurrent dari kasus dikonsumsi SEKALI lewat
+  // ref agar tidak ditimpa default ketika sumber berubah (Save/Load Case).
+  const addWindRestoreRef = useRef<boolean | null>(null);
   useEffect(() => {
+    if (addWindRestoreRef.current !== null) {
+      setAddWindCurrent(addWindRestoreRef.current);
+      addWindRestoreRef.current = null;
+      return;
+    }
     setAddWindCurrent(sumber !== 'bmkg');
   }, [sumber]);
 
@@ -286,6 +296,168 @@ export default function MonteCarloScreen({ onClose }: Props) {
     );
   }, [manualWindSpeed, manualWindDir, altitudeFt]);
 
+  // ---- Save/Load Case (per akun, profil 'montecarlo') -------------------------
+  // Jalur simpan/muat layar MC — setara Save/Open Case profil AusSAR/IAMSAR.
+  // Server (/api/sar-cases) menandai owner = akun sesi & memfilter daftar per
+  // akun, jadi setiap akun punya jalur kasus sendiri. Snapshot = seluruh input
+  // + data lingkungan (env) + angin lapisan atas (aloft) yang sudah diambil;
+  // hasil simulasi TIDAK disimpan (dihitung ulang deterministik dari seed).
+
+  /** Bangun payload kasus dari state layar saat ini (null = tidak ada). */
+  const buildMcCaseState = useCallback(() => {
+    return {
+      state: {
+        profile: 'montecarlo' as const,
+        savedAt: new Date().toISOString(),
+        mcInputs: {
+          datumLat,
+          datumLon,
+          tDistressLocal,
+          tDistressTz,
+          tDatumLocal,
+          tDatumTz,
+          objectCategoryId,
+          skenario,
+          altitudeFt,
+          aircraft,
+          parachuteTypeId,
+          glideRatio,
+          glideSpeedKts,
+          positionErrorNm,
+          timeErrorHours,
+          windForecastErrorKts,
+          currentErrorKts,
+          particles,
+          dtMinutes,
+          seed,
+          confidencePct,
+          gridCellDeg,
+          sumber,
+          manualWindSpeed,
+          manualWindDir,
+          manualCurSpeed,
+          manualCurDir,
+          addWindCurrent,
+          errorConversion,
+          ar1Enabled,
+          ar1Phi,
+          hz24,
+          hz48,
+          hz72,
+        },
+        env,
+        aloft,
+      },
+    };
+  }, [
+    datumLat, datumLon, tDistressLocal, tDistressTz, tDatumLocal, tDatumTz,
+    objectCategoryId, skenario, altitudeFt, aircraft, parachuteTypeId,
+    glideRatio, glideSpeedKts, positionErrorNm, timeErrorHours,
+    windForecastErrorKts, currentErrorKts, particles, dtMinutes, seed,
+    confidencePct, gridCellDeg, sumber, manualWindSpeed, manualWindDir,
+    manualCurSpeed, manualCurDir, addWindCurrent, errorConversion,
+    ar1Enabled, ar1Phi, hz24, hz48, hz72, env, aloft,
+  ]);
+
+  /** Pulihkan payload kasus ke layar. Return false bila payload ditolak. */
+  const applyMcCaseState = useCallback((state: Record<string, unknown>): boolean => {
+    if (!state || typeof state !== 'object' || state['profile'] !== 'montecarlo') {
+      toast.error('Bukan kasus Monte Carlo — muat lewat profil yang sesuai.');
+      return false;
+    }
+    const inp = state['mcInputs'];
+    if (!inp || typeof inp !== 'object' || Array.isArray(inp)) {
+      toast.error('Data input kasus tidak terbaca (mcInputs tidak valid).');
+      return false;
+    }
+    const v = inp as Record<string, unknown>;
+    const str = (key: string, dflt: string): string =>
+      typeof v[key] === 'string' ? (v[key] as string) : dflt;
+    const numStr = (key: string, dflt: string): string =>
+      typeof v[key] === 'number' && Number.isFinite(v[key] as number)
+        ? String(v[key])
+        : str(key, dflt);
+    const bool = (key: string, dflt: boolean): boolean =>
+      typeof v[key] === 'boolean' ? (v[key] as boolean) : dflt;
+    const num = (key: string, dflt: number): number =>
+      typeof v[key] === 'number' && Number.isFinite(v[key] as number)
+        ? (v[key] as number)
+        : dflt;
+
+    setDatumLat(num('datumLat', datumLat));
+    setDatumLon(num('datumLon', datumLon));
+    setTDistressLocal(str('tDistressLocal', tDistressLocal));
+    setTDistressTz(TZ_OPTIONS.includes(v['tDistressTz'] as TzId) ? (v['tDistressTz'] as TzId) : 'WIB');
+    setTDatumLocal(str('tDatumLocal', tDatumLocal));
+    setTDatumTz(TZ_OPTIONS.includes(v['tDatumTz'] as TzId) ? (v['tDatumTz'] as TzId) : 'WIB');
+    setObjectCategoryId(str('objectCategoryId', ''));
+    const sk = v['skenario'];
+    setSkenario(
+      sk === 'maritim' || sk === 'parasut' || sk === 'glide' || sk === 'jatuh-lurus'
+        ? sk
+        : 'maritim',
+    );
+    setAltitudeFt(numStr('altitudeFt', '10000'));
+    setAircraft(v['aircraft'] === 'helikopter' ? 'helikopter' : 'sayap-tetap');
+    setParachuteTypeId(str('parachuteTypeId', 'c9-escape'));
+    setGlideRatio(numStr('glideRatio', '8'));
+    setGlideSpeedKts(numStr('glideSpeedKts', '100'));
+    setPositionErrorNm(numStr('positionErrorNm', '2'));
+    setTimeErrorHours(numStr('timeErrorHours', '0.5'));
+    setWindForecastErrorKts(numStr('windForecastErrorKts', '8'));
+    setCurrentErrorKts(numStr('currentErrorKts', '0.5'));
+    setParticles(numStr('particles', '5000'));
+    setDtMinutes(numStr('dtMinutes', '15'));
+    setSeed(numStr('seed', '2026'));
+    setConfidencePct(numStr('confidencePct', '95'));
+    setGridCellDeg(numStr('gridCellDeg', '0.05'));
+    const savedSumber = v['sumber'] === 'manual' ? 'manual' as const : 'bmkg' as const;
+    setSumber(savedSumber);
+    setManualWindSpeed(numStr('manualWindSpeed', '15'));
+    setManualWindDir(numStr('manualWindDir', '90'));
+    setManualCurSpeed(numStr('manualCurSpeed', '1.0'));
+    setManualCurDir(numStr('manualCurDir', '90'));
+    // Nilai addWindCurrent tersimpan dikonsumsi sekali oleh efek sumber agar
+    // tidak ditimpa default ketika sumber berganti (addWindRestoreRef).
+    const savedAdd = bool('addWindCurrent', savedSumber === 'manual');
+    addWindRestoreRef.current = savedAdd;
+    setAddWindCurrent(savedAdd);
+    setErrorConversion(v['errorConversion'] === '1d_median' ? '1d_median' : 'iamsar_radial');
+    setAr1Enabled(bool('ar1Enabled', false));
+    setAr1Phi(numStr('ar1Phi', '0.7'));
+    setHz24(bool('hz24', true));
+    setHz48(bool('hz48', true));
+    setHz72(bool('hz72', true));
+
+    // Data lingkungan & angin lapisan atas (opsional — kasus tanpa data ini
+    // kembali ke perilaku normal: auto-ambil saat sumber bmkg).
+    const savedEnv = state['env'];
+    if (
+      savedEnv && typeof savedEnv === 'object' && !Array.isArray(savedEnv) &&
+      Array.isArray((savedEnv as EnvSeries).samples)
+    ) {
+      setEnv(savedEnv as EnvSeries);
+      setEnvStatus([
+        `Data lingkungan dimuat dari kasus (${(savedEnv as EnvSeries).samples.length} sampel) — tidak diambil ulang.`,
+      ]);
+    } else {
+      setEnv(null);
+      setEnvStatus([]);
+    }
+    const savedAloft = state['aloft'];
+    setAloft(
+      savedAloft && typeof savedAloft === 'object' && !Array.isArray(savedAloft) &&
+      Array.isArray((savedAloft as AloftResult).profile)
+        ? (savedAloft as AloftResult)
+        : null,
+    );
+    // Hasil simulasi lama tidak lagi cocok dengan input yang dimuat.
+    setResult(null);
+    setRunError(null);
+    autoEnvKeyRef.current = null;
+    return true;
+  }, [datumLat, datumLon, tDistressLocal, tDatumLocal]);
+
   // ---- jalankan simulasi -------------------------------------------------------
   const runSim = useCallback(async () => {
     setRunError(null);
@@ -404,6 +576,9 @@ export default function MonteCarloScreen({ onClose }: Props) {
           </div>
         </div>
         <div className={styles.mcHeaderRight}>
+          {/* Save/Open Case milik akun ini (profil 'montecarlo') — jalur
+              kasus terpisah per akun, setara profil AusSAR/IAMSAR. */}
+          <McCaseManager buildState={buildMcCaseState} applyState={applyMcCaseState} />
           <a
             href="/montecarlo/verifikasi-leeway"
             target="_blank"
