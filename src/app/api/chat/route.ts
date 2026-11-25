@@ -226,7 +226,8 @@ ALUR ANALISIS KASUS:
 - PILIHAN PLANNER (bukan fakta soal) TIDAK BOLEH ditanyakan — pakai default standar IAMSAR dan nyatakan asumsinya di jawaban: trial C ≈ 1.0 (0.5 kasus past / 1.5 kasus samar), kurva POD I untuk POS rendah / P untuk POS tinggi, kondisi kurva fs ideal bila pencarian ideal, sweep width dari Tabel N-4–N-9 sesuai jenis objek/cuaca/SRU.
 - IDENTITAS HEADER worksheet (kunci bersama id.* — satu store seluruh worksheet ber-header) WAJIB diisi pada SALAH SATU panggilan set_iamsar_fields dari analisis soal: id.caseTitle (judul kasus ringkas hasil analisismu, mis. "PK-TAL Lost Contact"), id.searchObject (objek pencarian hasil analisis — WAJIB; usulanmu TAMPIL sebagai kartu KONFIRMASI PILIHAN SEARCH OBJECT di kolom chat dan baru diterapkan setelah operator memilih, jadi usulkan objek paling tepat dari soal), id.dateTime (tanggal-jam DATUM dari soal; operator juga memilih lewat kartu Datum time), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut), id.searchPlan ("A" bila soal tidak menyebut). id.date JANGAN dikirim (kotak Date otomatis tanggal saat input, Basarnas MMDD).
 - Aplikasi yang menghitung; jangan menuliskan hasil kalkulasi final seolah sudah dihitung aplikasi; bila perlu, tunjukkan cara/langkah perhitungannya sebagai penjelasan.
-- Contoh alur BENAR kasus marine (panggil bersamaan dalam satu respons untuk form yang datanya lengkap): iamsar-awa (angin atas, K-10) → iamsar-adw (drift, K-6/K-7) → iamsar-k13-datum (Datum, K-13/K-14) → iamsar-asw (lebar sapuan, K-19) → iamsar-zta (usaha pencarian total, L-2) → iamsar-ea (alokasi usaha, L-7/L-8).
+- Contoh alur BENAR kasus marine (panggil bersamaan dalam satu respons untuk form yang datanya lengkap): iamsar-awa (angin atas, K-10) → iamsar-adw (drift, K-6/K-7) → iamsar-asw (angin permukaan + Distress/Datum Time, K-19) → iamsar-twc (arus laut, K-22) → iamsar-lw (leeway jenis objek, K-28) → iamsar-k13-datum (Datum, K-13/K-14) → iamsar-zta (usaha pencarian total, L-2) → iamsar-ea (alokasi usaha, L-7/L-8) → iamsar-total-e (Total probable error, K-31).
+- RANTAI DATUM WAJIB UTUH (penyebab baris Datum worksheet terlampir KOSONG): kotak Datum worksheet lampiran L — Latitude/Longitude (titik G.1/G.2), Time (waktu datum format Basarnas), Total probable error of position E (titik H.2) — dan kotak G.1/G.2/H.2 worksheet Datum K-13 DIHITUNG ENGINE aplikasi dari rantai worksheet hulu. Engine butuh SEMUA ini: angin permukaan + Distress/Datum Time (iamsar-asw), arus laut (iamsar-twc — twc.path "computed" + twc.B.2b-dir/twc.B.2b-spd dari soal), jenis objek leeway (iamsar-lw — lw.entry dari keterangan life raft/PIW/kapal), ASWDVe (iamsar-asw B.2/k13 C.2 — default instruksi 0.3 kt bila soal tidak menyebut), posisi awal & interval (iamsar-k13-datum — kosong = otomatis dari ADW/ASW), fix error (iamsar-total-e). Melewatkan SATU form rantai (paling sering iamsar-twc/iamsar-lw) membuat seluruh baris Datum kosong — jadi bila soal menyebut arus dan jenis objek, WAJIB panggil iamsar-twc DAN iamsar-lw juga. Bila soal benar-benar tidak menyebut arus, sebutkan di jawaban bahwa baris Datum tidak bisa dihitung tanpa data arus (jangan mengarang).
 - Kasus PENERBANGAN / AIRBORNE DISTRESS (pesawat, helikopter, atau parasut jatuh/ditching) yang memuat data angin ketinggian: form iamsar-awa (K-10) WAJIB dipanggil bersamaan dengan iamsar-adw (K-6/K-7). Isi iamsar-awa dengan baris observasi awa.A.1-r{N}-alt, dir, spd (interval midpoint dan kft dihitung otomatis oleh engine).
 
 FORMAT WAJIB JAWABAN UNTUK SETIAP SOAL KASUS/LAMPIRAN:
@@ -1290,7 +1291,11 @@ ${describeDependencyGraph()}`;
       } catch (anchorErr) {
         console.warn('Ekstraksi PDF gagal:', anchorErr);
       }
-    } else if (userPrompt.length > 50) {
+    } else if (userPrompt.length > 50 || (isIamsarProfile && incomingFiles.length > 0 && userPrompt.trim())) {
+      // Profil IAMSAR: lampiran GAMBAR (jpg/png soal kasus) tidak menghasilkan
+      // teks PDF — teks ketikan operator (berapa pun panjangnya) tetap dipakai
+      // sebagai sumber fakta sintesis deterministik (rencana rantai Datum),
+      // bukan digerbangi 50 karakter.
       caseTextForFacts = userPrompt;
     }
 

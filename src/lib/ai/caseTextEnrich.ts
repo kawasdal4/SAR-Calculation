@@ -407,13 +407,36 @@ function parseSurfaceWindSeries(text: string): CaseTextFact<Array<{ obsTime: str
 }
 
 function parseCurrent(text: string): CaseTextFact<{ dirToDeg: number; speedKts: number }> | undefined {
-  const match = text.match(/arus\s*(?:laut|air)?[^.\n]{0,90}?(\d{1,3})\s*[°º⁰*]?\s*(?:\/|at|ke)\s*(\d{1,3}(?:[.,]\d+)?)\s*(?:knot|kts|knots)/i)
+  // Pola arah-dulu: "Arus laut di lokasi : 250⁰ / 0,3 knots" → (arah, laju).
+  const dirFirst = text.match(/arus\s*(?:laut|air)?[^.\n]{0,90}?(\d{1,3})\s*[°º⁰*]?\s*(?:\/|at|ke)\s*(\d{1,3}(?:[.,]\d+)?)\s*(?:knot|kts|knots)/i)
     ?? text.match(/(?:current|tidal)\s*(?:setting|stream)?[^.\n]{0,50}?(\d{1,3})\s*[°º⁰*]?\s*(?:\/|@|at)\s*(\d{1,3}(?:[.,]\d+)?)\s*(?:knot|kts|knots)/i);
-  if (!match) return undefined;
-  const dirToDeg = Number(match[1]);
-  const speedKts = toUnitSpeed(match[2]);
+  if (dirFirst) {
+    return toCurrentFact(dirFirst[1], dirFirst[2], text, dirFirst.index);
+  }
+  // Variasi LAJU-DULU (kasus nyata: "Arus laut 0,8 knot ke arah 070°" /
+  // "current 0.5 knots towards 070") — laju sebelum arah, konektor
+  // "ke arah/arah/ke/menuju/towards". Tanpa ini fakta arus lolos dari
+  // sintesis rencana → TWC K-22 kosong → baris Datum worksheet terlampir
+  // (G.1/G.2/H.2) tidak pernah dihitung engine.
+  const speedFirst = text.match(/arus\s*(?:laut|air)?[^.\n]{0,60}?(\d{1,3}(?:[.,]\d+)?)\s*(?:knot|kts|knots)[^.\n]{0,25}?(?:ke\s*arah|arah|menuju|ke)\s*(\d{1,3})\s*[°º⁰*]?/i)
+    ?? text.match(/(?:current|tidal)[^.\n]{0,50}?(\d{1,3}(?:[.,]\d+)?)\s*(?:knot|kts|knots)[^.\n]{0,25}?(?:towards?|setting|to)\s*(\d{1,3})\s*[°º⁰*]?/i);
+  if (speedFirst) {
+    return toCurrentFact(speedFirst[2], speedFirst[1], text, speedFirst.index);
+  }
+  return undefined;
+}
+
+/** Validasi + bungkus pasangan (arah KE °T, laju) hasil parse pola arus. */
+function toCurrentFact(
+  dirRaw: string,
+  speedRaw: string,
+  text: string,
+  index: number | undefined,
+): CaseTextFact<{ dirToDeg: number; speedKts: number }> | undefined {
+  const dirToDeg = Number(dirRaw);
+  const speedKts = toUnitSpeed(speedRaw);
   if (!Number.isFinite(dirToDeg) || dirToDeg > 360 || !Number.isFinite(speedKts) || speedKts > 15) return undefined;
-  return { value: { dirToDeg, speedKts }, source: snippet(text, match.index ?? 0) };
+  return { value: { dirToDeg, speedKts }, source: snippet(text, index ?? 0) };
 }
 
 const DATUM_TIME_PHRASES: RegExp[] = [
