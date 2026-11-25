@@ -50,6 +50,8 @@
  * cache sendiri per sel 0,05° (1 jam) di helper surface-wind.
  */
 
+import dns from 'node:dns';
+import https from 'node:https';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   resolveBmkgSurfaceWindDetailed,
@@ -57,6 +59,14 @@ import {
   type BmkgWalkResult,
 } from '../../weather/surface-wind/bmkg';
 import { getSession, unauthorized } from '@/lib/auth';
+
+// marine-api.open-meteo.com punya rekam AAAA — undici Node coba IPv6 dulu lalu
+// ETIMEDOUT di host tanpa rute IPv6. Paksa IPv4-dulu (aman juga di Vercel).
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {
+  /* runtime non-node — biarkan default */
+}
 
 const OM_FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const OM_MARINE = 'https://marine-api.open-meteo.com/v1/marine';
@@ -131,14 +141,44 @@ const EMPTY: HourlyPayload = { times: [], speedKts: [], dirDeg: [] };
 
 const floorHourMs = (t: number): number => Math.floor(t / 3_600_000) * 3_600_000;
 
-async function fetchJsonOnce(url: string): Promise<Record<string, unknown>> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'sar-workbench/1.0 (mc env)' },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    cache: 'no-store',
+/**
+ * GET https JSON dengan FORSIRAN IPv4 (`family: 4`) via node:https.
+ * WHY: fetch global Next/undici mencoba IPv6 marine-api.open-meteo.com (rekam
+ * AAAA) lebih dulu dan ETIMEDOUT di host tanpa rute IPv6 — `dns
+ * .setDefaultResultOrder('ipv4first')` TIDAK dihormati fetch bundling Next
+ * (terverifikasi 2026-11-25). node:https dengan family 4 bypass keduanya;
+ * di Vercel (tanpa egress IPv6) perilakunya identik.
+ */
+function fetchJsonOnce(url: string): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        family: 4,
+        headers: { 'User-Agent': 'sar-workbench/1.0 (mc env)', Accept: 'application/json' },
+        timeout: FETCH_TIMEOUT_MS,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status < 200 || status >= 300) {
+          res.resume();
+          reject(new Error(`Open-Meteo HTTP ${status}`));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>);
+          } catch (err) {
+            reject(err instanceof Error ? err : new Error('respons bukan JSON'));
+          }
+        });
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', (err) => reject(err));
   });
-  if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
-  return (await res.json()) as Record<string, unknown>;
 }
 
 /** fetchJson + 1 coba ulang untuk error jaringan sesaat (bukan HTTP status). */
@@ -148,8 +188,22 @@ async function fetchJson(url: string): Promise<Record<string, unknown>> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (/HTTP \d/.test(msg)) throw err; // HTTP status pasti — jangan ulang
+    // pesan "fetch failed" tanpa cause tidak berguna — angkat cause-nya
+    const cause =
+      err instanceof Error && err.cause instanceof Error
+        ? ` (${err.cause.message}${(err.cause as NodeJS.ErrnoException).code ? ` [${(err.cause as NodeJS.ErrnoException).code}]` : ''})`
+        : '';
     await new Promise((r) => setTimeout(r, 1_200));
-    return await fetchJsonOnce(url);
+    try {
+      return await fetchJsonOnce(url);
+    } catch (err2) {
+      const msg2 = err2 instanceof Error ? err2.message : '';
+      const cause2 =
+        err2 instanceof Error && err2.cause instanceof Error
+          ? ` (${err2.cause.message}${(err2.cause as NodeJS.ErrnoException).code ? ` [${(err2.cause as NodeJS.ErrnoException).code}]` : ''})`
+          : '';
+      throw new Error(`${msg2 || 'gagal jaringan'}${cause2 || cause}`);
+    }
   }
 }
 
@@ -341,9 +395,9 @@ export async function GET(req: NextRequest) {
       'coba lagi beberapa menit; sementara angin dipakai dari GFS 10 m Open-Meteo.';
   } else if (bmkgRaw.reason === 'no-coverage' || bmkgRaw.forecast === null) {
     bmkgNote =
-      'Angin BMKG (API terbuka): tidak ada titik desa tercakup BMKG dalam 24 kota/desa ' +
-      'terdekat (cakupan titik prakiraan BMKG per kota, sparse — terutama untuk ' +
-      'koordinat laut jauh dari pantai) — angin dipakai dari GFS 10 m Open-Meteo.';
+      'Angin BMKG (API terbuka): tidak ada titik kecamatan tercakup BMKG dalam 24 ' +
+      'kandidat kecamatan terdekat (jarang — cakupan titik BMKG per kecamatan ' +
+      'Indonesia terverifikasi luas 2026-11-25) — angin dipakai dari GFS 10 m Open-Meteo.';
   } else {
     const bmkg = bmkgRaw.forecast as BmkgForecast;
     if (bmkg.location.distanceKm > MC_BMKG_MAX_DISTANCE_KM) {

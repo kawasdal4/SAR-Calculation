@@ -3,19 +3,30 @@
  *
  * API terbuka BMKG (api.bmkg.go.id/publik/prakiraan-cuaca) hanya menerima
  * kode wilayah adm4 (desa/kelurahan format Kemendagri "XX.XX.XX.XXXX"),
- * BUKAN lat/lon — dan hanya mencakup daratan (desa), 3 hari ke depan,
- * resolusi per jam, wd_deg = arah angin DARI (derajat), ws = km/jam.
- *
- * Cakupan adm4 BMKG SPARSE (titik prakiraan hanya sebagian desa — terverifikasi
- * 2026-11: desa terdekat kerap 404 "Data cuaca tidak ditemukan", titik tercakup
- * pertama bisa 15–40 km lebih jauh). Oleh karena itu kode adm4 diresolve dengan
- * WALK: urutkan desa dari dataset terbuka berkoordinat WGS84
- * (open-admin-data/indonesia-administrative-divisions, 80.534 desa) menurut
- * jarak dari koordinat, lalu probe paralel per batch sampai BMKG menjawab 200;
- * dipilih desa tercakup TERDEKAT. Hasil (positif & negatif) di-cache di memori
- * proses agar klik berulang instan. Tidak ada koordinat/kode yang dikarang di
- * repo ini (aturan GEMINI.md §3); atribusi BMKG wajib dan dicantumkan di UI.
+ * BUKAN lat/lon. TERVERIFIKASI 2026-11-25: cakupan BMKG mencakup SELURUH
+ * KECAMATAN (titik prakiraan per kecamatan) lewat kode KEMENDAGRI kanonik:
+ *  - "adm3.1001" = kelurahan pertama (wilayah urban),
+ *  - "adm3.2001" = desa pertama (wilayah rural).
+ * PERINGATAN PENTING: kode desa pada dataset open-admin-data (mis. "...0008")
+ * BUKAN skema Kemendagri — probe dengan kode itu 404 hampir selalu (inilah
+ * sebab walk lama nyaris selalu gagal dan dikira "cakupan sparse"). Oleh
+ * karena itu kode diresolve dari 6 digit pertama id dataset (adm3 kecamatan,
+ * yang VALID) + sufiks kanonik .1001/.2001; nama & koordinat FINAL diambil
+ * dari respons BMKG (lokasi) — bukan dari desa dataset. Hasil (positif &
+ * negatif) di-cache di memori proses. Tidak ada koordinat/kode yang dikarang
+ * di repo ini (aturan GEMINI.md §3); atribusi BMKG wajib dan dicantumkan di UI.
  */
+
+import dns from 'node:dns';
+
+// marine-api.open-meteo.com punya rekam AAAA (IPv6) — undici Node mencoba
+// IPv6 dulu lalu ETIMEDOUT di host tanpa rute IPv6 (terverifikasi 2026-11-25).
+// Paksa urutan DNS IPv4-dulu untuk seluruh proses (aman juga di Vercel).
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {
+  /* runtime non-node (edge) — biarkan default */
+}
 
 const DATASET_BASE =
   'https://raw.githubusercontent.com/open-admin-data/indonesia-administrative-divisions/main/data';
@@ -115,12 +126,10 @@ function toNum(v: unknown): number {
   return Number.isFinite(n) ? n : Number.NaN;
 }
 
-/** "1101010001" (10 digit) → "11.01.01.0001" (format param API BMKG). */
-function dottedAdm4(id: string): string {
+/** "1101010001" (10 digit) → "11.01.01" (adm3 kecamatan, 6 digit pertama = kode Kemendagri yang valid). */
+function adm3Of(id: string): string {
   const raw = id.replace(/\D/g, '');
-  return raw.length >= 10
-    ? `${raw.slice(0, 2)}.${raw.slice(2, 4)}.${raw.slice(4, 6)}.${raw.slice(6, 10)}`
-    : raw;
+  return raw.length >= 6 ? `${raw.slice(0, 2)}.${raw.slice(2, 4)}.${raw.slice(4, 6)}` : raw;
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -209,11 +218,31 @@ async function nearestVillages(lat: number, lng: number): Promise<VillageRec[]> 
   );
 }
 
-/** Prakiraan angin permukaan BMKG per jam UTC untuk satu adm4 — cache 30 menit. */
+/** Prakiraan angin permukaan BMKG per jam UTC untuk satu adm4.
+ * Nama & koordinat FINAL diambil dari respons BMKG (lokasi) — kode probe
+ * kanonik kecamatan tidak selalu bernama desa dataset. */
 async function fetchBmkgForecast(loc: BmkgLocation): Promise<BmkgForecast> {
   const json = await fetchJson<{
-    data?: Array<{ cuaca?: Array<Array<Record<string, unknown>>> }>;
+    data?: Array<{
+      lokasi?: Record<string, unknown>;
+      cuaca?: Array<Array<Record<string, unknown>>>;
+    }>;
   }>(`${BMKG_ENDPOINT}?adm4=${encodeURIComponent(loc.adm4)}`);
+
+  // Respons BMKG memuat lokasi sebenarnya dari titik prakiraan — pakai itu.
+  const lok = json.data?.[0]?.lokasi;
+  const location: BmkgLocation = lok
+    ? {
+        adm4: typeof lok.adm4 === 'string' && lok.adm4 ? lok.adm4 : loc.adm4,
+        desa: typeof lok.desa === 'string' && lok.desa ? lok.desa : loc.desa,
+        kecamatan: typeof lok.kecamatan === 'string' && lok.kecamatan ? lok.kecamatan : loc.kecamatan,
+        kotkab: typeof lok.kotkab === 'string' && lok.kotkab ? lok.kotkab : loc.kotkab,
+        provinsi: typeof lok.provinsi === 'string' && lok.provinsi ? lok.provinsi : loc.provinsi,
+        lat: Number.isFinite(toNum(lok.lat)) ? (toNum(lok.lat) as number) : loc.lat,
+        lon: Number.isFinite(toNum(lok.lon)) ? (toNum(lok.lon) as number) : loc.lon,
+        distanceKm: loc.distanceKm,
+      }
+    : loc;
 
   const flat: BmkgHourEntry[] = [];
   let analysisDate = '';
@@ -236,16 +265,20 @@ async function fetchBmkgForecast(loc: BmkgLocation): Promise<BmkgForecast> {
     }
   }
   if (flat.length === 0) throw new Error('BMKG tidak mengembalikan data prakiraan angin');
-  return { entries: flat, analysisDate, location: loc };
+  return { entries: flat, analysisDate, location };
 }
 
-/** Probe satu adm4; 404 (titik tidak tercakup BMKG) → null, error jaringan → throw. */
+/**
+ * Probe satu kecamatan dataset via KODE KEMENDAGRI KANONIK: "adm3.1001"
+ * (kelurahan pertama) lalu "adm3.2001" (desa pertama). Kode desa dataset
+ * ("...0008" dst.) BUKAN skema BMKG — 404 hampir selalu (bukti 2026-11-25).
+ * 404 kedua kode → null (negatif di-cache), error jaringan/429 → throw.
+ */
 async function probeAdm4(v: VillageRec): Promise<BmkgForecast | null> {
-  const neg = negativeAdm4.get(v.id);
-  if (neg && Date.now() - neg < NEG_TTL_MS) return null;
-  const adm4 = dottedAdm4(v.id);
-  const loc: BmkgLocation = {
-    adm4,
+  const adm3 = adm3Of(v.id);
+  if (!/\d{2}\.\d{2}\.\d{2}/.test(adm3)) return null;
+  const codes = [`${adm3}.1001`, `${adm3}.2001`];
+  const baseLoc: Omit<BmkgLocation, 'adm4'> = {
     desa: v.desa,
     kecamatan: v.kecamatan,
     kotkab: v.kotkab,
@@ -254,24 +287,35 @@ async function probeAdm4(v: VillageRec): Promise<BmkgForecast | null> {
     lon: v.lon,
     distanceKm: 0,
   };
-  try {
-    return await fetchBmkgForecast(loc);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (/upstream 429/.test(msg)) throw new BmkgRateLimited();
-    if (/upstream 404|tidak ditemukan/.test(msg)) {
-      negativeAdm4.set(v.id, Date.now());
-      return null;
+  let lastNotFound = false;
+  for (const adm4 of codes) {
+    const neg = negativeAdm4.get(adm4);
+    if (neg && Date.now() - neg < NEG_TTL_MS) {
+      lastNotFound = true;
+      continue;
     }
-    throw err;
+    try {
+      return await fetchBmkgForecast({ adm4, ...baseLoc });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/upstream 429/.test(msg)) throw new BmkgRateLimited();
+      if (/upstream 404|tidak ditemukan/.test(msg)) {
+        negativeAdm4.set(adm4, Date.now());
+        lastNotFound = true;
+        continue;
+      }
+      throw err;
+    }
   }
+  return null;
 }
 
 /**
- * Resolve prakiraan BMKG untuk sebuah koordinat: walk desa terdekat per batch
- * paralel sampai ditemukan titik tercakup BMKG TERDEKAT. Sel koordinat 0,05°
- * di-cache 1 jam (positif maupun negatif) agar klik berulang instan.
- * Melempar error jaringan; mengembalikan null bila BMKG tidak mencakup titik ini.
+ * Resolve prakiraan BMKG untuk sebuah koordinat: walk KECAMATAN terdekat
+ * (kode Kemendagri kanonik .1001/.2001 — cakupan titik BMKG per kecamatan,
+ * terverifikasi 2026-11-25) per batch paralel sampai titik tercakup TERDEKAT.
+ * Sel koordinat 0,05° di-cache 1 jam (positif maupun negatif) agar klik
+ * berulang instan. Mengembalikan alasan bila gagal (no-coverage / 429 / error).
  */
 export interface BmkgWalkResult {
   forecast: BmkgForecast | null;
@@ -333,7 +377,12 @@ export async function resolveBmkgSurfaceWindDetailed(
       const probed = await Promise.all(
         batch.map(async (v) => {
           const forecast = await probeAdm4(v);
-          return { forecast, km: haversineKm(lat, lng, v.lat, v.lon) };
+          // Jarak memakai KOORDINAT RESPONS BMKG (titik prakiraan sebenarnya),
+          // bukan desa dataset — kode kanonik kecamatan bisa desa lain.
+          const km = forecast
+            ? haversineKm(lat, lng, forecast.location.lat, forecast.location.lon)
+            : haversineKm(lat, lng, v.lat, v.lon);
+          return { forecast, km };
         }),
       );
       for (const p of probed) {
