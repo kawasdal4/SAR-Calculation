@@ -355,7 +355,12 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 500;
+  /* DI BAWAH pane vektor Leaflet — urutan pane Leaflet: tilePane 200,
+     overlayPane 400 (poligon kontur/area, garis vektor drift, datum),
+     markerPane 600 (mata panah). Dulu z-index 500 sehingga ribuan titik
+     partikel & heatmap MENUTUPI kotak area pencarian dan vektor; sekarang
+     canvas partikel berada di antara tile dan vektor (permintaan 2026-11-25). */
+  z-index: 350;
 }
 
 .mcMapControls {

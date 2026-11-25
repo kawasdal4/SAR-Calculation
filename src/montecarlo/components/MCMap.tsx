@@ -26,6 +26,11 @@
  *    pergeseran): LKP → pusat sebaran T_datum + per horizon, garis berwarna
  *    berbeda per vektor + mata panah + tooltip arah/jarak.
  *  - Semua tampilan tanggal-waktu memakai format Basarnas (TW, geo.ts).
+ *  - Titik partikel digambar TRANSPARAN 50% dan canvas overlay dipindah DI
+ *    BAWAH pane vektor Leaflet (z-index 350 < overlayPane 400): ribuan titik
+ *    tidak lagi menutupi kotak area pencarian (snapshot/envelope), kontur,
+ *    vektor drift, dan marker datum — area & vektor selalu tergambar paling
+ *    atas (terverifikasi 2026-11-25).
  */
 
 import L from 'leaflet';
@@ -162,16 +167,18 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
         }
       }
     }
-    ctx.globalAlpha = 0.6;
+    // Titik partikel transparan 50% (permintaan 2026-11-25): dengan ribuan
+    // titik pekat, kotak area pencarian (snapshot/envelope), kontur, vektor
+    // drift dan datum tetap terlihat — canvas juga berada DI BAWAH pane vektor
+    // Leaflet (lihat .mcMapOverlay z-index).
+    ctx.globalAlpha = 0.5;
     for (let i = 0; i < count; i++) {
       const lat = res.datumLat + res.snapY[idx][i] / 60;
       const lon = res.datumLon + res.snapX[idx][i] / 60;
       const p = map.latLngToContainerPoint([lat, lon]);
       if (res.snapStranded[idx][i]) {
-        ctx.globalAlpha = 0.95;
         ctx.fillStyle = '#b45309';
         ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-        ctx.globalAlpha = 0.6;
       } else {
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
