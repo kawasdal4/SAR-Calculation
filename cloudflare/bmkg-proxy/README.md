@@ -83,19 +83,32 @@ npx wrangler secret put USER_AGENT        # atau edit [vars] lalu deploy ulang
 npx wrangler deploy
 ```
 
-## Catatan jujur tentang Cloudflare challenge
+## Hasil verifikasi lapangan (2026-11-25) — challenge TERTUTUP untuk akses otomatis
 
-Worker ini **bukan jaminan** lolos challenge: origin BMKG bisa meminta
-challenge ke penangan yang berasal dari IP datacenter Cloudflare (worker).
-Yang sudah dilakukan: UA jelas, `Accept` JSON, error 502 informatif.
-Bila challenge tetap muncul, opsi lanjutan (urut biaya):
+Worker ini sudah dideploy dan diuji langsung (`bmkg-maritim-sar-proxy.kawasdal4.workers.dev`).
+Hasil definitif: origin BMKG menjawab **HTTP 403 + header `cf-mitigated: challenge`**
+(Cloudflare **managed challenge**) untuk SEMUA percobaan berikut:
 
-1. Isi `USER_AGENT` browser terkini (paling sering cukup).
-2. Jadwalkan pengambilan di luar worker (cron + penyimpanan, mis. VPS kecil
-   atau GitHub Actions yang menulis hasil ke KV/R2/D1, lalu worker membaca
-   dari situ — origin hanya diambil 1×/jam oleh satu klien "rumah").
-3. Minta akses/izin resmi API BMKG Maritim (jalur paling benar untuk operasional
-   SAR resmi).
+1. `curl` UA generik → 403 "Just a moment…".
+2. `curl` + UA Chrome terkini + `Accept` JSON → 403.
+3. Impersonasi TLS penuh Chrome 131/Chrome 124/Safari 18.4 (curl_cffi) → 403.
+4. Egress Cloudflare Worker + UA browser + `Referer`/`Origin`/`Sec-Fetch`
+   same-origin + Smart Placement → 403 (ditangkap worker, kini dilaporkan
+   sebagai JSON `diag` di respons 502).
+
+Managed challenge **wajib eksekusi JavaScript di browser sungguhan** — tidak
+ada client server-side (Vercel function, worker, curl apa pun) yang bisa
+melolosinya. Konsekuensi praktis:
+
+- Worker ini **tetap dipasang** sebagai infrastruktur: bila BMKG memberi
+  whitelist IP/akses resmi, cukup set `NEXT_PUBLIC_MC_BMKG_PROXY` di Vercel —
+  tanpa deploy ulang app.
+- Aplikasi kini memakai **fallback Open-Meteo otomatis** (GFS angin 10 m +
+  Marine API arus laut) lewat route `/api/mc/env` — lihat
+  `src/montecarlo/providers/openenv.ts`. Label sumber tetap jujur di UI dan
+  masuk asumsi laporan MC.
+- Jalur paling benar untuk operasional SAR resmi tetap: **minta akses resmi
+  API BMKG Maritim** (kontak BMKG), lalu aktifkan kembali worker ini.
 
 ## Berkas
 

@@ -169,6 +169,12 @@ async function handle(request, env, ctx) {
   const upstream = await fetch(`${ORIGIN}?${query}`, {
     headers: {
       Accept: 'application/json, text/plain, */*',
+      'Accept-Language': 'id-ID,id;q=0.9,en;q=0.8',
+      Referer: 'https://maritim.bmkg.go.id/',
+      Origin: 'https://maritim.bmkg.go.id',
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-Mode': 'cors',
+      'Sec-Fetch-Dest': 'empty',
       'User-Agent': env.USER_AGENT || 'SAR-Calculation-BMKG-Proxy/1.0 (+search-and-rescue-planning)',
     },
   });
@@ -178,11 +184,18 @@ async function handle(request, env, ctx) {
   const ctype = upstream.headers.get('content-type') ?? '';
   const looksHtml = /text\/html/i.test(ctype) || /<!doctype html|<html[\s>]/i.test(text.slice(0, 200));
   if (!upstream.ok || looksHtml) {
+    // diagnosis: header penting dari edge Cloudflare origin
+    const diag = {};
+    for (const h of ['cf-mitigated', 'cf-ray', 'server', 'cf-chl-bypass']) {
+      const v = upstream.headers.get(h);
+      if (v) diag[h] = v;
+    }
     return json(env, {
       error:
         `BMKG origin tidak mengembalikan JSON (HTTP ${upstream.status}, ${ctype || 'tanpa content-type'}). ` +
         'Kemungkinan Cloudflare challenge di sisi BMKG — coba lagi nanti, perbarui USER_AGENT, atau gunakan mode manual di aplikasi.',
       snippet: text.slice(0, 160),
+      diag,
     }, 502, { 'Cache-Control': 'no-store' });
   }
 

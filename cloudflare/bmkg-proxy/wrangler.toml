@@ -16,9 +16,13 @@ ALLOW_ORIGIN = "*"
 ALLOW_BOX = ""
 # User-Agent ke origin BMKG (opsional) — beberapa edge menolak UA generik.
 # Jika 502 (challenge) terus, isi UA browser Anda, mis.:
-# USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
-USER_AGENT = ""
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 # ---- Pengaturan build (tidak ada langkah build — plain JS module worker) ----
 [build]
 command = ""
+
+# Smart Placement: jalankan worker di datacenter Cloudflare terdekat ke ORIGIN
+# (BMKG, Indonesia) sehingga egress memakai IP Cloudflare Indonesia.
+[placement]
+mode = "smart"

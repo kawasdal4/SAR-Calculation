@@ -19,6 +19,7 @@ import { exportSchemaPng, buildCsv, buildGeoJson, buildReport } from '../exports
 import { fmtDms, fmtUtc } from '../geo';
 import { LEEWAY_DATA, listLeewayCategories } from '../leeway';
 import { clearBmkgCache, fetchBmkgSeries, isProxyConfigured, mergeSeries } from '../providers/bmkg';
+import { fetchOpenEnvSeries } from '../providers/openenv';
 import { fetchWindAloft, manualWindAloft } from '../providers/aloft';
 import { listParachutes } from '../aviation';
 import { computeCoverage, computeTimeWindow, toUtcMs } from '../timewindow';
@@ -172,16 +173,16 @@ export default function MonteCarloScreen({ onClose }: Props) {
   const catsN2 = cats.filter((c) => c.figure === 'N-2');
   const catsN3 = cats.filter((c) => c.figure === 'N-3');
 
-  // ---- ambil data BMKG -------------------------------------------------------
+  // ---- ambil data BMKG (fallback Open-Meteo bila BMKG tertutup challenge) ----
   const fetchBmkg = useCallback(async () => {
     setEnvBusy(true);
     setEnvStatus([]);
     setEnv(null);
+    const lat = datumLat;
+    const lon = datumLon;
+    const tStart = timeWindow?.tDistressMs ?? Date.now() - 12 * 3600_000;
+    const tEnd = timeWindow?.tEndMs ?? Date.now() + 24 * 3600_000;
     try {
-      const lat = datumLat;
-      const lon = datumLon;
-      const tStart = timeWindow?.tDistressMs ?? Date.now() - 12 * 3600_000;
-      const tEnd = timeWindow?.tEndMs ?? Date.now() + 24 * 3600_000;
       setEnvStatus((s) => [...s, 'Mengambil daftar modelrun BMKG…']);
       const cur = await fetchBmkgSeries({ lat, lon, tStart, tEnd, model: 'inaflows', param: 'cur', depth: 0 });
       setEnvStatus((s) => [...s, `Arus InaFlows (depth 0 m): ${cur.series.samples.length} dtime OK.`]);
@@ -190,15 +191,34 @@ export default function MonteCarloScreen({ onClose }: Props) {
       const merged = mergeSeries(cur.series, wind.series);
       setEnv(merged);
       setEnvStatus((s) => [...s, ...cur.warnings.slice(0, 3), ...wind.warnings.slice(0, 3)]);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'gagal';
+    } catch (bmkgErr) {
+      // BMKG Maritim tertutup Cloudflare managed challenge (terverifikasi
+      // 2026-11-25, header cf-mitigated: challenge — UA browser, impersonasi
+      // TLS, dan egress Cloudflare Worker sama-sama 403; akses server-side
+      // otomatis mustahil). Fallback jujur: Open-Meteo GFS angin 10 m +
+      // Marine API arus; sumber tetap ditampilkan & masuk asumsi laporan.
+      const msg = bmkgErr instanceof Error ? bmkgErr.message : 'gagal';
       setEnvStatus((s) => [
         ...s,
-        `GAGAL: ${msg}`,
-        isProxyConfigured()
-          ? 'Proxy terkonfigurasi — periksa log proxy.'
-          : 'API BMKG dilindungi Cloudflare challenge — konfigurasikan NEXT_PUBLIC_MC_BMKG_PROXY (mis. Cloudflare Worker cloudflare/bmkg-proxy), atau gunakan mode manual.',
+        `BMKG gagal: ${msg} — mencoba fallback Open-Meteo (GFS angin + Marine arus)…`,
       ]);
+      try {
+        const fb = await fetchOpenEnvSeries({ lat, lon, tStart, tEnd });
+        setEnv(fb.series);
+        setEnvStatus((s) => [
+          ...s,
+          `Fallback Open-Meteo OK: ${fb.series.samples.length} jam data (angin GFS 10 m, arus Marine API — BUKAN InaFlows).`,
+          ...fb.warnings.slice(0, 3),
+        ]);
+      } catch (fbErr) {
+        setEnvStatus((s) => [
+          ...s,
+          `Fallback Open-Meteo juga gagal: ${fbErr instanceof Error ? fbErr.message : 'gagal'}.`,
+          isProxyConfigured()
+            ? 'Proxy terkonfigurasi — periksa log proxy.'
+            : 'Gunakan input manual (Sumber: Manual), atau tunggu akses resmi BMKG / whitelist Cloudflare.',
+        ]);
+      }
     } finally {
       setEnvBusy(false);
     }
@@ -564,14 +584,17 @@ export default function MonteCarloScreen({ onClose }: Props) {
           </div>
           {!isProxyConfigured() && sumber === 'bmkg' && (
             <div className={styles.mcWarn}>
-              Catatan: API BMKG Maritim dilindungi Cloudflare challenge. Uji langsung dari sandbox mengembalikan halaman &quot;Just a moment…&quot;. Konfigurasikan env <code>NEXT_PUBLIC_MC_BMKG_PROXY</code> (proxy dengan cache, ambil hanya kotak area sekitar LKP) atau pakai mode manual.{' '}
-              Worker Cloudflare siap deploy: <code>cloudflare/bmkg-proxy</code> (lihat README-nya).
+              Catatan: akses otomatis ke API BMKG Maritim tertutup Cloudflare managed challenge — terverifikasi
+              2026-11-25 (header <code>cf-mitigated: challenge</code>; UA browser, impersonasi TLS, dan egress
+              Cloudflare Worker sama-sama 403). Tombol ambil data mencoba BMKG lalu otomatis beralih ke fallback
+              Open-Meteo (GFS angin 10 m + Marine API arus) dengan label sumber jujur. Worker proxy tetap tersedia
+              di <code>cloudflare/bmkg-proxy</code> untuk bila BMKG memberi whitelist/akses resmi.
               {LEEWAY_DATA.meta.verification_page && <span>Data yang lebih tua dari 6 jam / simulasi melewati ujung prakiraan ditandai di bilah waktu.</span>}
             </div>
           )}
           <div className={styles.mcRow}>
             <button type="button" className={`${styles.mcBtn} ${styles.mcBtnSecondary}`} onClick={fetchBmkg} disabled={envBusy || !timeWindow || !!timeWindow.fatal}>
-              {envBusy ? 'Mengambil…' : 'Ambil data BMKG'}
+              {envBusy ? 'Mengambil…' : 'Ambil data cuaca (BMKG → fallback Open-Meteo)'}
             </button>
           </div>
           {envStatus.length > 0 && (

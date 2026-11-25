@@ -81,11 +81,12 @@ Demo browser end-to-end (dev lokal): login → tombol **Monte Carlo** → simula
 
 ## 6. Verifikasi API nyata (temuan penting)
 
-**BMKG Maritim** (`maritim.bmkg.go.id/pusmar/api23/arr_req?modelrun`, uji langsung dari sandbox):
-- Respons = **halaman Cloudflare challenge** ("Just a moment…"), bukan JSON → akses programatik langsung (server maupun browser) **ditolak**. Konsekuensi:
-  1. Lapisan proxy **wajib** — sudah disediakan via env `NEXT_PUBLIC_MC_BMKG_PROXY` (mis. Cloudflare Worker + cache; ambil hanya kotak sekitar LKP).
-  2. UI menampilkan catatan ini saat sumber BMKG dipilih tanpa proxy; kegagalan fetch ditandai, tidak ada pengisian diam-diam, mode manual tersedia.
-- Rentang `dtime`, perilaku `baserun` lama, resolusi grid, konvensi arah, dan nodata **belum bisa diverifikasi** karena challenge — parser provider ditulis toleran (u/v komponen atau speed+dir) dan mencatat peringatan per dtime. **Tindak lanjut:** verifikasi lewat proxy produksi; bila BMKG menerbitkan dokumentasi skema, sesuaikan parser (tidak mengubah keputusan §8 diam-diam).
+**BMKG Maritim** (`maritim.bmkg.go.id/pusmar/api23/arr_req?modelrun`, uji menyeluruh 2026-11-25):
+- Respons = **Cloudflare managed challenge** — header `cf-mitigated: challenge`, 403 "Just a moment…" untuk (a) curl UA generik, (b) UA Chrome terkini, (c) impersonasi TLS penuh Chrome/Safari (curl_cffi), dan (d) **egress Cloudflare Worker** (`bmkg-maritim-sar-proxy.kawasdal4.workers.dev`, UA browser + Referer/Sec-Fetch same-origin + Smart Placement). Managed challenge wajib eksekusi JavaScript browser sungguhan → akses programatik server-side **terverifikasi mustahil**, bukan sekadar "kemungkinan". Konsekuensi:
+  1. Worker proxy tetap terpasang sebagai infrastruktur — aktif via env `NEXT_PUBLIC_MC_BMKG_PROXY` begitu BMKG memberi whitelist/akses resmi (tanpa deploy ulang app).
+  2. **Fallback otomatis Open-Meteo** ditambahkan: route `/api/mc/env` (angin GFS 10 m + arus laut Marine API di koordinat datum, per jam, arah arus "menuju" = konvensi `dirToUV`) + provider `src/montecarlo/providers/openenv.ts`. Tombol ambil data mencoba BMKG dulu, lalu fallback dengan label sumber jujur; sumber fallback tercatat sebagai asumsi laporan MC. Arus fallback BUKAN InaFlows — asumsi "memuat efek angin model" diperlakukan sama (default wind current MATI), dapat ditinjau.
+  3. UI menampilkan catatan verifikasi ini saat sumber BMKG dipilih tanpa proxy; kegagalan ganda ditandai jelas, tidak ada pengisian diam-diam, mode manual tetap tersedia.
+- Rentang `dtime`, perilaku `baserun` lama, resolusi grid, konvensi arah, dan nodata **belum bisa diverifikasi** karena challenge — parser provider BMKG tetap toleran (u/v komponen atau speed+dir) dan mencatat peringatan per dtime. **Tindak lanjut:** verifikasi lewat akses resmi BMKG; bila BMKG menerbitkan dokumentasi skema, sesuaikan parser (tidak mengubah keputusan §8 diam-diam).
 
 **Open-Meteo** (angin lapisan atas): uji langsung **BERHASIL** — variabel `wind_speed_700hPa` (km/j → kt), `wind_direction_700hPa` (°), `geopotential_height_700hPa` (m) tersedia sesuai desain; `past_days` hingga 92 hari didukung; atribusi "Weather data by Open-Meteo.com" (CC BY 4.0) tampil di UI; cache in-memory (≤10.000 panggilan/hari); base URL & API key dapat dikonfigurasi via env `NEXT_PUBLIC_MC_OPENMETEO_BASE` / `NEXT_PUBLIC_MC_OPENMETEO_API_KEY`.
 
@@ -103,8 +104,9 @@ Demo browser end-to-end (dev lokal): login → tombol **Monte Carlo** → simula
 
 | Env | Fungsi |
 | --- | --- |
-| `NEXT_PUBLIC_MC_BMKG_PROXY` | base URL proxy BMKG (Cloudflare Worker dsb.) — tanpa ini, akses langsung ditolak Cloudflare |
+| `NEXT_PUBLIC_MC_BMKG_PROXY` | base URL proxy BMKG (Cloudflare Worker dsb.) — worker sudah terdeploy & teruji; challenge BMKG ternyata managed (`cf-mitigated: challenge`) sehingga tetap 403 — aktifkan env ini hanya bila BMKG memberi whitelist/akses resmi |
 | `NEXT_PUBLIC_MC_OPENMETEO_BASE` | base URL Open-Meteo (default `https://api.open-meteo.com/v1/forecast`) |
 | `NEXT_PUBLIC_MC_OPENMETEO_API_KEY` | API key Open-Meteo (opsional) |
+| (`/api/mc/env`) | fallback angin+arus otomatis (GFS 10 m + Marine API) — route server, tanpa env; dipakai otomatis saat provider BMKG gagal |
 
 Tidak ada dependensi baru; tidak ada versi dependensi yang diubah.
