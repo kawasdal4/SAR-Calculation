@@ -2171,7 +2171,7 @@ ${describeDependencyGraph()}`;
               + `${identityInjection.injectedCaseTitle ? ` — Case title "${plan.identity?.caseTitle}"` : ''}.`,
           );
           if (identityInjection.injectedSearchObject) {
-            iamsarPlanNote += `\n\n🔎 Usulan Search object: "${plan.identity?.searchObject}". Setelah Anda menekan Terapkan, kartu KONFIRMASI SEARCH OBJECT muncul di kolom chat — pilih objek (usulan / pilihan standar IAMSAR / ketik manual) lalu konfirmasi untuk mengisi kotak "Search object" seluruh worksheet terlampir ber-header.`;
+            iamsarPlanNote += `\n\n🔎 Usulan Search object: "${plan.identity?.searchObject}". Kartu KONFIRMASI SEARCH OBJECT langsung muncul di kolom chat begitu analisa selesai (tanpa perlu menekan Terapkan) — pilih objek (usulan / pilihan standar IAMSAR / ketik manual) lalu konfirmasi untuk mengisi kotak "Search object" seluruh worksheet terlampir ber-header.`;
           }
         }
       } catch (planErr) {

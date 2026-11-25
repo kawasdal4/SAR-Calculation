@@ -48,7 +48,7 @@ import { resolveDatumTimeValue } from '@/lib/ai/caseTextEnrich';
 import type { SarCaseSchema } from '@/lib/sar/caseSchema';
 import type { DocumentSnapshot } from '@/lib/sar/dataBank';
 import type { SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
-import { parseIamsarFieldsArgs, splitIamsarSearchObjectProposal, IAMSAR_SEARCH_OBJECT_KEY } from '@/lib/ai/tools/iamsarFields';
+import { extractIamsarProposalsFromCalls, parseIamsarFieldsArgs, splitIamsarSearchObjectProposal, IAMSAR_SEARCH_OBJECT_KEY } from '@/lib/ai/tools/iamsarFields';
 import { IAMSAR_DATUM_DATE_TIME_KEY } from '@/methods/iamsar/forms/identityHeader';
 import { addBasarnasDtgHours, toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 import { loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
@@ -1230,6 +1230,32 @@ export default function AIChatPanel({
                   ? `\n\n📋 Pratinjau ${mutating.length} operasi siap diterapkan (${targetText}). Tinjau di bawah, lalu konfirmasi untuk menerapkan — tidak ada data yang berubah sebelum Anda konfirmasi.`
                   : '\n\n📋 Pratinjau operasi siap diterapkan. Tinjau di bawah, lalu konfirmasi untuk menerapkan.';
             }
+            // Kartu konfirmasi IAMSAR TAMPIL SEKETIKA analisa selesai — TANPA
+            // menunggu klik "Konfirmasi & Terapkan" (permintaan operator):
+            // usulan Search object/Datum time diekstrak murni dari args tool
+            // (TIDAK ada store yang ditulis di sini). Nilai kartu baru masuk
+            // worksheet setelah operator memilih di kartu; field worksheet
+            // lain tetap lewat pratinjau + "Konfirmasi & Terapkan".
+            if (profileId === 'iamsar' && mutating.some((c) => c.name === 'set_iamsar_fields')) {
+              const storeVals = loadIamsarFormStore().values;
+              const extracted = extractIamsarProposalsFromCalls(mutating, {
+                sharedDateTime: storeVals[IAMSAR_DATUM_DATE_TIME_KEY],
+                intervalHours: storeVals['intervalHours'],
+              });
+              const objectProposal = extracted.objectProposal
+                ?? (iamsarIdentityCardShownRef.current
+                  ? null
+                  : { proposed: '', formId: extracted.firstFormId });
+              if (objectProposal) {
+                assistantMsg.iamsarObjectProposal = objectProposal;
+                iamsarIdentityCardShownRef.current = true;
+                assistantMsg.content += '\n\n🔎 Pilih Search object di kartu di bawah — usulan hasil analisis baru diterapkan ke worksheet setelah Anda konfirmasi.';
+              }
+              if (extracted.datumTimeProposal) {
+                assistantMsg.iamsarDatumTimeProposal = extracted.datumTimeProposal;
+                assistantMsg.content += '\n\n🕒 Pilih Datum time di kartu di bawah — kotak "Date/time" worksheet L-1/L-4/L-7 terisi (format Basarnas) setelah Anda konfirmasi.';
+              }
+            }
             setMessages([...newMessages, assistantMsg]);
             break;
           } catch (attemptErr) {
@@ -1634,53 +1660,66 @@ export default function AIChatPanel({
       const partialNote = incomplete.length > 0
         ? `\n\n✍️ Diterapkan dengan data parsial — lengkapi pilihan planner berikut langsung di worksheet: ${incomplete.join('; ')}.`
         : '';
-      // Kartu konfirmasi Search object (profil IAMSAR — pola kartu AusSAR):
-      // usulan AI (ditahan saat apply) atau — bila AI tidak mengusulkan —
-      // kartu pilihan manual. Kartu SELALU muncul untuk analisis kasus
-      // berjalan (ref direset tiap kirim pesan baru): nilai store lama dari
-      // kasus lampau tidak lagi menyembunyikan kartu — operator tetap
-      // memilih/mengubah objek untuk kasus baru. Objek diterapkan ke store
-      // HANYA setelah operator memilih di kartu.
-      let objectProposal = result.iamsarObjectProposal;
-      if (profileId === 'iamsar' && !objectProposal) {
+      // Kartu konfirmasi Search object (profil IAMSAR — pola kartu AusSAR).
+      // SEJAK respons analisis tiba kartu sudah ditempel di pesan (ekstraksi
+      // args saat pesan masuk — tanpa menunggu Terapkan). Di sini kartu yang
+      // SUDAH terbuka dipertahankan apa adanya; kartu baru hanya ditempel
+      // bila pesan belum punya kartu (riwayat lama) — dari usulan apply atau
+      // fallback kartu pilihan manual. Kartu yang sudah dijawab (konfirmasi/
+      // skip) tidak ditempel ulang. Objek diterapkan ke store HANYA setelah
+      // operator memilih di kartu.
+      const objectAnswered = !!(msg.iamsarObjectConfirmed || msg.iamsarObjectSkipped);
+      let objectProposal = objectAnswered
+        ? null
+        : msg.iamsarObjectProposal ?? result.iamsarObjectProposal ?? null;
+      if (profileId === 'iamsar' && !objectProposal && !msg.iamsarObjectProposal && !iamsarIdentityCardShownRef.current) {
         const appliedNames = result.appliedWorksheetNames ?? [];
-        if (appliedNames.some((name) => name.startsWith('iamsar-')) && !iamsarIdentityCardShownRef.current) {
+        if (appliedNames.some((name) => name.startsWith('iamsar-'))) {
           objectProposal = {
             proposed: '',
             formId: appliedNames.find((name) => name.startsWith('iamsar-')) ?? 'iamsar-k13-datum',
           };
         }
       }
-      if (profileId === 'iamsar' && objectProposal) {
+      if (objectProposal) {
         iamsarIdentityCardShownRef.current = true;
       }
-      const objectNote = objectProposal
+      // Catatan kartu hanya untuk kartu yang BARU ditempel di pesan ini —
+      // kartu yang sudah ada sejak respons tiba sudah punya catatannya.
+      const objectNote = objectProposal && !msg.iamsarObjectProposal
         ? '\n\n🔎 Pilih Search object di kartu di bawah — usulan hasil analisis baru diterapkan ke worksheet setelah Anda konfirmasi.'
         : '';
       // Kartu pilihan Datum time (profil IAMSAR): kotak "Date/time" worksheet
-      // lampiran L — usulan dari analisis AI (Datum Time ASW) + kandidat
-      // hitung (distress + interval drift); diterapkan ke kunci bersama
-      // id.dateTime hanya SETELAH operator memilih di kartu.
+      // lampiran L — kartu yang sudah ada sejak respons tiba dipertahankan;
+      // pesan riwayat lama tanpa kartu tetap dapat kartu dari hasil apply
+      // (usulan asw.datumTime + kandidat hitung distress + interval; format
+      // Basarnas). Diterapkan ke kunci bersama id.dateTime hanya SETELAH
+      // operator memilih di kartu.
+      const datumAnswered = !!(msg.iamsarDatumTimeConfirmed || msg.iamsarDatumTimeSkipped);
       let datumTimeProposal: { proposed: string; distressPlus: string | null; formId: string } | null = null;
-      if (profileId === 'iamsar' && (result.appliedWorksheetNames ?? []).some((name) => name.startsWith('iamsar-'))) {
-        const storeVals = loadIamsarFormStore().values;
-        const proposedDt = (storeVals['asw.datumTime'] ?? '').trim();
-        const currentDt = (storeVals[IAMSAR_DATUM_DATE_TIME_KEY] ?? '').trim();
-        if (proposedDt && !currentDt) {
-          const distress = (storeVals['asw.distressTime'] ?? '').trim();
-          const intervalH = parseFloat((storeVals['intervalHours'] ?? '').trim());
-          const distressNorm = distress ? toBasarnasDtgZ(distress) ?? distress : '';
-          const distressPlus = distressNorm && Number.isFinite(intervalH) && intervalH > 0
-            ? addBasarnasDtgHours(distressNorm, intervalH)
-            : null;
-          datumTimeProposal = {
-            proposed: proposedDt,
-            distressPlus: distressPlus ?? null,
-            formId: (result.appliedWorksheetNames ?? []).find((name) => name.startsWith('iamsar-')) ?? 'iamsar-zta',
-          };
+      if (profileId === 'iamsar' && !datumAnswered) {
+        if (msg.iamsarDatumTimeProposal) {
+          datumTimeProposal = msg.iamsarDatumTimeProposal;
+        } else if ((result.appliedWorksheetNames ?? []).some((name) => name.startsWith('iamsar-'))) {
+          const storeVals = loadIamsarFormStore().values;
+          const proposedDt = (storeVals['asw.datumTime'] ?? '').trim();
+          const currentDt = (storeVals[IAMSAR_DATUM_DATE_TIME_KEY] ?? '').trim();
+          if (proposedDt && !currentDt) {
+            const distress = (storeVals['asw.distressTime'] ?? '').trim();
+            const intervalH = parseFloat((storeVals['intervalHours'] ?? '').trim());
+            const distressNorm = distress ? toBasarnasDtgZ(distress) ?? distress : '';
+            const distressPlus = distressNorm && Number.isFinite(intervalH) && intervalH > 0
+              ? addBasarnasDtgHours(distressNorm, intervalH)
+              : null;
+            datumTimeProposal = {
+              proposed: proposedDt,
+              distressPlus: distressPlus ?? null,
+              formId: (result.appliedWorksheetNames ?? []).find((name) => name.startsWith('iamsar-')) ?? 'iamsar-zta',
+            };
+          }
         }
       }
-      const datumTimeNote = datumTimeProposal
+      const datumTimeNote = datumTimeProposal && !msg.iamsarDatumTimeProposal
         ? '\n\n🕒 Pilih Datum time di kartu di bawah — kotak "Date/time" worksheet L-1/L-4/L-7 terisi (format Basarnas) setelah Anda konfirmasi.'
         : '';
       if (result.applied && result.failedWorksheets.length === 0) {

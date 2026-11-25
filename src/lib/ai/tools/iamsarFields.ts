@@ -16,7 +16,7 @@
  */
 import { IAMSAR_FORM_REGISTRY } from '@/methods/iamsar/forms/registry';
 import { IAMSAR_DATUM_DATE_TIME_KEY } from '@/methods/iamsar/forms/identityHeader';
-import { toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
+import { addBasarnasDtgHours, toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 
 export const IAMSAR_SET_FIELDS_TOOL_NAME = 'set_iamsar_fields';
 
@@ -474,6 +474,121 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
 
 /** Nama tool profil IAMSAR (deklarasi = set_iamsar_fields + klarifikasi). */
 export const IAMSAR_TOOL_NAMES = [IAMSAR_SET_FIELDS_TOOL_NAME, 'ask_for_case_data'] as const;
+
+export interface IamsarObjectProposal {
+  proposed: string;
+  formId: string;
+}
+
+export interface IamsarDatumTimeProposal {
+  proposed: string;
+  distressPlus: string | null;
+  formId: string;
+}
+
+export interface IamsarProposalExtraction {
+  /** Minimal SATU panggilan set_iamsar_fields ada di respons analisis. */
+  hasIamsarCalls: boolean;
+  /** formId panggilan IAMSAR pertama — carrier kartu fallback manual. */
+  firstFormId: string;
+  objectProposal: IamsarObjectProposal | null;
+  datumTimeProposal: IamsarDatumTimeProposal | null;
+}
+
+/**
+ * EKSTRAKSI USULAN KARTU SEKETIKA RESPONS ANALISIS TIBA — TANPA menerapkan
+ * apa pun (permintaan operator: kartu konfirmasi Search object/Datum time
+ * tampil LANGSUNG begitu analisa selesai, tidak lagi menunggu operator
+ * menekan "Konfirmasi & Terapkan"). Fungsi MURNI MEMBACA args tool: tidak
+ * ada store yang ditulis di sini; penerapan nilai tetap butuh konfirmasi
+ * operator di kartu masing-masing (handleConfirmIamsarObject / handleConfirm
+ * IamsarDatumTime), dan field worksheet lain tetap lewat pratinjau apply.
+ *
+ * - Search object: usulan dari values panggilan sah (parse), atau diselamatkan
+ *   dari args mentah panggilan gagal validasi (satu kunci asing tidak lagi
+ *   membuang usulan objek — paritas dengan jalur apply).
+ * - Datum time: usulan asw.datumTime (dinormalkan Basarnas "MMDD.HHMM Z")
+ *   + kandidat hitung distress + interval; TIDAK diusulkan bila kunci
+ *   bersama id.dateTime ikut dikirim model ATAU sudah terisi store (nilai
+ *   AI sudah ada lewat apply — kartu tidak perlu menanyakannya lagi).
+ *
+ * `context` = nilai store yang dibaca pemanggil (client): kunci bersama
+ * id.dateTime dan intervalHours (K-13 B.2) untuk kandidat distress+interval.
+ */
+export function extractIamsarProposalsFromCalls(
+  calls: ReadonlyArray<{ name: string; args: Record<string, unknown> }>,
+  context?: { sharedDateTime?: string; intervalHours?: string },
+): IamsarProposalExtraction {
+  let firstFormId = '';
+  let objectProposal: IamsarObjectProposal | null = null;
+  let datumTimeProposal: IamsarDatumTimeProposal | null = null;
+  let argsSetSharedDateTime = false;
+  // Gabungan nilai waktu yang relevan dari SEMUA panggilan: nilai sah hasil
+  // parse (sudah dinormalkan Basarnas oleh parseIamsarFieldsArgs) + teks
+  // mentah yang selamat dari panggilan gagal validasi.
+  const merged: Record<string, string> = {};
+  for (const call of calls) {
+    if (call.name !== IAMSAR_SET_FIELDS_TOOL_NAME) continue;
+    const args = call.args ?? {};
+    const rawFormId = typeof args.formId === 'string' ? args.formId.trim() : '';
+    if (!firstFormId) firstFormId = rawFormId || 'iamsar-k13-datum';
+    const rawValues = args.values;
+    const rawObject = rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)
+      ? (rawValues as Record<string, unknown>)[IAMSAR_SEARCH_OBJECT_KEY]
+      : undefined;
+    const parsed = parseIamsarFieldsArgs(args);
+    if (parsed.ok) {
+      if (parsed.applied.values[IAMSAR_DATUM_DATE_TIME_KEY]) argsSetSharedDateTime = true;
+      const { values, proposal } = splitIamsarSearchObjectProposal(parsed.applied.values);
+      if (proposal !== null && !objectProposal) {
+        objectProposal = { proposed: proposal, formId: parsed.applied.formId };
+      }
+      for (const key of ['asw.datumTime', 'asw.distressTime', 'intervalHours'] as const) {
+        const v = values[key];
+        if (v && !merged[key]) merged[key] = v;
+      }
+    }
+    // Panggilan gagal validasi: usulan objek dari args mentah tetap diselamatkan.
+    if (!objectProposal && typeof rawObject === 'string' && rawObject.trim()) {
+      objectProposal = {
+        proposed: rawObject.trim().slice(0, MAX_VALUE_LENGTH),
+        formId: rawFormId || 'iamsar-k13-datum',
+      };
+    }
+    if (rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)) {
+      for (const [key, raw] of Object.entries(rawValues as Record<string, unknown>)) {
+        if (key === IAMSAR_DATUM_DATE_TIME_KEY && typeof raw === 'string' && raw.trim()) {
+          argsSetSharedDateTime = true;
+        }
+        if (
+          (key === 'asw.datumTime' || key === 'asw.distressTime' || key === 'intervalHours')
+          && typeof raw === 'string' && raw.trim() && !merged[key]
+        ) {
+          merged[key] = raw.trim();
+        }
+      }
+    }
+  }
+  const hasIamsarCalls = firstFormId !== '';
+  const proposedRaw = (merged['asw.datumTime'] ?? '').trim();
+  const sharedFilled = argsSetSharedDateTime || (context?.sharedDateTime ?? '').trim() !== '';
+  if (hasIamsarCalls && proposedRaw && !sharedFilled) {
+    const proposed = toBasarnasDtgZ(proposedRaw) ?? proposedRaw;
+    const distressRaw = (merged['asw.distressTime'] ?? '').trim();
+    const distressNorm = distressRaw ? (toBasarnasDtgZ(distressRaw) ?? distressRaw) : '';
+    const intervalH = parseFloat((merged['intervalHours'] || context?.intervalHours || '').trim());
+    const distressPlus = distressNorm && Number.isFinite(intervalH) && intervalH > 0
+      ? addBasarnasDtgHours(distressNorm, intervalH)
+      : null;
+    datumTimeProposal = { proposed, distressPlus, formId: firstFormId || 'iamsar-zta' };
+  }
+  return {
+    hasIamsarCalls,
+    firstFormId: firstFormId || 'iamsar-k13-datum',
+    objectProposal,
+    datumTimeProposal,
+  };
+}
 
 /**
  * Instruksi paksa (jaring pengaman soal kasus tanpa panggilan tool) profil

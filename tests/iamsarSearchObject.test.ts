@@ -492,3 +492,158 @@ describeIdentity('usulan identitas header dari sintesis deterministik', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// KARTU MUNCUL SEKETIKA ANALISA SELESAI (permintaan operator — tanpa klik
+// "Konfirmasi & Terapkan"): extractIamsarProposalsFromCalls membaca args
+// tool-call murni (TANPA menerapkan apa pun) begitu respons analisis tiba,
+// sehingga AIChatPanel bisa menempelkan kartu konfirmasi Search object dan
+// Datum time langsung di pesan hasil analisis.
+// ---------------------------------------------------------------------------
+import { addBasarnasDtgHours } from '../src/lib/sar/iamsarAswIntervals';
+import {
+  extractIamsarProposalsFromCalls,
+  IAMSAR_SET_FIELDS_TOOL_NAME,
+} from '../src/lib/ai/tools/iamsarFields';
+
+describeIdentity('extractIamsarProposalsFromCalls — kartu tampil seketika tanpa Terapkan', () => {
+  testIdentity('usulan dari panggilan sah diekstrak — TANPA menerapkan (fungsi murni baca args)', () => {
+    const res = extractIamsarProposalsFromCalls([
+      {
+        name: IAMSAR_SET_FIELDS_TOOL_NAME,
+        args: {
+          formId: 'iamsar-adw',
+          values: { 'id.searchObject': 'PK-TAL B737-500 + 3 PIW', 'id.caseTitle': 'PK-TAL Lost Contact' },
+        },
+      },
+    ]);
+    expectIdentity(res.hasIamsarCalls).toBe(true);
+    expectIdentity(res.firstFormId).toBe('iamsar-adw');
+    expectIdentity(res.objectProposal?.proposed).toBe('PK-TAL B737-500 + 3 PIW');
+    expectIdentity(res.objectProposal?.formId).toBe('iamsar-adw');
+  });
+
+  testIdentity('usulan selamat dari panggilan gagal validasi (satu kunci asing tidak membuang kartu)', () => {
+    const res = extractIamsarProposalsFromCalls([
+      {
+        name: IAMSAR_SET_FIELDS_TOOL_NAME,
+        args: {
+          formId: 'iamsar-awa',
+          values: { 'id.searchObject': 'Life raft 6 orang', 'kunciTidakTerdaftar': 'x' },
+        },
+      },
+    ]);
+    expectIdentity(res.hasIamsarCalls).toBe(true);
+    expectIdentity(res.objectProposal?.proposed).toBe('Life raft 6 orang');
+    expectIdentity(res.objectProposal?.formId).toBe('iamsar-awa');
+  });
+
+  testIdentity('tanpa panggilan set_iamsar_fields: tidak ada usulan & tanpa kartu', () => {
+    const res = extractIamsarProposalsFromCalls([
+      { name: 'ask_for_case_data', args: { question: 'x' } },
+    ]);
+    expectIdentity(res.hasIamsarCalls).toBe(false);
+    expectIdentity(res.objectProposal).toBeNull();
+    expectIdentity(res.datumTimeProposal).toBeNull();
+    expectIdentity(res.firstFormId).toBe('iamsar-k13-datum');
+  });
+
+  testIdentity('panggilan IAMSAR tanpa usulan objek: hasIamsarCalls true, proposal null (fallback kartu manual di panel)', () => {
+    const res = extractIamsarProposalsFromCalls([
+      { name: IAMSAR_SET_FIELDS_TOOL_NAME, args: { formId: 'iamsar-zta', values: { 'zta.A.1-lat': '06° 18\' S' } } },
+    ]);
+    expectIdentity(res.hasIamsarCalls).toBe(true);
+    expectIdentity(res.objectProposal).toBeNull();
+  });
+
+  testIdentity('kartu Datum time: usulan asw.datumTime + kandidat distress+interval (format Basarnas)', () => {
+    const res = extractIamsarProposalsFromCalls(
+      [
+        {
+          name: IAMSAR_SET_FIELDS_TOOL_NAME,
+          args: {
+            formId: 'iamsar-asw',
+            values: {
+              'asw.datumTime': '1118.1300 Z',
+              'asw.distressTime': '1118.0656 Z',
+              'intervalHours': '6.25',
+            },
+          },
+        },
+      ],
+      { sharedDateTime: '' },
+    );
+    expectIdentity(res.datumTimeProposal?.proposed).toBe('1118.1300 Z');
+    expectIdentity(res.datumTimeProposal?.distressPlus).toBe(addBasarnasDtgHours('1118.0656 Z', 6.25));
+    expectIdentity(res.datumTimeProposal?.formId).toBe('iamsar-asw');
+  });
+
+  testIdentity('format tanggal apa pun dari model dinormalkan ke Basarnas "MMDD.HHMM Z"', () => {
+    const res = extractIamsarProposalsFromCalls(
+      [
+        {
+          name: IAMSAR_SET_FIELDS_TOOL_NAME,
+          args: { formId: 'iamsar-asw', values: { 'asw.datumTime': '18 November 2026 13.00' } },
+        },
+      ],
+      { sharedDateTime: '' },
+    );
+    expectIdentity(res.datumTimeProposal?.proposed).toBe('1118.1300 Z');
+  });
+
+  testIdentity('intervalHours fallback dari store (context) bila args tidak mengirim', () => {
+    const res = extractIamsarProposalsFromCalls(
+      [
+        {
+          name: IAMSAR_SET_FIELDS_TOOL_NAME,
+          args: { formId: 'iamsar-asw', values: { 'asw.datumTime': '1118.1300 Z', 'asw.distressTime': '1118.0656 Z' } },
+        },
+      ],
+      { sharedDateTime: '', intervalHours: '6.25' },
+    );
+    expectIdentity(res.datumTimeProposal?.distressPlus).toBe(addBasarnasDtgHours('1118.0656 Z', 6.25));
+  });
+
+  testIdentity('id.dateTime ikut dikirim model → tanpa kartu Datum time (nilai sudah lewat apply)', () => {
+    const res = extractIamsarProposalsFromCalls(
+      [
+        {
+          name: IAMSAR_SET_FIELDS_TOOL_NAME,
+          args: {
+            formId: 'iamsar-zta',
+            values: { 'asw.datumTime': '1118.1300 Z', 'id.dateTime': '1118.1300 Z' },
+          },
+        },
+      ],
+      { sharedDateTime: '' },
+    );
+    expectIdentity(res.datumTimeProposal).toBeNull();
+  });
+
+  testIdentity('kunci bersama id.dateTime sudah terisi store → tanpa kartu Datum time', () => {
+    const res = extractIamsarProposalsFromCalls(
+      [
+        {
+          name: IAMSAR_SET_FIELDS_TOOL_NAME,
+          args: { formId: 'iamsar-asw', values: { 'asw.datumTime': '1118.1300 Z' } },
+        },
+      ],
+      { sharedDateTime: '1118.1300 Z' },
+    );
+    expectIdentity(res.datumTimeProposal).toBeNull();
+  });
+
+  testIdentity('tanpa asw.datumTime di panggilan → tanpa kartu Datum time', () => {
+    const res = extractIamsarProposalsFromCalls(
+      [
+        {
+          name: IAMSAR_SET_FIELDS_TOOL_NAME,
+          args: { formId: 'iamsar-adw', values: { 'id.searchObject': 'KM Sinar Jaya' } },
+        },
+      ],
+      { sharedDateTime: '' },
+    );
+    expectIdentity(res.objectProposal?.proposed).toBe('KM Sinar Jaya');
+    expectIdentity(res.datumTimeProposal).toBeNull();
+  });
+});
