@@ -86,6 +86,14 @@
  *    prefers-reduced-motion) — niat "klik Putar" user dihormati tanpa klik
  *    ulang setelah menunggu simulasi.
  *
+ * Perbaikan 2026-11-25 (ketujuh — "kembalikan transparansi partikel ke 100%"):
+ *  - Titik partikel digambar SOLID (opasitas 100%) lagi: pada 50% warna pita
+ *    biru/cyan tenggelam di warna laut OSM sehingga awan partikel tampak
+ *    "hilang". Kotak search area, kontur, vektor & label A–D tetap selalu
+ *    terbaca karena berada di PANE Leaflet DI ATAS canvas partikel (z 350 <
+ *    overlayPane 400 < markerPane 600) — transparan 50% tidak diperlukan lagi
+ *    untuk itu. Trail memudar tetap samar (by design).
+ *
  * Perbaikan 2026-11-25 (keenam — "partikel berbagai macam warna seperti efek
  * kontur"):
  *  - WARNA PARTIKEL KONTUR: tiap partikel diberi warna menurut JARAKNYA dari
@@ -435,12 +443,13 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       }
     }
 
-    // Titik partikel TRANSPARAN 50% (permintaan 2026-11-25) dengan WARNA
-    // KONTUR (permintaan 2026-11-25 keenam): pita jarak dari pusat sebaran
+    // Titik partikel SOLID 100% (permintaan user 2026-11-25 — dulu 50%, lalu
+    // warna pita biru/cyan tampak tenggelam di warna laut sehingga partikel
+    // terasa "hilang") dengan WARNA KONTUR: pita jarak dari pusat sebaran
     // aktif — biru pusat → merah tepi. Partikel terdampar tetap kotak amber
     // (sudah ashore). Canvas berada DI BAWAH pane vektor Leaflet sehingga
     // kotak search area, kontur, vektor drift dan datum tetap terlihat.
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 1;
     for (let i = 0; i < count; i++) {
       const lat = res.datumLat + scratchYBuf[i] / 60;
       const lon = res.datumLon + scratchXBuf[i] / 60;
