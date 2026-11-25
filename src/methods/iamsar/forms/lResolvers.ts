@@ -5,10 +5,14 @@
  *
  * IDENTITAS HEADER L-7 (permintaan operator): kotak input yang kosong diisi
  * DERIVASI OTOMATIS bersama (./identityHeader — Case number/Datum number
- * "01", Date MMDD Basarnas dari tanggal ter-input worksheet hulu, Search
- * plan "A"; Datum left/right = koordinat G.1/G.2 hasil engine Datum, DMS
- * tanpa huruf belahan). Ketikan operator/AI SELALU menang (aturan b.2 —
- * pola identik kotak A.2/B.1/A.3/B.2 worksheet Datum K-13).
+ * "01", Date MMDD Basarnas dari tanggal ter-input worksheet hulu — bila
+ * belum ada TANGGAL SAAT INPUT hari ini —, Search plan "A"; Datum
+ * left/right = koordinat G.1/G.2 hasil engine Datum, DMS tanpa huruf
+ * belahan). Ketikan operator/AI SELALU menang (aturan b.2 — pola identik
+ * kotak A.2/B.1/A.3/B.2 worksheet Datum K-13).
+ *
+ * Pola derivasi yang sama berlaku header L-1/L-4 (6 kotak id.*) dan L-18
+ * (3 kotak id.*) — registry Batch 2 terikat kunci yang sama.
  */
 import type { IamsarFormField, IamsarResolveContext } from './types';
 import { iamsarChainFeed, lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
@@ -28,7 +32,14 @@ const fmt = (v: number | null | undefined, d = 1): string =>
 export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader —
+    // Case/Datum number "01", Date MMDD, Search plan "A"); baris tabel
+    // Zta tak punya derivasi → tetap kosong tanpa rekaan.
+    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+  }
   const zta = results.zta;
   if (!zta) return '';
   const m = field.id.match(/^(r\d+)-c(\d)$/);
@@ -53,7 +64,12 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
 export function resolveL4FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader).
+    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+  }
   const wdd = results.wdd;
   if (!wdd) return '';
   switch (field.id) {
@@ -157,7 +173,13 @@ export function resolveL7FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
 export function resolveL18FieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header L-18 yang kosong (./identityHeader —
+    // Case number "01", Date MMDD); trial/kolom tak punya derivasi.
+    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+  }
   const eg = results.eg;
   if (!eg) return '';
   const colM = field.id.match(/^(24-s|25-a)-c(\d)$/);

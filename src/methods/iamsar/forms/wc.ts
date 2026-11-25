@@ -16,6 +16,7 @@
  */
 import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { deriveIamsarIdentityHeader } from './identityHeader';
 
 export const IAMSAR_WC_FORM = {
   id: 'iamsar-wc',
@@ -25,12 +26,12 @@ export const IAMSAR_WC_FORM = {
   pageSize: { w: 651.968, h: 898.583 },
   printedPageLabels: { 368: 'K-26' },
   fields: [
-    { id: 'header-case-title', page: 368, kind: 'unbound', line: { x0: 114.80, x1: 322.87, y: 741.39 }, note: 'Header — Case title (identitas, menunggu store v2)' },
-    { id: 'header-case-number', page: 368, kind: 'unbound', line: { x0: 387.87, x1: 466.87, y: 741.39 }, note: 'Header — Case number (identitas, menunggu store v2)' },
-    { id: 'header-date', page: 368, kind: 'unbound', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date (identitas, menunggu store v2)' },
-    { id: 'header-planner', page: 368, kind: 'unbound', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
-    { id: 'header-datum-number', page: 368, kind: 'unbound', line: { x0: 396.52, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
-    { id: 'header-search-plan', page: 368, kind: 'unbound', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
+    { id: 'header-case-title', page: 368, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.80, x1: 322.87, y: 741.39 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
+    { id: 'header-case-number', page: 368, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 387.87, x1: 466.87, y: 741.39 }, note: 'Header — Case number (default "01", editable; input)' },
+    { id: 'header-date', page: 368, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
+    { id: 'header-planner', page: 368, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
+    { id: 'header-datum-number', page: 368, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 396.52, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (default "01", editable; input)' },
+    { id: 'header-search-plan', page: 368, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },
     { id: '1-dir', page: 368, kind: 'computed', line: { x0: 340.87, x1: 410.87, y: 645.89 }, note: '1 — ASW arah (°T, readback Datum C.1 / worksheet ASW, read-only)' },
     { id: '1-spd', page: 368, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 645.89 }, note: '1 — ASW laju (kts, readback Datum C.1, read-only)' },
     { id: '2', page: 368, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 623.39 }, note: '2 — Downwind direction = ASW ± 180° (°T, engine)' },
@@ -42,9 +43,11 @@ export const IAMSAR_WC_FORM = {
     { id: '7', page: 368, kind: 'input', storeKey: 'wc.7', line: { x0: 450.87, x1: 520.87, y: 448.39 }, note: '7 — Probable error of wind current WCe (kts, input) → TWC B.3b' },
   ],
   circles: [
-    { id: 'header-plan-A', page: 368, option: 'A', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 488.69, x1: 495.70, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan A (menunggu store v2)' },
-    { id: 'header-plan-B', page: 368, option: 'B', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 498.62, x1: 505.03, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan B (menunggu store v2)' },
-    { id: 'header-plan-C', page: 368, option: 'C', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 507.95, x1: 514.95, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan C (menunggu store v2)' },
+    // Lingkaran search plan mengikuti kunci id.searchPlan (default "A" —
+    // seed store; aturan C.2 decision; kotak huruf tercetak hlm 368).
+    { id: 'header-plan-A', page: 368, option: 'A', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 488.69, x1: 495.70, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan A (tergambar bila id.searchPlan = "A")' },
+    { id: 'header-plan-B', page: 368, option: 'B', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 498.62, x1: 505.03, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan B (tergambar bila id.searchPlan = "B")' },
+    { id: 'header-plan-C', page: 368, option: 'C', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 507.95, x1: 514.95, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan C (tergambar bila id.searchPlan = "C")' },
   ],
 } as const satisfies IamsarFormDef;
 
@@ -53,11 +56,17 @@ export type IamsarWcFieldId = (typeof IAMSAR_WC_FORM.fields)[number]['id'];
 const fmt = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
 
-/** Nilai overlay per field — MURNI; input: override > store; computed: override > engine. */
+/** Nilai overlay per field — MURNI; input: override > store > derivasi header; computed: override > engine. */
 export function resolveWcFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader —
+    // Case/Datum number "01", Date MMDD, Search plan "A").
+    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+  }
   const wc = results.wc;
   if (!wc) return '';
   switch (field.id) {

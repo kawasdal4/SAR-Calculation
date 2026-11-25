@@ -8,6 +8,14 @@
  * lingkaran I/P keputusan operator) → POC (input peta) → POS = POC×POD.
  * Baris 20 best trial = lingkaran 1/2/3 (engine + konfirmasi operator).
  * L-19: baris 24 (S) & 25 (A) lima kolom.
+ *
+ * IDENTITAS HEADER (permintaan operator — tidak lagi menunggu store v2):
+ * halaman L-18 hanya memuat Case title/number dan Date (tanpa Planner/
+ * Datum number/Search plan tercetak) — terikat kunci `id.*` YANG SAMA
+ * dengan worksheet AWA/ADW/EA (input dua arah + derivasi bersama
+ * ./identityHeader): case title = analisis AI asisten dari soal; Case
+ * number default "01"; Date = tanggal kasus MMDD Basarnas atau TANGGAL
+ * SAAT INPUT (hari ini).
  */
 import type { IamsarFormField, IamsarFormDef } from './types';
 
@@ -23,9 +31,10 @@ export const IAMSAR_L18_FORM = {
   printedPageLabels: { 404: 'L-18', 405: 'L-19' },
   fields: [
     // ---- halaman 404 (L-18) ----
-    { id: 'header-case-title', page: 404, kind: 'unbound', line: { x0: 114.80, x1: 322.87, y: 739.64 }, note: 'Header — Case title (identitas, menunggu store v2)' },
-    { id: 'header-case-number', page: 404, kind: 'unbound', line: { x0: 387.87, x1: 466.87, y: 739.64 }, note: 'Header — Case number (identitas, menunggu store v2)' },
-    { id: 'header-date', page: 404, kind: 'unbound', line: { x0: 493.76, x1: 552.76, y: 739.64 }, note: 'Header — Date (identitas, menunggu store v2)' },
+    // Identitas header L-18 (3 kotak tercetak) — kunci id.* bersama.
+    { id: 'header-case-title', page: 404, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.80, x1: 322.87, y: 739.64 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
+    { id: 'header-case-number', page: 404, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 387.87, x1: 466.87, y: 739.64 }, note: 'Header — Case number (default "01", editable; input)' },
+    { id: 'header-date', page: 404, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 739.64 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
     { id: 'datum-lat', page: 404, kind: 'input', storeKey: 'eg.lat', line: { x0: 110.87, x1: 198.87, y: 715.53 }, note: 'Datum — Latitude (input)' },
     { id: 'datum-lng', page: 404, kind: 'input', storeKey: 'eg.lng', line: { x0: 213.87, x1: 301.87, y: 715.53 }, note: 'Datum — Longitude (input)' },
     // Keputusan kalibrasi B5: time diperlebar +10,9 pt (347.12 → 358.00) ke

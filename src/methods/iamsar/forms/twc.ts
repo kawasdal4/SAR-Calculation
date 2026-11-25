@@ -9,9 +9,19 @@
  *  - B.5 = jumlah vektor komponen TC/SC/WC/OWC (engine; MB di bawah form);
  *    B.6 = √(TCe²+SCe²+WCe²+OWCe²) (rumus tercetak pada form).
  *  - B.3a/B.3b = readback worksheet WC (read-only).
+ *
+ * IDENTITAS HEADER (permintaan operator — tidak lagi menunggu store v2):
+ * Case title/number, Date, Planner's name, Datum number dan Search plan
+ * terikat kunci `id.*` YANG SAMA dengan worksheet AWA/ADW/EA (input dua
+ * arah + derivasi bersama ./identityHeader): case title = analisis AI
+ * asisten dari soal (mis. "PK-TAL Lost Contact"); Case/Datum number
+ * default "01" (editable); Date = tanggal kasus MMDD Basarnas, bila belum
+ * ada → TANGGAL SAAT INPUT (hari ini); Planner = nama akun login (seed
+ * chain tab); Search plan default "A" — dilingkari otomatis.
  */
 import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { deriveIamsarIdentityHeader } from './identityHeader';
 
 export const IAMSAR_TWC_FORM = {
   id: 'iamsar-twc',
@@ -21,12 +31,12 @@ export const IAMSAR_TWC_FORM = {
   pageSize: { w: 651.968, h: 898.583 },
   printedPageLabels: { 364: 'K-22' },
   fields: [
-    { id: 'header-case-title', page: 364, kind: 'unbound', line: { x0: 118.87, x1: 322.87, y: 741.39 }, note: 'Header — Case title (identitas, menunggu store v2)' },
-    { id: 'header-case-number', page: 364, kind: 'unbound', line: { x0: 390.79, x1: 466.87, y: 741.39 }, note: 'Header — Case number (identitas, menunggu store v2)' },
-    { id: 'header-date', page: 364, kind: 'unbound', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date (identitas, menunggu store v2)' },
-    { id: 'header-planner', page: 364, kind: 'unbound', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
-    { id: 'header-datum-number', page: 364, kind: 'unbound', line: { x0: 399.44, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
-    { id: 'header-search-plan', page: 364, kind: 'unbound', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
+    { id: 'header-case-title', page: 364, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 118.87, x1: 322.87, y: 741.39 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
+    { id: 'header-case-number', page: 364, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 390.79, x1: 466.87, y: 741.39 }, note: 'Header — Case number (default "01", editable; input)' },
+    { id: 'header-date', page: 364, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
+    { id: 'header-planner', page: 364, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
+    { id: 'header-datum-number', page: 364, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 399.44, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (default "01", editable; input)' },
+    { id: 'header-search-plan', page: 364, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },
     { id: 'A.1', page: 364, kind: 'input', storeKey: 'twc.A.1', line: { x0: 410.87, x1: 520.87, y: 661.39 }, note: 'A.1 — Source (DMB/debris/oil, input)' },
     { id: 'A.2-dir', page: 364, kind: 'input', storeKey: 'twc.A.2-dir', line: { x0: 340.87, x1: 410.87, y: 638.89 }, note: 'A.2 — Observed set/drift arah (°T, input)' },
     { id: 'A.2-spd', page: 364, kind: 'input', storeKey: 'twc.A.2-spd', line: { x0: 450.87, x1: 520.87, y: 638.89 }, note: 'A.2 — Observed set/drift laju (kts, input)' },
@@ -50,6 +60,15 @@ export const IAMSAR_TWC_FORM = {
     { id: 'B.5-spd', page: 364, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 225.89 }, note: 'B.5 — Computed TWC set/drift laju (kts, engine) → D.1 Datum' },
     { id: 'B.6', page: 364, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 188.89 }, note: 'B.6 — Computed TWCe = √(TCe²+SCe²+WCe²+OWCe²) (kts, engine) → D.2 Datum' },
   ],
+  circles: [
+    // Lingkaran search plan mengikuti kunci id.searchPlan (default "A" —
+    // seed store; aturan C.2 decision). Kotak huruf tercetak A/B/C hlm 364
+    // diekstrak per karakter dari PDF asli (scripts/iamsar_search_plan_chars.py)
+    // — terkalibrasi persis metode kotak TERVALIDASI hlm 348/352/393.
+    { id: 'header-plan-A', page: 364, option: 'A', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 488.69, x1: 495.70, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan A (tergambar bila id.searchPlan = "A")' },
+    { id: 'header-plan-B', page: 364, option: 'B', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 498.62, x1: 505.03, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan B (tergambar bila id.searchPlan = "B")' },
+    { id: 'header-plan-C', page: 364, option: 'C', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 507.95, x1: 514.95, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan C (tergambar bila id.searchPlan = "C")' },
+  ],
 } as const satisfies IamsarFormDef;
 
 export type IamsarTwcFieldId = (typeof IAMSAR_TWC_FORM.fields)[number]['id'];
@@ -57,11 +76,17 @@ export type IamsarTwcFieldId = (typeof IAMSAR_TWC_FORM.fields)[number]['id'];
 const fmt = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
 
-/** Nilai overlay per field — MURNI; input: override > store; computed: override > engine. */
+/** Nilai overlay per field — MURNI; input: override > store > derivasi header; computed: override > engine. */
 export function resolveTwcFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader —
+    // Case/Datum number "01", Date MMDD, Search plan "A").
+    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+  }
   const twc = results.twc;
   if (!twc) return '';
   switch (field.id) {

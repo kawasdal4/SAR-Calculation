@@ -9,9 +9,24 @@
  * magnitudo; A.2 = E°T (F/D kts) → Datum C.1; B.1/B.2 = estimasi manual
  * (ASWe 5/8 kt, ASWDVe 0.3/0.5 kt — default instruksi, bukan hasil engine).
  * Peringatan D > 24 jam tanpa justifikasi (kunci 'asw.justify').
+ *
+ * IDENTITAS HEADER (permintaan operator — worksheet terlampir, tidak lagi
+ * menunggu store v2): Case title/number, Date, Planner's name, Datum number
+ * dan Search plan terikat kunci `id.*` (input dua arah + derivasi bersama
+ * ./identityHeader) YANG SAMA dengan worksheet AWA/ADW/EA — satu store:
+ *  - id.caseTitle — judul kasus ringkas hasil analisis AI asisten dari
+ *    soal (mis. "PK-TAL Lost Contact"); isian operator/AI selalu menang;
+ *  - id.caseNumber / id.datumNumber — default "01" (editable);
+ *  - id.date — tanggal kasus format Basarnas MMDD; kosong = derivasi dari
+ *    tanggal ter-input worksheet hulu, bila belum ada → TANGGAL SAAT INPUT
+ *    (hari ini, MMDD Basarnas);
+ *  - id.planner — nama perencana mengikuti akun login (seed chain tab);
+ *  - id.searchPlan — huruf search plan (default "A"); lingkaran A/B/C
+ *    tergambar mengikuti nilai (source decision, aturan C.2).
  */
 import type { IamsarFormField, IamsarFormDef } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { deriveIamsarIdentityHeader } from './identityHeader';
 import type { IamsarResolveContext } from './types';
 
 export const IAMSAR_ASW_FORM = {
@@ -22,12 +37,14 @@ export const IAMSAR_ASW_FORM = {
   pageSize: { w: 651.968, h: 898.583 },
   printedPageLabels: { 361: 'K-19' },
   fields: [
-    { id: 'header-case-title', page: 361, kind: 'unbound', line: { x0: 147.21, x1: 351.21, y: 741.39 }, note: 'Header — Case title (identitas, menunggu store v2)' },
-    { id: 'header-case-number', page: 361, kind: 'unbound', line: { x0: 419.14, x1: 498.13, y: 741.39 }, note: 'Header — Case number (identitas, menunggu store v2)' },
-    { id: 'header-date', page: 361, kind: 'unbound', line: { x0: 525.03, x1: 581.10, y: 741.39 }, note: 'Header — Date (identitas, menunggu store v2)' },
-    { id: 'header-planner', page: 361, kind: 'unbound', line: { x0: 169.58, x1: 351.21, y: 720.89 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
-    { id: 'header-datum-number', page: 361, kind: 'unbound', line: { x0: 427.79, x1: 459.21, y: 720.89 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
-    { id: 'header-search-plan', page: 361, kind: 'unbound', line: { x0: 549.13, x1: 581.10, y: 720.89 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
+    // Identitas header — input dua arah (kunci id.*) + derivasi bersama
+    // (./identityHeader); kotak persis halaman asli hlm 361.
+    { id: 'header-case-title', page: 361, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 147.21, x1: 351.21, y: 741.39 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
+    { id: 'header-case-number', page: 361, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 419.14, x1: 498.13, y: 741.39 }, note: 'Header — Case number (default "01", editable; input)' },
+    { id: 'header-date', page: 361, kind: 'input', storeKey: 'id.date', line: { x0: 525.03, x1: 581.10, y: 741.39 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
+    { id: 'header-planner', page: 361, kind: 'input', storeKey: 'id.planner', line: { x0: 169.58, x1: 351.21, y: 720.89 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
+    { id: 'header-datum-number', page: 361, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 427.79, x1: 459.21, y: 720.89 }, note: 'Header — Datum number (default "01", editable; input)' },
+    { id: 'header-search-plan', page: 361, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 549.13, x1: 581.10, y: 720.89 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },
     ...aswRowFields(),
     { id: 'A.1-D', page: 361, kind: 'computed', line: { x0: 259.84, x1: 328.16, y: 429.42 }, note: 'A.1 (D) — Total hours = Σ jam (engine)' },
     { id: 'A.1-E', page: 361, kind: 'computed', line: { x0: 420.47, x1: 479.55, y: 429.24 }, note: 'A.1 (E) — Vector sum of contributions, arah (°T, engine)' },
@@ -36,6 +53,15 @@ export const IAMSAR_ASW_FORM = {
     { id: 'A.2-spd', page: 361, kind: 'computed', line: { x0: 500.79, x1: 553.49, y: 390.05 }, note: 'A.2 — ASW laju (kts) = F/D, engine → Datum C.1, WC 1, LW 1' },
     { id: 'B.1', page: 361, kind: 'input', storeKey: 'asw.B.1', line: { x0: 500.79, x1: 553.49, y: 328.17 }, note: 'B.1 — ASWe (kts, input; default instruksi 5 kt observed / 8 kt forecast)' },
     { id: 'B.2', page: 361, kind: 'input', storeKey: 'aswdVeKts', line: { x0: 500.79, x1: 553.49, y: 309.48 }, note: 'B.2 — ASWDVe (kts, input; default instruksi 0.3/0.5 kt) → C.2 Datum worksheet' },
+  ],
+  circles: [
+    // Lingkaran search plan mengikuti kunci id.searchPlan (default "A" —
+    // seed store; aturan C.2 decision). Kotak huruf tercetak A/B/C hlm 361
+    // diekstrak per karakter dari PDF asli (scripts/iamsar_search_plan_chars.py)
+    // — terkalibrasi persis metode kotak TERVALIDASI hlm 348/352/393.
+    { id: 'header-plan-A', page: 361, option: 'A', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 519.96, x1: 526.96, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan A (tergambar bila id.searchPlan = "A")' },
+    { id: 'header-plan-B', page: 361, option: 'B', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 529.88, x1: 536.30, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan B (tergambar bila id.searchPlan = "B")' },
+    { id: 'header-plan-C', page: 361, option: 'C', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 539.22, x1: 546.22, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan C (tergambar bila id.searchPlan = "C")' },
   ],
 } as const satisfies IamsarFormDef;
 
@@ -89,6 +115,12 @@ export function resolveAswFieldValue(
   if (field.kind === 'input') {
     const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
     if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (permintaan operator —
+    // ./identityHeader: Case/Datum number "01", Date MMDD Basarnas —
+    // tanggal kasus atau tanggal SAAT INPUT, Search plan "A"); baris A.1
+    // tak punya derivasi → tetap kosong tanpa rekaan.
+    const identity = deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+    if (identity !== '') return identity;
     // Number of hours (A) baris ASW: bila tidak diisi manual, kolom TETAP
     // DITAMPILKAN dari engine (jam = akhir − awal interval) — contoh
     // pengisian profil AusSAR: kolom A terisi otomatis, bukan kosong.

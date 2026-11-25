@@ -8,14 +8,21 @@
  *  2. Default editable dari seed store: Case number/Datum number "01",
  *     Search plan "A" (teks tergambar + lingkaran A saja).
  *  3. Date: derivasi MMDD Basarnas dari tanggal ter-input worksheet hulu
- *     (Distress Time ASW → Datum Time ASW → kotak date Datum/ADW); id.date
+ *     (Distress Time ASW → Datum Time ASW → kotak date Datum/ADW); bila
+ *     belum ada satu pun → TANGGAL SAAT INPUT (hari ini, MMDD Basarnas —
+ *     permintaan operator: kotak Date tidak dibiarkan kosong); id.date
  *     operator/AI menang.
  *  4. Planner's name: seedIamsarIdentityPlanner — isi kotak kosong, ikuti
  *     ganti akun selama nilai masih seed auto, hormati suntingan manual.
  *  5. (L-7) Datum left/right = koordinat G.1/G.2 hasil engine Datum (DMS)
  *     saat kotak kosong; ketikan operator/AI menang (aturan b.2).
- *  6. AI asisten: kunci id.* sah untuk iamsar-awa & iamsar-ea; id.date
- *     format apa pun dari ekstraksi AI dinormalkan bridge ke MMDD Basarnas.
+ *  6. AI asisten: kunci id.* sah untuk SEMUA form ber-header (kunci bersama
+ *     satu store); id.date format apa pun dari ekstraksi AI dinormalkan
+ *     bridge ke MMDD Basarnas.
+ *  7. Worksheet terlampir K-19/L-1/L-4/L-18 dll. — header terikat kunci
+ *     id.* yang sama (ASW = worksheet terlampir permintaan operator):
+ *     Case title AI (editable), Case/Datum number default "01", Date
+ *     tanggal saat input, Planner nama akun, Search plan lingkaran A.
  */
 import { describe, expect, test } from 'bun:test';
 import { IAMSAR_L7_FORM } from '../src/methods/iamsar/forms/l7';
@@ -25,11 +32,18 @@ import {
   deriveIamsarHeaderDateMmdd,
   resolveL7FieldValue,
 } from '../src/methods/iamsar/forms/lResolvers';
-import { deriveIamsarIdentityHeader } from '../src/methods/iamsar/forms/identityHeader';
+import {
+  basarnasTodayMmdd,
+  deriveIamsarIdentityHeader,
+} from '../src/methods/iamsar/forms/identityHeader';
 import { computeOverlayItems } from '../src/methods/iamsar/forms/overlay';
 import { formatDmsDisplay } from '../src/methods/iamsar/forms/overlay';
 import { computeMarineDatum } from '../src/methods/iamsar/datum';
 import { IAMSAR_WS1_DEFAULTS, buildMarineDatumInput } from '../src/lib/sar/iamsarWs1State';
+import { IAMSAR_ASW_FORM, resolveAswFieldValue } from '../src/methods/iamsar/forms/asw';
+import {
+  IAMSAR_FORM_REGISTRY,
+} from '../src/methods/iamsar/forms/registry';
 import {
   defaultIamsarFormStore,
   formStoreFromValues,
@@ -96,10 +110,11 @@ describe('L-7 header — registry & default editable', () => {
     expect(resolve('header-case-number', store)).toBe('01');
     expect(resolve('header-datum-number', store)).toBe('01');
     expect(resolve('header-search-plan', store)).toBe('A');
-    // tanpa AI/manual → case title & planner & date kosong (jujur)
+    // tanpa AI/manual → case title & planner kosong (jujur); Date = TANGGAL
+    // SAAT INPUT hari ini format Basarnas MMDD (permintaan operator).
     expect(resolve('header-case-title', store)).toBe('');
     expect(resolve('header-planner', store)).toBe('');
-    expect(resolve('header-date', store)).toBe('');
+    expect(resolve('header-date', store)).toBe(basarnasTodayMmdd());
   });
 
   test('overlay: default "01"/"01"/"A" tergambar + lingkaran A saja', () => {
@@ -284,12 +299,12 @@ describe('AI asisten — kunci identitas sah & normalisasi tanggal', () => {
     expect(r.ok).toBe(false);
   });
 
-  test('deskripsi tool memuat panduan identitas header (awa & ea)', () => {
+  test('deskripsi tool memuat panduan identitas header (semua form ber-header)', () => {
     const desc = setIamsarFieldsToolDescription();
     expect(desc).toContain('id.caseTitle');
     expect(desc).toContain('PK-TAL Lost Contact');
     expect(desc).toContain('iamsar-ea: ');
-    expect(desc).toContain('iamsar-awa & iamsar-ea');
+    expect(desc).toContain('SEMUA form ber-header');
     expect(desc).toContain('id.searchPlan');
   });
 
@@ -348,7 +363,7 @@ describe('AWA K-10 header — registry & default editable', () => {
     expect(resolveAwa('header-search-plan', store)).toBe('A');
     expect(resolveAwa('header-case-title', store)).toBe('');
     expect(resolveAwa('header-planner', store)).toBe('');
-    expect(resolveAwa('header-date', store)).toBe('');
+    expect(resolveAwa('header-date', store)).toBe(basarnasTodayMmdd());
     // baris observasi TIDAK terpengaruh derivasi header
     expect(resolveAwa('A.1-r1-dir', store)).toBe('');
     expect(resolveAwa('A.1-r2-spd', store)).toBe('');
@@ -467,7 +482,7 @@ describe('ADW K-6 header — registry terikat kunci yang SAMA dengan worksheet A
     expect(resolveAdw('header-search-plan', store)).toBe('A');
     expect(resolveAdw('header-case-title', store)).toBe('');
     expect(resolveAdw('header-planner', store)).toBe('');
-    expect(resolveAdw('header-date', store)).toBe('');
+    expect(resolveAdw('header-date', store)).toBe(basarnasTodayMmdd());
     // baris hitungan part B/C TIDAK terpengaruh derivasi header
     expect(resolveAdw('A.1-time', store)).toBe('');
     expect(resolveAdw('A.2-lat', store)).toBe('');
@@ -531,5 +546,159 @@ describe('ADW K-6 header — mirror otomatis dari worksheet AWA', () => {
     store = seedIamsarIdentityPlanner(store, 'Kapten PSW')!;
     expect(resolveAdw('header-planner', store)).toBe('Kapten PSW');
     expect(resolveAwa('header-planner', store)).toBe('Kapten PSW');
+  });
+});
+
+// ============================================================================
+// ASW K-19 — WORKSHEET TERLAMPIR (permintaan operator): bagian header yang
+// belum terisi kini terisi otomatis — Case title dari analisis AI asisten
+// (editable), Case/Datum number default "01" (editable), Date tanggal saat
+// input format Basarnas MMDD, Planner's name nama akun login, Search plan
+// dilingkari A (movable) secara default.
+// ============================================================================
+
+function resolveAsw(id: string, store: IamsarFormStore): string {
+  const field = IAMSAR_ASW_FORM.fields.find((f) => f.id === id)!;
+  return resolveAswFieldValue(field, { store, results: resultsWithDatum(null) });
+}
+
+describe('ASW K-19 header (worksheet terlampir) — registry terikat kunci id.*', () => {
+  test('6 kotak header = input dua arah dengan kunci id.* yang sama AWA', () => {
+    const headers = IAMSAR_ASW_FORM.fields.filter((f) => f.id.startsWith('header-'));
+    expect(headers.map((f) => f.id)).toEqual([
+      'header-case-title',
+      'header-case-number',
+      'header-date',
+      'header-planner',
+      'header-datum-number',
+      'header-search-plan',
+    ]);
+    for (const f of headers) {
+      expect(f.kind).toBe('input');
+      expect(f.storeKey?.startsWith('id.')).toBe(true);
+    }
+    const awaKeys = IAMSAR_AWA_FORM.fields
+      .filter((f) => f.id.startsWith('header-'))
+      .map((f) => f.storeKey);
+    expect(headers.map((f) => f.storeKey)).toEqual(awaKeys);
+  });
+
+  test('lingkaran Search plan A/B/C = decision id.searchPlan (halaman K-19)', () => {
+    const circles = IAMSAR_ASW_FORM.circles ?? [];
+    expect(circles.map((c) => c.option)).toEqual(['A', 'B', 'C']);
+    for (const c of circles) {
+      expect(c.source.kind).toBe('decision');
+      if (c.source.kind === 'decision') expect(c.source.storeKey).toBe('id.searchPlan');
+      expect(c.page).toBe(361);
+    }
+    // Kotak huruf tercetak A/B/C hlm 361 (ekstraksi per karakter, terkalibrasi
+    // metode kotak terverifikasi hlm 348/352/393) — tepat sebelum garis isian.
+    expect(circles[0].box).toEqual({ x0: 519.96, x1: 526.96, y0: 719.09, y1: 731.59 });
+    expect(circles[2].box.x1).toBeLessThan(549.13); // garis isian Search plan
+  });
+
+  test('default: Case/Datum number "01", Search plan "A", Date tanggal saat input; title/planner kosong', () => {
+    const store = defaultIamsarFormStore();
+    expect(resolveAsw('header-case-number', store)).toBe('01');
+    expect(resolveAsw('header-datum-number', store)).toBe('01');
+    expect(resolveAsw('header-search-plan', store)).toBe('A');
+    expect(resolveAsw('header-case-title', store)).toBe('');
+    expect(resolveAsw('header-planner', store)).toBe('');
+    expect(resolveAsw('header-date', store)).toBe(basarnasTodayMmdd());
+    expect(resolveAsw('header-date', store)).toMatch(/^\d{4}$/); // MMDD Basarnas
+    // baris A.1 TIDAK terpengaruh derivasi header
+    expect(resolveAsw('A.1-r1-dir', store)).toBe('');
+    expect(resolveAsw('A.1-r1-spd', store)).toBe('');
+  });
+
+  test('Case title dari analisis AI ("PK-TAL Lost Contact") tampil & editable', () => {
+    const store = defaultIamsarFormStore();
+    store.values['id.caseTitle'] = 'PK-TAL Lost Contact';
+    expect(resolveAsw('header-case-title', store)).toBe('PK-TAL Lost Contact');
+    // mirror satu store — sama di AWA & ADW
+    expect(resolveAwa('header-case-title', store)).toBe('PK-TAL Lost Contact');
+    expect(resolveAdw('header-case-title', store)).toBe('PK-TAL Lost Contact');
+  });
+
+  test('Date: Distress Time ASW ter-input → tanggal kasus menang atas hari ini', () => {
+    const store = defaultIamsarFormStore();
+    store.values['asw.distressTime'] = '1118.0656 Z';
+    expect(resolveAsw('header-date', store)).toBe('1118');
+  });
+
+  test('overlay: default + lingkaran A tergambar di halaman K-19 (layar = ekspor)', () => {
+    const store = defaultIamsarFormStore();
+    const { items } = computeOverlayItems(IAMSAR_ASW_FORM, store, resultsWithDatum(null), resolveAswFieldValue);
+    const byField = new Map(
+      items.filter((it) => it.kind === 'text').map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]),
+    );
+    expect(byField.get('header-case-number')).toBe('01');
+    expect(byField.get('header-datum-number')).toBe('01');
+    expect(byField.get('header-search-plan')).toBe('A');
+    expect(byField.get('header-date')).toBe(basarnasTodayMmdd());
+    const circles = items
+      .filter((it) => it.kind === 'circle')
+      .map((it) => (it as { fieldId: string }).fieldId);
+    expect(circles).toEqual(['header-plan-A']);
+  });
+
+  test('Search plan "B" → lingkaran pindah ke B (halaman K-19)', () => {
+    const store = defaultIamsarFormStore();
+    store.values['id.searchPlan'] = 'B';
+    const { items } = computeOverlayItems(IAMSAR_ASW_FORM, store, resultsWithDatum(null), resolveAswFieldValue);
+    const circles = items
+      .filter((it) => it.kind === 'circle')
+      .map((it) => (it as { fieldId: string }).fieldId);
+    expect(circles).toEqual(['header-plan-B']);
+  });
+});
+
+describe('Seluruh worksheet ber-header IAMSAR — kontrak identitas seragam', () => {
+  // Semua form dengan kotak header-case-title tercetak kini terikat kunci
+  // id.* bersama (worksheet terlampir ikut terisi otomatis).
+  const HEADER_FORM_IDS = [
+    'iamsar-asw',
+    'iamsar-twc',
+    'iamsar-wc',
+    'iamsar-lw',
+    'iamsar-total-e',
+    'iamsar-awa',
+    'iamsar-adw',
+    'iamsar-zta',
+    'iamsar-wdd',
+    'iamsar-ea',
+    'iamsar-ea-gen',
+  ];
+
+  test('setiap form ber-header memakai kunci id.* (input, editable)', () => {
+    for (const formId of HEADER_FORM_IDS) {
+      const def = IAMSAR_FORM_REGISTRY[formId].def;
+      const headers = def.fields.filter((f) => f.id.startsWith('header-case-'));
+      expect(headers.length, formId).toBeGreaterThan(0);
+      for (const f of headers) {
+        expect(f.kind, formId).toBe('input');
+        expect(f.storeKey?.startsWith('id.'), formId).toBe(true);
+      }
+    }
+  });
+
+  test('search plan default "A" dilingkari di setiap halaman ber-kotak Search plan', () => {
+    const store = defaultIamsarFormStore();
+    for (const formId of HEADER_FORM_IDS) {
+      const reg = IAMSAR_FORM_REGISTRY[formId];
+      const circles = (reg.def.circles ?? []).filter((c) => c.id.startsWith('header-plan-'));
+      if (!circles.length) continue; // L-18 tidak memuat kotak Search plan
+      const { items } = computeOverlayItems(
+        reg.def,
+        store,
+        resultsWithDatum(null),
+        reg.resolve,
+      );
+      const drawn = items
+        .filter((it) => it.kind === 'circle')
+        .map((it) => (it as { fieldId: string }).fieldId)
+        .filter((id) => id.startsWith('header-plan-'));
+      expect(drawn, formId).toEqual(['header-plan-A']);
+    }
   });
 });

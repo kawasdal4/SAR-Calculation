@@ -11,7 +11,9 @@
  *  - id.caseNumber → "01";
  *  - id.date       → tanggal kasus format Basarnas MMDD dari tanggal yang
  *    sudah di-input worksheet hulu (Distress Time ASW → Datum Time ASW →
- *    kotak date Datum A.2/B.1 → ADW A.1/C.2);
+ *    kotak date Datum A.2/B.1 → ADW A.1/C.2); bila belum ada satu pun →
+ *    TANGGAL SAAT INPUT (hari ini) format Basarnas MMDD — permintaan
+ *    operator, kotak Date tidak dibiarkan kosong;
  *  - id.planner    → tanpa derivasi resolver (seed nama akun login oleh
  *    chain tab — seedIamsarIdentityPlanner);
  *  - id.datumNumber→ "01";
@@ -52,6 +54,18 @@ export function deriveIamsarHeaderDateMmdd(
 }
 
 /**
+ * Tanggal HARI INI (saat operator mengisi worksheet) format Basarnas MMDD —
+ * permintaan operator: kotak Date terisi tanggal saat input nilainya, bukan
+ * kosong. Dipakai sebagai fallback bila tidak ada tanggal kasus ter-input
+ * (worksheet hulu) maupun isian id.date operator/AI.
+ */
+export function basarnasTodayMmdd(now: Date = new Date()): string {
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${mm}${dd}`;
+}
+
+/**
  * Derivasi kotak identitas header yang KOSONG — sumber tunggal untuk semua
  * resolver form ber-header. Id field header seragam `header-case-title`,
  * `header-case-number`, `header-date`, `header-planner`,
@@ -66,7 +80,9 @@ export function deriveIamsarIdentityHeader(
     case 'header-case-number':
       return '01';
     case 'header-date':
-      return deriveIamsarHeaderDateMmdd(get) ?? '';
+      // Tanggal kasus (worksheet hulu) → bila belum ada, tanggal SAAT INPUT
+      // (hari ini) format Basarnas MMDD — permintaan operator.
+      return deriveIamsarHeaderDateMmdd(get) ?? basarnasTodayMmdd();
     case 'header-datum-number':
       return '01';
     case 'header-search-plan':

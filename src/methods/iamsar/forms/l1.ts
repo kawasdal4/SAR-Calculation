@@ -7,6 +7,14 @@
  * kolom; baris 14 (Zta) & 15 (SR) kotak lebar tunggal.
  * Rumus: T = 85% × lesser(4,5); W = Wu×fw×fv×ff (fv pesawat saja);
  * Z = V×T×W; Zta = ΣZ; SR = baca-balik Datum H.3; SR > 4 → worksheet L-4.
+ *
+ * IDENTITAS HEADER (permintaan operator — tidak lagi menunggu store v2):
+ * Case title/number, Date, Planner's name, Datum number dan Search plan
+ * terikat kunci `id.*` YANG SAMA dengan worksheet AWA/ADW/EA (input dua
+ * arah + derivasi bersama ./identityHeader): case title = analisis AI
+ * asisten dari soal; Case/Datum number default "01"; Date = tanggal kasus
+ * MMDD Basarnas atau TANGGAL SAAT INPUT; Planner = nama akun login;
+ * Search plan default "A" — dilingkari otomatis.
  */
 import type { IamsarFormField, IamsarFormDef } from './types';
 
@@ -18,12 +26,12 @@ export const IAMSAR_L1_FORM = {
   pageSize: { w: 651.968, h: 898.583 },
   printedPageLabels: { 387: 'L-1' },
   fields: [
-    { id: 'header-case-title', page: 387, kind: 'unbound', line: { x0: 143.15, x1: 351.21, y: 698.87 }, note: 'Header — Case title (identitas, menunggu store v2)' },
-    { id: 'header-case-number', page: 387, kind: 'unbound', line: { x0: 416.22, x1: 495.21, y: 698.87 }, note: 'Header — Case number (identitas, menunggu store v2)' },
-    { id: 'header-date', page: 387, kind: 'unbound', line: { x0: 522.11, x1: 581.10, y: 698.87 }, note: 'Header — Date (identitas, menunggu store v2)' },
-    { id: 'header-planner', page: 387, kind: 'unbound', line: { x0: 169.58, x1: 351.21, y: 676.37 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
-    { id: 'header-datum-number', page: 387, kind: 'unbound', line: { x0: 424.87, x1: 459.21, y: 676.37 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
-    { id: 'header-search-plan', page: 387, kind: 'unbound', line: { x0: 546.21, x1: 581.10, y: 676.37 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
+    { id: 'header-case-title', page: 387, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 143.15, x1: 351.21, y: 698.87 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
+    { id: 'header-case-number', page: 387, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 416.22, x1: 495.21, y: 698.87 }, note: 'Header — Case number (default "01", editable; input)' },
+    { id: 'header-date', page: 387, kind: 'input', storeKey: 'id.date', line: { x0: 522.11, x1: 581.10, y: 698.87 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
+    { id: 'header-planner', page: 387, kind: 'input', storeKey: 'id.planner', line: { x0: 169.58, x1: 351.21, y: 676.37 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
+    { id: 'header-datum-number', page: 387, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 424.87, x1: 459.21, y: 676.37 }, note: 'Header — Datum number (default "01", editable; input)' },
+    { id: 'header-search-plan', page: 387, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 546.21, x1: 581.10, y: 676.37 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },
     { id: 'datum-left-lat', page: 387, kind: 'input', storeKey: 'zta.leftLat', line: { x0: 139.21, x1: 227.21, y: 649.00 }, note: 'Datum (left) — Latitude (input; belahan lingkaran menunggu kotak huruf)' },
     { id: 'datum-left-lng', page: 387, kind: 'input', storeKey: 'zta.leftLng', line: { x0: 242.21, x1: 330.21, y: 649.00 }, note: 'Datum (left) — Longitude (input)' },
     { id: 'datum-right-lat', page: 387, kind: 'input', storeKey: 'zta.rightLat', line: { x0: 385.21, x1: 472.21, y: 649.00 }, note: 'Datum (right) — Latitude (input)' },
@@ -35,9 +43,11 @@ export const IAMSAR_L1_FORM = {
     { id: '15-sr', page: 387, kind: 'computed', line: { x0: 454.10, x1: 543.10, y: 252.70 }, note: '15 — Separation ratio SR (baca-balik Datum H.3, read-only)' },
   ],
   circles: [
-    { id: 'header-plan-A', page: 387, option: 'A', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 517.04, x1: 524.04, y0: 674.57, y1: 687.06 }, note: 'Header — Search plan A (menunggu store v2)' },
-    { id: 'header-plan-B', page: 387, option: 'B', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 526.96, x1: 533.38, y0: 674.57, y1: 687.06 }, note: 'Header — Search plan B (menunggu store v2)' },
-    { id: 'header-plan-C', page: 387, option: 'C', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 536.30, x1: 543.30, y0: 674.57, y1: 687.06 }, note: 'Header — Search plan C (menunggu store v2)' },
+    // Lingkaran search plan mengikuti kunci id.searchPlan (default "A" —
+    // seed store; aturan C.2 decision; kotak huruf tercetak hlm 387).
+    { id: 'header-plan-A', page: 387, option: 'A', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 517.04, x1: 524.04, y0: 674.57, y1: 687.06 }, note: 'Header — Search plan A (tergambar bila id.searchPlan = "A")' },
+    { id: 'header-plan-B', page: 387, option: 'B', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 526.96, x1: 533.38, y0: 674.57, y1: 687.06 }, note: 'Header — Search plan B (tergambar bila id.searchPlan = "B")' },
+    { id: 'header-plan-C', page: 387, option: 'C', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 536.30, x1: 543.30, y0: 674.57, y1: 687.06 }, note: 'Header — Search plan C (tergambar bila id.searchPlan = "C")' },
     { id: 'unit-metres', page: 387, option: 'metres', source: { kind: 'decision', storeKey: 'zta.unit' }, box: { x0: 209.45, x1: 239.17, y0: 422.34, y1: 434.84 }, note: 'Baris 7 — satuan ketinggian metres (keputusan operator)' },
     { id: 'unit-feet', page: 387, option: 'feet', source: { kind: 'decision', storeKey: 'zta.unit' }, box: { x0: 242.29, x1: 258.55, y0: 422.34, y1: 434.84 }, note: 'Baris 7 — satuan ketinggian feet (keputusan operator)' },
   ],
