@@ -345,3 +345,150 @@ function resolveAdw(field: { id: string }, store: IamsarFormStore): string {
     results: resultsWithDatum(null),
   });
 }
+
+// ---------------------------------------------------------------------------
+// JARING PENYELAMAT KARTU SEARCH OBJECT (bug "kartu tidak muncul"):
+// sintesis deterministik (buildIamsarCasePlan) kini mengusulkan identitas
+// header — id.searchObject/id.caseTitle — dari teks soal, diinjeksikan ke
+// panggilan set_iamsar_fields oleh route (injectIamsarIdentityIntoCalls) bila
+// model tidak mengirimnya; client menahan id.searchObject sebagai kartu
+// konfirmasi (splitIamsarSearchObjectProposal). Model SELALU menang bila
+// mengirim kuncinya sendiri.
+// ---------------------------------------------------------------------------
+import { describe as describeIdentity, expect as expectIdentity, test as testIdentity } from 'bun:test';
+import {
+  buildIamsarCasePlan,
+  deriveIamsarCaseTitle,
+  deriveIamsarSearchObject,
+  injectIamsarIdentityIntoCalls,
+} from '../src/lib/ai/iamsarCasePlan';
+import { extractCaseFacts } from '../src/lib/ai/caseTextEnrich';
+
+describeIdentity('usulan identitas header dari sintesis deterministik', () => {
+  const PK_TAL_SOAL = [
+    'Pada tanggal 18 November 2026 pukul 13.50 WIB, JATSC menerima panggilan MAYDAY',
+    'dari pesawat PK-TAL (B737-500) pada ketinggian FL200. Pesawat diindikasikan',
+    'ditching di perairan Banten. Perlengkapan: 1 life raft kapasitas 6 orang.',
+    'Tiga orang penumpang jatuh ke air.',
+  ].join(' ');
+
+  testIdentity('deriveIamsarSearchObject — life raft + kapasitas + carrier pesawat', () => {
+    const label = deriveIamsarSearchObject(PK_TAL_SOAL, 'aircraft');
+    expectIdentity(label).toContain('Life raft');
+    expectIdentity(label).toContain('6 orang');
+    expectIdentity(label).toContain('PK-TAL');
+  });
+
+  testIdentity('deriveIamsarSearchObject — pesawat tanpa life raft: registrasi + tipe', () => {
+    const label = deriveIamsarSearchObject(
+      'Pesawat PK-TAL B737-500 lost contact di wilayah SR Banten.',
+      'aircraft',
+    );
+    expectIdentity(label).toBe('PK-TAL B737-500');
+    // Registrasi ditulis rapat ("PKTAL") dinormalkan ke "PK-TAL".
+    const tight = deriveIamsarSearchObject('pesawat PKTAL B737 hilang kontak', 'aircraft');
+    expectIdentity(tight).toContain('PK-TAL');
+  });
+
+  testIdentity('deriveIamsarSearchObject — kapal: nama berhenti di kata kecil', () => {
+    const label = deriveIamsarSearchObject(
+      'KM Sinar Jaya mengalami mati mesin dan hanyut di Selat Badung.',
+      'vessel',
+    );
+    expectIdentity(label).toBe('KM Sinar Jaya');
+  });
+
+  testIdentity('deriveIamsarSearchObject — PIW dan puing', () => {
+    expectIdentity(deriveIamsarSearchObject('dua orang jatuh ke air dari perahu', 'vessel')).toBe('Person in water (PIW)');
+    expectIdentity(deriveIamsarSearchObject('ditemukan puing dan olio di lokasi indikasi', 'unknown')).toBe('Aircraft wreck / debris');
+  });
+
+  testIdentity('deriveIamsarSearchObject — tanpa objek tertulis: null (tanpa rekaan)', () => {
+    expectIdentity(deriveIamsarSearchObject('Angin 250 derajat 12 knot, arus 0.8 knot, visibilitas 5 km.', 'vessel')).toBeNull();
+  });
+
+  testIdentity('deriveIamsarCaseTitle — gaya "PK-TAL Lost Contact"', () => {
+    expectIdentity(deriveIamsarCaseTitle('Pesawat PK-TAL B737-500 lost contact dengan ATC.')).toBe('PK-TAL B737-500 Lost Contact');
+    expectIdentity(deriveIamsarCaseTitle('KM Sinar Jaya tenggelam di perairan Muna.')).toBe('KM Sinar Jaya Tenggelam');
+    expectIdentity(deriveIamsarCaseTitle('Angin 270/12, arus 0.5 kt.')).toBeNull();
+  });
+
+  testIdentity('buildIamsarCasePlan — plan.identity berisi usulan dari teks soal', () => {
+    const facts = extractCaseFacts(PK_TAL_SOAL);
+    const plan = buildIamsarCasePlan(facts, PK_TAL_SOAL);
+    expectIdentity(plan.identity.searchObject).toBeTruthy();
+    expectIdentity(plan.identity.searchObject).toContain('Life raft');
+    expectIdentity(plan.identity.caseTitle).toBeTruthy();
+    // Transparan: usulan tercatat sebagai asumsi, dan TIDAK masuk values form.
+    expectIdentity(plan.assumptions.some((a) => a.includes('Usulan Search object'))).toBe(true);
+    for (const entry of plan.entries) {
+      expectIdentity(entry.values['id.searchObject']).toBeUndefined();
+    }
+  });
+
+  testIdentity('injectIamsarIdentityIntoCalls — tanpa panggilan: buat carrier K-13', () => {
+    const calls: { name: string; arguments?: unknown }[] = [];
+    const res = injectIamsarIdentityIntoCalls(calls, {
+      searchObject: 'PK-TAL B737-500',
+      caseTitle: 'PK-TAL Lost Contact',
+    });
+    expectIdentity(calls.length).toBe(1);
+    expectIdentity(calls[0]!.name).toBe('set_iamsar_fields');
+    const args = calls[0]!.arguments as { formId: string; values: Record<string, string> };
+    expectIdentity(args.formId).toBe('iamsar-k13-datum');
+    expectIdentity(args.values['id.searchObject']).toBe('PK-TAL B737-500');
+    expectIdentity(args.values['id.caseTitle']).toBe('PK-TAL Lost Contact');
+    expectIdentity(res.carrierFormId).toBe('iamsar-k13-datum');
+    expectIdentity(res.injectedSearchObject).toBe(true);
+  });
+
+  testIdentity('injectIamsarIdentityIntoCalls — ikut panggilan set_iamsar_fields pertama', () => {
+    const calls: { name: string; arguments?: unknown }[] = [
+      { name: 'ask_for_case_data', arguments: { question: 'x' } },
+      { name: 'set_iamsar_fields', arguments: { formId: 'iamsar-awa', values: { 'awa.A.1-r1-dir': '270' } } },
+      { name: 'set_iamsar_fields', arguments: { formId: 'iamsar-asw', values: { 'asw.A.1-r1-dir': '260' } } },
+    ];
+    const res = injectIamsarIdentityIntoCalls(calls, { searchObject: 'Life raft 6 orang' });
+    expectIdentity(calls.length).toBe(3);
+    const awa = calls[1]!.arguments as { formId: string; values: Record<string, string> };
+    expectIdentity(awa.values['id.searchObject']).toBe('Life raft 6 orang');
+    expectIdentity(awa.values['awa.A.1-r1-dir']).toBe('270');
+    const asw = calls[2]!.arguments as { formId: string; values: Record<string, string> };
+    expectIdentity(asw.values['id.searchObject']).toBeUndefined();
+    expectIdentity(res.carrierFormId).toBe('iamsar-awa');
+  });
+
+  testIdentity('injectIamsarIdentityIntoCalls — MODEL MENANG: kunci model tidak ditimpa', () => {
+    const calls: { name: string; arguments?: unknown }[] = [
+      { name: 'set_iamsar_fields', arguments: { formId: 'iamsar-adw', values: { 'id.searchObject': 'Usulan model AI' } } },
+    ];
+    const res = injectIamsarIdentityIntoCalls(calls, {
+      searchObject: 'Usulan sintesis',
+      caseTitle: 'Judul sintesis',
+    });
+    const adw = calls[0]!.arguments as { formId: string; values: Record<string, string> };
+    expectIdentity(adw.values['id.searchObject']).toBe('Usulan model AI');
+    expectIdentity(adw.values['id.caseTitle']).toBe('Judul sintesis');
+    expectIdentity(res.injectedSearchObject).toBe(false);
+    expectIdentity(res.injectedCaseTitle).toBe(true);
+    // Dua-duanya sudah dari model → sintesis diam total.
+    const res2 = injectIamsarIdentityIntoCalls(calls, { searchObject: 'x', caseTitle: 'y' });
+    expectIdentity(res2.injectedSearchObject).toBe(false);
+    expectIdentity(res2.injectedCaseTitle).toBe(false);
+  });
+
+  testIdentity('usulan sintesis sah untuk registry — parseIamsarFieldsArgs menerima carrier', () => {
+    const parsed = parseIamsarFieldsArgs({
+      formId: 'iamsar-k13-datum',
+      values: { 'id.searchObject': 'PK-TAL B737-500', 'id.caseTitle': 'PK-TAL Lost Contact' },
+    });
+    expectIdentity(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const { values, proposal } = splitIamsarSearchObjectProposal(parsed.applied.values);
+      // id.searchObject DITAHAN sebagai kartu; id.caseTitle lolos apply.
+      expectIdentity(proposal).toBe('PK-TAL B737-500');
+      expectIdentity(values['id.searchObject']).toBeUndefined();
+      expectIdentity(values['id.caseTitle']).toBe('PK-TAL Lost Contact');
+    }
+  });
+});

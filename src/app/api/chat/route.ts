@@ -224,6 +224,7 @@ ALUR ANALISIS KASUS:
 - HANYA storeKey terdaftar di deskripsi tool yang boleh diisi. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu): isi semua baris yang datanya ada di soal — JANGAN mengarang baris kosong.
 - FAKTA SOAL (koordinat, tanggal/waktu, angin/arus, kecepatan, haluan, visibilitas, jenis objek) yang tidak tercantum dan tidak bisa disimpulkan secara aman JANGAN dikarang; bila fakta itu wajib untuk sebuah form, jangan panggil tool untuk form itu dan sebutkan fakta yang perlu diminta (bila menghambat seluruh form, pakai ask_for_case_data).
 - PILIHAN PLANNER (bukan fakta soal) TIDAK BOLEH ditanyakan — pakai default standar IAMSAR dan nyatakan asumsinya di jawaban: trial C ≈ 1.0 (0.5 kasus past / 1.5 kasus samar), kurva POD I untuk POS rendah / P untuk POS tinggi, kondisi kurva fs ideal bila pencarian ideal, sweep width dari Tabel N-4–N-9 sesuai jenis objek/cuaca/SRU.
+- IDENTITAS HEADER worksheet (kunci bersama id.* — satu store seluruh worksheet ber-header) WAJIB diisi pada SALAH SATU panggilan set_iamsar_fields dari analisis soal: id.caseTitle (judul kasus ringkas hasil analisismu, mis. "PK-TAL Lost Contact"), id.searchObject (objek pencarian hasil analisis — WAJIB; usulanmu TAMPIL sebagai kartu KONFIRMASI PILIHAN SEARCH OBJECT di kolom chat dan baru diterapkan setelah operator memilih, jadi usulkan objek paling tepat dari soal), id.dateTime (tanggal-jam DATUM dari soal; operator juga memilih lewat kartu Datum time), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut), id.searchPlan ("A" bila soal tidak menyebut). id.date JANGAN dikirim (kotak Date otomatis tanggal saat input, Basarnas MMDD).
 - Aplikasi yang menghitung; jangan menuliskan hasil kalkulasi final seolah sudah dihitung aplikasi; bila perlu, tunjukkan cara/langkah perhitungannya sebagai penjelasan.
 - Contoh alur BENAR kasus marine (panggil bersamaan dalam satu respons untuk form yang datanya lengkap): iamsar-awa (angin atas, K-10) → iamsar-adw (drift, K-6/K-7) → iamsar-k13-datum (Datum, K-13/K-14) → iamsar-asw (lebar sapuan, K-19) → iamsar-zta (usaha pencarian total, L-2) → iamsar-ea (alokasi usaha, L-7/L-8).
 - Kasus PENERBANGAN / AIRBORNE DISTRESS (pesawat, helikopter, atau parasut jatuh/ditching) yang memuat data angin ketinggian: form iamsar-awa (K-10) WAJIB dipanggil bersamaan dengan iamsar-adw (K-6/K-7). Isi iamsar-awa dengan baris observasi awa.A.1-r{N}-alt, dir, spd (interval midpoint dan kft dihitung otomatis oleh engine).
@@ -2102,7 +2103,7 @@ ${describeDependencyGraph()}`;
     let iamsarPlanNote = '';
     if (isIamsarProfile && caseTextForFacts.trim()) {
       try {
-        const { buildIamsarCasePlan } = await import('@/lib/ai/iamsarCasePlan');
+        const { buildIamsarCasePlan, injectIamsarIdentityIntoCalls } = await import('@/lib/ai/iamsarCasePlan');
         const facts = extractedFacts ?? (await import('@/lib/ai/caseTextEnrich')).extractCaseFacts(caseTextForFacts);
         const plan = buildIamsarCasePlan(facts, caseTextForFacts);
         // Gerbang kartu waktu IAMSAR: selama kartu belum dijawab (atau SETELAH
@@ -2153,6 +2154,25 @@ ${describeDependencyGraph()}`;
             .map((entry) => `${entry.formId} (${Object.keys(entry.values).length} isian)`)
             .join(', ');
           iamsarPlanNote = `\n\n📋 Ekstraksi otomatis aplikasi (deterministik dari teks soal): ${plan.entries.length} form IAMSAR sudah disiapkan — ${formSummary}. Pratinjau isian ada pada kartu "Terapkan" di bawah — klik untuk mengisi form. ${plan.missing.length > 0 ? `Data yang benar-benar TIDAK tertulis di soal (perlu dilengkapi manual): ${plan.missing.join('; ')}.` : 'Semua data wajib kasus ini ditemukan di soal — tidak ada data yang perlu dilengkapi; klaim "data kurang" pada teks di atas (bila ada) tidak akurat.'}`;
+        }
+        // USULAN IDENTITAS HEADER (Search object & Case title) dari sintesis
+        // deterministik — jaring penyelamat KARTU KONFIRMASI SEARCH OBJECT:
+        // bila model tidak mengirim id.searchObject sama sekali (alasan form
+        // disintesis di atas), usulan dari teks soal diikutkan pada panggilan
+        // set_iamsar_fields sehingga client splitIamsarSearchObjectProposal
+        // menahannya sebagai kartu KONFIRMASI SEARCH OBJECT di kolom chat
+        // (pola kartu profil AusSAR). Model menang: kunci yang sudah dikirim
+        // model tidak ditimpa (injectIamsarIdentityIntoCalls).
+        const identityInjection = injectIamsarIdentityIntoCalls(functionCalls, plan.identity);
+        if (identityInjection.injectedSearchObject || identityInjection.injectedCaseTitle) {
+          console.info(
+            `[AI chat] IAMSAR: usulan identitas header disisipkan via ${identityInjection.carrierFormId}`
+              + `${identityInjection.injectedSearchObject ? ` — Search object "${plan.identity?.searchObject}"` : ''}`
+              + `${identityInjection.injectedCaseTitle ? ` — Case title "${plan.identity?.caseTitle}"` : ''}.`,
+          );
+          if (identityInjection.injectedSearchObject) {
+            iamsarPlanNote += `\n\n🔎 Usulan Search object: "${plan.identity?.searchObject}". Setelah Anda menekan Terapkan, kartu KONFIRMASI SEARCH OBJECT muncul di kolom chat — pilih objek (usulan / pilihan standar IAMSAR / ketik manual) lalu konfirmasi untuk mengisi kotak "Search object" seluruh worksheet terlampir ber-header.`;
+          }
         }
       } catch (planErr) {
         console.warn('[AI chat] Sintesis rencana IAMSAR gagal (dilanjutkan tanpa sintesis penuh):', planErr);

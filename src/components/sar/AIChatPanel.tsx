@@ -537,6 +537,12 @@ export default function AIChatPanel({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Kartu konfirmasi Search object profil IAMSAR sudah dibuat untuk analisis
+  // kasus BERJALAN (reset tiap kirim pesan baru) — mencegah kartu dobel saat
+  // operator menerapkan beberapa batch pratinjau untuk kasus yang sama, dan
+  // fallback kartu TIDAK lagi digerbangi nilai store (nilai lama kasus lampau
+  // membuat kartu tidak pernah muncul untuk kasus baru — keluhan operator).
+  const iamsarIdentityCardShownRef = useRef(false);
 
   const applyFunctionCalls = useCallback((calls: ChatMessage['functionCalls']) => {
     if (!calls?.length) return { applied: false, invalidIntercept: false, attempted: false, appliedWorksheetNames: [] as string[], failedWorksheets: [] as string[], incompleteWorksheetNames: [] as string[], preferredWorksheet: '', iamsarObjectProposal: null as { proposed: string; formId: string } | null };
@@ -586,6 +592,21 @@ export default function AIChatPanel({
           attempted = true;
           const parsedIamsar = parseIamsarFieldsArgs(args);
           if (!parsedIamsar.ok) {
+            // SELAMATKAN usulan Search object: satu kunci tidak terdaftar
+            // menolak SELURUH panggilan, tetapi usulan objek dari analisis AI
+            // tidak boleh hilang bersama panggilan itu — ambil id.searchObject
+            // dari args mentah sebagai usulan kartu konfirmasi.
+            const rawSalvage = (args as { values?: unknown }).values;
+            if (rawSalvage && typeof rawSalvage === 'object' && !Array.isArray(rawSalvage) && !iamsarObjectProposal) {
+              const rawObject = (rawSalvage as Record<string, unknown>)[IAMSAR_SEARCH_OBJECT_KEY];
+              const salvaged = typeof rawObject === 'string' ? rawObject.trim().slice(0, 120) : '';
+              if (salvaged) {
+                iamsarObjectProposal = {
+                  proposed: salvaged,
+                  formId: typeof args.formId === 'string' ? args.formId : 'iamsar-k13-datum',
+                };
+              }
+            }
             failedWorksheets.push(`set_iamsar_fields: ${parsedIamsar.errors[0] ?? 'argumen tidak valid'}`);
             break;
           }
@@ -969,6 +990,14 @@ export default function AIChatPanel({
         functionCalls: m.functionCalls,
         applied: m.applied,
         dismissed: m.dismissed,
+        // Kartu IAMSAR ikut tersimpan — reload halaman tidak boleh membuat
+        // kartu konfirmasi Search object/Datum time yang belum dijawab hilang.
+        ...(m.iamsarObjectProposal ? { iamsarObjectProposal: m.iamsarObjectProposal } : {}),
+        ...(m.iamsarObjectConfirmed ? { iamsarObjectConfirmed: m.iamsarObjectConfirmed } : {}),
+        ...(m.iamsarObjectSkipped ? { iamsarObjectSkipped: m.iamsarObjectSkipped } : {}),
+        ...(m.iamsarDatumTimeProposal ? { iamsarDatumTimeProposal: m.iamsarDatumTimeProposal } : {}),
+        ...(m.iamsarDatumTimeConfirmed ? { iamsarDatumTimeConfirmed: m.iamsarDatumTimeConfirmed } : {}),
+        ...(m.iamsarDatumTimeSkipped ? { iamsarDatumTimeSkipped: m.iamsarDatumTimeSkipped } : {}),
       }));
       localStorage.setItem(chatHistoryKeyFor(profileId), JSON.stringify(sanitized));
     }
@@ -1038,6 +1067,11 @@ export default function AIChatPanel({
     async (text: string) => {
       const trimmed = text.trim();
       if ((!trimmed && attachedFiles.length === 0) || isLoading) return;
+
+      // Analisis kasus baru: kartu konfirmasi Search object boleh muncul lagi
+      // (satu kartu per analisis — reset di sini, bukan digerbangi nilai store
+      // lama dari kasus sebelumnya).
+      iamsarIdentityCardShownRef.current = false;
 
       const filesToSend = [...attachedFiles];
       const userMsg: ChatMessage = {
@@ -1601,21 +1635,24 @@ export default function AIChatPanel({
         ? `\n\n✍️ Diterapkan dengan data parsial — lengkapi pilihan planner berikut langsung di worksheet: ${incomplete.join('; ')}.`
         : '';
       // Kartu konfirmasi Search object (profil IAMSAR — pola kartu AusSAR):
-      // usulan AI (ditahan saat apply) atau — bila AI tidak mengusulkan dan
-      // store belum punya nilai — kartu pilihan manual; objek diterapkan ke
-      // store HANYA setelah operator memilih di kartu.
+      // usulan AI (ditahan saat apply) atau — bila AI tidak mengusulkan —
+      // kartu pilihan manual. Kartu SELALU muncul untuk analisis kasus
+      // berjalan (ref direset tiap kirim pesan baru): nilai store lama dari
+      // kasus lampau tidak lagi menyembunyikan kartu — operator tetap
+      // memilih/mengubah objek untuk kasus baru. Objek diterapkan ke store
+      // HANYA setelah operator memilih di kartu.
       let objectProposal = result.iamsarObjectProposal;
       if (profileId === 'iamsar' && !objectProposal) {
         const appliedNames = result.appliedWorksheetNames ?? [];
-        if (appliedNames.some((name) => name.startsWith('iamsar-'))) {
-          const storeObject = (loadIamsarFormStore().values['id.searchObject'] ?? '').trim();
-          if (!storeObject) {
-            objectProposal = {
-              proposed: '',
-              formId: appliedNames.find((name) => name.startsWith('iamsar-')) ?? 'iamsar-k13-datum',
-            };
-          }
+        if (appliedNames.some((name) => name.startsWith('iamsar-')) && !iamsarIdentityCardShownRef.current) {
+          objectProposal = {
+            proposed: '',
+            formId: appliedNames.find((name) => name.startsWith('iamsar-')) ?? 'iamsar-k13-datum',
+          };
         }
+      }
+      if (profileId === 'iamsar' && objectProposal) {
+        iamsarIdentityCardShownRef.current = true;
       }
       const objectNote = objectProposal
         ? '\n\n🔎 Pilih Search object di kartu di bawah — usulan hasil analisis baru diterapkan ke worksheet setelah Anda konfirmasi.'
@@ -1657,7 +1694,9 @@ export default function AIChatPanel({
       }
       // Penerapan PARSIAL tidak boleh diam: worksheet yang gagal validasi wajib
       // dilaporkan secara eksplisit, dan tombol penerapan tetap tersedia agar
-      // pengguna bisa mengulang setelah data dilengkapi.
+      // pengguna bisa mengulang setelah data dilengkapi. Catatan ⚠ tidak
+      // ditumpuk, tetapi kartu Search object/Datum time TETAP ditempel —
+      // usulan tidak boleh hilang hanya karena catatan sudah ada.
       let note: string;
       if (result.applied) {
         note = `\n\n⚠️ Sebagian diterapkan (${result.appliedWorksheetNames.join(', ')}).${partialNote} GAGAL diterapkan: ${result.failedWorksheets.join(', ')} — ada nilai wajib inti yang kurang atau tidak valid. Lengkapi datanya, lalu minta asisten mengekstrak ulang atau konfirmasi lagi.`;
@@ -1666,7 +1705,16 @@ export default function AIChatPanel({
       } else {
         note = `\n\n⚠️ Data ${result.failedWorksheets.length ? result.failedWorksheets.join(', ') : 'worksheet'} belum dapat diterapkan karena ada nilai wajib yang kurang atau tidak valid. Lengkapi datanya, lalu minta asisten mengekstrak ulang.`;
       }
-      setMessages((prev) => prev.map((m, i) => (i === idx && !m.content.includes('⚠️') ? { ...m, ...(objectProposal ? { iamsarObjectProposal: objectProposal } : {}), ...(datumTimeProposal ? { iamsarDatumTimeProposal: datumTimeProposal } : {}), content: m.content + note + objectNote + datumTimeNote } : m)));
+      setMessages((prev) => prev.map((m, i) => {
+        if (i !== idx) return m;
+        const noteText = m.content.includes('⚠️') ? '' : note;
+        return {
+          ...m,
+          ...(objectProposal ? { iamsarObjectProposal: objectProposal } : {}),
+          ...(datumTimeProposal ? { iamsarDatumTimeProposal: datumTimeProposal } : {}),
+          content: m.content + noteText + objectNote + datumTimeNote,
+        };
+      }));
     },
     [applyFunctionCalls, onLogConversation, onAiBatchStart, onAiBatchEnd, profileId]
   );
