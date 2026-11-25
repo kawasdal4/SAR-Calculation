@@ -86,6 +86,20 @@
  *    prefers-reduced-motion) — niat "klik Putar" user dihormati tanpa klik
  *    ulang setelah menunggu simulasi.
  *
+ * Perbaikan 2026-11-25 (keenam — "partikel berbagai macam warna seperti efek
+ * kontur"):
+ *  - WARNA PARTIKEL KONTUR: tiap partikel diberi warna menurut JARAKNYA dari
+ *    pusat sebaran aktif (interpolasi antar header per jam) — dikelaskan ke 7
+ *    pita warna peta kontur (biru → cyan → hijau → lime → kuning → oranye →
+ *    merah). Saat awan partikel mengeril/berkembang mengikuti drift arus+angin,
+ *    pita warna bergerak BERSAMA partikel: biru = dekat pusat (estimasi titik
+ *    terbaik), merah = tepi sebaran. Normalisasi dihitung tiap frame dari
+ *    sebaran partikel yang TERLIHAT (max jarak) sehingga seluruh pita selalu
+ *    terpakai. Partikel terdampar tetap kotak amber (makna khusus: sudah ashore).
+ *  - Legenda skala warna overlay kiri-bawah peta (bar 7 pita + label "pusat"
+ *    → nilai jarak maksimum NM yang diperbarui tiap frame via ref — tanpa
+ *    re-render React). Trail memudar ikut memakai warna pita snapshot-nya.
+ *
  * Perbaikan 2026-11-25 (kelima — "kotak harus selalu mengikuti partikel" +
  * "hapus bayangan partikel orange/merah/biru yang statis"):
  *  - KOTAK SEARCH AREA kini dihitung dari SEBARAN PARTIKEL AKTUAL tiap frame
@@ -133,6 +147,46 @@ export interface McLayerConfig {
 }
 
 const HORIZON_COLORS: Record<number, string> = { 24: '#2563eb', 48: '#f59e0b', 72: '#dc2626' };
+
+// ---------------------------------------------------------------------------
+// Palet warna partikel "efek kontur" (permintaan 2026-11-25): 7 pita warna
+// peta kontur klasik — biru (dekat pusat sebaran) → cyan → hijau → lime →
+// kuning → oranye → merah (tepi sebaran). Kuantisasi ke pita (bukan gradien
+// mulus) yang membuat awan partikel tampak seperti lapisan kontur yang ikut
+// bergerak mengikuti animasi drift.
+// ---------------------------------------------------------------------------
+const CONTOUR_BAND_COLORS: readonly string[] = [
+  '#2563eb', // pita 0 — pusat sebaran (biru)
+  '#0ea5e9', // pita 1 — cyan
+  '#10b981', // pita 2 — hijau
+  '#a3e635', // pita 3 — lime
+  '#facc15', // pita 4 — kuning
+  '#fb923c', // pita 5 — oranye
+  '#ef4444', // pita 6 — tepi sebaran (merah)
+];
+const BAND_COUNT = CONTOUR_BAND_COLORS.length;
+
+/** Pita kontur untuk jarak d (NM) pada skala aktif dMax (NM) — 0..BAND_COUNT-1. */
+function contourBandIndex(d: number, dMax: number): number {
+  if (!(dMax > 1e-6)) return 0;
+  return Math.min(BAND_COUNT - 1, Math.floor((d / dMax) * BAND_COUNT));
+}
+
+// Buffer goresan reusable (di-grow sesuai kebutuhan) — menghindari alokasi
+// Float32Array per frame untuk puluhan ribu partikel (GC churn). Komponen ini
+// satu instance per halaman, aman sebagai singleton modul.
+let scratchXBuf = new Float32Array(0);
+let scratchYBuf = new Float32Array(0);
+let scratchDBuf = new Float32Array(0);
+// penghitung partikel per pita warna (untuk persentase survivor per pita)
+const bandCountBuf = new Int32Array(BAND_COUNT);
+function ensureScratch(n: number): void {
+  if (scratchXBuf.length >= n) return;
+  const cap = Math.max(n, 1024, scratchXBuf.length * 2);
+  scratchXBuf = new Float32Array(cap);
+  scratchYBuf = new Float32Array(cap);
+  scratchDBuf = new Float32Array(cap);
+}
 
 // ---------------------------------------------------------------------------
 // Kotak search area mengikuti partikel (permintaan 2026-11-25):
@@ -253,6 +307,11 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
   const { ref: wrapRef, isFullscreen: isFullscreen, toggle: toggleFullscreen } = useFullscreen<HTMLDivElement>();
   const mapRef = useRef<L.Map | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // label ujung skala legenda warna partikel (diperbarui langsung tiap frame
+  // oleh drawParticles via ref — tanpa memicu re-render React per frame)
+  const legendMaxRef = useRef<HTMLSpanElement | null>(null);
+  // label persentase survivor per pita warna (7 pita, di-update langsung via ref)
+  const bandPctRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const contoursRef = useRef<L.LayerGroup | null>(null);
   const trackRef = useRef<L.LayerGroup | null>(null);
   const markerRef = useRef<L.LayerGroup | null>(null);
@@ -283,7 +342,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
   }, []);
 
 
-  // ---- gambar partikel + heatmap di canvas ---------------------------------
+  // ---- gambar partikel (warna kontur) di canvas ----------------------------
   const drawParticles = useCallback((): void => {
     const canvas = canvasRef.current;
     const map = mapRef.current;
@@ -306,49 +365,93 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     // digambar di canvas kini.
     if (!layers.showParticles) return;
     const count = Math.min(layers.particleCount, res.snapX[idx].length);
-    // trail: posisi 3 snapshot sebelumnya dengan alpha memudar (saat animasi)
+
+    // pusat sebaran AKTIF (interpolasi antar header per jam) — acuan warna
+    // kontur: jarak tiap partikel ke titik ini menentukan pita warnanya.
+    const maxHdr = res.headers.length - 1;
+    const h0 = res.headers[Math.min(idx, maxHdr)];
+    const h1 = res.headers[Math.min(idxNext, maxHdr)];
+    const cxAktif = h0.cx * (1 - frac) + h1.cx * frac;
+    const cyAktif = h0.cy * (1 - frac) + h1.cy * frac;
+
+    // PASS 1 — posisi (offset NM, aturan stranded SAMA dengan kotak & canvas)
+    // + jarak ke pusat aktif; cari jarak maksimum partikel TERLIHAT sebagai
+    // skala pita kontur frame ini (seluruh palet selalu terpakai).
+    ensureScratch(count);
+    let dMax = 0;
+    for (let i = 0; i < count; i++) {
+      let x: number;
+      let y: number;
+      if (res.snapStranded[idx][i] > 0 || res.snapStranded[idxNext][i] > 0 || frac <= 0) {
+        // terdampar sekarang, atau mencapai pantai pada snapshot berikutnya —
+        // berhenti di posisi snapshot aktif (tidak diinterpolasi melewati pantai)
+        x = res.snapX[idx][i];
+        y = res.snapY[idx][i];
+      } else {
+        x = res.snapX[idx][i] * (1 - frac) + res.snapX[idxNext][i] * frac;
+        y = res.snapY[idx][i] * (1 - frac) + res.snapY[idxNext][i] * frac;
+      }
+      scratchXBuf[i] = x;
+      scratchYBuf[i] = y;
+      const dx = x - cxAktif;
+      const dy = y - cyAktif;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      scratchDBuf[i] = d;
+      if (d > dMax) dMax = d;
+    }
+    // legenda: nilai ujung skala diperbarui langsung via ref (tanpa re-render)
+    if (legendMaxRef.current) legendMaxRef.current.textContent = `${dMax.toFixed(1)} NM`;
+
+    // persentase survivor per pita warna (permintaan user 2026-11-25): semua
+    // partikel TERLIHAT dikelaskan ke pita jaraknya — stranded ikut dihitung
+    // (mereka tetap survivor, posisinya pun punya jarak ke pusat). Di-update
+    // langsung via ref per band — tanpa re-render React per frame.
+    bandCountBuf.fill(0, 0, BAND_COUNT);
+    for (let i = 0; i < count; i++) bandCountBuf[contourBandIndex(scratchDBuf[i], dMax)]++;
+    for (let b = 0; b < BAND_COUNT; b++) {
+      const el = bandPctRefs.current[b];
+      if (!el) continue;
+      const pct = count > 0 ? (bandCountBuf[b] / count) * 100 : 0;
+      el.textContent = pct > 0 && pct < 1 ? '<1%' : `${Math.round(pct)}%`;
+    }
+
+    // trail: posisi 3 snapshot sebelumnya dengan alpha memudar (saat animasi),
+    // warna mengikuti pita kontur jarak snapshot tersebut pada skala frame ini
     if (playing) {
       for (let trail = 3; trail >= 1; trail--) {
         const ti = Math.max(0, idx - trail);
         if (ti === idx) continue;
-        ctx.globalAlpha = 0.16 / trail;
-        ctx.fillStyle = '#1e293b';
         for (let i = 0; i < count; i++) {
           if (res.snapStranded[ti][i]) continue;
-          const p = map.latLngToLayerPoint([
-            res.datumLat + res.snapY[ti][i] / 60,
-            res.datumLon + res.snapX[ti][i] / 60,
-          ]);
+          const tx = res.snapX[ti][i];
+          const ty = res.snapY[ti][i];
+          const tdx = tx - cxAktif;
+          const tdy = ty - cyAktif;
+          ctx.globalAlpha = 0.16 / trail;
+          ctx.fillStyle = CONTOUR_BAND_COLORS[contourBandIndex(Math.sqrt(tdx * tdx + tdy * tdy), dMax)];
+          const p = map.latLngToLayerPoint([res.datumLat + ty / 60, res.datumLon + tx / 60]);
           ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
         }
       }
     }
-    // Titik partikel transparan 50% (permintaan 2026-11-25): dengan ribuan
-    // titik pekat, kotak area pencarian (snapshot/envelope), kontur, vektor
-    // drift dan datum tetap terlihat — canvas juga berada DI BAWAH pane vektor
-    // Leaflet (lihat .mcMapOverlay z-index).
+
+    // Titik partikel TRANSPARAN 50% (permintaan 2026-11-25) dengan WARNA
+    // KONTUR (permintaan 2026-11-25 keenam): pita jarak dari pusat sebaran
+    // aktif — biru pusat → merah tepi. Partikel terdampar tetap kotak amber
+    // (sudah ashore). Canvas berada DI BAWAH pane vektor Leaflet sehingga
+    // kotak search area, kontur, vektor drift dan datum tetap terlihat.
     ctx.globalAlpha = 0.5;
     for (let i = 0; i < count; i++) {
-      const strandedHere = res.snapStranded[idx][i] > 0;
-      let lat: number;
-      let lon: number;
-      if (strandedHere || res.snapStranded[idxNext][i] > 0 || frac <= 0) {
-        // terdampar sekarang, atau mencapai pantai pada snapshot berikutnya —
-        // berhenti di posisi snapshot aktif (tidak diinterpolasi melewati pantai)
-        lat = res.datumLat + res.snapY[idx][i] / 60;
-        lon = res.datumLon + res.snapX[idx][i] / 60;
-      } else {
-        lat = res.datumLat + (res.snapY[idx][i] * (1 - frac) + res.snapY[idxNext][i] * frac) / 60;
-        lon = res.datumLon + (res.snapX[idx][i] * (1 - frac) + res.snapX[idxNext][i] * frac) / 60;
-      }
+      const lat = res.datumLat + scratchYBuf[i] / 60;
+      const lon = res.datumLon + scratchXBuf[i] / 60;
       const p = map.latLngToLayerPoint([lat, lon]);
-      if (strandedHere) {
+      if (res.snapStranded[idx][i] > 0) {
         ctx.fillStyle = '#b45309';
         ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
       } else {
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = CONTOUR_BAND_COLORS[contourBandIndex(scratchDBuf[i], dMax)];
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -889,6 +992,39 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     <div ref={wrapRef} className={`${styles.mcMapWrap} ${isFullscreen ? styles.mcMapWrapFs : ''}`}>
       <div ref={containerRef} className={styles.mcMapCanvas}>
         <canvas ref={canvasRef} className={styles.mcMapOverlay} />
+        {/* Legenda warna partikel "efek kontur": bar 7 pita biru→merah +
+            skala jarak dari pusat sebaran (ujung kanan diperbarui tiap frame
+            via legendMaxRef) + persentase survivor per pita warna (di-update
+            tiap frame via bandPctRefs). Overlay non-interaktif di atas peta. */}
+        {result && layers.showParticles && (
+          <div className={styles.mcColorLegend} aria-hidden="true">
+            <span className={styles.mcColorLegendTitle}>Jarak dari pusat sebaran</span>
+            <span className={styles.mcColorLegendBar}>
+              {CONTOUR_BAND_COLORS.map((c) => (
+                <i key={c} style={{ background: c }} />
+              ))}
+            </span>
+            <span className={styles.mcColorLegendScale}>
+              <span>pusat · 0 NM</span>
+              <span ref={legendMaxRef}>0 NM</span>
+            </span>
+            <span className={styles.mcColorLegendTitle}>Persentase survivor</span>
+            <span className={styles.mcColorLegendRows}>
+              {CONTOUR_BAND_COLORS.map((c, b) => (
+                <span key={c} className={styles.mcColorLegendRow}>
+                  <i style={{ background: c }} />
+                  <span
+                    ref={(el) => {
+                      bandPctRefs.current[b] = el;
+                    }}
+                  >
+                    0%
+                  </span>
+                </span>
+              ))}
+            </span>
+          </div>
+        )}
       </div>
       <div className={styles.mcMapControls}>
         <button

@@ -44,9 +44,6 @@ const res = runMonteCarlo(params, null, {
 
 const layers: McLayerConfig = {
   showParticles: true,
-  showHeatmap: false,
-  showEnvelope: true,
-  showSnapshot: true,
   showLevels: false,
   showTrack: true,
   showOffices: false,

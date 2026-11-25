@@ -368,6 +368,82 @@
      saat peta digeser/zoom (pane ikut transform mapPane — pola L.Canvas). */
 }
 
+/* Legenda warna partikel "efek kontur" — overlay kiri-bawah peta (non-
+   interaktif, z-index di atas pane Leaflet tertinggi 700/popup). Bar 7 pita
+   biru→merah + skala jarak dari pusat sebaran (ujung kanan di-update tiap
+   frame via ref, bukan state). */
+.mcColorLegend {
+  position: absolute;
+  left: 10px;
+  bottom: 14px;
+  z-index: 800;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 8px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+}
+
+.mcColorLegendTitle {
+  font-size: 10px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.mcColorLegendBar {
+  display: flex;
+  width: 150px;
+  height: 10px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.mcColorLegendBar i {
+  flex: 1 1 0;
+}
+
+.mcColorLegendScale {
+  display: flex;
+  justify-content: space-between;
+  width: 150px;
+  font-size: 9px;
+  color: #64748b;
+  font-family: ui-monospace, monospace;
+}
+
+/* Daftar persentase survivor per pita warna — baris [swatch] [%], di-update
+   langsung via ref tiap frame (tanpa re-render React). */
+.mcColorLegendRows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px dashed #e2e8f0;
+  width: 150px;
+}
+
+.mcColorLegendRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 9px;
+  color: #334155;
+  font-family: ui-monospace, monospace;
+}
+
+.mcColorLegendRow i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+
 .mcMapControls {
   display: flex;
   align-items: center;
