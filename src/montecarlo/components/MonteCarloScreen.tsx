@@ -345,6 +345,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
     showOffices: false,
     showKansar: false,
     showVectors: true,
+    showSearchBox: true,
     particleCount: 2000,
   });
   const toggleLayer = (k: keyof typeof layers): void =>
@@ -760,8 +761,14 @@ export default function MonteCarloScreen({ onClose }: Props) {
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showEnvelope} onChange={() => toggleLayer('showEnvelope')} /> Area envelope</label>
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showLevels} onChange={() => toggleLayer('showLevels')} /> Kontur 50/90/95</label>
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showTrack} onChange={() => toggleLayer('showTrack')} /> Lintasan pusat</label>
-              <label className={styles.mcCheckbox} title="Vektor drift LKP → pusat sebaran (T_datum & per horizon) — hanya bila simulasi menghasilkan pergeseran">
+              <label className={styles.mcCheckbox} title="Vektor drift LKP → pusat sebaran (T_datum & per horizon) — hanya bila simulasi menghasilkan pergeseran; saat animasi Putar, vektor merah bergerak mengikuti waktu aktif">
                 <input type="checkbox" checked={layers.showVectors} onChange={() => toggleLayer('showVectors')} /> Vektor drift
+              </label>
+              <label
+                className={styles.mcCheckbox}
+                title="Kotak search area: persegi sisi S = √(area snapshot X% horizon terbesar), pusat di pusat sebaran, orientasi searah drift — sudut A→B→C→D searah jarum jam (A depan-kiri)"
+              >
+                <input type="checkbox" checked={layers.showSearchBox} onChange={() => toggleLayer('showSearchBox')} /> Kotak search area (A-D)
               </label>
               <label className={styles.mcCheckbox} title="Lokasi seluruh Kantor SAR (KANSAR) + Kantor Pusat Basarnas — data profil AusSAR (audit koordinat 44 lokasi)">
                 <input type="checkbox" checked={layers.showOffices} onChange={() => toggleLayer('showOffices')} /> Kantor SAR ({'44'})
