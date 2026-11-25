@@ -408,6 +408,28 @@
   border: none;
 }
 
+/* Chip label sudut kotak search area A/B/C/D — markerPane (z 600) sehingga
+   selalu terbaca di atas partikel & poligon. */
+.mcCornerLabel {
+  background: transparent;
+  border: none;
+}
+
+.mcCornerLabel span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0f172a;
+  border: 2px solid #0f172a;
+  font: 800 12px/1 ui-monospace, monospace;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.4);
+  box-sizing: border-box;
+}
+
 .mcInline {
   display: inline-flex;
   align-items: center;
