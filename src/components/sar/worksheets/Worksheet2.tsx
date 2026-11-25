@@ -6,7 +6,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import type { DatumData, DatumResults } from '@/components/sar/DatumWorksheet';
-import { Printer } from 'lucide-react';
+import { Printer, Wind, Eye } from 'lucide-react';
+import { toast } from 'sonner';
+import { sarTimeToIsoUtc } from '@/methods/aussar/aswTime';
 import { computeW2Row, readFigureI12, W2_TARGET_OPTIONS, W2_VISIBILITY_LABELS, type W2Target, type SearchNumber } from '@/lib/sar/wscPodTables';
 import TableValue from '@/components/sar/TableValue';
 import TableRefText from '@/components/sar/TableRefText';
@@ -127,6 +129,90 @@ export default function Worksheet2({
   const headerWindKts = hasCaseWind ? (caseWindSpeed ?? windKts) : windKts;
   const heights = [500, 1000, 1500, 2000];
   const targetMeta = W2_TARGET_OPTIONS.find((target) => target.id === searchObject); // UI: ceklis PIW
+
+  // ===== Angin ketinggian live + MET visibility live (koordinat LKP) =====
+  const [liveHeightFt, setLiveHeightFt] = useState<500 | 1000 | 1500 | 2000>(1000);
+  const [windAtHeight, setWindAtHeight] = useState<{
+    heightFt: number; dirFromDeg: number; speedKts: number; source: string; validTime: string;
+  } | null>(null);
+  const [windLiveLoading, setWindLiveLoading] = useState(false);
+  const [visLiveLoading, setVisLiveLoading] = useState(false);
+  const [visLiveStatus, setVisLiveStatus] = useState<string | null>(null);
+
+  const handleFetchWindAtHeight = async () => {
+    if (windLiveLoading) return;
+    setWindLiveLoading(true);
+    try {
+      const res = await fetch(
+        `/api/weather/wind-aloft?lat=${lkp.lat}&lng=${lkp.lng}&levels=${liveHeightFt}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      if (json.status !== 'ok') throw new Error(json.error ?? 'layanan data angin tidak merespons');
+      const level = (json.levels as Array<{ levelFt: number; dirFromDeg: number; speedKts: number }>).find(
+        (l) => l.levelFt === liveHeightFt,
+      );
+      if (!level) throw new Error(`data angin ${liveHeightFt} ft tidak tersedia`);
+      setWindAtHeight({
+        heightFt: liveHeightFt,
+        dirFromDeg: level.dirFromDeg,
+        speedKts: level.speedKts,
+        source: json.source ?? '-',
+        validTime: json.validTime ?? '',
+      });
+      toast.success(`Angin ${liveHeightFt} ft terambil`, {
+        description: `${level.dirFromDeg}°T / ${level.speedKts} kts · koordinat LKP worksheet 1`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'gagal mengambil angin ketinggian';
+      toast.error('Ambil angin ketinggian gagal', { description: message });
+    } finally {
+      setWindLiveLoading(false);
+    }
+  };
+
+  const handleFetchVisibility = async () => {
+    if (visLiveLoading) return;
+    setVisLiveLoading(true);
+    setVisLiveStatus(null);
+    try {
+      const res = await fetch(
+        `/api/weather/visibility?lat=${lkp.lat}&lng=${lkp.lng}&heightFt=${liveHeightFt}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      if (json.status !== 'ok' || typeof json.visibilityKm !== 'number') {
+        throw new Error(json.error ?? 'layanan visibility tidak merespons');
+      }
+      // Petakan km hasil live ke kolom label MET Visibility terdekat (label '>40' = 40).
+      const labelValues = W2_VISIBILITY_LABELS.map((label) => Number(label.replace('>', '')));
+      let bestIdx = 0;
+      let bestDiff = Number.POSITIVE_INFINITY;
+      labelValues.forEach((value, index) => {
+        const diff = Math.abs(value - json.visibilityKm);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = index;
+        }
+      });
+      setVisibilityIndex(bestIdx);
+      setVisLiveStatus(
+        `MET visibility live: ${json.visibilityKm} km → kolom "${W2_VISIBILITY_LABELS[bestIdx]}" · sumber: ${json.source}` +
+          `${json.location?.desa ? ` (${json.location.desa})` : ''} · ${json.note}`,
+      );
+      toast.success(`MET visibility live: ${json.visibilityKm} km`, {
+        description: `Diisi ke kolom "${W2_VISIBILITY_LABELS[bestIdx]}" · ${json.source}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'gagal mengambil MET visibility';
+      setVisLiveStatus(`Gagal mengambil MET visibility live: ${message}`);
+      toast.error('Ambil MET visibility gagal', { description: message });
+    } finally {
+      setVisLiveLoading(false);
+    }
+  };
   // Math diekstraksi ke lib (PHASE 3): computeW2Row — rumus identik dengan versi inline sebelumnya.
   // Penentu Fw (Table I-7): ANGIN HEADER worksheet (angin kasus bila ada, fallback angin ASW);
   // gelombang (seas) kasus ikut menentukan baris — terburuk bila keduanya ada.
@@ -391,6 +477,17 @@ export default function Worksheet2({
                 ><option value={-1}>Pilih km</option>{W2_VISIBILITY_LABELS.map((label, index) => <option key={label} value={index}>{label}</option>)}</select>
               </WsTip>
               <span className="font-semibold text-slate-700">KM</span>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={handleFetchVisibility}
+                  disabled={visLiveLoading}
+                  title="Ambil MET visibility live dari BMKG/model pada koordinat LKP worksheet 1, lalu dipetakan ke kolom km terdekat. Catatan jujur: model cuaca menyediakan visibility permukaan — nilai sama untuk ketinggian 500–2000 ft mana pun."
+                  className="ml-1.5 text-[10px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-1.5 py-0.5 rounded border border-sky-700 inline-flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+                >
+                  <Eye className="h-3 w-3" /> {visLiveLoading ? 'Mengambil…' : 'Ambil (Live)'}
+                </button>
+              )}
             </div>
             <div>
               <span className="text-slate-600">Wind: </span>
@@ -437,6 +534,36 @@ export default function Worksheet2({
                 <option value="Yes">Yes (0.9)</option>
               </select>
             </div>
+            <div>
+              <span className="text-slate-600">Angin ketinggian (BMKG/live): </span>
+              {!readOnly && (
+                <>
+                  <select
+                    value={liveHeightFt}
+                    onChange={(e) => setLiveHeightFt(Number(e.target.value) as 500 | 1000 | 1500 | 2000)}
+                    title="Pilih ketinggian kolom pengisian (500/1000/1500/2000 ft)"
+                    className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 py-0.5 text-xs"
+                  >
+                    {heights.map((height) => <option key={height} value={height}>{height} ft</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleFetchWindAtHeight}
+                    disabled={windLiveLoading}
+                    title="Ambil angin di ketinggian pilihan (500/1000/1500/2000 ft) dari BMKG/model live pada koordinat LKP worksheet 1. Catatan sumber: API terbuka BMKG belum menyediakan angin ketinggian titik; model GFS via Open-Meteo dipakai dan dicatat jujur."
+                    className="ml-1 text-[10px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-1.5 py-0.5 rounded border border-sky-700 inline-flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+                  >
+                    <Wind className="h-3 w-3" /> {windLiveLoading ? 'Mengambil…' : 'Ambil'}
+                  </button>
+                </>
+              )}
+              {windAtHeight && (
+                <span className="ml-1.5 font-bold text-blue-900 font-mono text-xs">
+                  {windAtHeight.dirFromDeg.toString().padStart(3, '0')}° / {windAtHeight.speedKts} kts
+                  <span className="text-slate-500 font-sans font-medium"> ({windAtHeight.heightFt} ft)</span>
+                </span>
+              )}
+            </div>
               <div><span className="text-slate-600">{'\u200b'}<TableRefText
                 disabled={readOnly}
                 request={{
@@ -482,6 +609,17 @@ export default function Worksheet2({
               {'\u200b'}— dihitung dengan rumus polinomial Excel POD.xls (bukan lagi estimasi pembacaan kurva digital).
             </span>
           </div>
+
+          {(visLiveStatus || windAtHeight) && (
+            <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[11px] text-sky-950 print:hidden space-y-0.5">
+              {windAtHeight && (
+                <div>
+                  Angin ketinggian {windAtHeight.heightFt} ft: {windAtHeight.dirFromDeg.toString().padStart(3, '0')}°T / {windAtHeight.speedKts} kts di koordinat LKP — Point A (worksheet 1) · sumber: {windAtHeight.source}{windAtHeight.validTime ? ` · valid: ${windAtHeight.validTime}` : ''} — API terbuka BMKG belum menyediakan angin ketinggian data titik; sumber live dicatat jujur.
+                </div>
+              )}
+              {visLiveStatus && <div>{visLiveStatus}</div>}
+            </div>
+          )}
 
           {/* Main Evaluation Table: Multi-Altitude Sweep Width */}
           <table className="w-full border-collapse text-xs table-fixed">

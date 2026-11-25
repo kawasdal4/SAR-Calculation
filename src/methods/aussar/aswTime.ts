@@ -827,8 +827,36 @@ export function windowTimesToIsoUtc(
   distressStr: string,
   now: Date = new Date(),
 ): string[] {
-  const distress = parseSarTimeToHours(distressStr);
-  if (!distress || windows.length === 0) return [];
+  const anchor = sarTimeAnchorMs(distressStr, now);
+  if (anchor === null || windows.length === 0) return [];
+  const { anchorMs, distressHours } = anchor;
+
+  return windows.map((w) => {
+    const offsetMs = Math.round((w.absObs - distressHours) * 3_600_000);
+    return `${new Date(anchorMs + offsetMs).toISOString().slice(0, 16)}Z`;
+  });
+}
+
+/**
+ * Jangkar waktu ISO UTC untuk SATU string waktu SAR ("1125.1000 Z",
+ * "17 Nov 2026 07.00 UTC", "07.00 UTC") — dipakai tombol ambil data live
+ * (arus laut worksheet 1, MET visibility WS 2/WS 3) agar waktu soal
+ * dikonversi deterministik dengan aturan yang sama seperti baris ASW.
+ * Mengembalikan null bila tidak bisa diparse.
+ */
+export function sarTimeToIsoUtc(input: string, now: Date = new Date()): string | null {
+  const anchor = sarTimeAnchorMs(input, now);
+  if (anchor === null) return null;
+  return `${new Date(anchor.anchorMs).toISOString().slice(0, 16)}Z`;
+}
+
+/** Jangkar (ms UTC + jam distress desimal) dengan tahun terdekat dari "now". */
+function sarTimeAnchorMs(
+  input: string,
+  now: Date,
+): { anchorMs: number; distressHours: number } | null {
+  const distress = parseSarTimeToHours(input);
+  if (!distress) return null;
 
   const minutesOfDay = Math.round((distress.hours % 24) * 60);
   let anchorMs: number;
@@ -856,9 +884,5 @@ export function windowTimesToIsoUtc(
     base.setUTCHours(Math.floor(minutesOfDay / 60), minutesOfDay % 60, 0, 0);
     anchorMs = base.getTime();
   }
-
-  return windows.map((w) => {
-    const offsetMs = Math.round((w.absObs - distress.hours) * 3_600_000);
-    return `${new Date(anchorMs + offsetMs).toISOString().slice(0, 16)}Z`;
-  });
+  return { anchorMs, distressHours: distress.hours };
 }

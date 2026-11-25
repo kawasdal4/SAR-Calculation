@@ -3,7 +3,9 @@
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ClipboardCopy, FileSpreadsheet, Printer } from 'lucide-react';
+import { ClipboardCopy, FileSpreadsheet, Printer, Waves } from 'lucide-react';
+import { toast } from 'sonner';
+import { sarTimeToIsoUtc } from '@/methods/aussar/aswTime';
 import {
   type LatLng,
   computeWs1SearchArea,
@@ -102,6 +104,9 @@ interface Worksheet1Props {
   onXChange?: (x: number) => void;
   /** Ganti nilai y (search craft fix error, Table J-1/J-2) dari klik rujukan. */
   onYChange?: (y: number) => void;
+  /** Terapkan arus laut hasil tombol "Ambil Arus Laut (Live)" — diteruskan ke
+   *  worksheet Datum (seaCurrentOverride) karena state SC dimiliki di sana. */
+  onSeaCurrentChange?: (dirToDeg: number, speedKts: number) => void;
 }
 
 // Format koordinat = DMS seragam profil AusSAR (lib/sar/coordFormat):
@@ -124,6 +129,7 @@ export default function Worksheet1({
   onLeewayObjectChange,
   onXChange,
   onYChange,
+  onSeaCurrentChange,
 }: Worksheet1Props) {
   // Kategori leeway aktif — penentu baris blink pada Table I-1/I-2 & halaman PDF
   // (kategori berlabel "Table I-2" melompat ke hal. 4, lainnya hal. 3).
@@ -158,6 +164,47 @@ export default function Worksheet1({
   // Sea Current (SC) — konvensi SET: arah KE mana arus bergerak (°T).
   const scDir = datumData?.seaCurrent.dir ?? 0;
   const scSpeed = datumData?.seaCurrent.mag ?? 0;
+
+  // ===== Arus laut live (lokasi LKP — Point A, waktu @ Time (UTC)) =====
+  const [scLoading, setScLoading] = useState(false);
+  const [scStatus, setScStatus] = useState<string | null>(null);
+  const handleFetchSeaCurrent = async () => {
+    if (scLoading || !onSeaCurrentChange) return;
+    const timeIso = sarTimeToIsoUtc(distressTimeUtc === '-' ? '' : distressTimeUtc);
+    if (!timeIso) {
+      toast.error('Waktu LKP belum tersedia', {
+        description: 'Isi dulu Distress Time di worksheet ASW agar baris @ Time (UTC) terisi.',
+      });
+      return;
+    }
+    setScLoading(true);
+    setScStatus(null);
+    try {
+      const res = await fetch(
+        `/api/weather/sea-current?lat=${lkp.lat}&lng=${lkp.lng}&time=${encodeURIComponent(timeIso)}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      if (json.status !== 'ok' || json.dirToDeg === null || json.speedKts === null) {
+        throw new Error(json.error ?? 'layanan data arus tidak merespons');
+      }
+      onSeaCurrentChange(json.dirToDeg, json.speedKts);
+      setScStatus(
+        `Arus laut live @ ${timeIso} di LKP (${lkp.lat.toFixed(4)}, ${lkp.lng.toFixed(4)}): ` +
+          `${json.dirToDeg}°T KE / ${json.speedKts} kts · sumber: ${json.source} · valid: ${json.validTime || '-'}`,
+      );
+      toast.success('Arus laut live diterapkan ke worksheet Datum', {
+        description: `${json.dirToDeg}°T (arah KE) / ${json.speedKts} kts · ${json.source}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'gagal mengambil data arus laut';
+      setScStatus(`Gagal mengambil arus laut live: ${message}`);
+      toast.error('Ambil arus laut gagal', { description: message });
+    } finally {
+      setScLoading(false);
+    }
+  };
 
   // Surface Wind (ASW) — konvensi meteorologi: arah DARI mana angin bertiup (°T).
   const windDir = aswSpeed > 0 ? aswDirFrom : 0;
@@ -445,6 +492,17 @@ export default function Worksheet1({
                   Sea / tidal <span className="text-[10px] text-slate-500">(arus KE mana bergerak — konvensi SET)</span>
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={handleFetchSeaCurrent}
+                      disabled={scLoading}
+                      title="Ambil data arus laut live pada koordinat LKP (Point A) pada waktu @ Time (UTC) baris di atas, lalu terapkan ke worksheet Datum (Sea / tidal). Sumber live dicatat jujur pada status."
+                      className="text-[10px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-2 py-0.5 rounded border border-sky-700 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 mr-2 print:hidden"
+                    >
+                      <Waves className="h-3 w-3" /> {scLoading ? 'Mengambil arus…' : 'Ambil Arus Laut (Live)'}
+                    </button>
+                  )}
                   <WsTip kind="number" title="Sea Current Direction (SC)" text="Arah gerak arus laut (°T, konvensi SET: arah KE mana arus mengalir). Diisi dari Worksheet Datum / soal kasus." emptyHint="Isi Worksheet Datum → Sea Current: masukkan arah arus laut (SET, °T, arah KE mana arus mengalir) dan kecepatan (knots).">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                       {scDir.toFixed(0)}
@@ -459,6 +517,13 @@ export default function Worksheet1({
                   <span className="text-slate-600 font-sans">knots</span>
                 </td>
               </tr>
+              {scStatus && (
+                <tr className="border-b border-slate-300 print:hidden">
+                  <td colSpan={4} className="py-1.5 px-3 text-[10px] text-sky-950 bg-sky-50">
+                    {scStatus}
+                  </td>
+                </tr>
+              )}
               <tr className="border-b-2 border-slate-700">
                 <td className="py-2 px-3 font-medium text-slate-700 border-r border-slate-300">
                   Sea current vector S: A → P1

@@ -47,6 +47,8 @@ interface Worksheet8Props {
   initialPod?: number;
   readOnly?: boolean;
   windKts?: number;
+  /** Arah angin hasil akhir worksheet ASW (DARI, °T) — ditampilkan di header. */
+  windDirFrom?: number;
   initialState?: Worksheet8InitialState;
   /** EST (Effective Search Time, jam) SRU pemilik lembar ini dari Worksheet
    *  Alokasi Aset — sumber otomatis "Total Search Hours Available" (nilai
@@ -71,6 +73,7 @@ export default function Worksheet8({
   initialPod = 0,
   readOnly = false,
   windKts = 0,
+  windDirFrom,
   initialState,
   estHoursFromAllocation,
   estSourceName,
@@ -111,15 +114,21 @@ export default function Worksheet8({
 
   // Math diekstraksi ke lib (PHASE 3): computeW8Row — rumus identik dengan versi inline sebelumnya
   // (termasuk pembulatan W/C 2 desimal dan T 1 desimal).
-  // Penentu Fw (Table I-7): ANGIN HEADER worksheet (angin kasus bila ada, fallback angin ASW);
-  // gelombang (seas) kasus ikut menentukan baris — terburuk bila keduanya ada.
+  // Angin header/penentu Fw (Table I-7): HASIL AKHIR WORKSHEET ASW dulu (permintaan
+  // owner) — angin kasus hanya fallback bila ASW belum terisi; gelombang (seas)
+  // kasus ikut menentukan baris — terburuk bila keduanya ada.
+  const headerWindKts = windKts > 0 ? windKts : (initialState?.caseWindSpeed ?? 0);
+  const headerWindDir = Math.round(windKts > 0 ? (windDirFrom ?? 0) : (initialState?.caseWindDirFrom ?? 0));
+  const headerWindSource = windKts > 0 ? 'ASW' : (initialState?.caseWindSpeed !== undefined ? 'Kasus' : '-');
   const heights = ['8','14','MERSHIP'] as const;
   const w8Rows = heights.map((eye) => computeW8Row({
     target: searchObject,
     eyeHeight: eye,
     visibilityKm,
-    windKts,
-    caseWindKts: initialState?.caseWindSpeed,
+    windKts: headerWindKts,
+    // ASW aktif → case wind TIDAK diteruskan agar baris Fw konsisten dengan
+    // angin ASW di header (bukan "worst of" dua sumber berbeda).
+    caseWindKts: windKts > 0 ? undefined : initialState?.caseWindSpeed,
     caseWaveHeightM: initialState?.caseWaveHeightM,
     fatigue: isFatigue,
     searchNumber,
@@ -351,8 +360,8 @@ export default function Worksheet8({
             </div>
             <div>
               <span className="text-slate-600">Wind: </span>
-              <WsTip kind="number" title="Wind" text={`Kecepatan angin: ${(initialState?.caseWindSpeed ?? windKts).toFixed(1)} knots. Sumber: ${initialState?.caseWindSpeed !== undefined ? 'Soal Kasus' : 'Worksheet ASW'}`} fromCase={initialState?.caseWindSpeed !== undefined}>
-                <span className="font-bold text-blue-900">{(initialState?.caseWindSpeed ?? windKts).toFixed(1)} Kts{initialState?.caseWindDirFrom !== undefined ? ` · ${initialState.caseWindDirFrom.toString().padStart(3, '0')}°` : ''} ({initialState?.caseWindSpeed !== undefined ? 'Kasus' : 'ASW'})</span>
+              <WsTip kind="number" title="Wind" text={`Hasil akhir worksheet ASW: ${headerWindKts.toFixed(1)} knots${headerWindDir ? `, ${headerWindDir.toString().padStart(3, '0')}°T (DARI)` : ''}. Sumber: Worksheet ASW${headerWindSource === 'Kasus' ? ' — fallback kasus (ASW belum terisi)' : ''}`}>
+                <span className="font-bold text-blue-900">{headerWindKts.toFixed(1)} Kts{headerWindDir ? ` · ${headerWindDir.toString().padStart(3, '0')}°` : ''} ({headerWindSource})</span>
               </WsTip>
             </div>
             {(initialState?.caseWaveHeightM ?? 0) > 0 && (

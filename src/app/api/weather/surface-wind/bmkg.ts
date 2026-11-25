@@ -55,6 +55,8 @@ export interface BmkgHourEntry {
   wdDeg: number;
   /** Kecepatan angin km/jam (apa adanya dari BMKG; konversi knots di pemanggil). */
   wsKmh: number;
+  /** Jarak pandang (visibility) km dari BMKG — null bila tidak disediakan titik ini. */
+  vsKm: number | null;
 }
 
 export interface BmkgForecast {
@@ -218,9 +220,16 @@ async function fetchBmkgForecast(loc: BmkgLocation): Promise<BmkgForecast> {
       const dt = typeof e.datetime === 'string' ? e.datetime : '';
       const wd = toNum(e.wd_deg);
       const ws = toNum(e.ws);
+      const vsRaw = e.vs;
+      const vs = vsRaw === null || vsRaw === undefined ? null : toNum(vsRaw);
       if (!dt || !Number.isFinite(wd) || !Number.isFinite(ws)) continue;
       if (!analysisDate && typeof e.analysis_date === 'string') analysisDate = e.analysis_date;
-      flat.push({ hourKey: dt.slice(0, 13), wdDeg: ((wd % 360) + 360) % 360, wsKmh: ws });
+      flat.push({
+        hourKey: dt.slice(0, 13),
+        wdDeg: ((wd % 360) + 360) % 360,
+        wsKmh: ws,
+        vsKm: vs !== null && Number.isFinite(vs) && vs > 0 ? vs : null,
+      });
     }
   }
   if (flat.length === 0) throw new Error('BMKG tidak mengembalikan data prakiraan angin');

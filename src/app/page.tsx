@@ -3882,11 +3882,9 @@ export default function Home() {
                 derivedDistressTime={adwDerivedDistressTime}
                 searchPlan={searchPlanCase}
                 onSearchPlanChange={setSearchPlanCase}
-                /* Koordinat ADW point B.14 (akhir glide, hasil geodesik/UPS) —
-                   lokasi tombol "Ambil Angin Permukaan (Live)" di worksheet ASW.
-                   Hanya ada bila ADW menghasilkan posisi akhir glide (search
-                   object turun dari udara dengan haluan turun diketahui). */
-                endGlidePos={aeroResults?.positionValid && aeroResults.aircraftActive ? aeroResults.aircraftEndGlidePos : undefined}
+                /* Koordinat LKP — Point A worksheet 1 (Datum) — lokasi tombol
+                   "Ambil Angin Permukaan (Live)" di worksheet ASW. */
+                lkpPos={lkp}
               />
               <div className="print-companion-page">
                 <ManeuveringBoard
@@ -3923,6 +3921,11 @@ export default function Home() {
                 }}
                 onXChange={(x) => setDatumSelectionCmd({ ts: Date.now(), X: x })}
                 onYChange={(y) => setDatumSelectionCmd({ ts: Date.now(), Y: y })}
+                onSeaCurrentChange={(dirToDeg, speedKts) => {
+                  // Tombol "Ambil Arus Laut (Live)" worksheet 1 — terapkan via
+                  // mekanisme seaCurrentOverride yang sama dengan WeatherPanel.
+                  setSeaCurrentOverride({ dir: dirToDeg, speed: speedKts, ts: Date.now() });
+                }}
               />
               <DatumWorksheet
                 aswDirFrom={asw.aswDirFrom}
@@ -4043,6 +4046,7 @@ export default function Home() {
                     key={`ws8-${caseVersion}-${sheet.key}`}
                     ws1Ao={ws1Ao}
                     windKts={asw.aswSpeed || (datumData?.aswSpeed ?? 0)}
+                    windDirFrom={asw.aswDirFrom}
                     initialC={searchResults?.C ?? 0}
                     initialPod={searchResults?.POD ?? 0}
                     initialState={sheet.data}
@@ -4608,6 +4612,7 @@ export default function Home() {
                     key={`ws3-${caseVersion}-${sheet.key}`}
                     initialState={sheet.data}
                     ws4AreaNm2={ws4State?.searchAreaNm2 ?? null}
+                    searchPos={lkp}
                     estHoursFromAllocation={ws3SheetEst[sheet.key]?.hours}
                     estSourceName={ws3SheetEst[sheet.key]?.assetName}
                     onTrackSpacingChange={(result) => handleWS3TrackSpacingChange(sheet.key, result)}

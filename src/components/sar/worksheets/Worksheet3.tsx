@@ -3,7 +3,9 @@
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Printer } from 'lucide-react';
+import { Printer, Eye, Trees } from 'lucide-react';
+import { toast } from 'sonner';
+import type { LatLng } from '@/lib/sar/sarCalculations';
 import { readFigureI12, type SearchNumber } from '@/lib/sar/wscPodTables';
 import {
   LAND_SEARCH_HEIGHTS,
@@ -65,6 +67,9 @@ interface Worksheet3Props {
   /** Mirror seluruh input lembar ke induk (sheet.data) — dasar save case
    *  lengkap & recalculate otomatis antar worksheet. */
   onStateChange?: (data: Worksheet3InitialState) => void;
+  /** Koordinat area cari (LKP — Point A worksheet 1) — lokasi tombol ambil
+   *  MET visibility & vegetasi live. */
+  searchPos?: LatLng | null;
 }
 
 function asLandTarget(value?: string): LandSearchTarget | null {
@@ -96,13 +101,99 @@ function asSearchNumber(value: unknown): SearchNumber | null {
   return Number.isInteger(n) && n >= 1 && n <= 5 ? (n as SearchNumber) : null;
 }
 
-export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2, estHoursFromAllocation, estSourceName, onTrackSpacingChange, caseSearchNumber, onSearchNumberChange, onStateChange }: Worksheet3Props) {
+export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2, estHoursFromAllocation, estSourceName, onTrackSpacingChange, caseSearchNumber, onSearchNumberChange, onStateChange, searchPos }: Worksheet3Props) {
   const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? '-');
   const [plannerName, setPlannerName] = useState('-');
   const [searchDate, setSearchDate] = useState('-');
   const [searchObject, setSearchObject] = useState<LandSearchTarget | null>(asLandTarget(initialState?.searchObject));
   const [visibilityKm, setVisibilityKm] = useState(asNumber(initialState?.visibilityKm));
   const [vegetationType, setVegetationType] = useState<LandVegetation | null>(asVegetation(initialState?.vegetationType));
+
+  // ===== MET visibility + vegetasi live (koordinat area cari) =====
+  const [liveHeightFt, setLiveHeightFt] = useState<number>(LAND_SEARCH_HEIGHTS[1] ?? 1000);
+  const [visLiveLoading, setVisLiveLoading] = useState(false);
+  const [visLiveStatus, setVisLiveStatus] = useState<string | null>(null);
+  const [vegLiveLoading, setVegLiveLoading] = useState(false);
+  const [vegLiveStatus, setVegLiveStatus] = useState<string | null>(null);
+
+  const fetchPos = searchPos && Number.isFinite(searchPos.lat) && Number.isFinite(searchPos.lng) ? searchPos : null;
+
+  const handleFetchVisibility = async () => {
+    if (visLiveLoading || !fetchPos) return;
+    setVisLiveLoading(true);
+    setVisLiveStatus(null);
+    try {
+      const res = await fetch(
+        `/api/weather/visibility?lat=${fetchPos.lat}&lng=${fetchPos.lng}&heightFt=${liveHeightFt}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      if (json.status !== 'ok' || typeof json.visibilityKm !== 'number') {
+        throw new Error(json.error ?? 'layanan visibility tidak merespons');
+      }
+      // Petakan km hasil live ke kolom km terdekat lembar darat (5/10/20/30/40).
+      let best: number = LAND_SEARCH_VISIBILITIES[0];
+      let bestDiff = Number.POSITIVE_INFINITY;
+      for (const option of LAND_SEARCH_VISIBILITIES) {
+        const diff = Math.abs(option - json.visibilityKm);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = option;
+        }
+      }
+      setVisibilityKm(best);
+      setVisLiveStatus(
+        `MET visibility live: ${json.visibilityKm} km → kolom "${best} km" · sumber: ${json.source}` +
+          `${json.location?.desa ? ` (${json.location.desa})` : ''} · ketinggian dipilih: ${liveHeightFt} ft — catatan: visibility model = permukaan`,
+      );
+      toast.success(`MET visibility live: ${json.visibilityKm} km`, {
+        description: `Diisi ke kolom "${best} km" · ${json.source}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'gagal mengambil MET visibility';
+      setVisLiveStatus(`Gagal mengambil MET visibility live: ${message}`);
+      toast.error('Ambil MET visibility gagal', { description: message });
+    } finally {
+      setVisLiveLoading(false);
+    }
+  };
+
+  const handleFetchVegetation = async () => {
+    if (vegLiveLoading || !fetchPos) return;
+    setVegLiveLoading(true);
+    setVegLiveStatus(null);
+    try {
+      const res = await fetch(
+        `/api/geo/vegetation?lat=${fetchPos.lat}&lng=${fetchPos.lng}&heightFt=${liveHeightFt}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      if (json.status !== 'ok' || !json.vegetation) {
+        setVegLiveStatus(
+          `Vegetasi live tidak tersedia — ${json.error ?? 'sumber resmi tidak dapat dijangkau'}. ${json.note ?? ''}`,
+        );
+        toast.warning('Data vegetasi resmi belum tersedia', {
+          description: 'Pilih kategori persentase tutupan vegetasi manual dari peta resmi KLHK/BRIN.',
+        });
+        return;
+      }
+      setVegetationType(json.vegetation as LandVegetation);
+      setVegLiveStatus(
+        `Vegetasi live: "${json.rawClass}" → kategori IAMSAR "${json.vegetation}" · sumber: ${json.source} · ${json.note}`,
+      );
+      toast.success('Vegetasi live terisi', {
+        description: `Kategori ${json.vegetation} · ${json.source}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'gagal mengambil data vegetasi';
+      setVegLiveStatus(`Gagal mengambil vegetasi live: ${message}`);
+      toast.error('Ambil vegetasi gagal', { description: message });
+    } finally {
+      setVegLiveLoading(false);
+    }
+  };
   const [isFatigue, setIsFatigue] = useState<boolean | null>(initialState?.isFatigue ?? null);
   const [searchPlatform, setSearchPlatform] = useState<LandSearchPlatform | null>(initialState?.searchPlatform ?? null);
   // Search number default 1 (1st search — kurva pertama Figure I-12); sinkron
@@ -239,12 +330,46 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
               <select value={visibilityKm || ''} disabled={readOnly} onChange={(e) => setVisibilityKm(Number(e.target.value) || 0)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
                 <option value="">-</option>{LAND_SEARCH_VISIBILITIES.map((km) => <option key={km} value={km}>{km} km</option>)}
               </select>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={handleFetchVisibility}
+                  disabled={visLiveLoading || !fetchPos}
+                  title="Ambil MET visibility live (BMKG bila tercakup, bila tidak model GFS via Open-Meteo) pada koordinat area cari, dipetakan ke kolom km terdekat. Pilih ketinggian kolom di sebelah kiri; catatan jujur: visibility model = permukaan."
+                  className="ml-1 text-[10px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-1.5 py-0.5 rounded border border-sky-700 inline-flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+                >
+                  <Eye className="h-3 w-3" /> {visLiveLoading ? 'Mengambil…' : 'Ambil (Live)'}
+                </button>
+              )}
             </label>
             <label><span className="text-slate-600">Vegetation: </span>
               <select value={vegetationType ?? ''} disabled={readOnly} onChange={(e) => setVegetationType((e.target.value || null) as LandVegetation | null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
                 <option value="">-</option><option value="under-15">&lt;15% open/scattered timber</option><option value="15-60">15–60% medium forest/scrub</option><option value="60-85">60–85% dense forest/scrub</option><option value="over-85">&gt;85% rain forest</option>
               </select>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={handleFetchVegetation}
+                  disabled={vegLiveLoading || !fetchPos}
+                  title="Ambil data vegetasi hutan Indonesia dari Kementerian/Instansi berwenang (KLHK penutupan lahan / geoportal BRIN) pada koordinat area cari, dipetakan ke kategori persentase tutupan IAMSAR. Bila sumber resmi tidak dapat dijangkau, nilai TIDAK dikarang — pilih manual."
+                  className="ml-1 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-1.5 py-0.5 rounded border border-emerald-700 inline-flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+                >
+                  <Trees className="h-3 w-3" /> {vegLiveLoading ? 'Mengambil…' : 'Ambil (Live)'}
+                </button>
+              )}
             </label>
+            {!readOnly && (
+              <label><span className="text-slate-600">Ketinggian kolom: </span>
+                <select
+                  value={liveHeightFt}
+                  onChange={(e) => setLiveHeightFt(Number(e.target.value))}
+                  title="Pilih ketinggian kolom pengisian (500/1000/1500/2000 ft) untuk pengambilan data live"
+                  className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs"
+                >
+                  {LAND_SEARCH_HEIGHTS.map((height) => <option key={height} value={height}>{height} ft</option>)}
+                </select>
+              </label>
+            )}
             <label><span className="text-slate-600">Fatigue: </span>
               <select value={isFatigue === null ? '' : isFatigue ? 'Yes' : 'No'} disabled={readOnly} onChange={(e) => setIsFatigue(e.target.value === 'Yes' ? true : e.target.value === 'No' ? false : null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
                 <option value="">-</option><option value="No">No (Ff 1.0)</option><option value="Yes">Yes (Ff 0.9)</option>
@@ -262,6 +387,18 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
             </label>
             <label><span className="text-slate-600">Search Speed V: </span><input type="number" min="0" value={searchSpeed} disabled={readOnly} onChange={(e) => setSearchSpeed(Number(e.target.value) || 0)} className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-600 px-1 w-16 text-right font-mono" /> <span className="font-semibold text-slate-700">Kts</span></label>
           </div>
+
+          {(visLiveStatus || vegLiveStatus) && (
+            <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[11px] text-sky-950 print:hidden space-y-0.5">
+              {visLiveStatus && <div>{visLiveStatus}</div>}
+              {vegLiveStatus && <div className={vegLiveStatus.includes('tidak tersedia') || vegLiveStatus.includes('Gagal') ? 'text-amber-900' : ''}>{vegLiveStatus}</div>}
+              {fetchPos && (
+                <div className="text-slate-500">
+                  Lokasi ambil data: koordinat area cari — LKP — Point A worksheet 1 ({fetchPos.lat.toFixed(4)}, {fetchPos.lng.toFixed(4)}).
+                </div>
+              )}
+            </div>
+          )}
 
           <table className="w-full border-collapse text-xs table-fixed">
             <thead><tr className="bg-slate-200/90 text-slate-900 font-bold border-b-2 border-slate-800">

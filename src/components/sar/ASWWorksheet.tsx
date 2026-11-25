@@ -63,11 +63,9 @@ interface ASWWorksheetProps {
   searchPlan?: 'A' | 'B' | 'C';
   /** Laporkan pilihan Search plan ke halaman agar worksheet lain mengikuti. */
   onSearchPlanChange?: (plan: 'A' | 'B' | 'C') => void;
-  /** Koordinat ADW point B.14 (akhir glide — hasil geodesik/UPS) dari worksheet
-   *  ADW — lokasi pengambilan angin permukaan 10 m live (tombol "Ambil Angin
-   *  Permukaan (Live)"). B.14 hanya ada bila search object turun dari udara
-   *  dengan haluan turun diketahui (aturan lembar ADW). */
-  endGlidePos?: LatLng | null;
+  /** Koordinat LKP — Point A dari worksheet 1 (Datum) — lokasi pengambilan
+   *  angin permukaan 10 m live (tombol "Ambil Angin Permukaan (Live)"). */
+  lkpPos?: LatLng | null;
 }
 
 // ─── Basarnas Time Format Helpers ─────────────────────────────────────────
@@ -86,7 +84,7 @@ export default function ASWWorksheet({
   className = '',
   searchPlan,
   onSearchPlanChange,
-  endGlidePos,
+  lkpPos,
 }: ASWWorksheetProps) {
   const [observations, setObservations] = useState<ASWObservation[]>(
     () => initialState?.observations ?? []
@@ -287,11 +285,11 @@ export default function ASWWorksheet({
     if (typeof window !== 'undefined') printActiveWorksheetFit();
   };
 
-  // ===== Angin permukaan 10 m live (koordinat ADW point B.14) =====
+  // ===== Angin permukaan 10 m live (koordinat LKP — Point A, worksheet 1) =====
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
-  const liveLat = endGlidePos?.lat;
-  const liveLng = endGlidePos?.lng;
+  const liveLat = lkpPos?.lat;
+  const liveLng = lkpPos?.lng;
   const hasLiveCoordinate = Number.isFinite(liveLat) && Number.isFinite(liveLng);
 
   const handleFetchLiveSurfaceWind = async () => {
@@ -358,7 +356,7 @@ export default function ASWWorksheet({
       const loc = json.location as { desa?: string; kotkab?: string; distanceKm?: number } | null;
       const where = loc?.desa
         ? `desa/kelurahan terdekat ${loc.desa}${loc.kotkab ? `, ${loc.kotkab}` : ''} (±${loc.distanceKm} km)`
-        : 'koordinat B.14';
+        : 'koordinat LKP Point A';
       const missing = (json.missingTimes as string[]) ?? [];
       const missingText = missing.length > 0 ? ` · tanpa data: ${missing.length} waktu` : '';
       setLiveStatus(
@@ -367,7 +365,7 @@ export default function ASWWorksheet({
           ` · sumber: ${json.source}${json.validTime ? ` · analisis: ${json.validTime}` : ''}${missingText}`,
       );
       toast.success(`Angin permukaan live terisi untuk ${filled} baris`, {
-        description: `Koordinat ADW B.14: ${lat.toFixed(4)}, ${lng.toFixed(4)} · ${json.source}`,
+        description: `Koordinat LKP Point A (WS 1): ${lat.toFixed(4)}, ${lng.toFixed(4)} · ${json.source}`,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'gagal mengambil data angin live';
@@ -379,8 +377,8 @@ export default function ASWWorksheet({
   };
 
   const liveButtonTitle = !hasLiveCoordinate
-    ? 'Isi dulu worksheet ADW (tab "2. Aero Drift (ADW)") sampai menghasilkan titik B.14 — akhir glide (haluan turun diketahui) — lalu tombol ini aktif'
-    : 'Ambil angin permukaan 10 m live sesuai Time of observation tiap baris (interval BMKG Per 6/3 Jam), di koordinat ADW point B.14. ' +
+    ? 'Isi dulu LKP (lat/long) — Point A di worksheet 1 (Datum) — lalu tombol ini aktif'
+    : 'Ambil angin permukaan 10 m live sesuai Time of observation tiap baris (interval BMKG Per 6/3 Jam), di koordinat LKP — Point A worksheet 1. ' +
       'Sumber: BMKG Prakiraan Cuaca Terbuka bila cakupannya memadai (desa terdekat), bila tidak model global GFS via Open-Meteo — sumber tercatat jujur di status.';
 
   return (
