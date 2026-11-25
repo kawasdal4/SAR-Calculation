@@ -2,9 +2,16 @@
 
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Plus, Trash2, Printer, CheckCircle2, ChevronDown, ChevronRight, Clock, Compass } from 'lucide-react';
+import { Plus, Trash2, Printer, CheckCircle2, ChevronDown, ChevronRight, Clock, Compass, Wind } from 'lucide-react';
+import { toast } from 'sonner';
 import { type ASWObservation } from '@/lib/sar/sarCalculations';
-import { generateAswObservationTimes, toBasarnasTimeFormat } from '@/lib/sar/aswTime';
+import {
+  generateAswObservationTimes,
+  generateAswObservationWindows,
+  toBasarnasTimeFormat,
+  windowTimesToIsoUtc,
+} from '@/lib/sar/aswTime';
+import type { LatLng } from '@/lib/sar/geo';
 
 export type { ASWObservation };
 
@@ -56,6 +63,11 @@ interface ASWWorksheetProps {
   searchPlan?: 'A' | 'B' | 'C';
   /** Laporkan pilihan Search plan ke halaman agar worksheet lain mengikuti. */
   onSearchPlanChange?: (plan: 'A' | 'B' | 'C') => void;
+  /** Koordinat ADW point B.14 (akhir glide — hasil geodesik/UPS) dari worksheet
+   *  ADW — lokasi pengambilan angin permukaan 10 m live (tombol "Ambil Angin
+   *  Permukaan (Live)"). B.14 hanya ada bila search object turun dari udara
+   *  dengan haluan turun diketahui (aturan lembar ADW). */
+  endGlidePos?: LatLng | null;
 }
 
 // ─── Basarnas Time Format Helpers ─────────────────────────────────────────
@@ -74,6 +86,7 @@ export default function ASWWorksheet({
   className = '',
   searchPlan,
   onSearchPlanChange,
+  endGlidePos,
 }: ASWWorksheetProps) {
   const [observations, setObservations] = useState<ASWObservation[]>(
     () => initialState?.observations ?? []
@@ -273,6 +286,102 @@ export default function ASWWorksheet({
   const handlePrint = () => {
     if (typeof window !== 'undefined') printActiveWorksheetFit();
   };
+
+  // ===== Angin permukaan 10 m live (koordinat ADW point B.14) =====
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const liveLat = endGlidePos?.lat;
+  const liveLng = endGlidePos?.lng;
+  const hasLiveCoordinate = Number.isFinite(liveLat) && Number.isFinite(liveLng);
+
+  const handleFetchLiveSurfaceWind = async () => {
+    if (!hasLiveCoordinate || liveLoading) return;
+    const lat = Number(liveLat);
+    const lng = Number(liveLng);
+
+    // Permintaan = Time of observation tiap baris jendela observasi yang ADA
+    // ("berdasarkan time interval" — mode Per 6/3 Jam BMKG), bukan jam sekarang.
+    const windows = generateAswObservationWindows(distressTime, datumTime, obsIntervalMode);
+    const times = windowTimesToIsoUtc(windows, distressTime);
+    if (windows.length === 0 || times.length === 0) {
+      toast.error('Waktu observasi belum lengkap', {
+        description: 'Isi dulu Distress Time & Datum Time (rentang sah maks 72 jam) agar baris Time of observation terbentuk.',
+      });
+      return;
+    }
+
+    setLiveLoading(true);
+    setLiveStatus(null);
+    try {
+      const res = await fetch(
+        `/api/weather/surface-wind?lat=${lat}&lng=${lng}&times=${encodeURIComponent(times.join(','))}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json();
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error ?? `HTTP ${res.status}`);
+      }
+      if (json.status !== 'ok') {
+        throw new Error(json.error ?? 'layanan data angin tidak merespons');
+      }
+
+      const byHour = new Map<string, { dir: number; speed: number }>(
+        (json.times as Array<{ time: string; dirFromDeg: number; speedKts: number }>).map((e) => [
+          e.time.slice(0, 13),
+          { dir: e.dirFromDeg, speed: e.speedKts },
+        ]),
+      );
+
+      // Aturan repo: arah angin DARI (0–360°T), kecepatan knots — dipakai apa
+      // adanya. Isi hanya baris yang Time of observation-nya cocok dengan
+      // baris jendela (pencocokan per WAKTU, bukan urutan array — aswTime.ts);
+      // baris manual tambahan tidak diubah.
+      let filled = 0;
+      let winIdx = 0;
+      const next = observations.map((obs) => {
+        if (winIdx >= windows.length) return obs;
+        const win = windows[winIdx];
+        if (obs.timeObs !== win.timeObs) return obs;
+        const iso = times[winIdx];
+        winIdx += 1;
+        const hit = byHour.get(iso.slice(0, 13));
+        if (!hit) return obs;
+        filled += 1;
+        return {
+          ...obs,
+          windDirFrom: Math.round(hit.dir) % 360,
+          windSpeed: Math.round(hit.speed * 10) / 10,
+        };
+      });
+      setObservations(next);
+
+      const loc = json.location as { desa?: string; kotkab?: string; distanceKm?: number } | null;
+      const where = loc?.desa
+        ? `desa/kelurahan terdekat ${loc.desa}${loc.kotkab ? `, ${loc.kotkab}` : ''} (±${loc.distanceKm} km)`
+        : 'koordinat B.14';
+      const missing = (json.missingTimes as string[]) ?? [];
+      const missingText = missing.length > 0 ? ` · tanpa data: ${missing.length} waktu` : '';
+      setLiveStatus(
+        `Angin permukaan 10 m live terisi ${filled} baris di ${where}` +
+          ` (${lat.toFixed(4)}, ${lng.toFixed(4)})` +
+          ` · sumber: ${json.source}${json.validTime ? ` · analisis: ${json.validTime}` : ''}${missingText}`,
+      );
+      toast.success(`Angin permukaan live terisi untuk ${filled} baris`, {
+        description: `Koordinat ADW B.14: ${lat.toFixed(4)}, ${lng.toFixed(4)} · ${json.source}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'gagal mengambil data angin live';
+      setLiveStatus(`Gagal mengambil angin permukaan live: ${message}`);
+      toast.error('Ambil angin permukaan gagal', { description: message });
+    } finally {
+      setLiveLoading(false);
+    }
+  };
+
+  const liveButtonTitle = !hasLiveCoordinate
+    ? 'Isi dulu worksheet ADW (tab "2. Aero Drift (ADW)") sampai menghasilkan titik B.14 — akhir glide (haluan turun diketahui) — lalu tombol ini aktif'
+    : 'Ambil angin permukaan 10 m live sesuai Time of observation tiap baris (interval BMKG Per 6/3 Jam), di koordinat ADW point B.14. ' +
+      'Sumber: BMKG Prakiraan Cuaca Terbuka bila cakupannya memadai (desa terdekat), bila tidak model global GFS via Open-Meteo — sumber tercatat jujur di status.';
 
   return (
     <div className={`space-y-4 ${className} text-slate-900 font-sans`}>
@@ -513,6 +622,15 @@ export default function ASWWorksheet({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={handleFetchLiveSurfaceWind}
+                    disabled={readOnly || liveLoading || !hasLiveCoordinate}
+                    title={liveButtonTitle}
+                    className="text-[11px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-2.5 py-1 rounded border border-sky-700 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Wind className="h-3 w-3" /> {liveLoading ? 'Mengambil angin…' : 'Ambil Angin Permukaan (Live)'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setDistressTime('');
                       setDatumTime('');
@@ -533,6 +651,12 @@ export default function ASWWorksheet({
                   </button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {liveStatus && (
+            <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[11px] text-sky-950 print:hidden">
+              {liveStatus}
             </div>
           )}
 

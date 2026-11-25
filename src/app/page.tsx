@@ -3882,6 +3882,11 @@ export default function Home() {
                 derivedDistressTime={adwDerivedDistressTime}
                 searchPlan={searchPlanCase}
                 onSearchPlanChange={setSearchPlanCase}
+                /* Koordinat ADW point B.14 (akhir glide, hasil geodesik/UPS) —
+                   lokasi tombol "Ambil Angin Permukaan (Live)" di worksheet ASW.
+                   Hanya ada bila ADW menghasilkan posisi akhir glide (search
+                   object turun dari udara dengan haluan turun diketahui). */
+                endGlidePos={aeroResults?.positionValid && aeroResults.aircraftActive ? aeroResults.aircraftEndGlidePos : undefined}
               />
               <div className="print-companion-page">
                 <ManeuveringBoard

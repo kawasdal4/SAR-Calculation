@@ -18,6 +18,7 @@ import {
   generateAswObservationTimes,
   generateAswObservationWindows,
   buildAswObservationsFromCase,
+  windowTimesToIsoUtc,
 } from '../src/lib/sar/aswTime';
 
 // ---------------------------------------------------------------------------
@@ -367,4 +368,38 @@ test('grid angin: distress/datum UTC + angin berlabel jam soal tetap terpasang p
   expect(rows.map((r) => r.timeObs)).toEqual(['06.00', '12.00', '18.00', '00.00']);
   expect(rows.map((r) => r.windDirFrom)).toEqual([69, 80, 96, 102]);
   expect(rows.map((r) => r.windSpeed)).toEqual([10, 12, 10, 7]);
+});
+
+// ---------------------------------------------------------------------------
+// windowTimesToIsoUtc — tombol "Ambil Angin Permukaan (Live)" worksheet ASW
+// (angin permukaan 10 m BMKG per Time of observation, koordinat ADW B.14)
+// ---------------------------------------------------------------------------
+
+test('windowTimesToIsoUtc: jendela contoh kasus 1122.1600→1123.0700 Z memetakan Time of observation ke ISO UTC yang benar', () => {
+  const windows = generateAswObservationWindows('1122.1600 Z', '1123.0700 Z', '6h');
+  expect(windows.map((w) => w.timeObs)).toEqual(['18.00', '00.00', '06.00']);
+  // now 25 Nov 2026 → tahun kasus terdekat = 2026
+  const times = windowTimesToIsoUtc(windows, '1122.1600 Z', new Date('2026-11-25T10:00:00Z'));
+  expect(times).toEqual(['2026-11-22T18:00Z', '2026-11-23T00:00Z', '2026-11-23T06:00Z']);
+});
+
+test('windowTimesToIsoUtc: tahun dipilih yang paling dekat dengan now (rol bulan Des→Jan)', () => {
+  const windows = generateAswObservationWindows('1215.0700 Z', '1215.1300 Z', '6h');
+  // now 25 Nov 2026 → 15 Des 2026 (±20 hari ke depan) lebih dekat daripada 2027/2025
+  expect(windowTimesToIsoUtc(windows, '1215.0700 Z', new Date('2026-11-25T00:00:00Z'))[0]).toBe('2026-12-15T06:00Z');
+  const windowsJan = generateAswObservationWindows('0117.0700 Z', '0117.1300 Z', '6h');
+  // now 25 Nov 2026 → 17 Jan lebih dekat pada 2027 daripada 2026
+  expect(windowTimesToIsoUtc(windowsJan, '0117.0700 Z', new Date('2026-11-25T00:00:00Z'))[0]).toBe('2027-01-17T06:00Z');
+});
+
+test('windowTimesToIsoUtc: distress tanpa tanggal dijangkarkan ke hari ini (UTC) pada jam distress', () => {
+  const windows = generateAswObservationWindows('07.00 UTC', '13.00 UTC', '6h');
+  const times = windowTimesToIsoUtc(windows, '07.00 UTC', new Date('2026-11-25T10:00:00Z'));
+  expect(times[0]).toBe('2026-11-25T06:00Z'); // jendela pertama memuat 07.00 → obs 06.00
+});
+
+test('windowTimesToIsoUtc: input tidak sah → [] (tidak mengarang waktu)', () => {
+  expect(windowTimesToIsoUtc([], '1122.1600 Z')).toEqual([]);
+  const windows = generateAswObservationWindows('1122.1600 Z', '1123.0700 Z', '6h');
+  expect(windowTimesToIsoUtc(windows, '')).toEqual([]);
 });

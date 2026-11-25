@@ -1,0 +1,328 @@
+/**
+ * Helper server untuk API terbuka BMKG (prakiraan angin permukaan 10 m).
+ *
+ * API terbuka BMKG (api.bmkg.go.id/publik/prakiraan-cuaca) hanya menerima
+ * kode wilayah adm4 (desa/kelurahan format Kemendagri "XX.XX.XX.XXXX"),
+ * BUKAN lat/lon — dan hanya mencakup daratan (desa), 3 hari ke depan,
+ * resolusi per jam, wd_deg = arah angin DARI (derajat), ws = km/jam.
+ *
+ * Cakupan adm4 BMKG SPARSE (titik prakiraan hanya sebagian desa — terverifikasi
+ * 2026-11: desa terdekat kerap 404 "Data cuaca tidak ditemukan", titik tercakup
+ * pertama bisa 15–40 km lebih jauh). Oleh karena itu kode adm4 diresolve dengan
+ * WALK: urutkan desa dari dataset terbuka berkoordinat WGS84
+ * (open-admin-data/indonesia-administrative-divisions, 80.534 desa) menurut
+ * jarak dari koordinat, lalu probe paralel per batch sampai BMKG menjawab 200;
+ * dipilih desa tercakup TERDEKAT. Hasil (positif & negatif) di-cache di memori
+ * proses agar klik berulang instan. Tidak ada koordinat/kode yang dikarang di
+ * repo ini (aturan GEMINI.md §3); atribusi BMKG wajib dan dicantumkan di UI.
+ */
+
+const DATASET_BASE =
+  'https://raw.githubusercontent.com/open-admin-data/indonesia-administrative-divisions/main/data';
+const BMKG_ENDPOINT = 'https://api.bmkg.go.id/publik/prakiraan-cuaca';
+
+const DATASET_TTL_MS = 24 * 60 * 60 * 1000; // indeks wilayah: sehari
+const FORECAST_TTL_MS = 30 * 60 * 1000; // prakiraan BMKG: 30 menit
+const WALK_CACHE_TTL_MS = 60 * 60 * 1000; // hasil walk per sel koordinat: 1 jam
+const NEG_TTL_MS = 6 * 60 * 60 * 1000; // adm4 yang pernah 404: skip 6 jam
+const FETCH_TIMEOUT_MS = 15_000;
+const WALK_BATCH = 12; // probe paralel per batch
+const WALK_MAX_CANDIDATES = 72; // batas total desa yang di-probe per permintaan
+const WALK_BATCH_DELAY_MS = 250; // jeda antar batch — sopan ke server BMKG
+const RATE_LIMIT_TTL_MS = 5 * 60 * 1000; // sel koordinat dipause 5 menit saat 429
+
+/** BMKG membatasi laju permintaan (HTTP 429) — sementara, bukan tak tercakup. */
+class BmkgRateLimited extends Error {}
+function isRateLimited(err: unknown): boolean {
+  return err instanceof BmkgRateLimited;
+}
+
+export interface BmkgLocation {
+  adm4: string;
+  desa: string;
+  kecamatan: string;
+  kotkab: string;
+  provinsi: string;
+  lat: number;
+  lon: number;
+  distanceKm: number;
+}
+
+export interface BmkgHourEntry {
+  /** Kunci jam UTC "YYYY-MM-DDTHH". */
+  hourKey: string;
+  /** Arah angin DARI (derajat True). */
+  wdDeg: number;
+  /** Kecepatan angin km/jam (apa adanya dari BMKG; konversi knots di pemanggil). */
+  wsKmh: number;
+}
+
+export interface BmkgForecast {
+  entries: BmkgHourEntry[];
+  analysisDate: string;
+  location: BmkgLocation;
+}
+
+interface DistrictRec {
+  lat: number;
+  lon: number;
+  provSlug: string;
+  provinsi: string;
+}
+
+interface VillageRec {
+  id: string;
+  desa: string;
+  kecamatan: string;
+  kotkab: string;
+  provinsi: string;
+  lat: number;
+  lon: number;
+}
+
+// Cache modul proses server. Indeks kecamatan bersifat global (dipakai
+// koordinat mana pun); daftar desa di-cache PER PROVINSI — provinsi penentu
+// tergantung koordinat, jadi tidak boleh dibuat cache global tunggal.
+const cacheRef: {
+  districtsIndex: { recs: DistrictRec[]; t: number } | null;
+  villagesByProv: Map<string, { recs: VillageRec[]; t: number }>;
+} = { districtsIndex: null, villagesByProv: new Map() };
+const walkCache = new Map<string, { data: BmkgForecast | null; t: number }>();
+const negativeAdm4 = new Map<string, number>();
+
+function freshT(store: { t: number } | undefined | null, ttl: number): boolean {
+  return !!store && Date.now() - store.t < ttl;
+}
+
+/** Jarak lingkaran besar (km) antara dua titik derajat desimal. */
+export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371.0088;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function toNum(v: unknown): number {
+  const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
+  return Number.isFinite(n) ? n : Number.NaN;
+}
+
+/** "1101010001" (10 digit) → "11.01.01.0001" (format param API BMKG). */
+function dottedAdm4(id: string): string {
+  const raw = id.replace(/\D/g, '');
+  return raw.length >= 10
+    ? `${raw.slice(0, 2)}.${raw.slice(2, 4)}.${raw.slice(4, 6)}.${raw.slice(6, 10)}`
+    : raw;
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'sar-workbench/1.0 (asw surface wind proxy)' },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`upstream ${res.status}: ${url}`);
+  return (await res.json()) as T;
+}
+
+/**
+ * Daftar desa pada provinsi kecamatan terdekat dari koordinat, terurut jarak.
+ * Dua tahap (indeks kecamatan global → file desa per provinsi) agar payload
+ * per proses kecil dan provinsi selalu dipilih berdasarkan koordinat kini.
+ */
+async function nearestVillages(lat: number, lng: number): Promise<VillageRec[]> {
+  // 1) Indeks kecamatan (7.215 baris, koordinat) — cache proses 24 jam.
+  if (!(freshT(cacheRef.districtsIndex, DATASET_TTL_MS) && cacheRef.districtsIndex)) {
+    type RawRec = {
+      ancestors?: Array<{ level?: number; name?: { local?: string; slug?: string } }>;
+      geo?: { lat?: unknown; lon?: unknown };
+    };
+    const raw = await fetchJson<RawRec[]>(`${DATASET_BASE}/all-district.json`);
+    const recs: DistrictRec[] = [];
+    for (const r of raw) {
+      const dLat = toNum(r.geo?.lat);
+      const dLon = toNum(r.geo?.lon);
+      const prov = r.ancestors?.find((a) => a.level === 1);
+      const provSlug = prov?.name?.slug; // slug ada di dalam objek name ("aceh-11")
+      if (!Number.isFinite(dLat) || !Number.isFinite(dLon) || !provSlug) continue;
+      recs.push({ lat: dLat, lon: dLon, provSlug, provinsi: prov?.name?.local ?? provSlug });
+    }
+    if (recs.length === 0) throw new Error('indeks wilayah kosong');
+    cacheRef.districtsIndex = { recs, t: Date.now() };
+  }
+
+  // 2) Provinsi penentu = kecamatan terdekat dari KOORDINAT INI.
+  let nearest: DistrictRec | null = null;
+  let nearestKm = Number.POSITIVE_INFINITY;
+  for (const d of cacheRef.districtsIndex!.recs) {
+    const km = haversineKm(lat, lng, d.lat, d.lon);
+    if (km < nearestKm) {
+      nearestKm = km;
+      nearest = d;
+    }
+  }
+  if (!nearest) throw new Error('wilayah Indonesia tidak ditemukan untuk koordinat ini');
+
+  // 3) Daftar desa provinsi terpilih — cache per provinsi 24 jam.
+  let vEntry = cacheRef.villagesByProv.get(nearest.provSlug);
+  if (!(freshT(vEntry, DATASET_TTL_MS) && vEntry)) {
+    type VillageRaw = {
+      code?: { id?: string };
+      name?: { local?: string };
+      parent?: { name?: { local?: string } };
+      ancestors?: Array<{ level?: number; name?: { local?: string } }>;
+      geo?: { lat?: unknown; lon?: unknown };
+    };
+    const villagesRaw = await fetchJson<VillageRaw[]>(
+      `${DATASET_BASE}/village-by-province/${nearest.provSlug}.json`,
+    );
+    const recs: VillageRec[] = [];
+    for (const r of villagesRaw) {
+      const vLat = toNum(r.geo?.lat);
+      const vLon = toNum(r.geo?.lon);
+      const id = r.code?.id;
+      if (!id || !Number.isFinite(vLat) || !Number.isFinite(vLon)) continue;
+      recs.push({
+        id,
+        desa: r.name?.local ?? id,
+        kecamatan: r.parent?.name?.local ?? '-',
+        kotkab: r.ancestors?.find((a) => a.level === 2)?.name?.local ?? '-',
+        provinsi: nearest.provinsi,
+        lat: vLat,
+        lon: vLon,
+      });
+    }
+    if (recs.length === 0) throw new Error(`desa provinsi ${nearest.provSlug} kosong`);
+    vEntry = { recs, t: Date.now() };
+    cacheRef.villagesByProv.set(nearest.provSlug, vEntry);
+  }
+  return [...vEntry.recs].sort(
+    (a, b) => haversineKm(lat, lng, a.lat, a.lon) - haversineKm(lat, lng, b.lat, b.lon),
+  );
+}
+
+/** Prakiraan angin permukaan BMKG per jam UTC untuk satu adm4 — cache 30 menit. */
+async function fetchBmkgForecast(loc: BmkgLocation): Promise<BmkgForecast> {
+  const json = await fetchJson<{
+    data?: Array<{ cuaca?: Array<Array<Record<string, unknown>>> }>;
+  }>(`${BMKG_ENDPOINT}?adm4=${encodeURIComponent(loc.adm4)}`);
+
+  const flat: BmkgHourEntry[] = [];
+  let analysisDate = '';
+  const days = json.data?.[0]?.cuaca ?? [];
+  for (const day of days) {
+    for (const e of day) {
+      const dt = typeof e.datetime === 'string' ? e.datetime : '';
+      const wd = toNum(e.wd_deg);
+      const ws = toNum(e.ws);
+      if (!dt || !Number.isFinite(wd) || !Number.isFinite(ws)) continue;
+      if (!analysisDate && typeof e.analysis_date === 'string') analysisDate = e.analysis_date;
+      flat.push({ hourKey: dt.slice(0, 13), wdDeg: ((wd % 360) + 360) % 360, wsKmh: ws });
+    }
+  }
+  if (flat.length === 0) throw new Error('BMKG tidak mengembalikan data prakiraan angin');
+  return { entries: flat, analysisDate, location: loc };
+}
+
+/** Probe satu adm4; 404 (titik tidak tercakup BMKG) → null, error jaringan → throw. */
+async function probeAdm4(v: VillageRec): Promise<BmkgForecast | null> {
+  const neg = negativeAdm4.get(v.id);
+  if (neg && Date.now() - neg < NEG_TTL_MS) return null;
+  const adm4 = dottedAdm4(v.id);
+  const loc: BmkgLocation = {
+    adm4,
+    desa: v.desa,
+    kecamatan: v.kecamatan,
+    kotkab: v.kotkab,
+    provinsi: v.provinsi,
+    lat: v.lat,
+    lon: v.lon,
+    distanceKm: 0,
+  };
+  try {
+    return await fetchBmkgForecast(loc);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (/upstream 429/.test(msg)) throw new BmkgRateLimited();
+    if (/upstream 404|tidak ditemukan/.test(msg)) {
+      negativeAdm4.set(v.id, Date.now());
+      return null;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Resolve prakiraan BMKG untuk sebuah koordinat: walk desa terdekat per batch
+ * paralel sampai ditemukan titik tercakup BMKG TERDEKAT. Sel koordinat 0,05°
+ * di-cache 1 jam (positif maupun negatif) agar klik berulang instan.
+ * Melempar error jaringan; mengembalikan null bila BMKG tidak mencakup titik ini.
+ */
+export async function resolveBmkgSurfaceWind(
+  lat: number,
+  lng: number,
+): Promise<BmkgForecast | null> {
+  const cellKey = `${(Math.round(lat * 20) / 20).toFixed(2)},${(Math.round(lng * 20) / 20).toFixed(2)}`;
+  const cached = walkCache.get(cellKey);
+  if (freshT(cached, WALK_CACHE_TTL_MS) && cached) return cached.data;
+  if (freshT(walkCache.get(`rate:${cellKey}`), RATE_LIMIT_TTL_MS)) return null; // baru saja 429
+
+  const sorted = await nearestVillages(lat, lng);
+  let best: { forecast: BmkgForecast; km: number } | null = null;
+
+  try {
+    for (let start = 0; start < Math.min(sorted.length, WALK_MAX_CANDIDATES); start += WALK_BATCH) {
+      const batch = sorted.slice(start, start + WALK_BATCH);
+      if (start > 0) await new Promise((r) => setTimeout(r, WALK_BATCH_DELAY_MS));
+      const probed = await Promise.all(
+        batch.map(async (v) => {
+          const forecast = await probeAdm4(v);
+          return { forecast, km: haversineKm(lat, lng, v.lat, v.lon) };
+        }),
+      );
+      for (const p of probed) {
+        if (p.forecast && (best === null || p.km < best.km)) {
+          best = { forecast: p.forecast, km: p.km };
+        }
+      }
+      if (best) break; // batch terdekat yang memuat hit sudah memuat hit terdekat
+    }
+  } catch (err) {
+    if (isRateLimited(err)) {
+      // Jangan menghajar BMKG saat dibatasi: pause sel koordinat ini sebentar.
+      walkCache.set(`rate:${cellKey}`, { data: null, t: Date.now() });
+      return null;
+    }
+    throw err;
+  }
+
+  if (best) {
+    best.forecast.location.distanceKm = Math.round(best.km * 10) / 10;
+    walkCache.set(cellKey, { data: best.forecast, t: Date.now() });
+    return best.forecast;
+  }
+  walkCache.set(cellKey, { data: null, t: Date.now() });
+  return null;
+}
+
+/** Cari entri jam persis; bila tidak ada, jam terdekat maksimum ±1 jam. */
+export function pickBmkgHour(forecast: BmkgForecast, hourKey: string): BmkgHourEntry | null {
+  const byKey = new Map(forecast.entries.map((e) => [e.hourKey, e]));
+  const exact = byKey.get(hourKey);
+  if (exact) return exact;
+  const target = Date.parse(`${hourKey}:00:00Z`);
+  if (!Number.isFinite(target)) return null;
+  let best: BmkgHourEntry | null = null;
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (const e of forecast.entries) {
+    const diff = Math.abs(Date.parse(`${e.hourKey}:00:00Z`) - target);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = e;
+    }
+  }
+  return best !== null && bestDiff <= 3_600_000 ? best : null;
+}

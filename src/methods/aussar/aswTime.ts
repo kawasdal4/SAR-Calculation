@@ -808,3 +808,57 @@ export function addMinutesBasarnas(input: string, minutes: number, fallbackDate?
   }
   return `${pad2(nextMonth)}${pad2(nextDay)}.${pad2(Math.floor(remaining / 60))}${pad2(remaining % 60)}`;
 }
+
+/**
+ * Konversi jam absolut tiap baris jendela observasi (absObs, hari*24+jam
+ * beracuan tanggal distress) menjadi stempel waktu ISO UTC nyata — dipakai
+ * tombol "Ambil Angin Permukaan (Live)" worksheet ASW untuk mengambil angin
+ * 10 m BMKG/model tepat pada Time of observation tiap baris.
+ *
+ * Tahun tidak pernah ada di soal (format Basarnas MMDD.HHMM) → tahun dipilih
+ * yang membuat tanggal distress paling dekat dengan "now" (kasus latihan
+ * berjalan/selesai baru). Bila distress tanpa tanggal sama sekali, jangkar =
+ * hari ini (UTC) pada jam distress. Offset antar baris mengikuti absObs -
+ * jam distress, sehingga baris lintas hari tetap benar.
+ * Mengembalikan [] bila distress tidak bisa diparse atau windows kosong.
+ */
+export function windowTimesToIsoUtc(
+  windows: AswWindowRow[],
+  distressStr: string,
+  now: Date = new Date(),
+): string[] {
+  const distress = parseSarTimeToHours(distressStr);
+  if (!distress || windows.length === 0) return [];
+
+  const minutesOfDay = Math.round((distress.hours % 24) * 60);
+  let anchorMs: number;
+  if (distress.hasDay && distress.month && distress.day) {
+    const year = now.getUTCFullYear();
+    let chosenYear = year;
+    let bestDiff = Number.POSITIVE_INFINITY;
+    for (const dy of [0, 1, -1]) {
+      const candidate = Date.UTC(year + dy, distress.month - 1, distress.day, 12, 0, 0);
+      const diff = Math.abs(candidate - now.getTime());
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        chosenYear = year + dy;
+      }
+    }
+    anchorMs = Date.UTC(
+      chosenYear,
+      distress.month - 1,
+      distress.day,
+      Math.floor(minutesOfDay / 60),
+      minutesOfDay % 60,
+    );
+  } else {
+    const base = new Date(now.getTime());
+    base.setUTCHours(Math.floor(minutesOfDay / 60), minutesOfDay % 60, 0, 0);
+    anchorMs = base.getTime();
+  }
+
+  return windows.map((w) => {
+    const offsetMs = Math.round((w.absObs - distress.hours) * 3_600_000);
+    return `${new Date(anchorMs + offsetMs).toISOString().slice(0, 16)}Z`;
+  });
+}
