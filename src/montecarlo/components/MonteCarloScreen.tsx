@@ -235,6 +235,23 @@ export default function MonteCarloScreen({ onClose }: Props) {
     }
   }, [datumLat, datumLon, timeWindow]);
 
+  // ---- auto-ambil data lingkungan (setara tombol live worksheet ASW) ----------
+  // Sumber = BMKG tapi belum ada data (atau datum pindah jauh) → ambil otomatis
+  // begitu jendela waktu sah, tanpa menunggu klik "Ambil data cuaca". Guard
+  // key mencegah loop retry saat upstream gagal (tombol manual tetap bisa).
+  const autoEnvKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (sumber !== 'bmkg' || envBusy || !timeWindow || timeWindow.fatal) return;
+    const belumAda = !env;
+    const datumPindah =
+      !!env && (Math.abs(env.lat - datumLat) > 0.005 || Math.abs(env.lon - datumLon) > 0.005);
+    if (!belumAda && !datumPindah) return;
+    const key = `${datumLat.toFixed(3)},${datumLon.toFixed(3)},${timeWindow.tDistressMs},${timeWindow.tEndMs}`;
+    if (autoEnvKeyRef.current === key) return;
+    autoEnvKeyRef.current = key;
+    void fetchBmkg();
+  }, [sumber, env, envBusy, timeWindow, datumLat, datumLon, fetchBmkg]);
+
   // ---- angin lapisan atas -----------------------------------------------------
   const fetchAloft = useCallback(async () => {
     setAloftBusy(true);
