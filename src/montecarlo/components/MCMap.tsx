@@ -38,6 +38,14 @@
  *    (bearing datum→pusat). Sudut diberi chip label A, B, C, D SEARAH JARUM
  *    JAM (A depan-kiri → B depan-kanan → C belakang-kanan → D belakang-kiri),
  *    digambar di markerPane (z 600) sehingga selalu terbaca di atas partikel.
+ *  - Akar masalah "klik Putar tapi tidak ada yang bergerak" (lapor 2026-11-25
+ *    kedua): timeRef membawa posisi akhir simulasi — playback selesai saat
+ *    Loop OFF, slider digeser mentok ujung, ATAU simulasi baru dijalankan
+ *    (timeRef tidak pernah di-reset). Frame pertama rAF langsung hitung
+ *    next >= max → setPlaying(false) seketika → tombol tampak MATI
+ *    (terverifikasi empiris: waktu stuck di ujung, label balik ke "Putar").
+ *    Perbaikan: (1) hasil BARU selalu mengembalikan pemutar ke t=0 jeda;
+ *    (2) klik "Putar" saat sudah di ujung → mulai lagi dari 0.
  *  - Animasi "Putar" kini BENAR-BENAR menggerakkan partikel: posisi
  *    diinterpolasi linier antar snapshot per jam (mengikuti integrasi drift
  *    arus+angin), bukan lompatan per jam. Bug diperbaiki: (a) `lastTs` yang
@@ -699,6 +707,30 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     liveUpdateRef.current?.(v);
   };
 
+  // ---- hasil BARU: pemutar di-reset ke t=0 jeda -----------------------------
+  // Dulu timeRef (dan playing) dibawa dari simulasi sebelumnya: klik "Putar"
+  // pada hasil baru memakai posisi akhir lama → frame pertama langsung mentok
+  // max → berhenti seketika — inilah "animasi di klik putar tapi tidak ada
+  // yang bergerak". Setiap hasil baru kini dijamin mulai dari awal.
+  useEffect(() => {
+    timeRef.current = 0;
+    setTimeIdx(0);
+    setPlaying(false);
+    drawRef.current?.();
+    liveUpdateRef.current?.(0);
+  }, [result]);
+
+  // ---- tombol Putar pintar: sudah di ujung → mulai lagi dari 0 --------------
+  // Dulu: klik "Putar" saat waktu sudah di max (Loop OFF habis memutar, atau
+  // slider digeser mentok ujung) → frame pertama rAF langsung setPlaying(false)
+  // → tombol mati tanpa gerakan apa pun. Kini restart dari awal, mengikuti
+  // kebiasaan pemutar media.
+  const togglePlay = (): void => {
+    const max = result ? result.snapX.length - 1 : 0;
+    if (!playing && max > 0 && timeRef.current >= max - 1e-6) onSlider(0);
+    setPlaying(!playing);
+  };
+
   // ---- ekspor animasi -------------------------------------------------------
   const recordWebm = (): void => {
     const canvas = canvasRef.current;
@@ -767,8 +799,8 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
         <button
           type="button"
           className={`${styles.mcBtn} ${styles.mcBtnSmall}`}
-          onClick={() => setPlaying((p) => !p)}
-          title={reducedMotion ? 'prefers-reduced-motion aktif — gunakan langkah per jam' : 'Putar/jeda animasi drift per jam'}
+          onClick={togglePlay}
+          title={reducedMotion ? 'prefers-reduced-motion aktif — gunakan langkah per jam' : 'Putar/jeda animasi drift per jam (sudah di ujung → mulai lagi dari awal)'}
         >
           {playing ? 'Jeda' : 'Putar'}
         </button>
