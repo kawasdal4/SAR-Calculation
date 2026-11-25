@@ -602,15 +602,20 @@ export default function MonteCarloScreen({ onClose }: Props) {
             </select>
           </div>
           {!isProxyConfigured() && sumber === 'bmkg' && (
-            <div className={styles.mcWarn}>
-              Catatan: API BMKG Maritim (arus InaFlows &amp; angin maritim inawaves) tertutup Cloudflare managed
-              challenge — terverifikasi 2026-11-25 (<code>cf-mitigated: challenge</code>; UA browser, impersonasi TLS,
-              egress Cloudflare Worker sama-sama 403). Tombol ambil data mengambil <b>angin resmi BMKG lewat API
-              terbuka BMKG</b> (api.bmkg.go.id) bila titik tercakup — jarak titiknya dicantumkan; jam di luar cakupan
-              diisi GFS 10 m. <b>Arus</b> tetap dari model global Open-Meteo Marine dengan label sumber jujur. Worker
-              proxy tetap tersedia di <code>cloudflare/bmkg-proxy</code> untuk bila BMKG memberi whitelist/akses resmi.
-              {LEEWAY_DATA.meta.verification_page && <span>Data yang lebih tua dari 6 jam / simulasi melewati ujung prakiraan ditandai di bilah waktu.</span>}
-            </div>
+            <details className={styles.mcWarn}>
+              <summary className={styles.mcWarnSummary}>
+                Catatan: API BMKG Maritim tertutup Cloudflare &amp; status sumber data — klik untuk rincian
+              </summary>
+              <div style={{ marginTop: 4 }}>
+                API BMKG Maritim (arus InaFlows &amp; angin maritim inawaves) tertutup Cloudflare managed
+                challenge — terverifikasi 2026-11-25 (<code>cf-mitigated: challenge</code>; UA browser, impersonasi TLS,
+                egress Cloudflare Worker sama-sama 403). Tombol ambil data mengambil <b>angin resmi BMKG lewat API
+                terbuka BMKG</b> (api.bmkg.go.id) bila titik tercakup — jarak titiknya dicantumkan; jam di luar cakupan
+                diisi GFS 10 m. <b>Arus</b> tetap dari model global Open-Meteo Marine dengan label sumber jujur. Worker
+                proxy tetap tersedia di <code>cloudflare/bmkg-proxy</code> untuk bila BMKG memberi whitelist/akses resmi.
+                {LEEWAY_DATA.meta.verification_page && <span>Data yang lebih tua dari 6 jam / simulasi melewati ujung prakiraan ditandai di bilah waktu.</span>}
+              </div>
+            </details>
           )}
           <div className={styles.mcRow}>
             <button type="button" className={`${styles.mcBtn} ${styles.mcBtnSecondary}`} onClick={fetchBmkg} disabled={envBusy || !timeWindow || !!timeWindow.fatal}>

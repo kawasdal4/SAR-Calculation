@@ -230,6 +230,17 @@
   margin-top: 6px;
 }
 
+/* Baris judul <details> lipatan (Catatan BMKG) */
+.mcWarnSummary {
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+}
+
+.mcWarnSummary::marker {
+  color: #92400e;
+}
+
 .mcErr {
   font-size: 11px;
   color: #b91c1c;
