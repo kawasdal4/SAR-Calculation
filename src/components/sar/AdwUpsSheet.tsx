@@ -67,13 +67,14 @@ const COLORS: Record<string, string> = {
   pp: '#0f766e',
 };
 
+// Label vektor memakai ISTILAH ASLI worksheet ADW K-6/K-7 (tidak diterjemahkan).
 const SEG_LABEL: Record<string, string> = {
-  dg: 'd_g — glide tanpa angin (B.8/B.9)',
-  dd: 'd_d — downwind (B.11)',
-  da: 'd_a — resultan glide (B.12)',
-  pg: 'd_pg — glide parasut',
-  pw: 'd_pw — drift angin parasut',
-  pp: 'd_pp — resultan parasut',
+  dg: 'd_g — glide distance (B.8/B.9)',
+  dd: 'd_d — downwind drift (B.11)',
+  da: 'd_a — resultant of dg ⊕ dd (B.12)',
+  pg: 'd_pg — parachute glide distance',
+  pw: 'd_pw — parachute wind drift',
+  pp: 'd_pp — parachute resultant',
 };
 
 /** Desimal gaya Indonesia: 25.74 → "25,74". */
@@ -889,16 +890,16 @@ export default function AdwUpsSheet({
                 <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.dd }} /> d_d downwind (B.11)</div>
               )}
               {plot.daInfo && (
-                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.da }} /> d_a resultan (B.12)</div>
+                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.da }} /> d_a resultant (B.12)</div>
               )}
               {plot.segments.some((s) => s.id === 'pg') && (
-                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.pg }} /> d_pg glide parasut</div>
+                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.pg }} /> d_pg parachute glide</div>
               )}
               {plot.segments.some((s) => s.id === 'pw') && (
-                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.pw }} /> d_pw drift parasut</div>
+                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.pw }} /> d_pw parachute wind drift</div>
               )}
               {plot.segments.some((s) => s.id === 'pp') && (
-                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.pp }} /> d_pp resultan parasut</div>
+                <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.pp }} /> d_pp parachute resultant</div>
               )}
               <div className="flex items-center gap-1.5"><span className="text-emerald-700 font-bold">✕</span> Datum X (A2)</div>
             </div>

@@ -348,24 +348,24 @@ export default function IamsarUpsSheet({
     if (aeroIncidentPos) {
       const { aircraftGlideTip, aircraftWindTip, parachuteGlideTip, parachuteWindTip, parachuteResult } = aeroPlotPositions;
       if (aircraftGlideTip && (aeroAircraftGlideVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'air-glide', name: 'B.8 Pesawat', from: aeroIncidentPos, to: aircraftGlideTip, color: '#2563eb', width: 5, marker: 'blue' });
+        segs.push({ key: 'air-glide', name: 'B.8 Aircraft', from: aeroIncidentPos, to: aircraftGlideTip, color: '#2563eb', width: 5, marker: 'blue' });
       }
       if (aircraftGlideTip && aircraftWindTip && (aeroAircraftWindVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'air-wind', name: 'B.11 Pesawat', from: aircraftGlideTip, to: aircraftWindTip, color: '#f97316', width: 5, dash: '12 7', marker: 'wind' });
+        segs.push({ key: 'air-wind', name: 'B.11 Aircraft', from: aircraftGlideTip, to: aircraftWindTip, color: '#f97316', width: 5, dash: '12 7', marker: 'wind' });
       }
       if (aeroEndGlidePos) {
-        segs.push({ key: 'air-result', name: 'B.12 Pesawat', from: aeroIncidentPos, to: aeroEndGlidePos, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
+        segs.push({ key: 'air-result', name: 'B.12 Aircraft', from: aeroIncidentPos, to: aeroEndGlidePos, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
       }
       const parachuteStart = aeroEndGlidePos ?? aeroIncidentPos;
       if (parachuteStart && parachuteGlideTip && (aeroParachuteGlideVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'para-glide', name: 'B.8 Parasut', from: parachuteStart, to: parachuteGlideTip, color: '#7c3aed', width: 5, marker: 'para' });
+        segs.push({ key: 'para-glide', name: 'B.8 Parachute', from: parachuteStart, to: parachuteGlideTip, color: '#7c3aed', width: 5, marker: 'para' });
       }
       const driftStart = parachuteGlideTip ?? parachuteStart;
       if (driftStart && parachuteWindTip && (aeroParachuteWindVector?.mag ?? 0) > 0) {
-        segs.push({ key: 'para-wind', name: 'B.11 Parasut', from: driftStart, to: parachuteWindTip, color: '#0284c7', width: 5, dash: '6 6', marker: 'cyan' });
+        segs.push({ key: 'para-wind', name: 'B.11 Parachute', from: driftStart, to: parachuteWindTip, color: '#0284c7', width: 5, dash: '6 6', marker: 'cyan' });
       }
       if (parachuteStart && parachuteResult && aeroParachuteResultVector) {
-        segs.push({ key: 'para-result', name: 'B.12 Parasut', from: parachuteStart, to: parachuteResult, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
+        segs.push({ key: 'para-result', name: 'B.12 Parachute', from: parachuteStart, to: parachuteResult, color: '#0f766e', width: 4, dash: '4 6', marker: 'result' });
       }
       // Lintasan final ke LKP hanya bila berbeda dari kedua resultan (>0,05 NM)
       if (aeroLandingPos) {
@@ -377,7 +377,7 @@ export default function IamsarUpsSheet({
         const sameAsAircraft = nearResultant(aeroEndGlidePos);
         const sameAsParachute = nearResultant(parachuteResult);
         if (!sameAsAircraft && !sameAsParachute) {
-          segs.push({ key: 'final-track', name: 'Lintasan', from: aeroIncidentPos, to: aeroLandingPos, color: '#b91c1c', width: 4, dash: '15 8', marker: 'red' });
+          segs.push({ key: 'final-track', name: 'Final track', from: aeroIncidentPos, to: aeroLandingPos, color: '#b91c1c', width: 4, dash: '15 8', marker: 'red' });
         }
       }
     }

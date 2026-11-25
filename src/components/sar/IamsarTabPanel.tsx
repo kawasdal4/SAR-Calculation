@@ -203,7 +203,7 @@ const PANELS: Record<string, () => JSX.Element> = {
   // uniform, M-8 area generalized) + Table M-1/M-2 + Figure M-13 di panel.
   mpm: () => (
     <IamsarFormChainTab
-      statusBarTitle="IAMSAR · 13. Peta Awal (App. M)"
+      statusBarTitle="IAMSAR · 13. Initial Probability Maps (App. M)"
       chain={IAMSAR_MAP_PREP_CHAIN}
       defaultFormId="iamsar-mpm-point"
       extraPanel={(ctx) => (

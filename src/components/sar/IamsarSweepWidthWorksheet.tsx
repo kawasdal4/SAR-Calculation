@@ -27,16 +27,17 @@ import { cn } from '@/lib/utils';
 
 const STORAGE_KEY = 'sar.iamsar.ws2.v1';
 
+// Label memakai ISTILAH ASLI IAMSAR Manual (Table N-4, tidak diterjemahkan).
 const OBJECT_LABELS: Record<MarineObjectN4, string> = {
-  'piw': 'PIW — orang di air',
-  'liferaft-4': 'Rakit penolong 4 orang',
-  'liferaft-6': 'Rakit penolong 6 orang',
-  'liferaft-15': 'Rakit penolong 15 orang',
-  'liferaft-25': 'Rakit penolong 25 orang',
-  'boat-lt5m': 'Perahu < 5 m',
-  'boat-7m': 'Perahu 7 m',
-  'boat-12m': 'Perahu 12 m',
-  'boat-24m': 'Perahu 24 m',
+  'piw': 'Person in water (PIW)',
+  'liferaft-4': '4-person liferaft',
+  'liferaft-6': '6-person liferaft',
+  'liferaft-15': '15-person liferaft',
+  'liferaft-25': '25-person liferaft',
+  'boat-lt5m': 'Boat <5 m (17 ft)',
+  'boat-7m': 'Boat 7 m (23 ft)',
+  'boat-12m': 'Boat 12 m (40 ft)',
+  'boat-24m': 'Boat 24 m (79 ft)',
 };
 
 interface PersistedState {
@@ -128,7 +129,7 @@ export default function IamsarSweepWidthWorksheet() {
             IAMSAR · WS 2
           </span>
           <span className="text-xs font-bold text-slate-800">
-            Sweep Width &amp; Upaya Pencarian — Tabel N-4/N-7 + App. L
+            Sweep Width &amp; Search Effort — Tabel N-4/N-7 + App. L
           </span>
         </div>
         <IamsarEditionLine source="Vol II App. N + App. L" />
@@ -153,12 +154,12 @@ export default function IamsarSweepWidthWorksheet() {
             <ProvenanceBadge status="VERIFIED" source="N-4/N-7" />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {select('Objek pencarian (N-4)', 'object', (Object.keys(OBJECT_LABELS) as MarineObjectN4[]).map((k) => ({ value: k, label: OBJECT_LABELS[k] })))}
-            {field('Visibilitas (NM)', 'visibilityNm')}
-            {select('Cuaca (N-7)', 'weather', [
-              { value: 'calm' as WeatherBandN7, label: 'Tenang (calm)' },
-              { value: 'moderate' as WeatherBandN7, label: 'Sedang (moderate)' },
-              { value: 'severe' as WeatherBandN7, label: 'Buruk (severe)' },
+            {select('Search object (N-4)', 'object', (Object.keys(OBJECT_LABELS) as MarineObjectN4[]).map((k) => ({ value: k, label: OBJECT_LABELS[k] })))}
+            {field('Visibility (NM)', 'visibilityNm')}
+            {select('Weather (N-7)', 'weather', [
+              { value: 'calm' as WeatherBandN7, label: 'Calm — winds ≤15 kts / seas ≤3 ft' },
+              { value: 'moderate' as WeatherBandN7, label: 'Moderate — winds 15–25 kts / seas 3–5 ft' },
+              { value: 'severe' as WeatherBandN7, label: 'Severe — winds >25 kts / seas >5 ft' },
             ])}
             <label className="flex items-end gap-1.5 pb-1">
               <input
@@ -167,7 +168,7 @@ export default function IamsarSweepWidthWorksheet() {
                 onChange={(e) => set('fatigue', e.target.checked)}
                 className="h-3.5 w-3.5 accent-emerald-600"
               />
-              <span className="text-[10px] font-semibold text-slate-600">Kelelahan signifikan (ff 0.9)</span>
+              <span className="text-[10px] font-semibold text-slate-600">Fatigue correction factor (ff 0.9)</span>
             </label>
           </div>
           {results ? (
@@ -187,15 +188,15 @@ export default function IamsarSweepWidthWorksheet() {
         <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
           <div className="flex items-center gap-1.5">
             <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
-              Upaya &amp; coverage (App. L 1–8)
+              Effort &amp; coverage (App. L 1–8)
             </h3>
             <ProvenanceBadge status="VERIFIED" source="App. L" />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {field('Laju pencarian (kts)', 'speedKts')}
+            {field('Search speed (kts)', 'speedKts')}
             {field('Track spacing S (NM)', 'spacingNm')}
             {field('Endurance on-scene (jam)', 'onSceneH')}
-            {field('Siang hari (jam)', 'daylightH')}
+            {field('Daylight remaining (jam)', 'daylightH')}
           </div>
           {results?.effort ? (
             <div className="grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
@@ -223,20 +224,20 @@ export default function IamsarSweepWidthWorksheet() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             {select('Datum', 'datumKind', [
-              { value: 'point' as DatumKindEffort, label: 'Titik (ops. divergensi leeway)' },
-              { value: 'line' as DatumKindEffort, label: 'Garis' },
+              { value: 'point' as DatumKindEffort, label: 'Point datum (leeway divergence opt.)' },
+              { value: 'line' as DatumKindEffort, label: 'Line datum' },
             ])}
             {field('E total (dari WS 1)', 'eTotalNm')}
             {inputs.datumKind === 'point'
-              ? field('DD divergensi (NM, ops.)', 'divergenceNm')
-              : field('Panjang garis L (NM)', 'lineLengthNm')}
-            {select('Kondisi graf Fs', 'conditions', [
+              ? field('DD leeway divergence (NM, opt.)', 'divergenceNm')
+              : field('Line datum length L (NM)', 'lineLengthNm')}
+            {select('Fs curve conditions (Fig. N-5..N-7)', 'conditions', [
               { value: 'ideal' as const, label: 'Ideal' },
               { value: 'normal' as const, label: 'Normal' },
             ])}
             <label className="col-span-2 block">
               <span className="text-[10px] font-semibold text-slate-500">
-                Upaya aset tersedia Z (NM²), koma untuk multi-aset
+                Total available search effort Z (NM²), koma untuk multi-aset
               </span>
               <input
                 type="text"
@@ -248,13 +249,13 @@ export default function IamsarSweepWidthWorksheet() {
           </div>
           {results?.allocation ? (
             <div className="grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
-              <span>fZ (titik E²/garis E×L)</span>
+              <span>fZ (point E² / line E×L)</span>
               <span className="text-right">{results.allocation.effortFactorNm2.toFixed(2)} NM²</span>
-              <span>Total tersedia ΣZ</span>
+              <span>Total available ΣZ</span>
               <span className="text-right">{results.allocation.totalAvailableNm2.toFixed(1)} NM²</span>
               <span>ZR relatif total</span>
               <span className="text-right">{results.allocation.zrTotal.toFixed(3)}</span>
-              <span>Fs optimal (graf)</span>
+              <span>Fs optimal (graph)</span>
               <span className="text-right">{results.allocation.fsOptimal === null ? 'di luar graf' : results.allocation.fsOptimal.toFixed(2)}</span>
               <span>Ro optimal</span><span className="text-right">{numOr(results.allocation.roNm, 2, ' NM')}</span>
               <span>Ao optimal</span><span className="text-right">{numOr(results.allocation.aoNm2, 1, ' NM²')}</span>

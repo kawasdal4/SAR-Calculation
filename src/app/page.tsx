@@ -3536,7 +3536,7 @@ export default function Home() {
                     className={NAV_TAB_BASE}
                     data-tab-value="search-pattern"
                   >
-                    <Navigation className="h-3.5 w-3.5 mr-1 text-emerald-600" /> Pola &amp; Rute{aiBadgeDot('search-pattern')}
+                    <Navigation className="h-3.5 w-3.5 mr-1 text-emerald-600" /> Search Pattern{aiBadgeDot('search-pattern')}
                   </TabsTrigger>
                   <TabsTrigger
                     value="briefing-debrief"
@@ -3601,7 +3601,7 @@ export default function Home() {
                       2022 Sec. 19, hlm. 19-1..19-10): head-on/overtaking/offset/
                       DF/MTTSI + hasil digambar ke UPS sebagai vektor berlabel. */}
                   <TabsTrigger value="escort" className={NAV_TAB_BASE} data-tab-value="escort">
-                    <Target className="h-3.5 w-3.5 mr-1" /> 3. Escort Pesawat (Sec. 19){aiBadgeDot('escort')}
+                    <Target className="h-3.5 w-3.5 mr-1" /> 3. Intercept &amp; Escort (Sec. 19){aiBadgeDot('escort')}
                   </TabsTrigger>
                   </div>
                 </div>
@@ -3657,7 +3657,7 @@ export default function Home() {
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger value="land" className={NAV_TAB_BASE} data-tab-value="land">
-                    <Mountain className="h-3.5 w-3.5 mr-1" /> 1. Darat (N-9/N-10){aiBadgeDot('land')}
+                    <Mountain className="h-3.5 w-3.5 mr-1" /> 1. Land (N-9/N-10){aiBadgeDot('land')}
                   </TabsTrigger>
                   </div>
                 </div>
@@ -3673,7 +3673,7 @@ export default function Home() {
                     <span
                       data-mm-badge="applan"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Perencanaan App. L/M — lintas domain: Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Peta Awal"
+                      title="Perencanaan App. L/M — lintas domain: Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Initial Probability Maps"
                     >
                       <Layers className="h-3 w-3" /> App. L/M
                     </span>
@@ -3699,7 +3699,7 @@ export default function Home() {
                     <Layers className="h-3.5 w-3.5 mr-1" /> 6. Evaluation (L-28){aiBadgeDot('eval')}
                   </TabsTrigger>
                   <TabsTrigger value="mpm" className={NAV_TAB_BASE} data-tab-value="mpm">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 7. Peta Awal (App. M){aiBadgeDot('mpm')}
+                    <Layers className="h-3.5 w-3.5 mr-1" /> 7. Initial Prob. Maps (App. M){aiBadgeDot('mpm')}
                   </TabsTrigger>
                   </div>
                 </div>

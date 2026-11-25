@@ -244,7 +244,7 @@ export default function IamsarEscortTab() {
       <Card data-sar-component="iamsar-escort">
         <CardHeader className="pb-2">
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-            <Crosshair className="h-4 w-4 text-rose-600" /> Escort Pesawat — Intercept &amp; Escort (Sec. 19)
+            <Crosshair className="h-4 w-4 text-rose-600" /> Aircraft Intercept &amp; Escort — Intercept and escort service (Sec. 19)
             <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
               IAMSAR Vol III 2022 · hlm. 19-1..19-10
             </span>

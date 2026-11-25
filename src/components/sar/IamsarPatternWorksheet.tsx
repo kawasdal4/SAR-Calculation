@@ -26,12 +26,13 @@ import { cn } from '@/lib/utils';
 
 const STORAGE_KEY = 'sar.iamsar.pattern.v1';
 
+// Kode pola memakai ISTILAH ASLI IAMSAR Manual Vol II §5.5 (tidak diterjemahkan).
 const CODE_LABELS: Record<GeometricCode, string> = {
-  VS: 'VS — Sector search (sektor)',
-  SS: 'SS — Expanded square (persegi diperluas)',
-  PS: 'PS — Parallel sweep (sweep paralel)',
-  CS: 'CS — Creeping line (garis merayap)',
-  CSC: 'CSC — Coordinated creep (kombinasi)',
+  VS: 'VS — Sector search',
+  SS: 'SS — Expanding square search',
+  PS: 'PS — Parallel sweep search',
+  CS: 'CS — Creeping line search',
+  CSC: 'CSC — Creeping line search, coordinated',
 };
 
 interface PersistedState {
@@ -122,7 +123,7 @@ export default function IamsarPatternWorksheet() {
             IAMSAR · POLA
           </span>
           <span className="text-xs font-bold text-slate-800">
-            Pola Pencarian &amp; Plotting — §5.5/§5.6 (VS/SS/PS/CS/CSC + TSR/TSN)
+            Search Pattern &amp; Plotting — §5.5/§5.6 (VS/SS/PS/CS/CSC + TSR/TSN)
           </span>
         </div>
         <IamsarEditionLine source={PATTERN_EDITION} />
@@ -291,7 +292,7 @@ export default function IamsarPatternWorksheet() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
-                  Hasil pola
+                  Pattern result
                 </h3>
                 <ProvenanceBadge status="DERIVED" source="engine §5.5/§5.6" />
                 <StaleBadge state={staleness} />
@@ -326,7 +327,7 @@ export default function IamsarPatternWorksheet() {
               <p className="mt-2 text-xs text-red-700">{computed.error}</p>
             ) : computed.result ? (
               <div className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
-                <span>Pola</span><span className="text-right">{computed.result.code} — {computed.result.name}</span>
+                <span>Pattern</span><span className="text-right">{computed.result.code} — {computed.result.name}</span>
                 <span>CSP</span>
                 <span className="text-right">{computed.result.csp.lat.toFixed(4)}, {computed.result.csp.lng.toFixed(4)}</span>
                 <span>Exit</span>

@@ -28,28 +28,29 @@ const WS1_KEY = 'sar.iamsar.ws1.v1';
 const WS2_KEY = 'sar.iamsar.ws2.v1';
 const PATTERN_KEY = 'sar.iamsar.pattern.v1';
 
+// Label memakai ISTILAH ASLI IAMSAR Manual (facility/lingkungan — tidak diterjemahkan).
 const ENV_LABELS: Record<TargetEnvironment, string> = {
-  sea: 'Laut',
-  land: 'Darat',
-  airborne: 'Udara',
+  sea: 'Sea',
+  land: 'Land',
+  airborne: 'Airborne',
 };
 const PLATFORM_LABELS: Record<Platform, string> = {
-  'fixed-wing': 'Pesawat sayap tetap',
-  'helicopter': 'Helikopter',
-  'vessel': 'Kapal',
-  'none': 'Tidak ditentukan',
+  'fixed-wing': 'Fixed-wing aircraft',
+  'helicopter': 'Helicopter',
+  'vessel': 'Vessel',
+  'none': 'Not specified',
 };
 const SENSOR_LABELS: Record<SensorType, string> = {
   visual: 'Visual',
   radar: 'Radar',
-  ir: 'IR/Elektro-optik',
+  ir: 'IR/Electro-optical',
 };
 const PHASE_LABELS: Record<MovementPhase, string> = {
-  drifting: 'Hanyut (drifting)',
-  underway: 'Bergerak (underway)',
-  'parachute-descent': 'Turun parasut',
-  'stationary-on-land': 'Diam di darat',
-  'in-flight': 'Terbang',
+  drifting: 'Drifting',
+  underway: 'Underway',
+  'parachute-descent': 'Parachute descent',
+  'stationary-on-land': 'Stationary on land',
+  'in-flight': 'In flight',
 };
 
 const VERDICT_STYLE: Record<string, string> = {

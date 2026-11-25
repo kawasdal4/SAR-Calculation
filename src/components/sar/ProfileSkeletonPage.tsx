@@ -79,7 +79,7 @@ const SKELETON_GROUPS: SkeletonGroup[] = [
       { value: 'ea-gen', label: '10. EA Generalized (L-18/L-19)' },
       { value: 'sap', label: '11. Action Plan (L-23/24)' },
       { value: 'eval', label: '12. Evaluation (L-28)' },
-      { value: 'mpm', label: '13. Peta Awal (M-1..M-21)' },
+      { value: 'mpm', label: '13. Initial Prob. Maps (M-1..M-21)' },
       { value: 'intercept-laut', label: 'Intercept' },
       { value: 'asset-allocation-laut', label: 'Alokasi Aset' },
       { value: 'basic-calc-laut', label: 'Hitung Dasar' },

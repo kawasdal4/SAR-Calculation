@@ -162,7 +162,7 @@ export const WORKSHEET_MEDIA: Record<string, MediaSpec> = {
   mpm: {
     media: ['laut', 'darat', 'onc'],
     alasan:
-      'Peta Awal App. M: probability grid digambar pada chart/map overlay — Peta Laut bila LKP/domain laut; Peta Darat bila darat; ONC mendampingi untuk gambaran navigasi udara (bukan media detail).',
+      'Initial probability maps (App. M): probability grid digambar pada chart/map overlay — Peta Laut bila LKP/domain laut; Peta Darat bila darat; ONC mendampingi untuk gambaran navigasi udara (bukan media detail).',
   },
   sap: {
     media: ['laut', 'darat', 'onc'],

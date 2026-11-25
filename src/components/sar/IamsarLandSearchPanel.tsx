@@ -40,19 +40,20 @@ import {
 } from '@/methods/iamsar/sweepWidthN';
 import { lookupFtN10, type LandObjectN10, type TerrainBandN10 } from '@/methods/iamsar/podEffort';
 
+// Label memakai ISTILAH ASLI IAMSAR Manual (Table N-9 & N-10, tidak diterjemahkan).
 const N9_OBJECTS: Array<{ id: LandObjectN9; label: string; n10: LandObjectN10 }> = [
-  { id: 'person', label: 'Orang (PIW/pendaki)', n10: 'person' },
-  { id: 'vehicle', label: 'Kendaraan', n10: 'vehicle' },
-  { id: 'aircraft-lt5700kg', label: 'Pesawat < 5.700 kg', n10: 'aircraft-lt5700kg' },
-  { id: 'aircraft-gt5700kg', label: 'Pesawat ≥ 5.700 kg', n10: 'aircraft-gt5700kg' },
+  { id: 'person', label: 'Person (PIW/hiker)', n10: 'person' },
+  { id: 'vehicle', label: 'Vehicle', n10: 'vehicle' },
+  { id: 'aircraft-lt5700kg', label: 'Aircraft less than 5,700 kg', n10: 'aircraft-lt5700kg' },
+  { id: 'aircraft-gt5700kg', label: 'Aircraft over 5,700 kg', n10: 'aircraft-gt5700kg' },
 ];
 
 const ALTITUDES: LandAltitudeFt[] = [500, 1000, 1500, 2000];
 const VIS_BANDS = [3, 5, 10, 15, 20];
 const TERRAINS: Array<{ id: TerrainBandN10; label: string }> = [
-  { id: 'light', label: 'Ringan — vegetasi 15–60%' },
-  { id: 'moderate', label: 'Sedang — vegetasi 60–85%' },
-  { id: 'heavy', label: 'Berat — vegetasi > 85%' },
+  { id: 'light', label: '15–60% vegetation or hilly' },
+  { id: 'moderate', label: '60–85% vegetation or mountainous' },
+  { id: 'heavy', label: 'Over 85% vegetation' },
 ];
 
 const objectLabel = (id: LandObjectN9): string => N9_OBJECTS.find((o) => o.id === id)?.label ?? id;
@@ -75,7 +76,7 @@ export default function IamsarLandSearchPanel() {
     <Card data-sar-component="iamsar-land-search">
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-          <Mountain className="h-4 w-4 text-amber-600" /> Pencarian Darat IAMSAR — Sweep Width &amp; Koreksi Medan
+          <Mountain className="h-4 w-4 text-amber-600" /> IAMSAR Land Search — Sweep Width &amp; Vegetation/Terrain Correction
           <Badge variant="outline" className="text-[10px]">Vol II App. N — Tabel N-9 &amp; N-10</Badge>
         </CardTitle>
       </CardHeader>
@@ -94,7 +95,7 @@ export default function IamsarLandSearchPanel() {
         {/* Lookup N-9 + N-10 */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
-            <Label className="text-xs">Objek pencarian</Label>
+            <Label className="text-xs">Search object (N-9)</Label>
             <Select value={object} onValueChange={(v) => setObject(v as LandObjectN9)}>
               <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -105,7 +106,7 @@ export default function IamsarLandSearchPanel() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Ketinggian pesawat (N-9)</Label>
+            <Label className="text-xs">Height (N-9)</Label>
             <Select value={altitude} onValueChange={setAltitude}>
               <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -116,7 +117,7 @@ export default function IamsarLandSearchPanel() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Visibilitas (NM)</Label>
+            <Label className="text-xs">Visibility (NM)</Label>
             <Select value={visBand} onValueChange={setVisBand}>
               <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -127,7 +128,7 @@ export default function IamsarLandSearchPanel() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Vegetasi/terrain (N-10)</Label>
+            <Label className="text-xs">Vegetation / high terrain (N-10)</Label>
             <Select value={terrain} onValueChange={(v) => setTerrain(v as TerrainBandN10)}>
               <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>

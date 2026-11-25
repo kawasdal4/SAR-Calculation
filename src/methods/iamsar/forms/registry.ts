@@ -138,25 +138,25 @@ export const IAMSAR_FORM_REGISTRY: Record<string, IamsarRegisteredForm> = {
   'iamsar-mpm-point': {
     def: IAMSAR_MPM_POINT_FORM,
     resolve: resolveMpmFieldValue,
-    shortLabel: 'Peta Awal Titik (M-1)',
+    shortLabel: 'Initial Prob. Map — Point (M-1)',
     exportFile: 'iamsar-mpm-point-terisi.pdf',
   },
   'iamsar-mpm-line': {
     def: IAMSAR_MPM_LINE_FORM,
     resolve: resolveMpmFieldValue,
-    shortLabel: 'Peta Awal Garis (M-4)',
+    shortLabel: 'Initial Prob. Map — Line (M-4)',
     exportFile: 'iamsar-mpm-line-terisi.pdf',
   },
   'iamsar-mpm-area-uniform': {
     def: IAMSAR_MPM_AREA_UNIFORM_FORM,
     resolve: resolveMpmFieldValue,
-    shortLabel: 'Area Uniform (M-7)',
+    shortLabel: 'Area Datum — Uniform Distribution (M-7)',
     exportFile: 'iamsar-mpm-area-uniform-terisi.pdf',
   },
   'iamsar-mpm-area-generalized': {
     def: IAMSAR_MPM_AREA_GENERALIZED_FORM,
     resolve: resolveMpmFieldValue,
-    shortLabel: 'Area Generalized (M-8)',
+    shortLabel: 'Area Datum — Generalized Distribution (M-8)',
     exportFile: 'iamsar-mpm-area-generalized.pdf',
   },
 };
