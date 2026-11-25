@@ -31,6 +31,24 @@
  *    tidak lagi menutupi kotak area pencarian (snapshot/envelope), kontur,
  *    vektor drift, dan marker datum — area & vektor selalu tergambar paling
  *    atas (terverifikasi 2026-11-25).
+ *
+ * Perbaikan 2026-11-25 (lanjutan — kotak search area & animasi):
+ *  - Kotak SEARCH AREA: persegi sisi S = √(area snapshot X% horizon
+ *    terbesar), pusat di pusat sebaran horizon itu, orientasi searah drift
+ *    (bearing datum→pusat). Sudut diberi chip label A, B, C, D SEARAH JARUM
+ *    JAM (A depan-kiri → B depan-kanan → C belakang-kanan → D belakang-kiri),
+ *    digambar di markerPane (z 600) sehingga selalu terbaca di atas partikel.
+ *  - Animasi "Putar" kini BENAR-BENAR menggerakkan partikel: posisi
+ *    diinterpolasi linier antar snapshot per jam (mengikuti integrasi drift
+ *    arus+angin), bukan lompatan per jam. Bug diperbaiki: (a) `lastTs` yang
+ *    di-nol-kan tiap toggle membuat dt frame pertama raksasa → Loop ON
+ *    melompat balik ke awal, Loop OFF langsung lompat ke akhir & berhenti
+ *    (tampak "tidak bergerak"); (b) prefers-reduced-motion tidak lagi membatalkan
+ *    klik "Putar" yang eksplisit (hormati aksesibilitas saat autoplay saja —
+ *    initial state memang jeda); (c) spike dt tab background di-clamp 0,25 s.
+ *  - VEKTOR DRIFT LANGSUNG (merah) bergerak mengikuti animasi: datum/LKP →
+ *    pusat sebaran pada waktu aktif (interpolasi antar header per jam) +
+ *    mata panah + titik pusat, diperbarui tiap frame oleh loop animasi/slider.
  */
 
 import L from 'leaflet';
@@ -44,7 +62,7 @@ import {
   SAR_OFFICES,
   facilityTooltip,
 } from '@/lib/sar/transportFacilities';
-import { fmtBasarnas, fmtTw, fmtTwZ, haversineNm } from '../geo';
+import { fmtBasarnas, fmtDms, fmtTw, fmtTwZ, haversineNm, NM_TO_KM, offsetToLatLon } from '../geo';
 import type { LatLonRing, McResult } from '../types';
 import styles from '../styles/montecarlo.module.css';
 
@@ -58,10 +76,57 @@ export interface McLayerConfig {
   showOffices: boolean;
   showKansar: boolean;
   showVectors: boolean;
+  showSearchBox: boolean;
   particleCount: number;
 }
 
 const HORIZON_COLORS: Record<number, string> = { 24: '#2563eb', 48: '#f59e0b', 72: '#dc2626' };
+
+// ---------------------------------------------------------------------------
+// Kotak search area — persegi S = √(area snapshot X% horizon terbesar),
+// pusat di pusat sebaran horizon itu, orientasi searah drift (bearing
+// datum→pusat). Sudut A→B→C→D SEARAH JARUM JAM dengan A di depan-kiri
+// (kiri arah drift), mengikuti kebiasaan peta SAR Basarnas.
+// ---------------------------------------------------------------------------
+
+interface SearchBoxData {
+  corners: Record<'A' | 'B' | 'C' | 'D', [number, number]>;
+  sideNm: number;
+  areaNm2: number;
+  areaKm2: number;
+  centerLat: number;
+  centerLon: number;
+  bearingDeg: number;
+  hours: number;
+}
+
+function computeSearchBox(res: McResult): SearchBoxData | null {
+  if (res.horizons.length === 0) return null;
+  const h = res.horizons.reduce((a, b) => (b.hours > a.hours ? b : a));
+  const areaNm2 = h.snapshotAreaNm2 > 0.01 ? h.snapshotAreaNm2 : Math.max(0.01, h.envelopeAreaNm2);
+  const sideNm = Math.sqrt(areaNm2);
+  const dLatN = h.centerLat - res.datumLat;
+  const dLonN = (h.centerLon - res.datumLon) * Math.cos((res.datumLat * Math.PI) / 180);
+  const bearingDeg = ((Math.atan2(dLonN, dLatN) * 180) / Math.PI + 360) % 360;
+  const th = (bearingDeg * Math.PI) / 180;
+  const ux = Math.sin(th); // sumbu searah drift (komponen timur, NM)
+  const uy = Math.cos(th); // sumbu searah drift (komponen utara, NM)
+  const vx = uy; // sumbu ke-KANAN arah drift
+  const vy = -ux;
+  const half = sideNm / 2;
+  const corner = (su: number, sv: number): [number, number] =>
+    offsetToLatLon(res.datumLat, res.datumLon, su * ux + sv * vx, su * uy + sv * vy);
+  return {
+    corners: { A: corner(half, -half), B: corner(half, half), C: corner(-half, half), D: corner(-half, -half) },
+    sideNm,
+    areaNm2,
+    areaKm2: areaNm2 * NM_TO_KM * NM_TO_KM,
+    centerLat: h.centerLat,
+    centerLon: h.centerLon,
+    bearingDeg,
+    hours: h.hours,
+  };
+}
 
 // Cache data batas KANSAR per proses browser — sekali fetch, dipakai toggle berulang.
 let kansarCache: FeatureCollection | null = null;
@@ -88,8 +153,12 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
   const trackRef = useRef<L.LayerGroup | null>(null);
   const markerRef = useRef<L.LayerGroup | null>(null);
   const vectorsRef = useRef<L.LayerGroup | null>(null);
+  const liveRef = useRef<L.LayerGroup | null>(null);
+  const searchBoxRef = useRef<L.LayerGroup | null>(null);
   const officesRef = useRef<L.LayerGroup | null>(null);
   const kansarRef = useRef<L.LayerGroup | null>(null);
+  // updater vektor drift langsung (didaftarkan efek, dipanggil loop animasi/slider)
+  const liveUpdateRef = useRef<((fIdx: number) => void) | null>(null);
   const [timeIdx, setTimeIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(3); // jam simulasi per detik
@@ -124,7 +193,13 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const idx = Math.min(res.snapX.length - 1, Math.floor(timeRef.current));
+    // indeks waktu PECAHAN (jam sejak snapshot pertama): posisi partikel
+    // diinterpolasi linier antara dua snapshot per jam → gerakan halus yang
+    // mengikuti hasil integrasi drift arus+angin, bukan lompatan per jam.
+    const fIdx = Math.max(0, Math.min(res.snapX.length - 1, timeRef.current));
+    const idx = Math.floor(fIdx);
+    const idxNext = Math.min(res.snapX.length - 1, idx + 1);
+    const frac = fIdx - idx;
 
     // heatmap POC (grid horizon terbesar / envelope sesuai toggle)
     if (layers.showHeatmap) {
@@ -173,10 +248,20 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     // Leaflet (lihat .mcMapOverlay z-index).
     ctx.globalAlpha = 0.5;
     for (let i = 0; i < count; i++) {
-      const lat = res.datumLat + res.snapY[idx][i] / 60;
-      const lon = res.datumLon + res.snapX[idx][i] / 60;
+      const strandedHere = res.snapStranded[idx][i] > 0;
+      let lat: number;
+      let lon: number;
+      if (strandedHere || res.snapStranded[idxNext][i] > 0 || frac <= 0) {
+        // terdampar sekarang, atau mencapai pantai pada snapshot berikutnya —
+        // berhenti di posisi snapshot aktif (tidak diinterpolasi melewati pantai)
+        lat = res.datumLat + res.snapY[idx][i] / 60;
+        lon = res.datumLon + res.snapX[idx][i] / 60;
+      } else {
+        lat = res.datumLat + (res.snapY[idx][i] * (1 - frac) + res.snapY[idxNext][i] * frac) / 60;
+        lon = res.datumLon + (res.snapX[idx][i] * (1 - frac) + res.snapX[idxNext][i] * frac) / 60;
+      }
       const p = map.latLngToContainerPoint([lat, lon]);
-      if (res.snapStranded[idx][i]) {
+      if (strandedHere) {
         ctx.fillStyle = '#b45309';
         ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
       } else {
@@ -213,6 +298,8 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     trackRef.current = L.layerGroup().addTo(map);
     markerRef.current = L.layerGroup().addTo(map);
     vectorsRef.current = L.layerGroup().addTo(map);
+    liveRef.current = L.layerGroup().addTo(map);
+    searchBoxRef.current = L.layerGroup().addTo(map);
     officesRef.current = L.layerGroup().addTo(map);
     kansarRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -259,10 +346,12 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     };
   }, [isFullscreen, resizeCanvas]);
 
-  // redraw saat slider/layers berubah
+  // redraw saat layers/hasil berubah — slider & animasi menggambar sendiri
+  // via onSlider/rAF (dulu timeIdx ikut dep sehingga tiap frame animasi
+  // menggambar 2× — boros dengan 20 ribu partikel).
   useEffect(() => {
     drawParticles();
-  }, [drawParticles, timeIdx, layers]);
+  }, [drawParticles]);
 
   // ---- layer Kantor SAR + Kantor Pusat Basarnas -----------------------------
   useEffect(() => {
@@ -435,21 +524,150 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       for (const poly of c.polygons) for (const ring of poly) for (const [la, lo] of ring.pts) pts.push([la, lo]);
     }
     pts.push([res.datumLat, res.datumLon]);
+    if (layers.showSearchBox) {
+      const box = computeSearchBox(res);
+      if (box) for (const k of ['A', 'B', 'C', 'D'] as const) pts.push(box.corners[k]);
+    }
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
-  }, [result, layers.showEnvelope, layers.showSnapshot, layers.showLevels, layers.showTrack, layers.showVectors]);
+  }, [
+    result,
+    layers.showEnvelope,
+    layers.showSnapshot,
+    layers.showLevels,
+    layers.showTrack,
+    layers.showVectors,
+    layers.showSearchBox,
+  ]);
+
+  // ---- kotak search area + label sudut A-D (searah jarum jam) --------------
+  useEffect(() => {
+    const g = searchBoxRef.current;
+    const res = result;
+    if (!g) return;
+    g.clearLayers();
+    if (!res || !layers.showSearchBox) return;
+    const box = computeSearchBox(res);
+    if (!box) return;
+    const c = box.corners;
+    L.polygon([c.A, c.B, c.C, c.D], {
+      color: '#0f172a',
+      weight: 2.5,
+      opacity: 0.95,
+      fillColor: '#0f172a',
+      fillOpacity: 0.02,
+    })
+      .addTo(g)
+      .bindTooltip(
+        `Kotak search area Hari ${box.hours / 24}: ${box.sideNm.toFixed(1)} NM × ${box.sideNm.toFixed(1)} NM ` +
+          `(${box.areaNm2.toFixed(0)} NM² / ${box.areaKm2.toFixed(0)} km²) · pusat ${fmtDms(box.centerLat, true)} ${fmtDms(box.centerLon, false)} ` +
+          `· orientasi searah drift ${box.bearingDeg.toFixed(0)}° · sudut A→B→C→D searah jarum jam`,
+        { sticky: true },
+      );
+    const cornerNames: Record<'A' | 'B' | 'C' | 'D', string> = {
+      A: 'Sudut A — depan kiri (arah drift)',
+      B: 'Sudut B — depan kanan',
+      C: 'Sudut C — belakang kanan',
+      D: 'Sudut D — belakang kiri',
+    };
+    for (const k of ['A', 'B', 'C', 'D'] as const) {
+      L.marker(c[k], {
+        icon: L.divIcon({
+          className: styles.mcCornerLabel,
+          html: `<span>${k}</span>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        }),
+      })
+        .addTo(g)
+        .bindTooltip(`${cornerNames[k]} — ${fmtDms(c[k][0], true)} ${fmtDms(c[k][1], false)}`, {
+          direction: 'top',
+          offset: [0, -10],
+        });
+    }
+  }, [result, layers.showSearchBox]);
+
+  // ---- vektor drift LANGSUNG — bergerak mengikuti animasi ------------------
+  // Datum/LKP → pusat sebaran pada waktu aktif (interpolasi antar header per
+  // jam): saat "Putar" dipencet, garis + mata panah tumbuh mengikuti hasil
+  // hitungan drift arus & angin — bukan garis statis. Vektor statis per
+  // horizon tetap ada di layer vectorsRef.
+  useEffect(() => {
+    const lg = liveRef.current;
+    const res = result;
+    if (!lg) return;
+    liveUpdateRef.current = null;
+    lg.clearLayers();
+    if (!res || !layers.showVectors) return;
+
+    const line = L.polyline([], { color: '#b91c1c', weight: 3, opacity: 0.95 })
+      .addTo(lg)
+      .bindTooltip('', { sticky: true });
+    const dot = L.circleMarker([res.datumLat, res.datumLon], {
+      radius: 4,
+      color: '#b91c1c',
+      weight: 2,
+      fillColor: '#fef2f2',
+      fillOpacity: 0.95,
+    }).addTo(lg);
+    const arrow = L.marker([res.datumLat, res.datumLon], {
+      icon: L.divIcon({ className: styles.mcVectorArrow, html: '', iconSize: [12, 12], iconAnchor: [6, 6] }),
+      interactive: false,
+    }).addTo(lg);
+
+    const update = (fIdx: number): void => {
+      const max = res.headers.length - 1;
+      const i0 = Math.max(0, Math.min(max, Math.floor(fIdx)));
+      const i1 = Math.min(max, i0 + 1);
+      const f = Math.max(0, Math.min(1, fIdx - i0));
+      const cx = res.headers[i0].cx * (1 - f) + res.headers[i1].cx * f;
+      const cy = res.headers[i0].cy * (1 - f) + res.headers[i1].cy * f;
+      const [tLat, tLon] = offsetToLatLon(res.datumLat, res.datumLon, cx, cy);
+      const distNm = haversineNm(res.datumLat, res.datumLon, tLat, tLon);
+      dot.setLatLng([tLat, tLon]);
+      if (distNm < 0.05) {
+        line.setLatLngs([]);
+        line.setTooltipContent('');
+        arrow.setLatLng([tLat, tLon]);
+        arrow.setIcon(L.divIcon({ className: styles.mcVectorArrow, html: '', iconSize: [12, 12], iconAnchor: [6, 6] }));
+        return;
+      }
+      const dLat = tLat - res.datumLat;
+      const dLon = tLon - res.datumLon;
+      const bearing = ((Math.atan2(dLon * Math.cos((res.datumLat * Math.PI) / 180), dLat) * 180) / Math.PI + 360) % 360;
+      line.setLatLngs([[res.datumLat, res.datumLon], [tLat, tLon]]);
+      line.setTooltipContent(
+        `Vektor drift @ ${fmtTw(res.headers[i0].t)} — arah ${bearing.toFixed(0)}° · jarak ${distNm.toFixed(1)} NM`,
+      );
+      arrow.setLatLng([tLat, tLon]);
+      arrow.setIcon(
+        L.divIcon({
+          className: styles.mcVectorArrow,
+          html: `<div style="transform:rotate(${bearing.toFixed(1)}deg);width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid #b91c1c;"></div>`,
+          iconSize: [12, 12],
+          iconAnchor: [6, 6],
+        }),
+      );
+    };
+    liveUpdateRef.current = update;
+    update(timeRef.current);
+  }, [result, layers.showVectors]);
 
   // ---- animasi --------------------------------------------------------------
   useEffect(() => {
     if (!result) return;
-    if (reducedMotion && playing) setPlaying(false);
-    let lastTs = 0;
+    // lastTs di-prime pada frame pertama. Dulu di-nol-kan setiap toggle sehingga
+    // dt frame pertama raksasa: Loop ON → waktu melompat balik ke 0 (klik
+    // "Putar" selalu mulai dari awal), Loop OFF → langsung lompat ke akhir &
+    // berhenti — keduanya tampak "animasi jalan tapi partikel tak bergerak".
+    let lastTs: number | null = null;
     const step = (ts: number): void => {
       rafRef.current = requestAnimationFrame(step);
-      if (!playing) {
+      if (!playing || lastTs === null) {
         lastTs = ts;
         return;
       }
-      const dtHours = ((ts - lastTs) / 1000) * speed;
+      // clamp spike (tab background/rAF tertunda) maks 0,25 s per frame
+      const dtHours = Math.min(0.25, (ts - lastTs) / 1000) * speed;
       lastTs = ts;
       let next = timeRef.current + dtHours;
       const max = result.snapX.length - 1;
@@ -464,16 +682,21 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       setTimeIdx(next);
       onTimeIndexChange?.(Math.floor(next));
       drawRef.current?.();
+      liveUpdateRef.current?.(next);
     };
     rafRef.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [playing, speed, loop, result, drawParticles]);
+    // catatan: prefers-reduced-motion hanya membuat animasi TIDAK autoplay
+    // (state awal memang jeda) — klik "Putar" eksplisit dari user tetap
+    // dihormati; dulu efek ini memaksa berhenti sehingga tombol terasa mati.
+  }, [playing, speed, loop, result]);
 
   const onSlider = (v: number): void => {
     timeRef.current = v;
     setTimeIdx(v);
     onTimeIndexChange?.(v);
     drawRef.current?.();
+    liveUpdateRef.current?.(v);
   };
 
   // ---- ekspor animasi -------------------------------------------------------
@@ -515,6 +738,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       setTimeout(() => {
         timeRef.current = i;
         setTimeIdx(i);
+        liveUpdateRef.current?.(i);
         setTimeout(() => {
           const canvas = canvasRef.current;
           if (!canvas) return;
