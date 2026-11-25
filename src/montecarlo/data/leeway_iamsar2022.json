@@ -1,0 +1,709 @@
+{
+ "meta": {
+  "source": "IAMSAR Manual 2022 Vol II, Appendix N — Figure N-1, N-2, N-3 (hal. N-2…N-3)",
+  "provenance": "REKONSTRUKSI (2026-11-25): berkas leeway_iamsar2022.json asli yang menyertai spesifikasi tidak ikut terunggah. JSON ini disusun ulang dari (1) nilai uji unit yang tercantum persis di spesifikasi §5, (2) hasil digitalisasi Figure N-2/N-3 yang sudah terverifikasi di repo ini (sumber data fakta, bukan impor kode), (3) keputusan final §8 no.4. Garis putus-putus (N2-D1/D2/D3) dan PIW vertical (N2-P7) berconfidence rendah; untuk U < 6 kt hanya diinterpolasi lurus ke nol.",
+  "units": {
+   "wind": "knot",
+   "leeway": "knot",
+   "divergence": "derajat"
+  },
+  "kink_kts": 6,
+  "wind_min_kts": 0,
+  "wind_max_kts": 35,
+  "verification_page": "/montecarlo/verifikasi-leeway",
+  "status_verifikasi": {
+   "N-3": "Garis lurus di atas 6 kt, koefisien rapi, residual <= 0.002 kt — keyakinan tinggi.",
+   "N-2": "N2-P1..P7 terekstrak bersih; N2-P2 memakai tabel; N2-D1/D2 (+D3) putus-putus — confidence lebih rendah."
+  }
+ },
+ "lines": [
+  {
+   "id": "N2-P1",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.0572,
+   "b": 0.2016,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N2-P2",
+   "figure": "N-2",
+   "kind": "table",
+   "a": null,
+   "b": null,
+   "confidence": "sedang",
+   "dashed": false,
+   "uncertain": false,
+   "note": "Tidak lurus penuh di atas kink — dipakai tabel titik per 2 kt (spesifikasi §5)",
+   "table": {
+    "u": [
+     6,
+     8,
+     10,
+     12,
+     14,
+     16,
+     18,
+     20,
+     22,
+     24,
+     26,
+     28,
+     30,
+     32,
+     34
+    ],
+    "lw": [
+     0.1418,
+     0.2179,
+     0.294,
+     0.3701,
+     0.4462,
+     0.5224,
+     0.5985,
+     0.6746,
+     0.7507,
+     0.8268,
+     0.903,
+     0.9791,
+     1.0552,
+     1.1313,
+     1.2074
+    ]
+   }
+  },
+  {
+   "id": "N2-P3",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.0301,
+   "b": 0.0143,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N2-P4",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.0251,
+   "b": -0.0466,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N2-P5",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.0091,
+   "b": -0.0065,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N2-P6",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.042,
+   "b": 0.03,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": "Nilai uji spesifikasi §5: 0.042*20+0.03 = 0.87 @ 20 kt (repo L2)"
+  },
+  {
+   "id": "N2-P7",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.0064,
+   "b": 0.0,
+   "confidence": "rendah",
+   "dashed": false,
+   "uncertain": true,
+   "note": "PIW vertical — hanya ~5 dash terbaca, slope ±0.0015 (repo L10)"
+  },
+  {
+   "id": "N2-D1",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.0145,
+   "b": 0.0839,
+   "confidence": "rendah",
+   "dashed": true,
+   "uncertain": false,
+   "note": "Putus-putus; data < 6 kt sedikit — di bawah kink hanya interpolasi lurus ke nol (repo L7)"
+  },
+  {
+   "id": "N2-D2",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.0113,
+   "b": 0.0558,
+   "confidence": "rendah",
+   "dashed": true,
+   "uncertain": false,
+   "note": "Putus-putus; data < 6 kt sedikit — di bawah kink hanya interpolasi lurus ke nol (repo L9)"
+  },
+  {
+   "id": "N2-D3",
+   "figure": "N-2",
+   "kind": "linear",
+   "a": 0.017,
+   "b": -0.1038,
+   "confidence": "rendah",
+   "dashed": true,
+   "uncertain": false,
+   "note": "Shallow ballast capsized (repo L6); baris tambahan di luar P1..P7/D1/D2 spesifikasi"
+  },
+  {
+   "id": "N3-A",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.017,
+   "b": 0.002,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": "Nilai uji spesifikasi §5: 0.017*34+0.002 = 0.58 @ 34 kt (repo M9)"
+  },
+  {
+   "id": "N3-B",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.0152,
+   "b": 0.1627,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N3-C",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.023,
+   "b": 0.0975,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N3-D",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.03,
+   "b": 0.0,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": "Nilai uji spesifikasi §5: 0.030*20 = 0.60 @ 20 kt (repo M6)"
+  },
+  {
+   "id": "N3-E",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.0344,
+   "b": 0.0234,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N3-F",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.04,
+   "b": 0.0034,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N3-G",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.06,
+   "b": -0.1004,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N3-H",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.069,
+   "b": -0.0926,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": null
+  },
+  {
+   "id": "N3-J",
+   "figure": "N-3",
+   "kind": "linear",
+   "a": 0.07,
+   "b": 0.01,
+   "confidence": "tinggi",
+   "dashed": false,
+   "uncertain": false,
+   "note": "Nilai uji spesifikasi §5: 0.070*20+0.010 = 1.41 @ 20 kt (repo M1, garis tercuram)"
+  }
+ ],
+ "categories": [
+  {
+   "id": "n2-no-ballast-no-canopy-no-drogue",
+   "figure": "N-2",
+   "label": "No ballast, no canopy, no drogue",
+   "divergenceDeg": 25,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N2-P1",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-no-ballast-canopy-unknown",
+   "figure": "N-2",
+   "label": "No ballast; canopy unknown, drogue unknown",
+   "divergenceDeg": 30,
+   "probableLeewayErrorKts": 0.35,
+   "lineId": "N2-P6",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-aviation-4-6-person-no-drogue",
+   "figure": "N-2",
+   "label": "Aviation liferaft (4-6 person) w/o drogue",
+   "divergenceDeg": 25,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-P6",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-life-capsule-enclosed",
+   "figure": "N-2",
+   "label": "Life capsule - fully enclosed",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-P2",
+   "confidence": "sedang",
+   "note": null
+  },
+  {
+   "id": "n2-deep-ballast",
+   "figure": "N-2",
+   "label": "Deep ballast (with canopy)",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.2,
+   "lineId": "N2-P3",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-shallow-ballast-no-drogue",
+   "figure": "N-2",
+   "label": "Shallow ballast with no drogue",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-P3",
+   "confidence": "tinggi",
+   "note": "Keputusan final §8 no.4: dipisah dari unknown drogue (label Figure N-2)"
+  },
+  {
+   "id": "n2-shallow-ballast-unknown-drogue",
+   "figure": "N-2",
+   "label": "Shallow ballast with unknown drogue",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.35,
+   "lineId": "N2-P3",
+   "confidence": "tinggi",
+   "note": "Keputusan final §8 no.4: dipisah dari no drogue (label Figure N-2)"
+  },
+  {
+   "id": "n2-no-ballast-canopy-drogue",
+   "figure": "N-2",
+   "label": "No ballast, with canopy and drogue",
+   "divergenceDeg": 30,
+   "probableLeewayErrorKts": 0.35,
+   "lineId": "N2-P4",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-aviation-46-person-evac-slide",
+   "figure": "N-2",
+   "label": "Aviation liferaft (46-person) Evac/slide",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-P4",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-sea-rescue-kit",
+   "figure": "N-2",
+   "label": "Sea rescue kit",
+   "divergenceDeg": 5,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-P4",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-shallow-ballast-with-drogue",
+   "figure": "N-2",
+   "label": "Shallow ballast with drogue",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-P4",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-shallow-ballast-capsized",
+   "figure": "N-2",
+   "label": "Shallow ballast, capsized",
+   "divergenceDeg": 10,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-D3",
+   "confidence": "rendah",
+   "note": null
+  },
+  {
+   "id": "n2-piw-survival-suit",
+   "figure": "N-2",
+   "label": "PIW: survival suit",
+   "divergenceDeg": 30,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-D1",
+   "confidence": "rendah",
+   "note": "Garis putus-putus; < 6 kt hanya interpolasi lurus ke nol"
+  },
+  {
+   "id": "n2-piw-deceased",
+   "figure": "N-2",
+   "label": "PIW: deceased",
+   "divergenceDeg": 30,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N2-D1",
+   "confidence": "rendah",
+   "note": null
+  },
+  {
+   "id": "n2-piw-gear-unknown",
+   "figure": "N-2",
+   "label": "PIW: position/survival gear unknown",
+   "divergenceDeg": 30,
+   "probableLeewayErrorKts": 0.35,
+   "lineId": "N2-D2",
+   "confidence": "rendah",
+   "note": null
+  },
+  {
+   "id": "n2-deep-ballast-capsized-swamped",
+   "figure": "N-2",
+   "label": "Deep ballast, capsized/swamped",
+   "divergenceDeg": 10,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N2-P5",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-piw-scuba-suit",
+   "figure": "N-2",
+   "label": "PIW: scuba suit",
+   "divergenceDeg": 30,
+   "probableLeewayErrorKts": 0.15,
+   "lineId": "N2-P5",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n2-piw-vertical",
+   "figure": "N-2",
+   "label": "PIW: vertical",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N2-P7",
+   "confidence": "rendah",
+   "note": "Slope ±0.0015 — ketidakpastian tinggi"
+  },
+  {
+   "id": "n3-raft-with-sail",
+   "figure": "N-3",
+   "label": "Raft (2 inner tubes with frame) with sail",
+   "divergenceDeg": 35,
+   "probableLeewayErrorKts": 0.15,
+   "lineId": "N3-J",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-sport-boats-cuddy",
+   "figure": "N-3",
+   "label": "Sport boats (4.5-8.5 m) w/ cuddy cabin or side console, modified V-hull",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-H",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-sport-fisher-center-console",
+   "figure": "N-3",
+   "label": "Sport fisher (5-30 m) w/ center console or walk-around cabin",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-H",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-cfv-trollers-sampans-longliners",
+   "figure": "N-3",
+   "label": "Commercial fishing vessel (14-30 m): trollers/sampans/longliners",
+   "divergenceDeg": 50,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N3-G",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-cfv-gill-netters",
+   "figure": "N-3",
+   "label": "Commercial fishing vessel (14-30 m): gill-netters",
+   "divergenceDeg": 35,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-G",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-cfv-unknown-type",
+   "figure": "N-3",
+   "label": "Commercial fishing vessel (14-30 m): unknown type",
+   "divergenceDeg": 50,
+   "probableLeewayErrorKts": 0.35,
+   "lineId": "N3-G",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-sailing-fin-keel",
+   "figure": "N-3",
+   "label": "Sailing vessel, fin keel, shoal draft (<9 m), sails down",
+   "divergenceDeg": 50,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N3-F",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-skiff-flat-bottom",
+   "figure": "N-3",
+   "label": "Skiff, flat-bottom (<6 m)",
+   "divergenceDeg": 20,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-F",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-skiff-v-hull",
+   "figure": "N-3",
+   "label": "Skiff, V-hull (<6 m)",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-E",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-bait-wharf-box-light",
+   "figure": "N-3",
+   "label": "Bait/wharf box lightly loaded (90 kg) (<6 m)",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-E",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-coastal-freighter",
+   "figure": "N-3",
+   "label": "Coastal freighter (<=30 m)",
+   "divergenceDeg": 50,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N3-D",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-coastal-fishing-vessel-125m",
+   "figure": "N-3",
+   "label": "Coastal fishing vessel (12.5 m, western Pacific)",
+   "divergenceDeg": 50,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-C",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-sailing-full-keel",
+   "figure": "N-3",
+   "label": "Sailing vessel, full keel, deep draft (<9 m)",
+   "divergenceDeg": 50,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N3-C",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-windsurfer",
+   "figure": "N-3",
+   "label": "Windsurfer",
+   "divergenceDeg": 10,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-B",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-surfboard",
+   "figure": "N-3",
+   "label": "Surfboard",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N3-A",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-sea-kayak",
+   "figure": "N-3",
+   "label": "Sea kayak",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-A",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-fv-debris",
+   "figure": "N-3",
+   "label": "F/V debris",
+   "divergenceDeg": 10,
+   "probableLeewayErrorKts": 0.25,
+   "lineId": "N3-A",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-bait-wharf-box-full",
+   "figure": "N-3",
+   "label": "Bait/wharf box, full (365 kg)",
+   "divergenceDeg": 35,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-A",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-bait-wharf-box-unknown-loading",
+   "figure": "N-3",
+   "label": "Bait/wharf box, unknown loading",
+   "divergenceDeg": 35,
+   "probableLeewayErrorKts": 0.15,
+   "lineId": "N3-A",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-raft-no-sail",
+   "figure": "N-3",
+   "label": "Raft (2 inner tubes with frame) no sail",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-A",
+   "confidence": "tinggi",
+   "note": null
+  },
+  {
+   "id": "n3-skiff-v-hull-swamped",
+   "figure": "N-3",
+   "label": "Skiff, V-hull, swamped",
+   "divergenceDeg": 15,
+   "probableLeewayErrorKts": 0.1,
+   "lineId": "N3-A",
+   "confidence": "tinggi",
+   "note": null
+  }
+ ],
+ "wind_current_fig_N1": {
+  "formula": "WC_kts = 0.03576 * U_kts",
+  "table": {
+   "u": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20,
+    22,
+    24,
+    26,
+    28,
+    30,
+    32,
+    34
+   ],
+   "wc": [
+    0.0,
+    0.0715,
+    0.143,
+    0.2146,
+    0.2861,
+    0.3576,
+    0.4291,
+    0.5006,
+    0.5722,
+    0.6437,
+    0.7152,
+    0.7867,
+    0.8582,
+    0.9298,
+    1.0013,
+    1.0728,
+    1.1443,
+    1.2158
+   ]
+  },
+  "latitude_rule_deg": {
+   "north_of_lat": 10.0,
+   "south_of_lat": -10.0,
+   "rotation": 30.0,
+   "note": "Di utara 10°N: WC 30° ke KANAN dari arah searah angin (downwind); antara 10°N dan 10°S: 0° (searah); di selatan 10°S: 30° ke KIRI. Indonesia melintasi ekuator — aturan lintang wajib."
+  }
+ }
+}

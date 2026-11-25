@@ -1,0 +1,33 @@
+{
+ "meta": {
+  "source": "IAMSAR Manual 2022 Vol II, Appendix N — Table N-13 (hal. N-20) & Table N-14 (Parachute drift distance, zero glide ratio)",
+  "note": "Tik ulang nilai cetak tabel ke JSON milik profil Monte Carlo (tanpa impor kode profil lain). Table N-14: jarak drift downwind dari posisi pembukaan parasut, dalam MIL (statute miles); baris = ketinggian pembukaan, kolom = kecepatan angin (kt)."
+ },
+ "n13_parachutes": [
+  { "id": "c9-escape", "label": "28 feet (C-9), escape", "rodSeaLevelFtMin": 1176, "rod7000FtMin": 1284, "glideRatio": 0, "experimental": false },
+  { "id": "c9-4slr", "label": "28 feet (C-9), with 4 suspension line release, escape", "rodSeaLevelFtMin": 1146, "rod7000FtMin": 1260, "glideRatio": 0.4, "experimental": false },
+  { "id": "24pt-reserve", "label": "24 feet, paratroop reserve", "rodSeaLevelFtMin": 1362, "rod7000FtMin": 1494, "glideRatio": 0, "experimental": false },
+  { "id": "martin-baker", "label": "24 feet, Martin-Baker system", "rodSeaLevelFtMin": 1440, "rod7000FtMin": null, "glideRatio": 0, "experimental": false },
+  { "id": "t10-army", "label": "35 feet (T-10), Army paratroop", "rodSeaLevelFtMin": 918, "rod7000FtMin": 1008, "glideRatio": 0, "experimental": false },
+  { "id": "halo-35", "label": "35 feet (HALO), AF and Army special paratroop", "rodSeaLevelFtMin": 960, "rod7000FtMin": 1038, "glideRatio": 0.35, "experimental": false },
+  { "id": "skysail", "label": "Skysail (Navy), escape", "rodSeaLevelFtMin": 1212, "rod7000FtMin": 1320, "glideRatio": 0, "experimental": false },
+  { "id": "paracommander", "label": "Paracommander, AF special paratroop", "rodSeaLevelFtMin": 1080, "rod7000FtMin": 482, "glideRatio": 1.16, "experimental": false },
+  { "id": "parawing", "label": "Parawing (experimental)", "rodSeaLevelFtMin": null, "rod7000FtMin": null, "rodRangeFtMin": [600, 900], "glideRatio": 3.0, "experimental": true },
+  { "id": "parafoil", "label": "Parafoil (experimental)", "rodSeaLevelFtMin": null, "rod7000FtMin": null, "rodRangeFtMin": [600, 900], "glideRatio": 3.0, "experimental": true },
+  { "id": "parasail", "label": "Parasail (experimental)", "rodSeaLevelFtMin": null, "rod7000FtMin": null, "rodRangeFtMin": [600, 900], "glideRatio": 2.7, "experimental": true },
+  { "id": "apollo-2", "label": "Apollo, 2 each (83 feet diameter)", "rodSeaLevelFtMin": 2100, "rod7000FtMin": 2232, "glideRatio": 0, "experimental": false },
+  { "id": "apollo-3", "label": "Apollo, 3 each (83 feet diameter; deployed at 24,000 feet)", "rodSeaLevelFtMin": 1800, "rod7000FtMin": 1950, "glideRatio": 0, "experimental": false }
+ ],
+ "n14_opening_alts_ft": [30000, 20000, 14000, 10000, 8000, 6000, 4000, 2000],
+ "n14_winds_kt": [10, 20, 30, 40, 50, 60, 70],
+ "n14_drift_distance_miles": {
+  "30000": [3.7, 7.4, 11.1, 14.7, 18.4, 22.1, 25.8],
+  "20000": [2.7, 5.3, 8.0, 10.7, 13.3, 16.0, 18.7],
+  "14000": [1.9, 3.8, 5.7, 7.7, 9.5, 11.4, 13.3],
+  "10000": [1.4, 2.8, 4.2, 5.7, 7.0, 8.3, 9.7],
+  "8000": [1.2, 2.3, 3.5, 4.6, 5.8, 6.9, 8.1],
+  "6000": [0.9, 1.7, 2.6, 3.5, 4.4, 5.2, 6.1],
+  "4000": [0.6, 1.2, 1.8, 2.4, 3.0, 3.5, 4.1],
+  "2000": [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1]
+ }
+}

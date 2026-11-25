@@ -47,6 +47,12 @@ import {
   setActiveProfileId,
 } from '@/methods/activeProfile';
 import type { ProfileId } from '@/methods/profile';
+
+// MONTE CARLO — pintu masuk profil ketiga (layar penuh, TIDAK bagian toggle).
+// Penambahan murni: komponen dimuat dinamis (ssr:false, memakai `dynamic`
+// yang sudah diimpor di blok impor bawah), state lokal mcOpen, satu tombol
+// di header, satu overlay render. Tidak ada baris lain diubah.
+const MonteCarloScreen = dynamic(() => import('@/montecarlo/components/MonteCarloScreen'), { ssr: false });
 import IamsarTabPanel from '@/components/sar/IamsarTabPanel';
 import AusSarTabsList from '@/components/sar/AusSarTabsList';
 import AWAWorksheet, {
@@ -296,6 +302,7 @@ export default function Home() {
   // profil di variabel modul berganti (profil dihitung ulang tiap render).
   const activeProfile = getActiveProfile();
   const [profileVersion, setProfileVersion] = useState(0);
+  const [mcOpen, setMcOpen] = useState(false); // MONTE CARLO — mode layar penuh terpisah
   useEffect(() => {
     initializeActiveProfile();
     setProfileVersion((v) => v + 1);
@@ -3346,6 +3353,17 @@ export default function Home() {
                   </button>
                 ))}
               </div>
+              {/* MONTE CARLO — tombol khusus TERPISAH dari toggle (aturan mutlak §1 no.3).
+                  Toggle tetap hanya memuat AusSAR & IAMSAR; tombol ini bergaya
+                  berbeda (violet) dan membuka layar penuh Monte Carlo. */}
+              <button
+                type="button"
+                onClick={() => setMcOpen(true)}
+                title="Profil Monte Carlo — simulasi drift partikel (layar penuh)"
+                className="px-2.5 py-1 text-xs font-bold rounded-md transition bg-violet-600 text-white shadow hover:bg-violet-500 border border-violet-300"
+              >
+                Monte Carlo
+              </button>
               {/* Tombol Kelola Akun (khusus role developer) */}
               {userRole === 'developer' && (
                 <a
@@ -5162,6 +5180,11 @@ export default function Home() {
         onSaveWorkspaceSnapshot={handleSaveWorkspaceSnapshot}
         onLogConversation={handleLogConversation}
       />
+
+      {/* MONTE CARLO — overlay layar penuh; tombol "Kembali" di dalamnya
+          menutup overlay sehingga tampilan awal AusSAR/IAMSAR pulih PERSIS
+          seperti sebelum masuk (state halaman tidak pernah di-unmount). */}
+      {mcOpen && <MonteCarloScreen onClose={() => setMcOpen(false)} />}
 
       <footer className="mt-auto bg-slate-900 text-slate-400 text-xs">
         <div className="max-w-7xl mx-auto px-4 py-4">

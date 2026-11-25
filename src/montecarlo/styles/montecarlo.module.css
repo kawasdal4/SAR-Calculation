@@ -1,0 +1,431 @@
+/* MONTE CARLO — CSS module ter-scope (aturan mutlak §1 no.4).
+   Semua kelas berprefix mc- dan diimpor sebagai module — tidak ada aturan
+   global baru (body/html/:root/leaflet-* dilarang; lihat uji isolasi). */
+
+.mcScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.mcHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #1e1b4b;
+  color: #fff;
+  flex-wrap: wrap;
+}
+
+.mcHeaderTitle {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.mcHeaderSub {
+  font-size: 11px;
+  color: #c7d2fe;
+}
+
+.mcHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mcBody {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 12px;
+  padding: 12px;
+  min-height: 0;
+}
+
+.mcPanel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.mcMain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mcSectionTitle {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #4338ca;
+  margin: 10px 0 6px;
+  border-bottom: 1px solid #e0e7ff;
+  padding-bottom: 3px;
+}
+
+.mcGrid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.mcField {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.mcLabel {
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mcInput,
+.mcSelect {
+  font-size: 12px;
+  padding: 5px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f172a;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mcInput:focus,
+.mcSelect:focus {
+  outline: 2px solid #6366f1;
+  outline-offset: 0;
+}
+
+.mcRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mcBtn {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #4338ca;
+  background: #4f46e5;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.mcBtn:hover {
+  background: #4338ca;
+}
+
+.mcBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mcBtnSecondary {
+  background: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.mcBtnSecondary:hover {
+  background: #e0e7ff;
+}
+
+.mcBtnWarn {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.mcBtnDanger {
+  background: #dc2626;
+  border-color: #b91c1c;
+}
+
+.mcBtnSmall {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.mcBadge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+.mcBadgeWarn {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.mcBadgeErr {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.mcBadgeOk {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.mcNote {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.mcWarn {
+  font-size: 11px;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-top: 6px;
+}
+
+.mcErr {
+  font-size: 11px;
+  color: #b91c1c;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-top: 6px;
+}
+
+.mcInfo {
+  font-size: 11px;
+  color: #1e40af;
+  background: #dbeafe;
+  border: 1px solid #93c5fd;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-top: 6px;
+}
+
+.mcCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin: 3px 0;
+}
+
+/* --- bilah waktu ---------------------------------------------------------- */
+
+.mcTimeline {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.mcTimelineBar {
+  position: relative;
+  height: 26px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  border: 1px solid #cbd5e1;
+}
+
+.mcTimelineSeg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.mcTimelineLabels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #475569;
+  margin-top: 4px;
+  font-family: ui-monospace, monospace;
+}
+
+.mcProgressOuter {
+  height: 8px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.mcProgressInner {
+  height: 100%;
+  background: #4f46e5;
+  transition: width 0.2s ease;
+}
+
+/* --- peta ------------------------------------------------------------------ */
+
+.mcMapWrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.mcMapCanvas {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+}
+
+.mcMapOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 500;
+}
+
+.mcMapControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.mcPhase {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f766e;
+  background: #ccfbf1;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: ui-monospace, monospace;
+}
+
+.mcSpacer {
+  flex: 1;
+}
+
+.mcSlider {
+  width: 100%;
+  padding: 4px 10px 10px;
+  box-sizing: border-box;
+}
+
+.mcInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #475569;
+}
+
+.mcSelectSmall {
+  width: auto;
+  padding: 3px 4px;
+}
+
+/* --- tabel hasil ------------------------------------------------------------ */
+
+.mcTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-top: 6px;
+}
+
+.mcTable th,
+.mcTable td {
+  border: 1px solid #e2e8f0;
+  padding: 4px 6px;
+  text-align: left;
+}
+
+.mcTable th {
+  background: #f1f5f9;
+  font-weight: 800;
+}
+
+.mcLegend {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: #475569;
+  margin-top: 6px;
+}
+
+.mcLegendSwatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+/* --- responsif -------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .mcBody {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    overflow: auto;
+  }
+
+  .mcPanel {
+    max-height: 45vh;
+  }
+
+  .mcMapCanvas {
+    min-height: 260px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mcProgressInner {
+    transition: none;
+  }
+}
