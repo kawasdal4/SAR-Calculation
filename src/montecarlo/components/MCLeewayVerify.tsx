@@ -20,6 +20,14 @@ import {
 } from '../leeway';
 import styles from '../styles/montecarlo.module.css';
 
+/** Anotasi confidence IAMSAR (Figure N-2/N-3) — bahasa asli manual,
+ *  TIDAK diterjemahkan (lihat juga CONFIDENCE_LABEL di MonteCarloScreen). */
+const CONFIDENCE_LABEL: Record<string, string> = {
+  tinggi: 'high confidence',
+  sedang: 'medium confidence',
+  rendah: 'low confidence',
+};
+
 const CHECK_KEY = 'mc.leewayVerify.v1';
 const WIND_POINTS = [5, 10, 20, 30];
 
@@ -84,7 +92,7 @@ export default function MCLeewayVerify() {
               Fig N-2 — liferaft / PIW / aviation
             </button>
             <button type="button" className={activeFig === 'N-3' ? styles.mcBtn : `${styles.mcBtn} ${styles.mcBtnSecondary}`} onClick={() => setActiveFig('N-3')}>
-              Fig N-3 — kapal / perahu / puing
+              Fig N-3 — vessel / boat / debris
             </button>
           </div>
           <svg viewBox="0 0 620 130" style={{ width: '100%', maxWidth: 620, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, marginTop: 10 }}>
@@ -140,7 +148,7 @@ export default function MCLeewayVerify() {
                   {WIND_POINTS.map((u) => (
                     <td key={u} style={{ fontFamily: 'monospace' }}>{leewaySpeedKts(c.id, u).speedKts.toFixed(2)}</td>
                   ))}
-                  <td>{c.confidence}</td>
+                  <td>{CONFIDENCE_LABEL[c.confidence] ?? c.confidence}</td>
                   <td>
                     <select
                       value={checks[c.id] ?? ''}

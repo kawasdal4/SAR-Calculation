@@ -165,7 +165,7 @@ export function computeAirPhase(opts: {
     const dist = Math.hypot(du, dv);
     if (n14 !== null) {
       notes.push(
-        `Table N-14 (interpolasi): drift parasut ${n14.toFixed(1)} NM; model angin×durasi: ${dist.toFixed(1)} NM.`,
+        `Table N-14 (interpolasi): parachute drift ${n14.toFixed(1)} NM; model angin×durasi: ${dist.toFixed(1)} NM.`,
       );
     }
   }

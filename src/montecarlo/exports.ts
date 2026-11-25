@@ -7,6 +7,7 @@
 import { COASTLINE_ATTRIBUTION, coastlineRingsForBbox } from './coastline';
 import { fmtDms, fmtUtc, polygonsAreaNm2 } from './geo';
 import { getLeewayCategory } from './leeway';
+import { AIRCRAFT_LABEL, SKENARIO_LABEL } from './types';
 import type { LatLonRing, McResult } from './types';
 
 const NM2_TO_KM2 = 3.429904; // 1.852²
@@ -123,7 +124,7 @@ export function buildReport(result: McResult): string {
   lines.push(`T_distress: ${fmtUtc(result.tDistressMs)} (${p.tDistress.tz}) — ${p.tDistress.local}`);
   lines.push(`T_datum:    ${fmtUtc(result.tDatumMs)} (${p.tDatum.tz}) — ${p.tDatum.local}`);
   lines.push(`T_end:      ${fmtUtc(result.tEndMs)} (horizon maks ${Math.max(...p.horizonsHours)} jam)`);
-  lines.push(`Skenario: ${p.skenario}${p.skenario !== 'maritim' ? ` @ ${p.incidentAltitudeFt} ft (${p.aircraft})` : ''}`);
+  lines.push(`Skenario: ${SKENARIO_LABEL[p.skenario] ?? p.skenario}${p.skenario !== 'maritim' ? ` @ ${p.incidentAltitudeFt} ft (${AIRCRAFT_LABEL[p.aircraft] ?? p.aircraft})` : ''}`);
   lines.push(`Objek: ${cat ? `${cat.label} (Fig ${cat.figure}, divergensi ±${cat.divergenceDeg}°, probable leeway error ${cat.probableLeewayErrorKts} kt, garis ${cat.lineId})` : '(tanpa leeway)'}`);
   lines.push(`Error posisi X = ${p.positionErrorNm} NM; error waktu = ${p.timeErrorHours} jam; konversi = ${p.errorConversion} (σ = X/${p.errorConversion === 'iamsar_radial' ? '1.1774' : '0.6745'})`);
   lines.push(`Error angin prakiraan = ${p.windForecastErrorKts} kt; total error arus = ${p.currentErrorKts} kt`);

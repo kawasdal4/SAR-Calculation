@@ -11,6 +11,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import CoordinateInput from '@/components/sar/CoordinateInput';
+
 import MCMap from './MCMap';
 import { createRunner } from '../client';
 import { exportSchemaPng, buildCsv, buildGeoJson, buildReport } from '../exports';
@@ -18,6 +20,7 @@ import { fmtDms, fmtUtc } from '../geo';
 import { LEEWAY_DATA, listLeewayCategories } from '../leeway';
 import { clearBmkgCache, fetchBmkgSeries, isProxyConfigured, mergeSeries } from '../providers/bmkg';
 import { fetchWindAloft, manualWindAloft } from '../providers/aloft';
+import { listParachutes } from '../aviation';
 import { computeCoverage, computeTimeWindow, toUtcMs } from '../timewindow';
 import type { AloftResult, EnvSeries, McParams, McResult, TzId } from '../types';
 import styles from '../styles/montecarlo.module.css';
@@ -27,6 +30,14 @@ interface Props {
 }
 
 const TZ_OPTIONS: TzId[] = ['WIB', 'WITA', 'WIT', 'UTC'];
+
+/** Anotasi confidence Figure N-2/N-3 — mengikuti bahasa asli IAMSAR
+ *  ("low confidence" pada garis putus-putus), TIDAK diterjemahkan. */
+const CONFIDENCE_LABEL: Record<string, string> = {
+  tinggi: 'high confidence',
+  sedang: 'medium confidence',
+  rendah: 'low confidence',
+};
 
 function defaultLocal(hoursAgo: number): string {
   const d = new Date(Date.now() - 3600_000 * hoursAgo);
@@ -44,8 +55,8 @@ function download(name: string, content: string | Blob, mime = 'text/plain'): vo
 
 export default function MonteCarloScreen({ onClose }: Props) {
   // ---- input state ---------------------------------------------------------
-  const [datumLat, setDatumLat] = useState('-6.1000');
-  const [datumLon, setDatumLon] = useState('112.3000');
+  const [datumLat, setDatumLat] = useState(-6.1);
+  const [datumLon, setDatumLon] = useState(112.3);
   const [tDistressLocal, setTDistressLocal] = useState(() => defaultLocal(12));
   const [tDistressTz, setTDistressTz] = useState<TzId>('WIB');
   const [tDatumLocal, setTDatumLocal] = useState(() => defaultLocal(2));
@@ -114,8 +125,8 @@ export default function MonteCarloScreen({ onClose }: Props) {
   const timeWindow = useMemo(() => {
     if (!Number.isFinite(tDistressMs) || !Number.isFinite(tDatumMs) || horizonsHours.length === 0) return null;
     return computeTimeWindow({
-      datumLat: Number(datumLat) || 0,
-      datumLon: Number(datumLon) || 0,
+      datumLat,
+      datumLon,
       tDistress: { local: tDistressLocal, tz: tDistressTz },
       tDatum: { local: tDatumLocal, tz: tDatumTz },
       horizonsHours,
@@ -167,8 +178,8 @@ export default function MonteCarloScreen({ onClose }: Props) {
     setEnvStatus([]);
     setEnv(null);
     try {
-      const lat = Number(datumLat);
-      const lon = Number(datumLon);
+      const lat = datumLat;
+      const lon = datumLon;
       const tStart = timeWindow?.tDistressMs ?? Date.now() - 12 * 3600_000;
       const tEnd = timeWindow?.tEndMs ?? Date.now() + 24 * 3600_000;
       setEnvStatus((s) => [...s, 'Mengambil daftar modelrun BMKG…']);
@@ -199,8 +210,8 @@ export default function MonteCarloScreen({ onClose }: Props) {
     setAloftErr(null);
     try {
       const r = await fetchWindAloft({
-        lat: Number(datumLat),
-        lon: Number(datumLon),
+        lat: datumLat,
+        lon: datumLon,
         aircraft,
         incidentAltitudeFt: Number(altitudeFt) || 0,
         timeMs: Number.isFinite(tDatumMs) ? tDatumMs : Date.now(),
@@ -235,8 +246,8 @@ export default function MonteCarloScreen({ onClose }: Props) {
     setRunning(true);
     try {
       const params: McParams = {
-        datumLat: Number(datumLat),
-        datumLon: Number(datumLon),
+        datumLat,
+        datumLon,
         tDistress: { local: tDistressLocal, tz: tDistressTz },
         tDatum: { local: tDatumLocal, tz: tDatumTz },
         horizonsHours: horizonsHours.length ? horizonsHours : [24],
@@ -358,15 +369,19 @@ export default function MonteCarloScreen({ onClose }: Props) {
         {/* ================= PANEL INPUT ================= */}
         <div className={styles.mcPanel}>
           <div className={styles.mcSectionTitle}>Datum &amp; waktu</div>
-          <div className={styles.mcGrid2}>
-            <div className={styles.mcField}>
-              <label className={styles.mcLabel}>Datum lat (desimal)</label>
-              <input className={styles.mcInput} value={datumLat} onChange={(e) => setDatumLat(e.target.value)} />
-            </div>
-            <div className={styles.mcField}>
-              <label className={styles.mcLabel}>Datum lon (desimal)</label>
-              <input className={styles.mcInput} value={datumLon} onChange={(e) => setDatumLon(e.target.value)} />
-            </div>
+          {/* Input koordinat: default DMS (derajat° menit′ detik″) + tombol
+              pengganti format (DMS → DM → desimal) — komponen bersama aplikasi. */}
+          <div className={styles.mcField}>
+            <label className={styles.mcLabel}>Datum lat</label>
+            <CoordinateInput axis="lat" value={datumLat} onChange={setDatumLat} aria-label="Lintang datum" />
+          </div>
+          <div className={styles.mcField}>
+            <label className={styles.mcLabel}>Datum lon</label>
+            <CoordinateInput axis="lng" value={datumLon} onChange={setDatumLon} aria-label="Bujur datum" />
+          </div>
+          <div className={styles.mcNote}>
+            Format input koordinat default DMS (derajat° menit′ detik″, belahan lewat tombol N/S · E/W).
+            Tombol <b>⟳ DMS</b> mengganti format: DMS → DM (menit desimal) → desimal — pilihan berlaku di seluruh aplikasi.
           </div>
           <div className={styles.mcGrid2}>
             <div className={styles.mcField}>
@@ -414,10 +429,10 @@ export default function MonteCarloScreen({ onClose }: Props) {
           <div className={styles.mcField}>
             <label className={styles.mcLabel}>Skenario</label>
             <select className={styles.mcSelect} value={skenario} onChange={(e) => setSkenario(e.target.value as McParams['skenario'])}>
-              <option value="maritim">Maritim (life raft / PIW / puing)</option>
-              <option value="parasut">Pesawat — parasut (Table N-13)</option>
-              <option value="glide">Pesawat — glide</option>
-              <option value="jatuh-lurus">Pesawat — jatuh/ditching langsung</option>
+              <option value="maritim">Maritime (life raft / PIW / debris)</option>
+              <option value="parasut">Aircraft — parachute (Table N-13)</option>
+              <option value="glide">Aircraft — glide</option>
+              <option value="jatuh-lurus">Aircraft — crash/ditching langsung</option>
             </select>
           </div>
           {skenario !== 'maritim' && (
@@ -429,24 +444,19 @@ export default function MonteCarloScreen({ onClose }: Props) {
               <div className={styles.mcField}>
                 <label className={styles.mcLabel}>Unit</label>
                 <select className={styles.mcSelect} value={aircraft} onChange={(e) => setAircraft(e.target.value as 'helikopter' | 'sayap-tetap')}>
-                  <option value="helikopter">Helikopter (≤700 hPa)</option>
-                  <option value="sayap-tetap">Sayap tetap (≤250/200 hPa)</option>
+                  <option value="helikopter">Helicopter (≤700 hPa)</option>
+                  <option value="sayap-tetap">Fixed-wing (≤250/200 hPa)</option>
                 </select>
               </div>
               {skenario === 'parasut' && (
                 <div className={styles.mcField}>
-                  <label className={styles.mcLabel}>Jenis parasut (N-13)</label>
+                  <label className={styles.mcLabel}>Parachute type (Table N-13)</label>
                   <select className={styles.mcSelect} value={parachuteTypeId} onChange={(e) => setParachuteTypeId(e.target.value)}>
-                    <option value="c9-escape">28 ft (C-9), escape</option>
-                    <option value="c9-4slr">28 ft (C-9), 4 SLR</option>
-                    <option value="24pt-reserve">24 ft, paratroop reserve</option>
-                    <option value="martin-baker">24 ft, Martin-Baker</option>
-                    <option value="t10-army">35 ft (T-10), Army</option>
-                    <option value="halo-35">35 ft (HALO)</option>
-                    <option value="skysail">Skysail (Navy)</option>
-                    <option value="paracommander">Paracommander</option>
-                    <option value="apollo-2">Apollo, 2 each</option>
-                    <option value="apollo-3">Apollo, 3 each</option>
+                    {listParachutes().map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -471,11 +481,11 @@ export default function MonteCarloScreen({ onClose }: Props) {
               <optgroup label="Life raft / PIW / Aviation (Fig N-2)">
                 {catsN2.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.label} (±{c.divergenceDeg}°, err {c.probableLeewayErrorKts} kt{c.confidence !== 'tinggi' ? `, ${c.confidence}` : ''})
+                    {c.label} (±{c.divergenceDeg}°, err {c.probableLeewayErrorKts} kt{c.confidence !== 'tinggi' ? `, ${CONFIDENCE_LABEL[c.confidence] ?? c.confidence}` : ''})
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Kapal / perahu / puing (Fig N-3)">
+              <optgroup label="Vessel / boat / debris (Fig N-3)">
                 {catsN3.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label} (±{c.divergenceDeg}°, err {c.probableLeewayErrorKts} kt)
@@ -630,7 +640,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
               {aloftErr && <div className={styles.mcErr}>Open-Meteo gagal: {aloftErr} — gunakan profil manual.</div>}
             </>
           ) : (
-            <div className={styles.mcNote}>Hanya dipakai skenario udara (parasut/glide/jatuh). Peta angin lapisan atas BMKG (WRF/IFS/InaNWP) = tautan pembanding visual, bukan sumber hitungan.</div>
+            <div className={styles.mcNote}>Hanya dipakai skenario udara (parachute/glide/crash). Peta angin lapisan atas BMKG (WRF/IFS/InaNWP) = tautan pembanding visual, bukan sumber hitungan.</div>
           )}
 
           <div className={styles.mcSectionTitle}>Jalankan</div>

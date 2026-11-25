@@ -28,6 +28,28 @@ export const TZ_OFFSET_HOURS: Record<TzId, number> = {
 
 export type SkenarioJenis = 'maritim' | 'parasut' | 'glide' | 'jatuh-lurus';
 
+/**
+ * Label skenario untuk tampilan & ekspor — istilah IAMSAR (parachute, crash,
+ * glide, maritime) TIDAK diterjemahkan, mengikuti bahasa asli manual
+ * (Table N-13/N-14). Nilai internal ('parasut', 'jatuh-lurus') tetap apa adanya.
+ */
+export const SKENARIO_LABEL: Record<SkenarioJenis, string> = {
+  maritim: 'maritime',
+  parasut: 'parachute',
+  glide: 'glide',
+  'jatuh-lurus': 'crash/ditching',
+};
+
+/**
+ * Label jenis pesawat untuk tampilan & ekspor — istilah asli IAMSAR
+ * (helicopter, fixed-wing) TIDAK diterjemahkan. Nilai internal
+ * ('helikopter', 'sayap-tetap') tetap apa adanya.
+ */
+export const AIRCRAFT_LABEL: Record<McParams['aircraft'], string> = {
+  helikopter: 'helicopter',
+  'sayap-tetap': 'fixed-wing',
+};
+
 export interface WaktuInput {
   /** ISO datetime-local "YYYY-MM-DDTHH:mm" dalam zona terpilih. */
   local: string;
