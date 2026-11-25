@@ -9,11 +9,9 @@
  *  - id.caseTitle  → tanpa derivasi (analisis AI asisten dari soal kasus,
  *    mis. "PK-TAL Lost Contact");
  *  - id.caseNumber → "01";
- *  - id.date       → tanggal kasus format Basarnas MMDD dari tanggal yang
- *    sudah di-input worksheet hulu (Distress Time ASW → Datum Time ASW →
- *    kotak date Datum A.2/B.1 → ADW A.1/C.2); bila belum ada satu pun →
- *    TANGGAL SAAT INPUT (hari ini) format Basarnas MMDD — permintaan
- *    operator, kotak Date tidak dibiarkan kosong;
+ *  - id.date       → TANGGAL SAAT INPUT (hari ini) format Basarnas MMDD —
+ *    instruksi operator ("Date: tanggal di-input nilainya"); ketikan
+ *    operator/AI pada id.date tetap menang (aturan b.2 — editable);
  *  - id.planner    → tanpa derivasi resolver (seed nama akun login oleh
  *    chain tab — seedIamsarIdentityPlanner);
  *  - id.datumNumber→ "01";
@@ -43,10 +41,14 @@ function validMmdd(raw: string): string {
 }
 
 /**
- * Tanggal kasus format Basarnas MMDD untuk header worksheet dari worksheet
- * hulu yang sudah ter-input (urutan: Distress Time ASW → Datum Time ASW →
- * kotak date Datum A.2/B.1 → ADW A.1/C.2). Nilai DTG "MMDD.HHMM Z" diambil
- * bagian tanggalnya; kotak date sudah MMDD divalidasi. Null bila belum ada.
+ * Tanggal kasus format Basarnas MMDD dari worksheet hulu yang sudah
+ * ter-input (urutan: Distress Time ASW → Datum Time ASW → kotak date Datum
+ * A.2/B.1 → ADW A.1/C.2). Nilai DTG "MMDD.HHMM Z" diambil bagian
+ * tanggalnya; kotak date sudah MMDD divalidasi. Null bila belum ada.
+ *
+ * BUKAN lagi sumber kotak header Date (itu TANGGAL SAAT INPUT — instruksi
+ * operator); kini hanya fallback bagian TANGGAL kotak "Date/time" lampiran
+ * L (deriveIamsarDatumDateTime) bila Datum Time AI berformat jam saja.
  */
 export function deriveIamsarHeaderDateMmdd(
   get: (key: string) => string,
@@ -64,9 +66,10 @@ export function deriveIamsarHeaderDateMmdd(
 
 /**
  * Tanggal HARI INI (saat operator mengisi worksheet) format Basarnas MMDD —
- * permintaan operator: kotak Date terisi tanggal saat input nilainya, bukan
- * kosong. Dipakai sebagai fallback bila tidak ada tanggal kasus ter-input
- * (worksheet hulu) maupun isian id.date operator/AI.
+ * SUMBER KOTAK HEADER Date (instruksi operator "Date: tanggal di-input
+ * nilainya"); ketikan operator/AI pada id.date tetap menang (aturan b.2).
+ * Juga fallback bagian tanggal kotak "Date/time" lampiran L bila Datum Time
+ * berformat jam saja tanpa tanggal kasus ter-input.
  */
 export function basarnasTodayMmdd(now: Date = new Date()): string {
   const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -118,9 +121,11 @@ export function deriveIamsarIdentityHeader(
     case 'header-case-number':
       return '01';
     case 'header-date':
-      // Tanggal kasus (worksheet hulu) → bila belum ada, tanggal SAAT INPUT
-      // (hari ini) format Basarnas MMDD — permintaan operator.
-      return deriveIamsarHeaderDateMmdd(get) ?? basarnasTodayMmdd();
+      // TANGGAL SAAT INPUT (hari ini) format Basarnas MMDD — instruksi
+      // operator ("Date: tanggal di-input nilainya"); ketikan operator/AI
+      // pada id.date tetap menang (aturan b.2 — dicek pemanggil sebelum
+      // derivasi).
+      return basarnasTodayMmdd();
     case 'header-datum-number':
       return '01';
     case 'header-search-plan':

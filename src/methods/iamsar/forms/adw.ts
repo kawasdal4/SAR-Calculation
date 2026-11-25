@@ -31,9 +31,9 @@
  *  - id.caseTitle — judul kasus (analisis AI asisten dari soal, mis.
  *    "PK-TAL Lost Contact"); isian operator/AI selalu menang;
  *  - id.caseNumber / id.datumNumber — default "01" (editable);
- *  - id.date — tanggal kasus format Basarnas MMDD; kosong = derivasi dari
- *    tanggal yang sudah di-input worksheet hulu (Distress Time ASW →
- *    kotak date Datum/ADW);
+ *  - id.date — TANGGAL SAAT INPUT (hari ini) format Basarnas MMDD
+ *    (instruksi operator "tanggal di-input nilainya"); ketikan operator/AI
+ *    menang (aturan b.2);
  *  - id.planner — nama perencana mengikuti akun login (seed chain tab);
  *  - id.searchPlan — huruf search plan (default "A"); lingkaran A/B/C
  *    tergambar mengikuti nilai (source decision, aturan C.2).
@@ -58,7 +58,7 @@ export const IAMSAR_ADW_FORM = {
     // Suntingan di AWA otomatis tampil di sini dan sebaliknya (satu store).
     { id: 'header-case-title', page: 348, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.80, x1: 322.87, y: 741.39 }, note: 'Header — Case title: samakan worksheet AWA (kunci id.caseTitle; input operator/AI)' },
     { id: 'header-case-number', page: 348, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 387.87, x1: 466.87, y: 741.39 }, note: 'Header — Case number: samakan worksheet AWA (default "01", editable; input)' },
-    { id: 'header-date', page: 348, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: samakan worksheet AWA, format Basarnas MMDD (kosong = otomatis dari tanggal ter-input worksheet hulu; input)' },
+    { id: 'header-date', page: 348, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: samakan worksheet AWA, tanggal SAAT INPUT (hari ini) format Basarnas MMDD (ketikan operator/AI menang; input)' },
     { id: 'header-planner', page: 348, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name: samakan worksheet AWA (otomatis nama akun login sampai disunting manual; input)' },
     { id: 'header-datum-number', page: 348, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 396.52, x1: 430.87, y: 720.89 }, note: 'Header — Datum number: samakan worksheet AWA (default "01", editable; input)' },
     { id: 'header-search-plan', page: 348, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C: samakan worksheet AWA (default "A" — dilingkari otomatis; input)' },
@@ -190,8 +190,8 @@ export function resolveAdwFieldValue(field: IamsarFormField, ctx: IamsarResolveC
     if (manual.trim() !== '') return manual;
     // DERIVASI OTOMATIS kotak header yang KOSONG — sumber derivasi sama
     // dengan worksheet AWA (./identityHeader), sehingga kedua worksheet
-    // selalu menampilkan nilai identik: Case/Datum number "01", Date MMDD
-    // Basarnas dari tanggal ter-input worksheet hulu, Search plan "A".
+    // selalu menampilkan nilai identik: Case/Datum number "01", Date =
+    // TANGGAL SAAT INPUT MMDD Basarnas (instruksi operator), Search plan "A".
     // Baris part B/C tak punya derivasi → tetap kosong tanpa rekaan.
     return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
   }

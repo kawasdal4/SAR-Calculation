@@ -21,7 +21,7 @@ const fmt = (v: number | null | undefined, d = 2): string =>
 
 /** Pemetaan id header M → id derivasi identityHeader (header-*) — kotak
  *  kosong diisi derivasi bersama (Case/Datum number "01" via seed store,
- *  Date = tanggal kasus atau TANGGAL SAAT INPUT MMDD Basarnas). */
+ *  Date = TANGGAL SAAT INPUT MMDD Basarnas — instruksi operator). */
 const M_HEADER_DERIVE_ID: Record<string, string> = { 'h-date': 'header-date' };
 
 export function resolveMpmFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {

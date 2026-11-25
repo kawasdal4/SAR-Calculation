@@ -5,8 +5,8 @@
  *
  * IDENTITAS HEADER L-7 (permintaan operator): kotak input yang kosong diisi
  * DERIVASI OTOMATIS bersama (./identityHeader — Case number/Datum number
- * "01", Date MMDD Basarnas dari tanggal ter-input worksheet hulu — bila
- * belum ada TANGGAL SAAT INPUT hari ini —, Search plan "A"; Datum
+ * "01", Date = TANGGAL SAAT INPUT (hari ini) MMDD Basarnas — instruksi
+ * operator "tanggal di-input nilainya" —, Search plan "A"; Datum
  * left/right = koordinat G.1/G.2 hasil engine Datum, DMS tanpa huruf
  * belahan; Date/time = Datum Time ASW format Basarnas "MMDD.HHMM Z").
  * Ketikan operator/AI SELALU menang (aturan b.2 — pola identik kotak

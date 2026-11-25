@@ -24,7 +24,7 @@ export const IAMSAR_LW_FORM = {
   fields: [
     { id: 'header-case-title', page: 370, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.80, x1: 322.87, y: 741.39 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
     { id: 'header-case-number', page: 370, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 390.79, x1: 466.87, y: 741.39 }, note: 'Header — Case number (default "01", editable; input)' },
-    { id: 'header-date', page: 370, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
+    { id: 'header-date', page: 370, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: tanggal SAAT INPUT (hari ini) format Basarnas MMDD (ketikan operator/AI menang; input)' },
     { id: 'header-planner', page: 370, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 325.78, y: 720.89 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
     { id: 'header-datum-number', page: 370, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 399.44, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (default "01", editable; input)' },
     { id: 'header-search-plan', page: 370, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },

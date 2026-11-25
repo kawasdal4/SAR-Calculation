@@ -4,8 +4,8 @@
  * header terisi otomatis, contoh persis tangkapan layar kasus life raft:
  *  1. Case title = analisis AI (id.caseTitle bersama; kosong tanpa rekaan);
  *  2. Case number/Datum number default "01" (editable);
- *  3. Date = tanggal kasus MMDD Basarnas (distress 1118), fallback tanggal
- *     saat input;
+ *  3. Date = TANGGAL SAAT INPUT MMDD Basarnas (instruksi operator — bukan
+ *     tanggal kasus);
  *  4. Planner's name = nama akun login (seedIamsarIdentityPlanner);
  *  5. Search plan A dilingkari (decision id.searchPlan, seed "A");
  *  6. Datum left/right = koordinat G.1/G.2 worksheet Datum (engine; manual
@@ -172,8 +172,9 @@ describe('Kasus life raft (contoh operator) — L-4 & L-7 serentak', () => {
     for (const formId of ['wdd', 'ea'] as const) {
       expect(resolve(formId, 'header-case-title', store)).toBe('KM Sinar Jaya Life Raft');
       expect(resolve(formId, 'header-case-number', store)).toBe('01');
-      // Date = tanggal kasus (distress 1118) — BUKAN tanggal datum 1119.
-      expect(resolve(formId, 'header-date', store)).toBe('1118');
+      // Date = TANGGAL SAAT INPUT (instruksi operator) — bukan tanggal
+      // kasus (distress 1118) ataupun tanggal datum 1119.
+      expect(resolve(formId, 'header-date', store)).toBe(basarnasTodayMmdd());
       expect(resolve(formId, 'header-planner', store)).toBe('developer');
       expect(resolve(formId, 'header-datum-number', store)).toBe('01');
       expect(resolve(formId, 'header-search-plan', store)).toBe('A');
@@ -247,7 +248,8 @@ describe('Kasus life raft (contoh operator) — L-4 & L-7 serentak', () => {
       const texts = items.filter((it) => it.kind === 'text');
       const byField = new Map(texts.map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]));
       expect(byField.get('header-planner')).toBe('developer');
-      expect(byField.get('header-date')).toBe('1118');
+      // Date = TANGGAL SAAT INPUT (instruksi operator) — bukan tanggal kasus.
+      expect(byField.get('header-date')).toBe(basarnasTodayMmdd());
       expect(byField.get('search-object')).toBe('Life raft (6 person capacity, 5 POB)');
       expect(byField.get('date-time')).toBe('1119.0700 Z');
     }

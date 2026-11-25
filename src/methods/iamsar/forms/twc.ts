@@ -15,8 +15,8 @@
  * terikat kunci `id.*` YANG SAMA dengan worksheet AWA/ADW/EA (input dua
  * arah + derivasi bersama ./identityHeader): case title = analisis AI
  * asisten dari soal (mis. "PK-TAL Lost Contact"); Case/Datum number
- * default "01" (editable); Date = tanggal kasus MMDD Basarnas, bila belum
- * ada → TANGGAL SAAT INPUT (hari ini); Planner = nama akun login (seed
+ * default "01" (editable); Date = TANGGAL SAAT INPUT (hari ini) MMDD
+ * Basarnas (instruksi operator); Planner = nama akun login (seed
  * chain tab); Search plan default "A" — dilingkari otomatis.
  */
 import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
@@ -33,7 +33,7 @@ export const IAMSAR_TWC_FORM = {
   fields: [
     { id: 'header-case-title', page: 364, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 118.87, x1: 322.87, y: 741.39 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
     { id: 'header-case-number', page: 364, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 390.79, x1: 466.87, y: 741.39 }, note: 'Header — Case number (default "01", editable; input)' },
-    { id: 'header-date', page: 364, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = tanggal ter-input worksheet hulu, bila belum ada → tanggal SAAT INPUT; input)' },
+    { id: 'header-date', page: 364, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: tanggal SAAT INPUT (hari ini) format Basarnas MMDD (ketikan operator/AI menang; input)' },
     { id: 'header-planner', page: 364, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
     { id: 'header-datum-number', page: 364, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 399.44, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (default "01", editable; input)' },
     { id: 'header-search-plan', page: 364, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },

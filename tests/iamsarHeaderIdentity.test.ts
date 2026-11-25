@@ -7,11 +7,10 @@
  *     setiap perubahan data editable worksheet AWA (mirror satu store).
  *  2. Default editable dari seed store: Case number/Datum number "01",
  *     Search plan "A" (teks tergambar + lingkaran A saja).
- *  3. Date: derivasi MMDD Basarnas dari tanggal ter-input worksheet hulu
- *     (Distress Time ASW → Datum Time ASW → kotak date Datum/ADW); bila
- *     belum ada satu pun → TANGGAL SAAT INPUT (hari ini, MMDD Basarnas —
- *     permintaan operator: kotak Date tidak dibiarkan kosong); id.date
- *     operator/AI menang.
+ *  3. Date = TANGGAL SAAT INPUT (hari ini, MMDD Basarnas — instruksi
+ *     operator "tanggal di-input nilainya"); ketikan id.date operator/AI
+ *     tetap menang (aturan b.2); tanggal kasus TIDAK dipakai kotak Date
+ *     (hanya fallback bagian tanggal kotak Date/time lampiran L);
  *  4. Planner's name: seedIamsarIdentityPlanner — isi kotak kosong, ikuti
  *     ganti akun selama nilai masih seed auto, hormati suntingan manual.
  *  5. (L-7) Datum left/right = koordinat G.1/G.2 hasil engine Datum (DMS)
@@ -149,7 +148,7 @@ describe('L-7 header — isian operator/AI menang (aturan b.2)', () => {
     expect(resolve('header-case-title', store)).toBe('PK-TAL Lost Contact');
   });
 
-  test('id.date manual menang atas derivasi worksheet hulu', () => {
+  test('id.date manual menang atas derivasi (aturan b.2)', () => {
     const store = defaultIamsarFormStore();
     store.values['asw.distressTime'] = '1118.0656 Z';
     store.values['id.date'] = '1225';
@@ -177,10 +176,10 @@ describe('L-7 header — derivasi Date MMDD Basarnas', () => {
     expect(deriveIamsarHeaderDateMmdd((k) => (k === 'adw.A.1-date' ? '17 Nov 2026' : ''))).toBeNull();
   });
 
-  test('resolver header-date memakai derivasi hanya bila id.date kosong', () => {
+  test('Date tetap TANGGAL SAAT INPUT walau tanggal kasus ter-input (instruksi operator)', () => {
     const store = defaultIamsarFormStore();
     store.values['asw.distressTime'] = '1118.0656 Z';
-    expect(resolve('header-date', store)).toBe('1118');
+    expect(resolve('header-date', store)).toBe(basarnasTodayMmdd());
   });
 });
 
@@ -396,10 +395,10 @@ describe('AWA K-10 header — isian operator/AI & derivasi Date', () => {
     expect(resolveAwa('header-planner', store)).toBe('Kapten PSW');
   });
 
-  test('Date kosong → derivasi MMDD dari Distress Time ASW', () => {
+  test('Date tetap tanggal saat input walau Distress Time ASW ter-input (instruksi operator)', () => {
     const store = defaultIamsarFormStore();
     store.values['asw.distressTime'] = '1118.0656 Z';
-    expect(resolveAwa('header-date', store)).toBe('1118');
+    expect(resolveAwa('header-date', store)).toBe(basarnasTodayMmdd());
   });
 
   test('Search plan "B" → lingkaran pindah ke B (halaman K-10)', () => {
@@ -414,7 +413,9 @@ describe('AWA K-10 header — isian operator/AI & derivasi Date', () => {
 
   test('deriveIamsarIdentityHeader — sumber tunggal kedua form', () => {
     const get = (k: string) => (k === 'asw.datumTime' ? '1210.1400' : '');
-    expect(deriveIamsarIdentityHeader('header-date', get)).toBe('1210');
+    // Date = TANGGAL SAAT INPUT (instruksi operator) — tanggal kasus 1210
+    // TIDAK dipakai kotak Date (hanya fallback bagian tanggal Date/time).
+    expect(deriveIamsarIdentityHeader('header-date', get)).toBe(basarnasTodayMmdd());
     expect(deriveIamsarIdentityHeader('header-case-number', get)).toBe('01');
     expect(deriveIamsarIdentityHeader('header-datum-number', get)).toBe('01');
     expect(deriveIamsarIdentityHeader('header-search-plan', get)).toBe('A');
@@ -534,10 +535,10 @@ describe('ADW K-6 header — mirror otomatis dari worksheet AWA', () => {
     expect(circles).toEqual(['header-plan-B']);
   });
 
-  test('Date kosong → derivasi sumber yang sama dengan AWA (Distress Time ASW)', () => {
+  test('Date = tanggal saat input — sumber sama dengan AWA (bukan tanggal kasus)', () => {
     const store = defaultIamsarFormStore();
     store.values['asw.distressTime'] = '1118.0656 Z';
-    expect(resolveAdw('header-date', store)).toBe('1118');
+    expect(resolveAdw('header-date', store)).toBe(basarnasTodayMmdd());
     expect(resolveAdw('header-date', store)).toBe(resolveAwa('header-date', store));
   });
 
@@ -620,10 +621,10 @@ describe('ASW K-19 header (worksheet terlampir) — registry terikat kunci id.*'
     expect(resolveAdw('header-case-title', store)).toBe('PK-TAL Lost Contact');
   });
 
-  test('Date: Distress Time ASW ter-input → tanggal kasus menang atas hari ini', () => {
+  test('Date tetap tanggal saat input walau Distress Time ASW ter-input (instruksi operator)', () => {
     const store = defaultIamsarFormStore();
     store.values['asw.distressTime'] = '1118.0656 Z';
-    expect(resolveAsw('header-date', store)).toBe('1118');
+    expect(resolveAsw('header-date', store)).toBe(basarnasTodayMmdd());
   });
 
   test('overlay: default + lingkaran A tergambar di halaman K-19 (layar = ekspor)', () => {
