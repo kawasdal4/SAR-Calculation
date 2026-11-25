@@ -41,6 +41,8 @@ export interface SarCaseSummary {
   searchObject: string | null;
   phase: string;
   notes?: string | null;
+  /** PEMISAHAN AKUN: kosong = kasus arsip lama (sebelum fitur per-akun). */
+  owner?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -240,8 +242,9 @@ export default function CaseManager({
           <DialogHeader>
             <DialogTitle>Save SAR Case — {profileLabel}</DialogTitle>
             <DialogDescription>
-              Save the current {profileLabel} worksheet/form inputs to the local case database.
-              Kasus tersimpan hanya tampil di profil {profileLabel} (kontrol toggle profil).
+              Save the current {profileLabel} worksheet/form inputs to the case database.
+              Kasus tersimpan hanya tampil di profil {profileLabel} dan HANYA pada akun Anda
+              (jalur save/load terpisah per akun — akun lain tidak dapat melihatnya).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -332,7 +335,7 @@ export default function CaseManager({
           <DialogHeader>
             <DialogTitle>Open SAR Case — {profileLabel}</DialogTitle>
             <DialogDescription>
-              Pick a previously saved {profileLabel} case. Loading will overwrite the current worksheet inputs.
+              Pick a previously saved {profileLabel} case of this account. Loading will overwrite the current worksheet inputs.
             </DialogDescription>
           </DialogHeader>
           {/* Pencarian kasus: cocokkan judul / nomor kasus / objek pencarian / notes / fase */}
@@ -358,7 +361,7 @@ export default function CaseManager({
               </div>
             ) : cases.length === 0 ? (
               <div className="text-center py-8 text-slate-500 text-sm">
-                No saved <span className="font-semibold">{profileLabel}</span> cases yet. Click <span className="font-semibold">Save Case</span> to create one.
+                Belum ada kasus <span className="font-semibold">{profileLabel}</span> tersimpan untuk akun ini. Klik <span className="font-semibold">Save Case</span> untuk membuat satu.
               </div>
             ) : filteredCases.length === 0 ? (
               <div className="text-center py-8 text-slate-500 text-sm">
@@ -381,11 +384,19 @@ export default function CaseManager({
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                           {c.phase}
                         </span>
+                        {!c.owner && (
+                          <span
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700"
+                            title="Kasus arsip lama (sebelum pemisahan akun) — hanya role developer yang melihat/mengubahnya"
+                          >
+                            arsip lama
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-500 truncate">
                         {c.caseNumber ? `${c.caseNumber} · ` : ''}
                         {c.searchObject ?? 'No search object'} ·{' '}
-                        {new Date(c.updatedAt).toLocaleString()}
+                        {new Date(c.updatedAt).toLocaleString('id-ID')}
                       </div>
                     </button>
                     <button
