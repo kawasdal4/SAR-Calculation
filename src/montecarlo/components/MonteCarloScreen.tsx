@@ -335,11 +335,13 @@ export default function MonteCarloScreen({ onClose }: Props) {
   ]);
 
   // ---- panel layer peta --------------------------------------------------------
+  // Layer statis "Heatmap POC", "Area snapshot", "Area envelope" DIHAPUS
+  // (permintaan 2026-11-25): ring/blob biru-orange-merah itu tidak bergerak
+  // saat animasi — dianggap bayangan partikel yang membingungkan. Peta kini
+  // hanya menampilkan partikel + kotak search area yang mengikuti partikel +
+  // vektor drift + referensi ringan (lintasan, kantor SAR, KANSAR).
   const [layers, setLayers] = useState({
     showParticles: true,
-    showHeatmap: true,
-    showEnvelope: true,
-    showSnapshot: true,
     showLevels: false,
     showTrack: true,
     showOffices: false,
@@ -756,9 +758,6 @@ export default function MonteCarloScreen({ onClose }: Props) {
             <div className={styles.mcRow}>
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showParticles} onChange={() => toggleLayer('showParticles')} /> Partikel ({layers.particleCount})</label>
               <input className={styles.mcInput} style={{ width: 70 }} value={layers.particleCount} onChange={(e) => setLayers((l) => ({ ...l, particleCount: Math.max(100, Math.min(20000, Number(e.target.value) || 2000)) }))} />
-              <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showHeatmap} onChange={() => toggleLayer('showHeatmap')} /> Heatmap POC</label>
-              <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showSnapshot} onChange={() => toggleLayer('showSnapshot')} /> Area snapshot</label>
-              <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showEnvelope} onChange={() => toggleLayer('showEnvelope')} /> Area envelope</label>
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showLevels} onChange={() => toggleLayer('showLevels')} /> Kontur 50/90/95</label>
               <label className={styles.mcCheckbox}><input type="checkbox" checked={layers.showTrack} onChange={() => toggleLayer('showTrack')} /> Lintasan pusat</label>
               <label className={styles.mcCheckbox} title="Vektor drift LKP → pusat sebaran (T_datum & per horizon) — hanya bila simulasi menghasilkan pergeseran; saat animasi Putar, vektor merah bergerak mengikuti waktu aktif">
@@ -766,7 +765,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
               </label>
               <label
                 className={styles.mcCheckbox}
-                title="Kotak search area: persegi sisi S = √(area snapshot X% horizon terbesar), pusat di pusat sebaran, orientasi searah drift — sudut A→B→C→D searah jarum jam (A depan-kiri)"
+                title="Kotak search area: persegi bersekat terkecil yang memuat SEMUA partikel tiap saat (margin kecil) — pusat & orientasi mengikuti awan partikel (searah drift), sudut A→B→C→D searah jarum jam (A depan-kiri)"
               >
                 <input type="checkbox" checked={layers.showSearchBox} onChange={() => toggleLayer('showSearchBox')} /> Kotak search area (A-D)
               </label>

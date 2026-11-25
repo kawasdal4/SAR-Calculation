@@ -85,6 +85,25 @@
  *    (dengan tooltip penjelas), dan hasil BARU LANGSUNG AUTO-PUTAR (kecuali
  *    prefers-reduced-motion) — niat "klik Putar" user dihormati tanpa klik
  *    ulang setelah menunggu simulasi.
+ *
+ * Perbaikan 2026-11-25 (kelima — "kotak harus selalu mengikuti partikel" +
+ * "hapus bayangan partikel orange/merah/biru yang statis"):
+ *  - KOTAK SEARCH AREA kini dihitung dari SEBARAN PARTIKEL AKTUAL tiap frame
+ *    (computeParticleBox): seluruh posisi partikel (interpolasi antar
+ *    snapshot per jam, aturan stranded SAMA dengan penggambaran di canvas)
+ *    diproyeksikan ke sumbu drift (searah drift + tegak lurusnya), lalu kotak
+ *    persegi = sekat terkecil berorientasi drift yang memuat SEMUA partikel
+ *    (margin 6% + 0,1 NM). Akibatnya kotak SELALU mengikuti awan partikel
+ *    dan tidak ada partikel di luar kotak — dulu sisi kotak = √(area kontur
+ *    X%) sehingga partikel jelahan (di luar kontur 95%) sering keluar kotak.
+ *  - BAYANGAN STATIS DIHAPUS (permintaan user): layer kontur "Area snapshot"
+ *    & "Area envelope" (ring biru/orange/merah per horizon yang tidak
+ *    bergerak saat animasi) serta "Heatmap POC" (blob gradasi statis) tidak
+ *    lagi digambar di peta; checkbox-nya dihapus dari panel layer. Peta kini
+ *    menampilkan objek yang benar-benar bergerak (partikel, kotak A-D,
+ *    vektor merah) + referensi statis informatif (lintasan pusat, vektor
+ *    drift per horizon, datum, kontur 50/90/95 opsional). Fit bounds awal
+ *    mengikuti sebaran partikel akhir.
  */
 
 import L from 'leaflet';
@@ -98,15 +117,12 @@ import {
   SAR_OFFICES,
   facilityTooltip,
 } from '@/lib/sar/transportFacilities';
-import { fmtBasarnas, fmtDms, fmtTw, fmtTwZ, haversineNm, NM_TO_KM, offsetToLatLon } from '../geo';
-import type { LatLonRing, McResult } from '../types';
+import { fmtBasarnas, fmtDms, fmtTw, fmtTwZ, haversineNm, offsetToLatLon } from '../geo';
+import type { McResult } from '../types';
 import styles from '../styles/montecarlo.module.css';
 
 export interface McLayerConfig {
   showParticles: boolean;
-  showHeatmap: boolean;
-  showEnvelope: boolean;
-  showSnapshot: boolean;
   showLevels: boolean;
   showTrack: boolean;
   showOffices: boolean;
@@ -119,52 +135,100 @@ export interface McLayerConfig {
 const HORIZON_COLORS: Record<number, string> = { 24: '#2563eb', 48: '#f59e0b', 72: '#dc2626' };
 
 // ---------------------------------------------------------------------------
-// Kotak search area — persegi S = √(area snapshot X% horizon terbesar),
-// pusat di pusat sebaran horizon itu, orientasi searah drift (bearing
-// datum→pusat). Sudut A→B→C→D SEARAH JARUM JAM dengan A di depan-kiri
-// (kiri arah drift), mengikuti kebiasaan peta SAR Basarnas.
+// Kotak search area mengikuti partikel (permintaan 2026-11-25):
+// tiap frame, SEMUA posisi partikel (offset NM dari datum; interpolasi antar
+// snapshot per jam dengan aturan stranded yang SAMA dengan penggambaran di
+// canvas) diproyeksikan ke sumbu drift — u searah drift, v ke kanan arah
+// drift. Kotak persegi = sekat terkecil berorientasi drift yang memuat
+// SELURUH partikel (margin 6% + 0,1 NM) — pusat kotak otomatis mengikuti
+// awan partikel dan tidak ada partikel di luar kotak. Sudut A→B→C→D
+// SEARAH JARUM JAM dengan A di depan-kiri (kiri arah drift), mengikuti
+// kebiasaan peta SAR Basarnas.
 // ---------------------------------------------------------------------------
 
-interface SearchBoxData {
+export interface ParticleBox {
   corners: Record<'A' | 'B' | 'C' | 'D', [number, number]>;
   sideNm: number;
-  areaNm2: number;
-  areaKm2: number;
   centerLat: number;
   centerLon: number;
   bearingDeg: number;
-  hours: number;
 }
 
-function computeSearchBox(res: McResult): SearchBoxData | null {
-  if (res.horizons.length === 0) return null;
-  const h = res.horizons.reduce((a, b) => (b.hours > a.hours ? b : a));
-  const areaNm2 = h.snapshotAreaNm2 > 0.01 ? h.snapshotAreaNm2 : Math.max(0.01, h.envelopeAreaNm2);
-  const sideNm = Math.sqrt(areaNm2);
-  const dLatN = h.centerLat - res.datumLat;
-  const dLonN = (h.centerLon - res.datumLon) * Math.cos((res.datumLat * Math.PI) / 180);
-  const bearingDeg = ((Math.atan2(dLonN, dLatN) * 180) / Math.PI + 360) % 360;
-  // offset pusat sebaran horizon (NM): kotak TERSENTER DI PUSAT SEBARAN,
-  // bukan di datum (dulu tersangkut di datum — tidak mengikuti drift).
-  const cxNm = (h.centerLon - res.datumLon) * 60 * Math.max(0.05, Math.cos((res.datumLat * Math.PI) / 180));
-  const cyNm = (h.centerLat - res.datumLat) * 60;
+export function computeParticleBox(
+  res: Pick<McResult, 'datumLat' | 'datumLon' | 'headers' | 'snapX' | 'snapY' | 'snapStranded'>,
+  fIdx: number,
+  count: number,
+): ParticleBox | null {
+  const maxSnap = res.snapX.length - 1;
+  const maxHdr = res.headers.length - 1;
+  if (maxSnap < 0 || maxHdr < 0 || res.snapX[0].length === 0) return null;
+  const i0 = Math.max(0, Math.min(maxSnap, Math.floor(fIdx)));
+  const i1 = Math.min(maxSnap, i0 + 1);
+  const f = Math.max(0, Math.min(1, fIdx - i0));
+  const n = Math.max(1, Math.min(count, res.snapX[i0].length));
+  // orientasi searah drift: bearing datum → pusat sebaran aktif (header per jam)
+  const h0 = res.headers[Math.min(i0, maxHdr)];
+  const h1 = res.headers[Math.min(i1, maxHdr)];
+  const cx = h0.cx * (1 - f) + h1.cx * f;
+  const cy = h0.cy * (1 - f) + h1.cy * f;
+  const bearingDeg = ((Math.atan2(cx * Math.cos((res.datumLat * Math.PI) / 180), cy) * 180) / Math.PI + 360) % 360;
   const th = (bearingDeg * Math.PI) / 180;
   const ux = Math.sin(th); // sumbu searah drift (komponen timur, NM)
   const uy = Math.cos(th); // sumbu searah drift (komponen utara, NM)
   const vx = uy; // sumbu ke-KANAN arah drift
   const vy = -ux;
+  const X0 = res.snapX[i0];
+  const X1 = res.snapX[i1];
+  const Y0 = res.snapY[i0];
+  const Y1 = res.snapY[i1];
+  const S0 = res.snapStranded[i0];
+  const S1 = res.snapStranded[i1];
+  let suMin = Infinity;
+  let suMax = -Infinity;
+  let svMin = Infinity;
+  let svMax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    let x: number;
+    let y: number;
+    if (S0[i] > 0 || S1[i] > 0 || f <= 0) {
+      // terdampar sekarang / mencapai pantai berikutnya / tepat pada snapshot —
+      // persis logika penggambaran partikel di canvas (tidak diinterpolasi
+      // melewati pantai) agar kotak selalu cocok dengan titik yang terlihat
+      x = X0[i];
+      y = Y0[i];
+    } else {
+      x = X0[i] * (1 - f) + X1[i] * f;
+      y = Y0[i] * (1 - f) + Y1[i] * f;
+    }
+    const su = x * ux + y * uy;
+    const sv = x * vx + y * vy;
+    if (su < suMin) suMin = su;
+    if (su > suMax) suMax = su;
+    if (sv < svMin) svMin = sv;
+    if (sv > svMax) svMax = sv;
+  }
+  if (!Number.isFinite(suMin) || !Number.isFinite(svMin)) return null;
+  // persegi bersekat terkecil yang memuat SEMUA partikel + margin kecil
+  const spanU = suMax - suMin;
+  const spanV = svMax - svMin;
+  const sideNm = Math.max(0.5, Math.max(spanU, spanV) * 1.06 + 0.1);
   const half = sideNm / 2;
+  const su0 = (suMin + suMax) / 2;
+  const sv0 = (svMin + svMax) / 2;
   const corner = (su: number, sv: number): [number, number] =>
-    offsetToLatLon(res.datumLat, res.datumLon, cxNm + su * ux + sv * vx, cyNm + su * uy + sv * vy);
+    offsetToLatLon(res.datumLat, res.datumLon, su * ux + sv * vx, su * uy + sv * vy);
+  const [centerLat, centerLon] = offsetToLatLon(res.datumLat, res.datumLon, su0 * ux + sv0 * vx, su0 * uy + sv0 * vy);
   return {
-    corners: { A: corner(half, -half), B: corner(half, half), C: corner(-half, half), D: corner(-half, -half) },
+    corners: {
+      A: corner(su0 + half, sv0 - half),
+      B: corner(su0 + half, sv0 + half),
+      C: corner(su0 - half, sv0 + half),
+      D: corner(su0 - half, sv0 - half),
+    },
     sideNm,
-    areaNm2,
-    areaKm2: areaNm2 * NM_TO_KM * NM_TO_KM,
-    centerLat: h.centerLat,
-    centerLon: h.centerLon,
+    centerLat,
+    centerLon,
     bearingDeg,
-    hours: h.hours,
   };
 }
 
@@ -236,30 +300,10 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     const idxNext = Math.min(res.snapX.length - 1, idx + 1);
     const frac = fIdx - idx;
 
-    // heatmap POC (grid horizon terbesar / envelope sesuai toggle)
-    if (layers.showHeatmap) {
-      const grid = layers.showEnvelope ? res.pocGridEnvelope : res.pocGrid;
-      const cellLon = grid.cellDeg / Math.max(0.05, Math.cos(((grid.minLat + grid.ny * grid.cellDeg / 2) * Math.PI) / 180));
-      for (let j = 0; j < grid.ny; j++) {
-        for (let i = 0; i < grid.nx; i++) {
-          const v = grid.poc[j * grid.nx + i];
-          if (v <= 0.0005) continue;
-          const lat = grid.minLat + (j + 0.5) * grid.cellDeg;
-          const lon = grid.minLon + (i + 0.5) * cellLon;
-          // koordinat LAYER point (bukan container): canvas kini anak pane
-          // mcParticles yang ikut transform peta — pola L.Canvas Leaflet.
-          const p = map.latLngToLayerPoint([lat, lon]);
-          const degPx = Math.abs(
-            map.latLngToLayerPoint([lat + grid.cellDeg, lon]).y - p.y,
-          );
-          const size = Math.max(4, degPx);
-          ctx.globalAlpha = Math.min(0.85, 0.15 + v * 3);
-          ctx.fillStyle = `hsl(${230 - v * 200}, 85%, ${75 - v * 3}%)`;
-          ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
+    // heatmap POC DIHAPUS (permintaan 2026-11-25): blob gradasi biru→merah
+    // itu statis (grid POC akhir, tidak bergerak saat animasi) — oleh user
+    // disebut "bayangan partikel" dan diminta dihapus. Hanya partikel yang
+    // digambar di canvas kini.
     if (!layers.showParticles) return;
     const count = Math.min(layers.particleCount, res.snapX[idx].length);
     // trail: posisi 3 snapshot sebelumnya dengan alpha memudar (saat animasi)
@@ -309,7 +353,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       }
     }
     ctx.globalAlpha = 1;
-  }, [result, layers.showParticles, layers.showHeatmap, layers.showEnvelope, layers.particleCount, playing]);
+  }, [result, layers.showParticles, layers.particleCount, playing]);
 
   const drawRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -470,19 +514,10 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     mg.clearLayers();
     vg.clearLayers();
 
-    const addPoly = (poly: LatLonRing[], color: string, weight: number, fillOpacity: number, dash?: string): void => {
-      const rings = poly.map((r) => r.pts.map(([lat, lon]) => [lat, lon] as [number, number]));
-      L.polygon(rings, { color, weight, fillOpacity, dashArray: dash }).addTo(lg);
-    };
-
-    for (const c of res.contourEnvelope) {
-      if (!layers.showEnvelope) continue;
-      for (const poly of c.polygons) addPoly(poly, HORIZON_COLORS[c.hours] ?? '#7c3aed', 2, 0.08, '6 4');
-    }
-    for (const c of res.contourSnapshot) {
-      if (!layers.showSnapshot) continue;
-      for (const poly of c.polygons) addPoly(poly, HORIZON_COLORS[c.hours] ?? '#7c3aed', 2.5, 0.18);
-    }
+    // BAYANGAN STATIS DIHAPUS (permintaan 2026-11-25): kontur "Area snapshot"
+    // & "Area envelope" (ring biru/orange/merah per horizon) tidak bergerak
+    // saat animasi — tidak digambar lagi di peta. Data kontur tetap dihitung
+    // engine untuk panel hasil & laporan; hanya render peta yang dihapus.
     if (layers.showLevels) {
       for (const lv of res.contourLevels) {
         for (const ring of lv.rings) {
@@ -563,67 +598,23 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       }
     }
 
-    // fit bounds sekali setelah result baru
-    const pts: [number, number][] = [];
-    for (const c of res.contourEnvelope) {
-      for (const poly of c.polygons) for (const ring of poly) for (const [la, lo] of ring.pts) pts.push([la, lo]);
-    }
-    pts.push([res.datumLat, res.datumLon]);
-    if (layers.showSearchBox) {
-      const box = computeSearchBox(res);
-      if (box) for (const k of ['A', 'B', 'C', 'D'] as const) pts.push(box.corners[k]);
-    }
+    // fit bounds sekali setelah result baru — mengikuti sebaran partikel
+    // AKTUAL pada snapshot terakhir (kotak search area kini mengikuti
+    // partikel; kontur statis sudah dihapus dari peta)
+    const pts: [number, number][] = [[res.datumLat, res.datumLon]];
+    const fullBox = computeParticleBox(res, res.snapX.length - 1, res.snapX[0]?.length ?? 0);
+    if (fullBox) for (const k of ['A', 'B', 'C', 'D'] as const) pts.push(fullBox.corners[k]);
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
-  }, [
-    result,
-    layers.showEnvelope,
-    layers.showSnapshot,
-    layers.showLevels,
-    layers.showTrack,
-    layers.showVectors,
-    layers.showSearchBox,
-  ]);
-
-  const computeBoxNow = (
-    res: McResult,
-    cxNm: number,
-    cyNm: number,
-    tMs: number,
-  ): { corners: Record<'A' | 'B' | 'C' | 'D', [number, number]>; sideNm: number; pct: number; bearingDeg: number; cLat: number; cLon: number } | null => {
-    const base = computeSearchBox(res);
-    if (!base) return null;
-    const hoursNow = Math.max(0, (tMs - res.tDatumMs) / 3600_000);
-    const grow = Math.min(1, hoursNow / base.hours);
-    const sideNow = Math.max(0.5, base.sideNm * grow);
-    const [cLat, cLon] = offsetToLatLon(res.datumLat, res.datumLon, cxNm, cyNm);
-    const dLat = cLat - res.datumLat;
-    const dLon = cLon - res.datumLon;
-    const bearingDeg = ((Math.atan2(dLon * Math.cos((res.datumLat * Math.PI) / 180), dLat) * 180) / Math.PI + 360) % 360;
-    const th = (bearingDeg * Math.PI) / 180;
-    const ux = Math.sin(th);
-    const uy = Math.cos(th);
-    const vx = uy;
-    const vy = -ux;
-    const half = sideNow / 2;
-    const corner = (su: number, sv: number): [number, number] =>
-      offsetToLatLon(res.datumLat, res.datumLon, cxNm + su * ux + sv * vx, cyNm + su * uy + sv * vy);
-    return {
-      corners: { A: corner(half, -half), B: corner(half, half), C: corner(-half, half), D: corner(-half, -half) },
-      sideNm: sideNow,
-      pct: Math.round(grow * 100),
-      bearingDeg,
-      cLat,
-      cLon,
-    };
-  };
+  }, [result, layers.showLevels, layers.showTrack, layers.showVectors]);
 
   // ---- vektor drift LANGSUNG + kotak search area LANGSUNG — bergerak -------
   // Datum/LKP → pusat sebaran pada waktu aktif (interpolasi antar header per
   // jam): saat "Putar" dipencet, garis + mata panah tumbuh mengikuti hasil
   // hitungan drift arus & angin — bukan garis statis. Kotak search area +
-  // label sudut A–D ikut bergerak: pusat di pusat sebaran aktif, orientasi
-  // searah drift aktif, sisi tumbuh ∝ waktu sampai ukuran penuh horizon
-  // terbesar. Keduanya diperbarui tiap frame oleh loop animasi/slider.
+  // label sudut A–D ikut bergerak dan kini dihitung dari SEBARAN PARTIKEL
+  // AKTUAL (computeParticleBox): semua partikel SELALU di dalam kotak, sisi
+  // tumbuh mengikuti lebarnya awan partikel, pusat mengikuti drift. Keduanya
+  // diperbarui tiap frame oleh loop animasi/slider.
   useEffect(() => {
     const lg = liveRef.current;
     const res = result;
@@ -654,7 +645,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
       C: 'Sudut C — belakang kanan',
       D: 'Sudut D — belakang kiri',
     };
-    const showBox = layers.showSearchBox && computeSearchBox(res) !== null;
+    const showBox = layers.showSearchBox;
     const boxPoly = showBox
       ? L.polygon([], {
           color: '#0f172a',
@@ -720,9 +711,15 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
         );
       }
 
-      // ---- kotak search area live (pusat & orientasi & sisi mengikuti waktu)
+      // ---- kotak search area live: dari SEBARAN PARTIKEL AKTUAL ----------
+      // Semua partikel (interpolasi antar snapshot per jam + aturan stranded
+      // sama persis dengan canvas) diproyeksikan ke sumbu drift → persegi
+      // bersekat terkecil yang memuat SEMUA partikel + margin. Kotak
+      // otomatis mengikuti awan partikel & tumbuh bersamaannya.
       if (boxPoly) {
-        const live = computeBoxNow(res, cx, cy, tNow);
+        const snapIdx = Math.max(0, Math.min(res.snapX.length - 1, Math.floor(fIdx)));
+        const count = Math.min(layers.particleCount, res.snapX[snapIdx]?.length ?? 0);
+        const live = computeParticleBox(res, fIdx, count);
         if (live) {
           const c = live.corners;
           boxPoly.setLatLngs([c.A, c.B, c.C, c.D]);
@@ -731,8 +728,8 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
           if (hourTick !== lastBoxHour) {
             lastBoxHour = hourTick;
             boxPoly.setTooltipContent(
-              `Kotak search area (mengikuti drift) @ ${fmtTw(tNow)} — sisi ${live.sideNm.toFixed(1)} NM × ${live.sideNm.toFixed(1)} NM ` +
-                `(${live.pct}% dari ukuran penuh) · pusat ${fmtDms(live.cLat, true)} ${fmtDms(live.cLon, false)} ` +
+              `Kotak search area (mengikuti partikel) @ ${fmtTw(tNow)} — sisi ${live.sideNm.toFixed(1)} NM × ${live.sideNm.toFixed(1)} NM ` +
+                `· SEMUA partikel di dalam kotak · pusat ${fmtDms(live.centerLat, true)} ${fmtDms(live.centerLon, false)} ` +
                 `· orientasi searah drift ${live.bearingDeg.toFixed(0)}° · sudut A→B→C→D searah jarum jam`,
             );
           }
@@ -741,7 +738,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     };
     liveUpdateRef.current = update;
     update(timeRef.current);
-  }, [result, layers.showVectors, layers.showSearchBox]);
+  }, [result, layers.showVectors, layers.showSearchBox, layers.particleCount]);
 
   // ---- animasi --------------------------------------------------------------
   useEffect(() => {
