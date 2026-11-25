@@ -58,25 +58,33 @@
  *    pusat sebaran pada waktu aktif (interpolasi antar header per jam) +
  *    mata panah + titik pusat, diperbarui tiap frame oleh loop animasi/slider.
  *
+ * Perbaikan 2026-11-25 (keempat — "partikel sama kotak search area msh belum
+ * gerak" — AKAR MASALAH SEBENARNYA, terverifikasi runtime headless):
+ *  - Canvas partikel/heatmap dulu SAUDARA .leaflet-map-pane (anak langsung
+ *    container) dengan z-index 350 — padahal .leaflet-map-pane sendiri ber-
+ *    z-index 400 (rule .leaflet-pane di leaflet.css). Akibatnya SELURUH isi
+ *    peta (tile + pane vektor + renderer canvas Leaflet) menggambar DI ATAS
+ *    canvas partikel: partikel, trail, dan heatmap TAK PERNAH terlihat —
+ *    yang tampil hanya kontur statis + vektor live (Leaflet layers) — persis
+ *    keluhan "vektor & kotak bergerak, partikel tidak".
+ *    Terverifikasi empiris: elementFromPoint di tengah peta mengenai canvas
+ *    renderer Leaflet (z 400) — bukan canvas partikel; toDataURL canvas
+ *    partikel berubah tiap frame (partikel memang bergerak — hanya tak
+ *    terlihat).
+ *  - Perbaikan: canvas dipindah ke PANE KHUSUS Leaflet 'mcParticles'
+ *    (map.createPane, z-index 350) yang menjadi ANAK mapPane — urutan gambar
+ *    benar: tile (tilePane 200) < partikel (mcParticles 350) < vektor/area
+ *    (overlayPane 400) < label sudut (markerPane 600). Koordinat gambar
+ *    berganti dari latLngToContainerPoint → latLngToLayerPoint (pane ikut
+ *    transform peta, persis pola L.Canvas bawaan Leaflet).
+ *
  * Perbaikan 2026-11-25 (ketiga — "partikel & kotak belum bergerak"):
- *  - Terverifikasi runtime (build produksi + browser headless): mesin, data
- *    (84 snapshot), loop rAF, dan partikel BERGERAK — akar keluhan ada di
- *    dua titik lain:
  *  - (1) JEBAKAN "klik Putar saat simulasi masih berjalan": kontrol animasi
  *    dirender meski result belum ada; klik Putar diam tanpa penjelasan.
  *    Kini: Putar/-1j/+1j/kecepatan/slider DISABLE saat hasil belum tersedia
  *    (dengan tooltip penjelas), dan hasil BARU LANGSUNG AUTO-PUTAR (kecuali
  *    prefers-reduced-motion) — niat "klik Putar" user dihormati tanpa klik
  *    ulang setelah menunggu simulasi.
- *  - (2) KOTAK SEARCH AREA kini BERGERAK mengikuti animasi: pusat kotak =
- *    pusat sebaran aktif (interpolasi antar header per jam), orientasi =
- *    bearing datum→pusat aktif, sisi tumbuh ∝ waktu (bias persisten per
- *    partikel → sebaran offset ∝ t; teori & terverifikasi di probe) sampai
- *    ukuran penuh sisi = √area horizon terbesar, label sudut A–D ikut
- *    berpindah tiap frame. Sekaligus membetulkan bug posisi: dulu kotak
- *    TERSENTER DI DATUM (offset horizon tidak dijumlahkan) meski komentar &
- *    tooltip mengaku pusat di pusat sebaran — kini pusat benar-benar di
- *    pusat sebaran aktif.
  */
 
 import L from 'leaflet';
@@ -238,9 +246,11 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
           if (v <= 0.0005) continue;
           const lat = grid.minLat + (j + 0.5) * grid.cellDeg;
           const lon = grid.minLon + (i + 0.5) * cellLon;
-          const p = map.latLngToContainerPoint([lat, lon]);
+          // koordinat LAYER point (bukan container): canvas kini anak pane
+          // mcParticles yang ikut transform peta — pola L.Canvas Leaflet.
+          const p = map.latLngToLayerPoint([lat, lon]);
           const degPx = Math.abs(
-            map.latLngToContainerPoint([lat + grid.cellDeg, lon]).y - p.y,
+            map.latLngToLayerPoint([lat + grid.cellDeg, lon]).y - p.y,
           );
           const size = Math.max(4, degPx);
           ctx.globalAlpha = Math.min(0.85, 0.15 + v * 3);
@@ -261,7 +271,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
         ctx.fillStyle = '#1e293b';
         for (let i = 0; i < count; i++) {
           if (res.snapStranded[ti][i]) continue;
-          const p = map.latLngToContainerPoint([
+          const p = map.latLngToLayerPoint([
             res.datumLat + res.snapY[ti][i] / 60,
             res.datumLon + res.snapX[ti][i] / 60,
           ]);
@@ -287,7 +297,7 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
         lat = res.datumLat + (res.snapY[idx][i] * (1 - frac) + res.snapY[idxNext][i] * frac) / 60;
         lon = res.datumLon + (res.snapX[idx][i] * (1 - frac) + res.snapX[idxNext][i] * frac) / 60;
       }
-      const p = map.latLngToContainerPoint([lat, lon]);
+      const p = map.latLngToLayerPoint([lat, lon]);
       if (strandedHere) {
         ctx.fillStyle = '#b45309';
         ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
@@ -328,6 +338,15 @@ export default function MCMap({ result, layers, onTimeIndexChange }: Props) {
     liveRef.current = L.layerGroup().addTo(map);
     officesRef.current = L.layerGroup().addTo(map);
     kansarRef.current = L.layerGroup().addTo(map);
+    // PANE KHUSUS canvas partikel — ANAK mapPane dengan z 350: di atas tile
+    // (tilePane 200), di bawah vektor/area (overlayPane 400) & label sudut
+    // (markerPane 600). Dulu canvas = SAUDARA mapPane (z-index 350 < 400)
+    // sehingga SELURUH peta menggambar di atasnya — partikel/heatmap tak
+    // pernah terlihat (akar masalah "partikel tidak bergerak", 2026-11-25).
+    const particlePane = map.createPane('mcParticles');
+    particlePane.style.zIndex = '350';
+    particlePane.style.pointerEvents = 'none';
+    if (canvasRef.current) particlePane.appendChild(canvasRef.current);
     mapRef.current = map;
     // sinkronkan ukuran canvas dengan container peta
     const resize = (): void => {
