@@ -5,8 +5,14 @@
  *
  * HANYA BACA (spesifikasi §5): plot kurva leeway per kategori dari
  * leeway_iamsar2022.json + tabel nilai pada 5/10/20/30 kt dengan kolom
- * "sesuai gambar IAMSAR? (ya/tidak)" yang disimpan lokal (localStorage)
- * supaya pengguna bisa membandingkan dengan Figure N-2/N-3 di manual.
+ * "sesuai gambar IAMSAR? (ya/tidak)".
+ *
+ * Kolom ya/tidak PRA-DIISI hasil verifikasi otomatis (leeway_verifikasi.json,
+ * dihasilkan scripts/verifyLeeway.ts): pencocokan rekonstruksi MC terhadap
+ * digitisasi resmi manual (src/methods/iamsar/leewayN.ts — PDF IAMSAR 2022
+ * Vol II, analisis piksel) + nilai uji spesifikasi §5. Pilihan manual
+ * pengguna (localStorage) tetap MENIMPA isi awal; memilih "— auto —"
+ * mengembalikan tampilan ke verdict otomatis.
  * Status verifikasi (confidence) wajib tampil.
  */
 
@@ -18,6 +24,7 @@ import {
   listLeewayCategories,
   type LeewayCategory,
 } from '../leeway';
+import verdictJson from '../data/leeway_verifikasi.json';
 import styles from '../styles/montecarlo.module.css';
 
 /** Anotasi confidence IAMSAR (Figure N-2/N-3) — bahasa asli manual,
@@ -30,6 +37,27 @@ const CONFIDENCE_LABEL: Record<string, string> = {
 
 const CHECK_KEY = 'mc.leewayVerify.v1';
 const WIND_POINTS = [5, 10, 20, 30];
+
+interface VerdictRow {
+  id: string;
+  label: string;
+  verdict: 'ya' | 'tidak';
+  note: string;
+}
+
+const VERDICTS = verdictJson as unknown as {
+  meta: { generated_at: string; ringkasan: string; metode: string };
+  results: VerdictRow[];
+};
+
+/** Verdict otomatis per kategori (pra-isi kolom ya/tidak). */
+const AUTO_VERDICT: Record<string, 'ya' | 'tidak'> = Object.fromEntries(
+  VERDICTS.results.map((r) => [r.id, r.verdict]),
+);
+/** Catatan verifikasi otomatis (tooltip pada select). */
+const AUTO_NOTE: Record<string, string> = Object.fromEntries(
+  VERDICTS.results.map((r) => [r.id, r.note]),
+);
 
 function curvePoints(cat: LeewayCategory): string {
   const pts: string[] = [];
@@ -62,6 +90,11 @@ export default function MCLeewayVerify() {
       /* abaikan */
     }
   };
+
+  /** Nilai efektif kolom: pilihan manual pengguna → jika kosong, verdict otomatis. */
+  const effective = (id: string): 'ya' | 'tidak' | undefined => checks[id] ?? AUTO_VERDICT[id];
+
+  const flagged = VERDICTS.results.filter((r) => r.verdict === 'tidak');
 
   const [activeFig, setActiveFig] = useState<'N-2' | 'N-3'>('N-2');
   const figCats = cats.filter((c) => c.figure === activeFig);
@@ -151,11 +184,19 @@ export default function MCLeewayVerify() {
                   <td>{CONFIDENCE_LABEL[c.confidence] ?? c.confidence}</td>
                   <td>
                     <select
-                      value={checks[c.id] ?? ''}
+                      value={effective(c.id) ?? ''}
                       onChange={(e) => setCheck(c.id, (e.target.value || undefined) as 'ya' | 'tidak' | undefined)}
+                      title={`Verifikasi otomatis: ${AUTO_NOTE[c.id] ?? '-'} — pilihan manual menimpa isi awal.`}
                       className={`${styles.mcSelect} ${styles.mcSelectSmall}`}
+                      style={
+                        effective(c.id) === 'tidak'
+                          ? { borderColor: '#dc2626', background: '#fef2f2', fontWeight: 700 }
+                          : effective(c.id) === 'ya'
+                            ? { background: '#f0fdf4' }
+                            : undefined
+                      }
                     >
-                      <option value="">— pilih —</option>
+                      <option value="">— auto ({AUTO_VERDICT[c.id] ?? '?'}) —</option>
                       <option value="ya">ya</option>
                       <option value="tidak">tidak</option>
                     </select>
@@ -164,6 +205,21 @@ export default function MCLeewayVerify() {
               ))}
             </tbody>
           </table>
+          <div className={styles.mcNote} style={{ marginTop: 8 }}>
+            Kolom ya/tidak PRA-DIISI hasil verifikasi otomatis ({VERDICTS.meta.ringkasan}, {VERDICTS.meta.generated_at})
+            — rekonstruksi MC dicocokkan dengan digitisasi resmi manual <code>src/methods/iamsar/leewayN.ts</code>{' '}
+            (divergensi &amp; error = angka tercetak legenda; garis: Δslope ≤ 0,002, Δintercept ≤ 0,03, ΔLW 10/20/30 kt &lt; 0,05 kt){' '}
+            plus nilai uji spesifikasi §5. Detil per kategori: <code>src/montecarlo/data/leeway_verifikasi.json</code>{' '}
+            (tooltip pada tiap select). Pilihan manual Anda (localStorage) menimpa isi awal; pilih "— auto —" untuk kembali.
+          </div>
+          {flagged.length > 0 && (
+            <div className={styles.mcWarn} style={{ marginTop: 6 }}>
+              <b>Perlu pembacaan ulang manual ({flagged.length}):</b>{' '}
+              {flagged.map((f) => (
+                <div key={f.id}>• {f.label} — {f.note}</div>
+              ))}
+            </div>
+          )}
           <div className={styles.mcNote} style={{ marginTop: 8 }}>
             Nilai uji unit spesifikasi §5 (tersedia di <code>tests/montecarlo/mcLeeway.test.ts</code>): N3-D@20=0,60 · N3-J@20=1,41 · N3-A@34=0,58 · N2-P6@20=0,87 (0,042×20+0,03) · wind current 20 kt=0,715.
           </div>

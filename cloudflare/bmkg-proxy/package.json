@@ -1,0 +1,15 @@
+{
+  "name": "bmkg-maritim-sar-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker — proxy ber-cache untuk API BMKG Maritim (InaFlows/InaWaves) bagi profil Monte Carlo SAR-Calculation",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

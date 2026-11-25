@@ -197,7 +197,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
         `GAGAL: ${msg}`,
         isProxyConfigured()
           ? 'Proxy terkonfigurasi — periksa log proxy.'
-          : 'API BMKG dilindungi Cloudflare challenge — konfigurasikan NEXT_PUBLIC_BMKG_PROXY (mis. Cloudflare Worker), atau gunakan mode manual.',
+          : 'API BMKG dilindungi Cloudflare challenge — konfigurasikan NEXT_PUBLIC_MC_BMKG_PROXY (mis. Cloudflare Worker cloudflare/bmkg-proxy), atau gunakan mode manual.',
       ]);
     } finally {
       setEnvBusy(false);
@@ -565,6 +565,7 @@ export default function MonteCarloScreen({ onClose }: Props) {
           {!isProxyConfigured() && sumber === 'bmkg' && (
             <div className={styles.mcWarn}>
               Catatan: API BMKG Maritim dilindungi Cloudflare challenge. Uji langsung dari sandbox mengembalikan halaman &quot;Just a moment…&quot;. Konfigurasikan env <code>NEXT_PUBLIC_MC_BMKG_PROXY</code> (proxy dengan cache, ambil hanya kotak area sekitar LKP) atau pakai mode manual.{' '}
+              Worker Cloudflare siap deploy: <code>cloudflare/bmkg-proxy</code> (lihat README-nya).
               {LEEWAY_DATA.meta.verification_page && <span>Data yang lebih tua dari 6 jam / simulasi melewati ujung prakiraan ditandai di bilah waktu.</span>}
             </div>
           )}

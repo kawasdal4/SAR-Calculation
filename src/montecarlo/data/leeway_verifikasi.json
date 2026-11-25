@@ -1,0 +1,1319 @@
+{
+ "meta": {
+  "generated_at": "2026-11-25",
+  "metode": "Pencocokan otomatis (scripts/verifyLeeway.ts): kategori rekonstruksi MC (leeway_iamsar2022.json) vs digitisasi resmi manual (src/methods/iamsar/leewayN.ts — PDF IAMSAR 2022 Vol II, analisis piksel) + nilai uji spesifikasi §5. Divergensi & probable leeway error = angka TERcetak legenda (VERIFIED). Toleransi garis: Δslope ≤ 0.002, Δintercept ≤ 0.03, ΔLW(10/20/30 kt) < 0.05 kt.",
+  "aturan_kink": "Di bawah 6 kt MC memakai interpolasi lurus ke nol (keputusan §3.3) — graf manual tidak menggambar < ~6 kt, jadi pembandingan garis memakai 10/20/30 kt.",
+  "ringkasan": "38 ya / 1 tidak dari 39 kategori",
+  "masalah_pemetaan": []
+ },
+ "results": [
+  {
+   "id": "n2-no-ballast-no-canopy-no-drogue",
+   "label": "No ballast, no canopy, no drogue",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P1",
+   "refLineId": "N2-L1",
+   "refSlope": 0.05718,
+   "refIntercept": 0.2016,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0005999999999999339,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.7736000000000001,
+     "ref": 0.7734
+    },
+    {
+     "u": 20,
+     "mc": 1.3456000000000001,
+     "ref": 1.3452
+    },
+    {
+     "u": 30,
+     "mc": 1.9176,
+     "ref": 1.917
+    }
+   ],
+   "note": "garis MC N2-P1 = digitisasi N2-L1 (a·u+b: 0.05718/0.2016)"
+  },
+  {
+   "id": "n2-no-ballast-canopy-unknown",
+   "label": "No ballast; canopy unknown, drogue unknown",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P6",
+   "refLineId": "N2-L2",
+   "refSlope": 0.0421,
+   "refIntercept": 0.023,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.006000000000000061,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.45000000000000007,
+     "ref": 0.444
+    },
+    {
+     "u": 20,
+     "mc": 0.8700000000000001,
+     "ref": 0.865
+    },
+    {
+     "u": 30,
+     "mc": 1.29,
+     "ref": 1.2859999999999998
+    }
+   ],
+   "note": "garis MC N2-P6 = digitisasi N2-L2 (a·u+b: 0.0421/0.023)"
+  },
+  {
+   "id": "n2-aviation-4-6-person-no-drogue",
+   "label": "Aviation liferaft (4-6 person) w/o drogue",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P6",
+   "refLineId": "N2-L2",
+   "refSlope": 0.0421,
+   "refIntercept": 0.023,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.006000000000000061,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.45000000000000007,
+     "ref": 0.444
+    },
+    {
+     "u": 20,
+     "mc": 0.8700000000000001,
+     "ref": 0.865
+    },
+    {
+     "u": 30,
+     "mc": 1.29,
+     "ref": 1.2859999999999998
+    }
+   ],
+   "note": "garis MC N2-P6 = digitisasi N2-L2 (a·u+b: 0.0421/0.023)"
+  },
+  {
+   "id": "n2-life-capsule-enclosed",
+   "label": "Life capsule - fully enclosed",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P2",
+   "refLineId": "N2-L3",
+   "refSlope": 0.03806,
+   "refIntercept": -0.0866,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.000040000000000151026,
+   "lwTable": [
+    {
+     "u": 6,
+     "mc": 0.1418,
+     "ref": 0.14176
+    },
+    {
+     "u": 8,
+     "mc": 0.2179,
+     "ref": 0.21787999999999996
+    },
+    {
+     "u": 10,
+     "mc": 0.294,
+     "ref": 0.29399999999999993
+    },
+    {
+     "u": 12,
+     "mc": 0.3701,
+     "ref": 0.37011999999999995
+    },
+    {
+     "u": 14,
+     "mc": 0.4462,
+     "ref": 0.44623999999999997
+    },
+    {
+     "u": 16,
+     "mc": 0.5224,
+     "ref": 0.5223599999999999
+    },
+    {
+     "u": 18,
+     "mc": 0.5985,
+     "ref": 0.5984799999999999
+    },
+    {
+     "u": 20,
+     "mc": 0.6746,
+     "ref": 0.6745999999999999
+    },
+    {
+     "u": 22,
+     "mc": 0.7507,
+     "ref": 0.7507199999999999
+    },
+    {
+     "u": 24,
+     "mc": 0.8268,
+     "ref": 0.8268399999999999
+    },
+    {
+     "u": 26,
+     "mc": 0.903,
+     "ref": 0.9029599999999999
+    },
+    {
+     "u": 28,
+     "mc": 0.9791,
+     "ref": 0.97908
+    },
+    {
+     "u": 30,
+     "mc": 1.0552,
+     "ref": 1.0552
+    },
+    {
+     "u": 32,
+     "mc": 1.1313,
+     "ref": 1.1313199999999999
+    },
+    {
+     "u": 34,
+     "mc": 1.2074,
+     "ref": 1.2074399999999998
+    }
+   ],
+   "note": "garis MC N2-P2 = digitisasi N2-L3 (a·u+b: 0.03806/-0.0866)"
+  },
+  {
+   "id": "n2-deep-ballast",
+   "label": "Deep ballast (with canopy)",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P3",
+   "refLineId": "N2-L4",
+   "refSlope": 0.03005,
+   "refIntercept": 0.0143,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0014999999999999458,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.31529999999999997,
+     "ref": 0.31479999999999997
+    },
+    {
+     "u": 20,
+     "mc": 0.6163,
+     "ref": 0.6153
+    },
+    {
+     "u": 30,
+     "mc": 0.9172999999999999,
+     "ref": 0.9158
+    }
+   ],
+   "note": "garis MC N2-P3 = digitisasi N2-L4 (a·u+b: 0.03005/0.0143)"
+  },
+  {
+   "id": "n2-shallow-ballast-no-drogue",
+   "label": "Shallow ballast with no drogue",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P3",
+   "refLineId": "N2-L4",
+   "refSlope": 0.03005,
+   "refIntercept": 0.0143,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0014999999999999458,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.31529999999999997,
+     "ref": 0.31479999999999997
+    },
+    {
+     "u": 20,
+     "mc": 0.6163,
+     "ref": 0.6153
+    },
+    {
+     "u": 30,
+     "mc": 0.9172999999999999,
+     "ref": 0.9158
+    }
+   ],
+   "note": "garis MC N2-P3 = digitisasi N2-L4 (a·u+b: 0.03005/0.0143)"
+  },
+  {
+   "id": "n2-shallow-ballast-unknown-drogue",
+   "label": "Shallow ballast with unknown drogue",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P3",
+   "refLineId": "N2-L4",
+   "refSlope": 0.03005,
+   "refIntercept": 0.0143,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0014999999999999458,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.31529999999999997,
+     "ref": 0.31479999999999997
+    },
+    {
+     "u": 20,
+     "mc": 0.6163,
+     "ref": 0.6153
+    },
+    {
+     "u": 30,
+     "mc": 0.9172999999999999,
+     "ref": 0.9158
+    }
+   ],
+   "note": "garis MC N2-P3 = digitisasi N2-L4 (a·u+b: 0.03005/0.0143)"
+  },
+  {
+   "id": "n2-no-ballast-canopy-drogue",
+   "label": "No ballast, with canopy and drogue",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P4",
+   "refLineId": "N2-L5",
+   "refSlope": 0.02507,
+   "refIntercept": -0.0466,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0009000000000000119,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.2044,
+     "ref": 0.20409999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.4554,
+     "ref": 0.4548
+    },
+    {
+     "u": 30,
+     "mc": 0.7064,
+     "ref": 0.7055
+    }
+   ],
+   "note": "garis MC N2-P4 = digitisasi N2-L5 (a·u+b: 0.02507/-0.0466)"
+  },
+  {
+   "id": "n2-aviation-46-person-evac-slide",
+   "label": "Aviation liferaft (46-person) Evac/slide",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P4",
+   "refLineId": "N2-L5",
+   "refSlope": 0.02507,
+   "refIntercept": -0.0466,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0009000000000000119,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.2044,
+     "ref": 0.20409999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.4554,
+     "ref": 0.4548
+    },
+    {
+     "u": 30,
+     "mc": 0.7064,
+     "ref": 0.7055
+    }
+   ],
+   "note": "garis MC N2-P4 = digitisasi N2-L5 (a·u+b: 0.02507/-0.0466)"
+  },
+  {
+   "id": "n2-sea-rescue-kit",
+   "label": "Sea rescue kit",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P4",
+   "refLineId": "N2-L5",
+   "refSlope": 0.02507,
+   "refIntercept": -0.0466,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0009000000000000119,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.2044,
+     "ref": 0.20409999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.4554,
+     "ref": 0.4548
+    },
+    {
+     "u": 30,
+     "mc": 0.7064,
+     "ref": 0.7055
+    }
+   ],
+   "note": "garis MC N2-P4 = digitisasi N2-L5 (a·u+b: 0.02507/-0.0466)"
+  },
+  {
+   "id": "n2-shallow-ballast-with-drogue",
+   "label": "Shallow ballast with drogue",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P4",
+   "refLineId": "N2-L5",
+   "refSlope": 0.02507,
+   "refIntercept": -0.0466,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0009000000000000119,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.2044,
+     "ref": 0.20409999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.4554,
+     "ref": 0.4548
+    },
+    {
+     "u": 30,
+     "mc": 0.7064,
+     "ref": 0.7055
+    }
+   ],
+   "note": "garis MC N2-P4 = digitisasi N2-L5 (a·u+b: 0.02507/-0.0466)"
+  },
+  {
+   "id": "n2-shallow-ballast-capsized",
+   "label": "Shallow ballast, capsized",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-D3",
+   "refLineId": "N2-L6",
+   "refSlope": 0.01698,
+   "refIntercept": -0.1038,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0006000000000000449,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.06620000000000001,
+     "ref": 0.06599999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.23620000000000002,
+     "ref": 0.23579999999999995
+    },
+    {
+     "u": 30,
+     "mc": 0.4062,
+     "ref": 0.40559999999999996
+    }
+   ],
+   "note": "garis MC N2-D3 = digitisasi N2-L6 (a·u+b: 0.01698/-0.1038)"
+  },
+  {
+   "id": "n2-piw-survival-suit",
+   "label": "PIW: survival suit",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-D1",
+   "refLineId": "N2-L7",
+   "refSlope": 0.01447,
+   "refIntercept": 0.0839,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0009000000000000119,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.22890000000000002,
+     "ref": 0.2286
+    },
+    {
+     "u": 20,
+     "mc": 0.3739,
+     "ref": 0.37329999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.5189,
+     "ref": 0.518
+    }
+   ],
+   "note": "garis MC N2-D1 = digitisasi N2-L7 (a·u+b: 0.01447/0.0839)"
+  },
+  {
+   "id": "n2-piw-deceased",
+   "label": "PIW: deceased",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-D1",
+   "refLineId": "N2-L7",
+   "refSlope": 0.01447,
+   "refIntercept": 0.0839,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0009000000000000119,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.22890000000000002,
+     "ref": 0.2286
+    },
+    {
+     "u": 20,
+     "mc": 0.3739,
+     "ref": 0.37329999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.5189,
+     "ref": 0.518
+    }
+   ],
+   "note": "garis MC N2-D1 = digitisasi N2-L7 (a·u+b: 0.01447/0.0839)"
+  },
+  {
+   "id": "n2-piw-gear-unknown",
+   "label": "PIW: position/survival gear unknown",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-D2",
+   "refLineId": "N2-L9",
+   "refSlope": 0.01128,
+   "refIntercept": 0.0558,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0005999999999999894,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.1688,
+     "ref": 0.1686
+    },
+    {
+     "u": 20,
+     "mc": 0.2818,
+     "ref": 0.2814
+    },
+    {
+     "u": 30,
+     "mc": 0.3948,
+     "ref": 0.3942
+    }
+   ],
+   "note": "garis MC N2-D2 = digitisasi N2-L9 (a·u+b: 0.01128/0.0558)"
+  },
+  {
+   "id": "n2-deep-ballast-capsized-swamped",
+   "label": "Deep ballast, capsized/swamped",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P5",
+   "refLineId": "N2-L8",
+   "refSlope": 0.00908,
+   "refIntercept": -0.0065,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0006000000000000449,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.08449999999999999,
+     "ref": 0.08429999999999999
+    },
+    {
+     "u": 20,
+     "mc": 0.1755,
+     "ref": 0.17509999999999998
+    },
+    {
+     "u": 30,
+     "mc": 0.2665,
+     "ref": 0.26589999999999997
+    }
+   ],
+   "note": "garis MC N2-P5 = digitisasi N2-L8 (a·u+b: 0.00908/-0.0065)"
+  },
+  {
+   "id": "n2-piw-scuba-suit",
+   "label": "PIW: scuba suit",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P5",
+   "refLineId": "N2-L8",
+   "refSlope": 0.00908,
+   "refIntercept": -0.0065,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0006000000000000449,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.08449999999999999,
+     "ref": 0.08429999999999999
+    },
+    {
+     "u": 20,
+     "mc": 0.1755,
+     "ref": 0.17509999999999998
+    },
+    {
+     "u": 30,
+     "mc": 0.2665,
+     "ref": 0.26589999999999997
+    }
+   ],
+   "note": "garis MC N2-P5 = digitisasi N2-L8 (a·u+b: 0.00908/-0.0065)"
+  },
+  {
+   "id": "n2-piw-vertical",
+   "label": "PIW: vertical",
+   "figure": "N-2",
+   "verdict": "ya",
+   "mcLineId": "N2-P7",
+   "refLineId": "N2-L10",
+   "refSlope": 0.0064,
+   "refIntercept": 0,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.064,
+     "ref": 0.064
+    },
+    {
+     "u": 20,
+     "mc": 0.128,
+     "ref": 0.128
+    },
+    {
+     "u": 30,
+     "mc": 0.192,
+     "ref": 0.192
+    }
+   ],
+   "note": "garis MC N2-P7 = digitisasi N2-L10 (a·u+b: 0.0064/0); garis digitalisasi sendiri berlabel uncertain (dash sparse di manual)"
+  },
+  {
+   "id": "n3-raft-with-sail",
+   "label": "Raft (2 inner tubes with frame) with sail",
+   "figure": "N-3",
+   "verdict": "tidak",
+   "mcLineId": "N3-J",
+   "refLineId": "N3-M1",
+   "refSlope": 0.07895,
+   "refIntercept": -0.1823,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": false,
+   "maxDeltaLwKt": 0.1028,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.7100000000000001,
+     "ref": 0.6072000000000001
+    },
+    {
+     "u": 20,
+     "mc": 1.4100000000000001,
+     "ref": 1.3967000000000003
+    },
+    {
+     "u": 30,
+     "mc": 2.11,
+     "ref": 2.1862
+    }
+   ],
+   "note": "garis MC N3-J = digitisasi N3-M1 (a·u+b: 0.07895/-0.1823); garis menyimpang: MC 0.07/0.01 vs digitalisasi 0.07895/-0.1823 (ΔLW maks 0.103 kt @ 10/20/30)"
+  },
+  {
+   "id": "n3-sport-boats-cuddy",
+   "label": "Sport boats (4.5-8.5 m) w/ cuddy cabin or side console, modified V-hull",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-H",
+   "refLineId": "N3-M2",
+   "refSlope": 0.06904,
+   "refIntercept": -0.0926,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0011999999999998678,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.5974,
+     "ref": 0.5978
+    },
+    {
+     "u": 20,
+     "mc": 1.2874,
+     "ref": 1.2882
+    },
+    {
+     "u": 30,
+     "mc": 1.9774000000000003,
+     "ref": 1.9786000000000001
+    }
+   ],
+   "note": "garis MC N3-H = digitisasi N3-M2 (a·u+b: 0.06904/-0.0926)"
+  },
+  {
+   "id": "n3-sport-fisher-center-console",
+   "label": "Sport fisher (5-30 m) w/ center console or walk-around cabin",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-H",
+   "refLineId": "N3-M2",
+   "refSlope": 0.06904,
+   "refIntercept": -0.0926,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0011999999999998678,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.5974,
+     "ref": 0.5978
+    },
+    {
+     "u": 20,
+     "mc": 1.2874,
+     "ref": 1.2882
+    },
+    {
+     "u": 30,
+     "mc": 1.9774000000000003,
+     "ref": 1.9786000000000001
+    }
+   ],
+   "note": "garis MC N3-H = digitisasi N3-M2 (a·u+b: 0.06904/-0.0926)"
+  },
+  {
+   "id": "n3-cfv-trollers-sampans-longliners",
+   "label": "Commercial fishing vessel (14-30 m): trollers/sampans/longliners",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-G",
+   "refLineId": "N3-M3",
+   "refSlope": 0.06002,
+   "refIntercept": -0.1004,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.000600000000000156,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.4996,
+     "ref": 0.49979999999999997
+    },
+    {
+     "u": 20,
+     "mc": 1.0996,
+     "ref": 1.0999999999999999
+    },
+    {
+     "u": 30,
+     "mc": 1.6995999999999998,
+     "ref": 1.7002
+    }
+   ],
+   "note": "garis MC N3-G = digitisasi N3-M3 (a·u+b: 0.06002/-0.1004)"
+  },
+  {
+   "id": "n3-cfv-gill-netters",
+   "label": "Commercial fishing vessel (14-30 m): gill-netters",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-G",
+   "refLineId": "N3-M3",
+   "refSlope": 0.06002,
+   "refIntercept": -0.1004,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.000600000000000156,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.4996,
+     "ref": 0.49979999999999997
+    },
+    {
+     "u": 20,
+     "mc": 1.0996,
+     "ref": 1.0999999999999999
+    },
+    {
+     "u": 30,
+     "mc": 1.6995999999999998,
+     "ref": 1.7002
+    }
+   ],
+   "note": "garis MC N3-G = digitisasi N3-M3 (a·u+b: 0.06002/-0.1004)"
+  },
+  {
+   "id": "n3-cfv-unknown-type",
+   "label": "Commercial fishing vessel (14-30 m): unknown type",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-G",
+   "refLineId": "N3-M3",
+   "refSlope": 0.06002,
+   "refIntercept": -0.1004,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.000600000000000156,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.4996,
+     "ref": 0.49979999999999997
+    },
+    {
+     "u": 20,
+     "mc": 1.0996,
+     "ref": 1.0999999999999999
+    },
+    {
+     "u": 30,
+     "mc": 1.6995999999999998,
+     "ref": 1.7002
+    }
+   ],
+   "note": "garis MC N3-G = digitisasi N3-M3 (a·u+b: 0.06002/-0.1004)"
+  },
+  {
+   "id": "n3-sailing-fin-keel",
+   "label": "Sailing vessel, fin keel, shoal draft (<9 m), sails down",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-F",
+   "refLineId": "N3-M4",
+   "refSlope": 0.04001,
+   "refIntercept": 0.0034,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.00029999999999996696,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.40340000000000004,
+     "ref": 0.40349999999999997
+    },
+    {
+     "u": 20,
+     "mc": 0.8034,
+     "ref": 0.8035999999999999
+    },
+    {
+     "u": 30,
+     "mc": 1.2034,
+     "ref": 1.2037
+    }
+   ],
+   "note": "garis MC N3-F = digitisasi N3-M4 (a·u+b: 0.04001/0.0034)"
+  },
+  {
+   "id": "n3-skiff-flat-bottom",
+   "label": "Skiff, flat-bottom (<6 m)",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-F",
+   "refLineId": "N3-M4",
+   "refSlope": 0.04001,
+   "refIntercept": 0.0034,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.00029999999999996696,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.40340000000000004,
+     "ref": 0.40349999999999997
+    },
+    {
+     "u": 20,
+     "mc": 0.8034,
+     "ref": 0.8035999999999999
+    },
+    {
+     "u": 30,
+     "mc": 1.2034,
+     "ref": 1.2037
+    }
+   ],
+   "note": "garis MC N3-F = digitisasi N3-M4 (a·u+b: 0.04001/0.0034)"
+  },
+  {
+   "id": "n3-skiff-v-hull",
+   "label": "Skiff, V-hull (<6 m)",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-E",
+   "refLineId": "N3-M5",
+   "refSlope": 0.0344,
+   "refIntercept": 0.0234,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.36739999999999995,
+     "ref": 0.36739999999999995
+    },
+    {
+     "u": 20,
+     "mc": 0.7113999999999999,
+     "ref": 0.7113999999999999
+    },
+    {
+     "u": 30,
+     "mc": 1.0554000000000001,
+     "ref": 1.0554000000000001
+    }
+   ],
+   "note": "garis MC N3-E = digitisasi N3-M5 (a·u+b: 0.0344/0.0234)"
+  },
+  {
+   "id": "n3-bait-wharf-box-light",
+   "label": "Bait/wharf box lightly loaded (90 kg) (<6 m)",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-E",
+   "refLineId": "N3-M5",
+   "refSlope": 0.0344,
+   "refIntercept": 0.0234,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.36739999999999995,
+     "ref": 0.36739999999999995
+    },
+    {
+     "u": 20,
+     "mc": 0.7113999999999999,
+     "ref": 0.7113999999999999
+    },
+    {
+     "u": 30,
+     "mc": 1.0554000000000001,
+     "ref": 1.0554000000000001
+    }
+   ],
+   "note": "garis MC N3-E = digitisasi N3-M5 (a·u+b: 0.0344/0.0234)"
+  },
+  {
+   "id": "n3-coastal-freighter",
+   "label": "Coastal freighter (<=30 m)",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-D",
+   "refLineId": "N3-M6",
+   "refSlope": 0.03017,
+   "refIntercept": -0.0093,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.007599999999999996,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.3,
+     "ref": 0.2924
+    },
+    {
+     "u": 20,
+     "mc": 0.6,
+     "ref": 0.5941
+    },
+    {
+     "u": 30,
+     "mc": 0.8999999999999999,
+     "ref": 0.8958
+    }
+   ],
+   "note": "garis MC N3-D = digitisasi N3-M6 (a·u+b: 0.03017/-0.0093)"
+  },
+  {
+   "id": "n3-coastal-fishing-vessel-125m",
+   "label": "Coastal fishing vessel (12.5 m, western Pacific)",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-C",
+   "refLineId": "N3-M7",
+   "refSlope": 0.02298,
+   "refIntercept": 0.0975,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0005999999999999339,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.3275,
+     "ref": 0.32730000000000004
+    },
+    {
+     "u": 20,
+     "mc": 0.5575,
+     "ref": 0.5571
+    },
+    {
+     "u": 30,
+     "mc": 0.7875,
+     "ref": 0.7869
+    }
+   ],
+   "note": "garis MC N3-C = digitisasi N3-M7 (a·u+b: 0.02298/0.0975)"
+  },
+  {
+   "id": "n3-sailing-full-keel",
+   "label": "Sailing vessel, full keel, deep draft (<9 m)",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-C",
+   "refLineId": "N3-M7",
+   "refSlope": 0.02298,
+   "refIntercept": 0.0975,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0005999999999999339,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.3275,
+     "ref": 0.32730000000000004
+    },
+    {
+     "u": 20,
+     "mc": 0.5575,
+     "ref": 0.5571
+    },
+    {
+     "u": 30,
+     "mc": 0.7875,
+     "ref": 0.7869
+    }
+   ],
+   "note": "garis MC N3-C = digitisasi N3-M7 (a·u+b: 0.02298/0.0975)"
+  },
+  {
+   "id": "n3-windsurfer",
+   "label": "Windsurfer",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-B",
+   "refLineId": "N3-M8",
+   "refSlope": 0.01521,
+   "refIntercept": 0.1627,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.00029999999999996696,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.3147,
+     "ref": 0.31479999999999997
+    },
+    {
+     "u": 20,
+     "mc": 0.4667,
+     "ref": 0.4669
+    },
+    {
+     "u": 30,
+     "mc": 0.6187,
+     "ref": 0.619
+    }
+   ],
+   "note": "garis MC N3-B = digitisasi N3-M8 (a·u+b: 0.01521/0.1627)"
+  },
+  {
+   "id": "n3-surfboard",
+   "label": "Surfboard",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-A",
+   "refLineId": "N3-M9",
+   "refSlope": 0.01697,
+   "refIntercept": -0.0009,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0038000000000000256,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.17200000000000001,
+     "ref": 0.16879999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.342,
+     "ref": 0.33849999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.512,
+     "ref": 0.5082
+    }
+   ],
+   "note": "garis MC N3-A = digitisasi N3-M9 (a·u+b: 0.01697/-0.0009)"
+  },
+  {
+   "id": "n3-sea-kayak",
+   "label": "Sea kayak",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-A",
+   "refLineId": "N3-M9",
+   "refSlope": 0.01697,
+   "refIntercept": -0.0009,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0038000000000000256,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.17200000000000001,
+     "ref": 0.16879999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.342,
+     "ref": 0.33849999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.512,
+     "ref": 0.5082
+    }
+   ],
+   "note": "garis MC N3-A = digitisasi N3-M9 (a·u+b: 0.01697/-0.0009)"
+  },
+  {
+   "id": "n3-fv-debris",
+   "label": "F/V debris",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-A",
+   "refLineId": "N3-M9",
+   "refSlope": 0.01697,
+   "refIntercept": -0.0009,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0038000000000000256,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.17200000000000001,
+     "ref": 0.16879999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.342,
+     "ref": 0.33849999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.512,
+     "ref": 0.5082
+    }
+   ],
+   "note": "garis MC N3-A = digitisasi N3-M9 (a·u+b: 0.01697/-0.0009)"
+  },
+  {
+   "id": "n3-bait-wharf-box-full",
+   "label": "Bait/wharf box, full (365 kg)",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-A",
+   "refLineId": "N3-M9",
+   "refSlope": 0.01697,
+   "refIntercept": -0.0009,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0038000000000000256,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.17200000000000001,
+     "ref": 0.16879999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.342,
+     "ref": 0.33849999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.512,
+     "ref": 0.5082
+    }
+   ],
+   "note": "garis MC N3-A = digitisasi N3-M9 (a·u+b: 0.01697/-0.0009)"
+  },
+  {
+   "id": "n3-bait-wharf-box-unknown-loading",
+   "label": "Bait/wharf box, unknown loading",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-A",
+   "refLineId": "N3-M9",
+   "refSlope": 0.01697,
+   "refIntercept": -0.0009,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0038000000000000256,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.17200000000000001,
+     "ref": 0.16879999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.342,
+     "ref": 0.33849999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.512,
+     "ref": 0.5082
+    }
+   ],
+   "note": "garis MC N3-A = digitisasi N3-M9 (a·u+b: 0.01697/-0.0009)"
+  },
+  {
+   "id": "n3-raft-no-sail",
+   "label": "Raft (2 inner tubes with frame) no sail",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-A",
+   "refLineId": "N3-M9",
+   "refSlope": 0.01697,
+   "refIntercept": -0.0009,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0038000000000000256,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.17200000000000001,
+     "ref": 0.16879999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.342,
+     "ref": 0.33849999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.512,
+     "ref": 0.5082
+    }
+   ],
+   "note": "garis MC N3-A = digitisasi N3-M9 (a·u+b: 0.01697/-0.0009)"
+  },
+  {
+   "id": "n3-skiff-v-hull-swamped",
+   "label": "Skiff, V-hull, swamped",
+   "figure": "N-3",
+   "verdict": "ya",
+   "mcLineId": "N3-A",
+   "refLineId": "N3-M9",
+   "refSlope": 0.01697,
+   "refIntercept": -0.0009,
+   "divergenceOk": true,
+   "errorOk": true,
+   "lineOk": true,
+   "maxDeltaLwKt": 0.0038000000000000256,
+   "lwTable": [
+    {
+     "u": 10,
+     "mc": 0.17200000000000001,
+     "ref": 0.16879999999999998
+    },
+    {
+     "u": 20,
+     "mc": 0.342,
+     "ref": 0.33849999999999997
+    },
+    {
+     "u": 30,
+     "mc": 0.512,
+     "ref": 0.5082
+    }
+   ],
+   "note": "garis MC N3-A = digitisasi N3-M9 (a·u+b: 0.01697/-0.0009)"
+  }
+ ]
+}

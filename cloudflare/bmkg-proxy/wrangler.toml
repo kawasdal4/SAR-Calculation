@@ -1,0 +1,24 @@
+# Konfigurasi Cloudflare Worker — proxy API BMKG Maritim untuk SAR-Calculation.
+# Deploy: npx wrangler deploy  (lihat README.md)
+
+name = "bmkg-maritim-sar-proxy"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+
+# ---- Variabel publik --------------------------------------------------------
+[vars]
+# Origin CORS: "*" terbuka untuk dev; produksi disarankan domain app Anda,
+# mis. ALLOW_ORIGIN = "https://sar.example.go.id"
+ALLOW_ORIGIN = "*"
+# Kotak area sekitar LKP (latMin,lonMin,latMax,lonMax) — KOSONGKAN bila ingin
+# tanpa batas. Contoh perairan Jawa timur laut Jawa & Selat Madura:
+# ALLOW_BOX = "-8.0,110.0,-5.0,116.0"
+ALLOW_BOX = ""
+# User-Agent ke origin BMKG (opsional) — beberapa edge menolak UA generik.
+# Jika 502 (challenge) terus, isi UA browser Anda, mis.:
+# USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
+USER_AGENT = ""
+
+# ---- Pengaturan build (tidak ada langkah build — plain JS module worker) ----
+[build]
+command = ""
