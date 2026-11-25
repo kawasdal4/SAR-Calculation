@@ -238,7 +238,9 @@ describe('R2-1/B1 — ekspor paket rantai pada PDF sintetis (tanpa dokumen asli)
     const { bytes, drawn } = await overlayDatumWorksheet(synthBytes, fields, pageOf);
     // 12 input legacy k13 + 15 computed datum + 1 input ASW B.2 + 12 nilai
     // worksheet E (4 input + A.4, A.6, B.1, B.2, B.3, C.5, D.1, D.2) = 40
-    expect(drawn).toBe(40);
+    // + 3 identitas header AWA K-10 yang kosong diisi derivasi bersama
+    // (identityHeader: Case number/Datum number "01", Search plan "A") = 43
+    expect(drawn).toBe(43);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe('%PDF-');
 
     const out = await PDFDocument.load(bytes);

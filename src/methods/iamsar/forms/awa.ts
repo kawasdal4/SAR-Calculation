@@ -10,9 +10,24 @@
  * dari Altitude interval; isian manual dipakai bila interval tidak
  * terurai); kontribusi = C × A; (D)=ΣA; (E)=arah jumlah vektor; (F)=
  * magnitudo; AWA = E°T (F/D kts). Hasil → ADW B.10/C.7.
+ *
+ * IDENTITAS HEADER (permintaan operator — tidak lagi menunggu store v2):
+ * Case title/number, Date, Planner's name, Datum number dan Search plan
+ * terikat kunci `id.*` (input dua arah + derivasi bersama
+ * ./identityHeader):
+ *  - id.caseTitle — judul kasus ringkas hasil analisis AI asisten dari
+ *    soal (mis. "PK-TAL Lost Contact"); isian operator/AI selalu menang;
+ *  - id.caseNumber / id.datumNumber — default "01" (editable);
+ *  - id.date — tanggal kasus format Basarnas MMDD; kosong = derivasi dari
+ *    tanggal yang sudah di-input worksheet hulu (Distress Time ASW →
+ *    kotak date Datum/ADW);
+ *  - id.planner — nama perencana mengikuti akun login (seed chain tab);
+ *  - id.searchPlan — huruf search plan (default "A"); lingkaran A/B/C
+ *    tergambar mengikuti nilai (source decision, aturan C.2).
  */
 import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { deriveIamsarIdentityHeader } from './identityHeader';
 
 export const IAMSAR_AWA_FORM = {
   id: 'iamsar-awa',
@@ -22,12 +37,14 @@ export const IAMSAR_AWA_FORM = {
   pageSize: { w: 651.968, h: 898.583 },
   printedPageLabels: { 352: 'K-10' },
   fields: [
-    { id: 'header-case-title', page: 352, kind: 'unbound', line: { x0: 114.80, x1: 322.87, y: 724.95 }, note: 'Header — Case title (identitas, menunggu store v2)' },
-    { id: 'header-case-number', page: 352, kind: 'unbound', line: { x0: 390.79, x1: 430.87, y: 724.95 }, note: 'Header — Case number (identitas, menunggu store v2)' },
-    { id: 'header-date', page: 352, kind: 'unbound', line: { x0: 457.76, x1: 552.76, y: 724.95 }, note: 'Header — Date (identitas, menunggu store v2)' },
-    { id: 'header-planner', page: 352, kind: 'unbound', line: { x0: 141.24, x1: 322.87, y: 704.45 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
-    { id: 'header-datum-number', page: 352, kind: 'unbound', line: { x0: 399.44, x1: 430.87, y: 704.45 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
-    { id: 'header-search-plan', page: 352, kind: 'unbound', line: { x0: 517.87, x1: 552.76, y: 704.45 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
+    // Identitas header — input dua arah (kunci id.*) + derivasi bersama
+    // (./identityHeader); lihat catatan header di atas.
+    { id: 'header-case-title', page: 352, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.80, x1: 322.87, y: 724.95 }, note: 'Header — Case title: judul kasus ringkas (analisis AI asisten dari soal, mis. "PK-TAL Lost Contact"; input operator/AI)' },
+    { id: 'header-case-number', page: 352, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 390.79, x1: 430.87, y: 724.95 }, note: 'Header — Case number (default "01", editable; input)' },
+    { id: 'header-date', page: 352, kind: 'input', storeKey: 'id.date', line: { x0: 457.76, x1: 552.76, y: 724.95 }, note: 'Header — Date: tanggal kasus format Basarnas MMDD (kosong = otomatis dari tanggal ter-input worksheet hulu; input)' },
+    { id: 'header-planner', page: 352, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 322.87, y: 704.45 }, note: 'Header — Planner\'s name (otomatis nama akun login sampai disunting manual; input)' },
+    { id: 'header-datum-number', page: 352, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 399.44, x1: 430.87, y: 704.45 }, note: 'Header — Datum number (default "01", editable; input)' },
+    { id: 'header-search-plan', page: 352, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 704.45 }, note: 'Header — Search plan A/B/C (default "A" — dilingkari otomatis; input)' },
     // ---- 8 baris A.1 (kolom persis halaman asli) ----
     ...awaRowFields(),
     // ---- total & hasil (hasil engine) ----
@@ -38,9 +55,11 @@ export const IAMSAR_AWA_FORM = {
     { id: 'A.2-spd', page: 352, kind: 'computed', line: { x0: 392.13, x1: 444.27, y: 389.61 }, note: 'A.2 — AWA laju (kts) = F/D, engine → ADW B.10/C.7' },
   ],
   circles: [
-    { id: 'header-plan-A', page: 352, option: 'A', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 488.69, x1: 495.70, y0: 702.66, y1: 715.15 }, note: 'Header — Search plan A (menunggu store v2)' },
-    { id: 'header-plan-B', page: 352, option: 'B', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 498.62, x1: 505.03, y0: 702.66, y1: 715.15 }, note: 'Header — Search plan B (menunggu store v2)' },
-    { id: 'header-plan-C', page: 352, option: 'C', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 507.95, x1: 514.95, y0: 702.66, y1: 715.15 }, note: 'Header — Search plan C (menunggu store v2)' },
+    // Lingkaran search plan mengikuti kunci id.searchPlan (default "A" —
+    // seed store; aturan C.2 decision: tergambar bila nilai kunci = opsi).
+    { id: 'header-plan-A', page: 352, option: 'A', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 488.69, x1: 495.70, y0: 702.66, y1: 715.15 }, note: 'Header — Search plan A (tergambar bila id.searchPlan = "A")' },
+    { id: 'header-plan-B', page: 352, option: 'B', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 498.62, x1: 505.03, y0: 702.66, y1: 715.15 }, note: 'Header — Search plan B (tergambar bila id.searchPlan = "B")' },
+    { id: 'header-plan-C', page: 352, option: 'C', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 507.95, x1: 514.95, y0: 702.66, y1: 715.15 }, note: 'Header — Search plan C (tergambar bila id.searchPlan = "C")' },
   ],
 } as const satisfies IamsarFormDef;
 
@@ -81,11 +100,18 @@ export type IamsarAwaFieldId = (typeof IAMSAR_AWA_FORM.fields)[number]['id'];
 const fmt = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
 
-/** Nilai overlay per field — MURNI; input: override > store; computed: override > engine. */
+/** Nilai overlay per field — MURNI; input: override > store > derivasi header; computed: override > engine. */
 export function resolveAwaFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
   if (field.kind === 'unbound') return '';
-  if (field.kind === 'input') return field.storeKey ? lookupValue(store, field.storeKey) : '';
+  if (field.kind === 'input') {
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang kosong (permintaan operator —
+    // ./identityHeader: Case/Datum number "01", Date MMDD, Search plan "A");
+    // baris A.1 tak punya derivasi → tetap kosong tanpa rekaan.
+    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+  }
   const awa = results.awa;
   if (!awa) return '';
   const idx = field.id.startsWith('A.1-r') ? parseInt(field.id.match(/r(\d)/)?.[1] ?? '0', 10) - 1 : -1;
