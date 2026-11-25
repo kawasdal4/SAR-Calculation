@@ -239,8 +239,10 @@ describe('R2-1/B1 — ekspor paket rantai pada PDF sintetis (tanpa dokumen asli)
     // 12 input legacy k13 + 15 computed datum + 1 input ASW B.2 + 12 nilai
     // worksheet E (4 input + A.4, A.6, B.1, B.2, B.3, C.5, D.1, D.2) = 40
     // + 3 identitas header AWA K-10 yang kosong diisi derivasi bersama
-    // (identityHeader: Case number/Datum number "01", Search plan "A") = 43
-    expect(drawn).toBe(43);
+    // (identityHeader: Case number/Datum number "01", Search plan "A")
+    // + 3 identitas header ADW K-6 yang kini SAMAKAN worksheet AWA (kunci
+    // id.* sama → derivasi sama: "01"/"01"/"A") = 46
+    expect(drawn).toBe(46);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe('%PDF-');
 
     const out = await PDFDocument.load(bytes);

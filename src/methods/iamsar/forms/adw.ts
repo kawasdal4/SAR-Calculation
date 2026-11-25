@@ -22,9 +22,25 @@
  * dipangkas — formatNum4); turunannya B.13 memakai pembulatan B.7
  * SETENGAH-KE-ATAS ke menit utuh (roundHalfUpToMinute — aturan yang sama
  * dengan worksheet ADW AusSAR).
+ *
+ * IDENTITAS HEADER (permintaan operator — tidak lagi menunggu store v2):
+ * Case title/number, Date, Planner's name, Datum number dan Search plan
+ * SAMAKAN ISINYA dengan worksheet AWA — terikat kunci `id.*` YANG SAMA
+ * (input dua arah + derivasi bersama ./identityHeader), sehingga setiap
+ * perubahan data editable di worksheet AWA otomatis mengikuti di sini:
+ *  - id.caseTitle — judul kasus (analisis AI asisten dari soal, mis.
+ *    "PK-TAL Lost Contact"); isian operator/AI selalu menang;
+ *  - id.caseNumber / id.datumNumber — default "01" (editable);
+ *  - id.date — tanggal kasus format Basarnas MMDD; kosong = derivasi dari
+ *    tanggal yang sudah di-input worksheet hulu (Distress Time ASW →
+ *    kotak date Datum/ADW);
+ *  - id.planner — nama perencana mengikuti akun login (seed chain tab);
+ *  - id.searchPlan — huruf search plan (default "A"); lingkaran A/B/C
+ *    tergambar mengikuti nilai (source decision, aturan C.2).
  */
 import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import { deriveIamsarIdentityHeader } from './identityHeader';
 import { formatDmsDisplay } from './overlay';
 import { addMinutesToHhmm } from '@/methods/iamsar/engine/adwK6';
 
@@ -37,12 +53,15 @@ export const IAMSAR_ADW_FORM = {
   printedPageLabels: { 348: 'K-6', 349: 'K-7' },
   fields: [
     // ---- halaman 348 (K-6): header + part A ----
-    { id: 'header-case-title', page: 348, kind: 'unbound', line: { x0: 114.80, x1: 322.87, y: 741.39 }, note: 'Header — Case title (identitas, menunggu store v2)' },
-    { id: 'header-case-number', page: 348, kind: 'unbound', line: { x0: 387.87, x1: 466.87, y: 741.39 }, note: 'Header — Case number (identitas, menunggu store v2)' },
-    { id: 'header-date', page: 348, kind: 'unbound', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date (identitas, menunggu store v2)' },
-    { id: 'header-planner', page: 348, kind: 'unbound', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name (identitas, menunggu store v2)' },
-    { id: 'header-datum-number', page: 348, kind: 'unbound', line: { x0: 396.52, x1: 430.87, y: 720.89 }, note: 'Header — Datum number (identitas, menunggu store v2)' },
-    { id: 'header-search-plan', page: 348, kind: 'unbound', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C (identitas, menunggu store v2)' },
+    // Identitas header — SAMAKAN worksheet AWA (K-10): kunci store `id.*`
+    // yang sama (input dua arah) + derivasi bersama (./identityHeader).
+    // Suntingan di AWA otomatis tampil di sini dan sebaliknya (satu store).
+    { id: 'header-case-title', page: 348, kind: 'input', storeKey: 'id.caseTitle', line: { x0: 114.80, x1: 322.87, y: 741.39 }, note: 'Header — Case title: samakan worksheet AWA (kunci id.caseTitle; input operator/AI)' },
+    { id: 'header-case-number', page: 348, kind: 'input', storeKey: 'id.caseNumber', line: { x0: 387.87, x1: 466.87, y: 741.39 }, note: 'Header — Case number: samakan worksheet AWA (default "01", editable; input)' },
+    { id: 'header-date', page: 348, kind: 'input', storeKey: 'id.date', line: { x0: 493.76, x1: 552.76, y: 741.39 }, note: 'Header — Date: samakan worksheet AWA, format Basarnas MMDD (kosong = otomatis dari tanggal ter-input worksheet hulu; input)' },
+    { id: 'header-planner', page: 348, kind: 'input', storeKey: 'id.planner', line: { x0: 141.24, x1: 322.87, y: 720.89 }, note: 'Header — Planner\'s name: samakan worksheet AWA (otomatis nama akun login sampai disunting manual; input)' },
+    { id: 'header-datum-number', page: 348, kind: 'input', storeKey: 'id.datumNumber', line: { x0: 396.52, x1: 430.87, y: 720.89 }, note: 'Header — Datum number: samakan worksheet AWA (default "01", editable; input)' },
+    { id: 'header-search-plan', page: 348, kind: 'input', storeKey: 'id.searchPlan', line: { x0: 517.87, x1: 552.76, y: 720.89 }, note: 'Header — Search plan A/B/C: samakan worksheet AWA (default "A" — dilingkari otomatis; input)' },
     { id: 'search-object', page: 348, kind: 'input', storeKey: 'adw.object', line: { x0: 134.33, x1: 322.87, y: 687.89 }, note: 'Header — Search object (input identitas)' },
     { id: 'A.1-time', page: 348, kind: 'input', storeKey: 'adw.A.1-time', line: { x0: 340.87, x1: 410.87, y: 636.39 }, note: 'A.1 — JAM HHMM pada kotak PERTAMA (huruf Z tercetak tepat sesudah kotak ini — nilai TIDAK menambah Z lagi; zona lain dikonversi ke UTC seperti tab Hitung Dasar; input)' },
     { id: 'A.1-date', page: 348, kind: 'input', storeKey: 'adw.A.1-date', line: { x0: 450.87, x1: 520.87, y: 636.39 }, note: 'A.1 — TANGGAL pada kotak KEDUA, format Basarnas MMDD tanpa jam (mis. 27 Maret → "0327"); input' },
@@ -98,10 +117,12 @@ export const IAMSAR_ADW_FORM = {
     { id: 'B.14-lat-S', page: 348, option: 'S', source: { kind: 'coord', fieldId: 'B.14-lat' }, box: { x0: 432.61, x1: 437.86, y0: 110.11, y1: 122.61 }, note: 'B.14 — belahan latitude (S tercetak)' },
     { id: 'B.14-lng-W', page: 348, option: 'W', source: { kind: 'coord', fieldId: 'B.14-lng' }, box: { x0: 526.17, x1: 536.67, y0: 110.11, y1: 122.61 }, note: 'B.14 — belahan longitude (W tercetak)' },
     { id: 'B.14-lng-E', page: 348, option: 'E', source: { kind: 'coord', fieldId: 'B.14-lng' }, box: { x0: 539.35, x1: 544.60, y0: 110.11, y1: 122.61 }, note: 'B.14 — belahan longitude (E tercetak)' },
-    // hlm 348 — header Search plan (identitas, menunggu store v2)
-    { id: 'header-plan-A', page: 348, option: 'A', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 488.69, x1: 495.70, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan A (menunggu store v2)' },
-    { id: 'header-plan-B', page: 348, option: 'B', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 498.62, x1: 505.03, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan B (menunggu store v2)' },
-    { id: 'header-plan-C', page: 348, option: 'C', source: { kind: 'identity', field: 'search-plan' }, box: { x0: 507.95, x1: 514.95, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan C (menunggu store v2)' },
+    // hlm 348 — lingkaran header Search plan mengikuti kunci id.searchPlan
+    // (sama dengan worksheet AWA — default "A" seed store; aturan C.2
+    // decision: tergambar bila nilai kunci = opsi).
+    { id: 'header-plan-A', page: 348, option: 'A', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 488.69, x1: 495.70, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan A (tergambar bila id.searchPlan = "A")' },
+    { id: 'header-plan-B', page: 348, option: 'B', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 498.62, x1: 505.03, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan B (tergambar bila id.searchPlan = "B")' },
+    { id: 'header-plan-C', page: 348, option: 'C', source: { kind: 'decision', storeKey: 'id.searchPlan' }, box: { x0: 507.95, x1: 514.95, y0: 719.09, y1: 731.59 }, note: 'Header — Search plan C (tergambar bila id.searchPlan = "C")' },
     // hlm 349 — C.1 Bailout position LKP/EIP/GP (identitas, menunggu store v2)
     { id: 'C.1-LKP', page: 349, option: 'LKP', source: { kind: 'identity', field: 'bailout-position' }, box: { x0: 459.22, x1: 476.51, y0: 740.69, y1: 753.18 }, note: 'C.1 — Last known position (menunggu store v2)' },
     { id: 'C.1-EIP', page: 349, option: 'EIP', source: { kind: 'identity', field: 'bailout-position' }, box: { x0: 459.22, x1: 472.88, y0: 728.19, y1: 740.69 }, note: 'C.1 — Estimated incident position (menunggu store v2)' },
@@ -152,6 +173,8 @@ export function adwPassKey(pass: 'p1' | 'p2', fieldId: string): string {
 /**
  * Nilai overlay per field — MURNI. Part B membaca pass AKTIF; hasil engine
  * pass aktif diambil dari results.adwPass1/adwPass2 sesuai 'adw.pass'.
+ * Kotak input: override tercatat > ketikan operator/AI (kunci store) >
+ * derivasi header kosong yang SAMAKAN worksheet AWA (aturan b.2).
  */
 export function resolveAdwFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
@@ -163,7 +186,14 @@ export function resolveAdwFieldValue(field: IamsarFormField, ctx: IamsarResolveC
     if (['B.1', 'B.2', 'B.4', 'B.5', 'B.9'].includes(field.id)) {
       return lookupValue(store, adwPassKey(pass, field.id));
     }
-    return field.storeKey ? lookupValue(store, field.storeKey) : '';
+    const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
+    if (manual.trim() !== '') return manual;
+    // DERIVASI OTOMATIS kotak header yang KOSONG — sumber derivasi sama
+    // dengan worksheet AWA (./identityHeader), sehingga kedua worksheet
+    // selalu menampilkan nilai identik: Case/Datum number "01", Date MMDD
+    // Basarnas dari tanggal ter-input worksheet hulu, Search plan "A".
+    // Baris part B/C tak punya derivasi → tetap kosong tanpa rekaan.
+    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
   }
   // computed
   const awaDir = results.awa?.awaDirDegT ?? null;

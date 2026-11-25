@@ -1,8 +1,10 @@
 /**
  * IDENTITAS HEADER WORKSHEET ASLI IAMSAR (permintaan operator) —
- * worksheet ber-header: AWA K-10 dan Effort Allocation L-7/L-8:
+ * worksheet ber-header: ADW K-6/K-7, AWA K-10 dan Effort Allocation L-7/L-8:
  *  1. Registry: 6 kotak header terikat kunci id.* (input dua arah, editable);
- *     lingkaran Search plan A/B/C = decision `id.searchPlan`.
+ *     lingkaran Search plan A/B/C = decision `id.searchPlan`. ADW memakai
+ *     kunci yang SAMA dengan AWA → worksheet terlampir otomatis mengikuti
+ *     setiap perubahan data editable worksheet AWA (mirror satu store).
  *  2. Default editable dari seed store: Case number/Datum number "01",
  *     Search plan "A" (teks tergambar + lingkaran A saja).
  *  3. Date: derivasi MMDD Basarnas dari tanggal ter-input worksheet hulu
@@ -18,6 +20,7 @@
 import { describe, expect, test } from 'bun:test';
 import { IAMSAR_L7_FORM } from '../src/methods/iamsar/forms/l7';
 import { IAMSAR_AWA_FORM, resolveAwaFieldValue } from '../src/methods/iamsar/forms/awa';
+import { IAMSAR_ADW_FORM, resolveAdwFieldValue } from '../src/methods/iamsar/forms/adw';
 import {
   deriveIamsarHeaderDateMmdd,
   resolveL7FieldValue,
@@ -401,5 +404,132 @@ describe('AWA K-10 header — isian operator/AI & derivasi Date', () => {
     expect(deriveIamsarIdentityHeader('header-datum-number', get)).toBe('01');
     expect(deriveIamsarIdentityHeader('header-search-plan', get)).toBe('A');
     expect(deriveIamsarIdentityHeader('A.1-r1-dir', get)).toBe('');
+  });
+});
+
+// ============================================================================
+// ADW K-6/K-7 — header identitas SAMAKAN worksheet AWA (permintaan operator):
+// kunci store `id.*` yang sama dengan K-10, jadi setiap perubahan data
+// editable di worksheet AWA otomatis mengikuti di worksheet terlampir ini.
+// ============================================================================
+
+function resolveAdw(id: string, store: IamsarFormStore): string {
+  const field = IAMSAR_ADW_FORM.fields.find((f) => f.id === id)!;
+  return resolveAdwFieldValue(field, { store, results: resultsWithDatum(null) });
+}
+
+describe('ADW K-6 header — registry terikat kunci yang SAMA dengan worksheet AWA', () => {
+  test('6 kotak header = input dua arah dengan storeKey identik AWA K-10', () => {
+    const headers = IAMSAR_ADW_FORM.fields.filter((f) => f.id.startsWith('header-'));
+    expect(headers.map((f) => f.id)).toEqual([
+      'header-case-title',
+      'header-case-number',
+      'header-date',
+      'header-planner',
+      'header-datum-number',
+      'header-search-plan',
+    ]);
+    for (const f of headers) {
+      expect(f.kind).toBe('input');
+      expect(f.storeKey?.startsWith('id.')).toBe(true);
+    }
+    // KONTRAK "samakan worksheet AWA": pemetaan header → kunci store HARUS
+    // identik dengan AWA K-10 (satu sumber kebenaran — suntingan AWA otomatis
+    // tampil di ADW dan sebaliknya).
+    const awaKeys = IAMSAR_AWA_FORM.fields
+      .filter((f) => f.id.startsWith('header-'))
+      .map((f) => f.storeKey);
+    const adwKeys = headers.map((f) => f.storeKey);
+    expect(adwKeys).toEqual(awaKeys);
+    expect(adwKeys).toEqual([
+      'id.caseTitle',
+      'id.caseNumber',
+      'id.date',
+      'id.planner',
+      'id.datumNumber',
+      'id.searchPlan',
+    ]);
+  });
+
+  test('lingkaran Search plan A/B/C = decision id.searchPlan (halaman K-6)', () => {
+    const circles = (IAMSAR_ADW_FORM.circles ?? []).filter((c) => c.id.startsWith('header-plan-'));
+    expect(circles.map((c) => c.option)).toEqual(['A', 'B', 'C']);
+    for (const c of circles) {
+      expect(c.source.kind).toBe('decision');
+      if (c.source.kind === 'decision') expect(c.source.storeKey).toBe('id.searchPlan');
+    }
+  });
+
+  test('default editable "01"/"01"/"A" tampil; part B/C tetap kosong tanpa rekaan', () => {
+    const store = defaultIamsarFormStore();
+    expect(resolveAdw('header-case-number', store)).toBe('01');
+    expect(resolveAdw('header-datum-number', store)).toBe('01');
+    expect(resolveAdw('header-search-plan', store)).toBe('A');
+    expect(resolveAdw('header-case-title', store)).toBe('');
+    expect(resolveAdw('header-planner', store)).toBe('');
+    expect(resolveAdw('header-date', store)).toBe('');
+    // baris hitungan part B/C TIDAK terpengaruh derivasi header
+    expect(resolveAdw('A.1-time', store)).toBe('');
+    expect(resolveAdw('A.2-lat', store)).toBe('');
+    expect(resolveAdw('C.4', store)).toBe('');
+  });
+
+  test('overlay: default + lingkaran A tergambar di halaman K-6 (layar = ekspor)', () => {
+    const store = defaultIamsarFormStore();
+    const { items } = computeOverlayItems(IAMSAR_ADW_FORM, store, resultsWithDatum(null), resolveAdwFieldValue);
+    const byField = new Map(
+      items.filter((it) => it.kind === 'text').map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]),
+    );
+    expect(byField.get('header-case-number')).toBe('01');
+    expect(byField.get('header-datum-number')).toBe('01');
+    expect(byField.get('header-search-plan')).toBe('A');
+    const circles = items
+      .filter((it) => it.kind === 'circle')
+      .map((it) => (it as { fieldId: string }).fieldId);
+    expect(circles).toEqual(['header-plan-A']);
+  });
+});
+
+describe('ADW K-6 header — mirror otomatis dari worksheet AWA', () => {
+  test('isian AWA (kunci id.*) tampil identik di ADW — satu store', () => {
+    const store = defaultIamsarFormStore();
+    store.values['id.caseTitle'] = 'PK-TAL Lost Contact';
+    store.values['id.date'] = '1118';
+    store.values['id.planner'] = 'Kapten PSW';
+    store.values['id.caseNumber'] = '07';
+    store.values['id.datumNumber'] = '03';
+    store.values['id.searchPlan'] = 'B';
+    for (const id of ['header-case-title', 'header-case-number', 'header-date', 'header-planner', 'header-datum-number', 'header-search-plan']) {
+      expect(resolveAdw(id, store)).toBe(resolveAwa(id, store));
+    }
+    expect(resolveAdw('header-case-title', store)).toBe('PK-TAL Lost Contact');
+    expect(resolveAdw('header-date', store)).toBe('1118');
+    expect(resolveAdw('header-planner', store)).toBe('Kapten PSW');
+    expect(resolveAdw('header-case-number', store)).toBe('07');
+    expect(resolveAdw('header-datum-number', store)).toBe('03');
+  });
+
+  test('Search plan "B" di AWA → lingkaran pindah ke B di ADW (halaman K-6)', () => {
+    const store = defaultIamsarFormStore();
+    store.values['id.searchPlan'] = 'B';
+    const { items } = computeOverlayItems(IAMSAR_ADW_FORM, store, resultsWithDatum(null), resolveAdwFieldValue);
+    const circles = items
+      .filter((it) => it.kind === 'circle')
+      .map((it) => (it as { fieldId: string }).fieldId);
+    expect(circles).toEqual(['header-plan-B']);
+  });
+
+  test('Date kosong → derivasi sumber yang sama dengan AWA (Distress Time ASW)', () => {
+    const store = defaultIamsarFormStore();
+    store.values['asw.distressTime'] = '1118.0656 Z';
+    expect(resolveAdw('header-date', store)).toBe('1118');
+    expect(resolveAdw('header-date', store)).toBe(resolveAwa('header-date', store));
+  });
+
+  test('planner seed nama akun login tampil di kedua worksheet', () => {
+    let store = defaultIamsarFormStore();
+    store = seedIamsarIdentityPlanner(store, 'Kapten PSW')!;
+    expect(resolveAdw('header-planner', store)).toBe('Kapten PSW');
+    expect(resolveAwa('header-planner', store)).toBe('Kapten PSW');
   });
 });
