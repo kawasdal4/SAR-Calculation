@@ -241,6 +241,28 @@ export function toBasarnasDtgZ(input: string): string | null {
   return v ? `${v} Z` : null;
 }
 
+/**
+ * DTG Basarnas "MMDD.HHMM Z" + durasi jam → DTG Basarnas baru (kandidat
+ * Datum time kartu pilihan kolom chat — distress + drift interval).
+ * Tahun diambil TAHUN SAAT INI (DTG Basarnas tanpa tahun); rollover hari
+ * dihitung kalender UTC sungguhan (lintas bulan aman). Null bila teks
+ * tidak bisa diparse atau durasi negatif/tidak valid.
+ */
+export function addBasarnasDtgHours(dtg: string, hours: number): string | null {
+  const parsed = /^(\d{2})(\d{2})[.\s]?(\d{2})(\d{2})$/.exec(dtg.trim().replace(/\s*Z$/i, ''));
+  if (!parsed || !Number.isFinite(hours) || hours < 0) return null;
+  const month = parseInt(parsed[1]!, 10);
+  const day = parseInt(parsed[2]!, 10);
+  const hh = parseInt(parsed[3]!, 10);
+  const mm = parseInt(parsed[4]!, 10);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hh > 23 || mm > 59) return null;
+  const base = new Date(Date.UTC(new Date().getUTCFullYear(), month - 1, day, hh, mm));
+  if (Number.isNaN(base.getTime())) return null;
+  const shifted = new Date(base.getTime() + hours * 3_600_000);
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  return `${p2(shifted.getUTCMonth() + 1)}${p2(shifted.getUTCDate())}.${p2(shifted.getUTCHours())}${p2(shifted.getUTCMinutes())} Z`;
+}
+
 /** Mode jendela observasi dari kadenza deret angin: jarak antar-observasi
  *  ≈3 jam → '3h' (delapan jendela 3 jam), selain itu '6h' (jendela sinkoptik
  *  00/06/12/18). Default '6h' bila kadenza tidak bisa ditentukan. */

@@ -20,6 +20,7 @@ import {
   buildAswIntervals,
   buildAswWorksheetRows,
   detectAswWindowMode,
+  toBasarnasDtgZ,
 } from './iamsarAswIntervals';
 import { parseDegText } from './iamsarWs1State';
 import { formatBasarnasDateMmdd, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
@@ -349,6 +350,15 @@ export function sanitizeIamsarAdwDateTime(
   existingValues: Record<string, string> = {},
 ): Record<string, string> {
   const out = { ...inputValues };
+  // Kotak "Date/time" lampiran L (id.dateTime — tanggal-jam DATUM, kunci
+  // bersama L-1/L-4/L-7): format apa pun dari AI/operator → DTG Basarnas
+  // PENUH "MMDD.HHMM Z" (bukan MMDD saja seperti kunci *-date, bukan HHMM
+  // saja seperti kotak jam — kotak ini memuat tanggal + jam datum).
+  const dtRaw = out['id.dateTime'];
+  if (dtRaw !== undefined && dtRaw.trim() !== '') {
+    const dtg = toBasarnasDtgZ(dtRaw.trim());
+    if (dtg) out['id.dateTime'] = dtg;
+  }
   const timeKeys = [
     'adw.A.1-time',
     'adw.C.2-time',

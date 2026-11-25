@@ -37,7 +37,7 @@ export const IAMSAR_L1_FORM = {
     { id: 'datum-right-lat', page: 387, kind: 'input', storeKey: 'zta.rightLat', line: { x0: 385.21, x1: 472.21, y: 649.00 }, note: 'Datum (right) — Latitude (input)' },
     { id: 'datum-right-lng', page: 387, kind: 'input', storeKey: 'zta.rightLng', line: { x0: 487.21, x1: 581.10, y: 649.00 }, note: 'Datum (right) — Longitude (input)' },
     { id: 'search-object', page: 387, kind: 'input', storeKey: 'id.searchObject', line: { x0: 162.68, x1: 423.21, y: 605.20 }, note: 'Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
-    { id: 'date-time', page: 387, kind: 'input', storeKey: 'zta.dateTime', line: { x0: 472.75, x1: 581.10, y: 605.20 }, note: 'Date/time (input identitas)' },
+    { id: 'date-time', page: 387, kind: 'input', storeKey: 'id.dateTime', line: { x0: 472.75, x1: 581.10, y: 605.20 }, note: 'Date/time — tanggal-jam DATUM format Basarnas "MMDD.HHMM Z" (kunci bersama L-1/L-4/L-7; kosong = derivasi Datum Time ASW hasil analisis AI; pilihan operator via kartu Datum time kolom chat; input)' },
     ...ztaColumnFields(),
     { id: '14-zta', page: 387, kind: 'computed', line: { x0: 454.10, x1: 543.10, y: 282.08 }, note: '14 — Total available search effort Zta = ΣZ (NM², engine) → L-4 baris 1, EA baris 1' },
     { id: '15-sr', page: 387, kind: 'computed', line: { x0: 454.10, x1: 543.10, y: 252.70 }, note: '15 — Separation ratio SR (baca-balik Datum H.3, read-only)' },

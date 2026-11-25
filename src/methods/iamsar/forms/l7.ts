@@ -54,7 +54,7 @@ export const IAMSAR_L7_FORM = {
     { id: 'datum-right-lat', page: 393, kind: 'input', storeKey: 'ea.rightLat', line: { x0: 385.21, x1: 472.21, y: 683.52 }, note: 'Datum (right) — Latitude G.2 worksheet Datum (kosong = otomatis hasil engine Datum; input)' },
     { id: 'datum-right-lng', page: 393, kind: 'input', storeKey: 'ea.rightLng', line: { x0: 487.21, x1: 581.10, y: 683.52 }, note: 'Datum (right) — Longitude G.2 worksheet Datum (kosong = otomatis hasil engine Datum; input)' },
     { id: 'search-object', page: 393, kind: 'input', storeKey: 'id.searchObject', line: { x0: 162.68, x1: 423.21, y: 639.72 }, note: 'Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
-    { id: 'date-time', page: 393, kind: 'input', storeKey: 'ea.dateTime', line: { x0: 472.75, x1: 581.10, y: 639.72 }, note: 'Date/time (input identitas)' },
+    { id: 'date-time', page: 393, kind: 'input', storeKey: 'id.dateTime', line: { x0: 472.75, x1: 581.10, y: 639.72 }, note: 'Date/time — tanggal-jam DATUM format Basarnas "MMDD.HHMM Z" (kunci bersama L-1/L-4/L-7; kosong = derivasi Datum Time ASW hasil analisis AI; pilihan operator via kartu Datum time kolom chat; input)' },
     { id: '1-za', page: 393, kind: 'computed', line: { x0: S, x1: E, y: 566.22 }, note: '1 — Available search effort Za (baca-balik Zta 14 / WDD 5.a / 5.b sesuai keputusan sumber, read-only)' },
     { id: '2a-e', page: 393, kind: 'computed', line: { x0: S, x1: E, y: 528.22 }, note: '2.a — E (baca-balik Datum H.2, read-only)' },
     { id: '2b-l', page: 393, kind: 'computed', line: { x0: S, x1: E, y: 510.72 }, note: '2.b — L (baca-balik L-4 baris 6.a untuk garis datum, read-only)' },

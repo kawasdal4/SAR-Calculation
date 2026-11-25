@@ -492,8 +492,9 @@ export function buildIamsarApplyPlan(c: IamsarGeneratedCase): IamsarPlanEntry[] 
     // tidak diisi generator — baris C dihitung/dibaca saat pengerjaan.
     const a = c.aircraft;
     const adw: Record<string, string> = {
-      // Search object header — kunci bersama seluruh worksheet ber-header
-      // (label insiden soal; di layar tetap editable oleh operator).
+      // Identitas header — kunci bersama seluruh worksheet ber-header
+      // (judul/objek insiden soal; di layar tetap editable oleh operator).
+      'id.caseTitle': c.incident.label,
       'id.searchObject': c.incident.label,
       // Tanggal A.1 = format Basarnas "17 Nov 2026" (tanpa jam — jam ada di
       // kotak A.1 berikutnya yang menampilkan Z tercetak template).

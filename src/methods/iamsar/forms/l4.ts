@@ -36,7 +36,7 @@ export const IAMSAR_L4_FORM = {
     { id: 'datum-right-lat', page: 390, kind: 'input', storeKey: 'wdd.rightLat', line: { x0: 356.87, x1: 443.87, y: 701.52 }, note: 'Datum (right) — Latitude (input)' },
     { id: 'datum-right-lng', page: 390, kind: 'input', storeKey: 'wdd.rightLng', line: { x0: 458.87, x1: 552.76, y: 701.52 }, note: 'Datum (right) — Longitude (input)' },
     { id: 'search-object', page: 390, kind: 'input', storeKey: 'id.searchObject', line: { x0: 134.33, x1: 394.87, y: 665.72 }, note: 'Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
-    { id: 'date-time', page: 390, kind: 'input', storeKey: 'wdd.dateTime', line: { x0: 444.40, x1: 552.76, y: 665.72 }, note: 'Date/time (input identitas)' },
+    { id: 'date-time', page: 390, kind: 'input', storeKey: 'id.dateTime', line: { x0: 444.40, x1: 552.76, y: 665.72 }, note: 'Date/time — tanggal-jam DATUM format Basarnas "MMDD.HHMM Z" (kunci bersama L-1/L-4/L-7; kosong = derivasi Datum Time ASW hasil analisis AI; pilihan operator via kartu Datum time kolom chat; input)' },
     { id: '1-zta', page: 390, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 620.72 }, note: '1 — Zta (baca-balik L-1 baris 14, read-only)' },
     { id: '2-dd', page: 390, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 585.72 }, note: '2 — DD (baca-balik Datum G.3, read-only)' },
     { id: '3-e', page: 390, kind: 'computed', line: { x0: 450.87, x1: 520.87, y: 550.72 }, note: '3 — E (baca-balik Datum H.2, read-only)' },

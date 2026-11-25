@@ -21,7 +21,12 @@
  *  - id.searchObject → tanpa derivasi resolver (usulan objek pencarian dari
  *    analisis AI asisten; DITERAPKAN hanya setelah operator MENGONFIRMASI
  *    pilihan di kartu konfirmasi Search object pada kolom chat —
- *    IamsarSearchObjectCard — pola kartu konfirmasi profil AusSAR).
+ *    IamsarSearchObjectCard — pola kartu konfirmasi profil AusSAR);
+ *  - id.dateTime   → kotak "Date/time" (tanggal-jam DATUM, format Basarnas
+ *    "MMDD.HHMM Z") dari Datum Time ASW (asw.datumTime) hasil analisis AI
+ *    asisten; operator juga MEMILIH lewat kartu konfirmasi Datum time di
+ *    kolom chat (IamsarDatumTimeCard) — pilihan kartu ditulis eksplisit ke
+ *    kunci ini sehingga L-1/L-4/L-7 terisi serentak.
  *
  * Fungsi MURNI — dipakai identik layar & ekspor PDF (aturan B.10) oleh
  * resolver setiap form ber-header (AWA K-10, EA L-7/L-8, …).
@@ -70,12 +75,40 @@ export function basarnasTodayMmdd(now: Date = new Date()): string {
 }
 
 /**
+ * Kunci store BERSAMA kotak "Date/time" worksheet lampiran L (L-1 Zta hlm
+ * 387, L-4 WDD hlm 390, L-7 EA hlm 393 — id field seragam `date-time`) —
+ * satu tulisan mengisi KETIGA worksheet serentak (mirror satu store, pola
+ * id.searchObject). Nilai = tanggal-jam DATUM format Basarnas "MMDD.HHMM Z".
+ */
+export const IAMSAR_DATUM_DATE_TIME_KEY = 'id.dateTime';
+
+/**
+ * Derivasi kotak "Date/time" (tanggal-jam DATUM) yang KOSONG — dari kotak
+ * Datum Time ASW (`asw.datumTime`) hasil analisis AI asisten, format
+ * Basarnas "MMDD.HHMM Z". Teks Datum Time berformat apa pun diterima:
+ * "1118.1400 Z" / "1118 1400" (lengkap) atau "1400" (jam saja — tanggal
+ * diambil dari tanggal kasus worksheet hulu, bila belum ada → tanggal saat
+ * input). '' bila Datum Time belum ada — kotak tidak pernah di-rekaan;
+ * operator mengisi lewat kartu pilihan Datum time di kolom chat
+ * (IamsarDatumTimeCard) atau mengetik manual.
+ */
+export function deriveIamsarDatumDateTime(get: (key: string) => string): string {
+  const raw = get('asw.datumTime').trim();
+  if (!raw) return '';
+  const parsed = parseBasarnasDistressText(raw);
+  if (!parsed) return '';
+  const dateMmdd = parsed.dateMmdd ?? deriveIamsarHeaderDateMmdd(get) ?? basarnasTodayMmdd();
+  return `${dateMmdd}.${parsed.timeHhmm} Z`;
+}
+
+/**
  * Derivasi kotak identitas header yang KOSONG — sumber tunggal untuk semua
  * resolver form ber-header. Id field header seragam `header-case-title`,
  * `header-case-number`, `header-date`, `header-planner`,
  * `header-datum-number`, `header-search-plan`, `header-search-object`
- * di seluruh registry. Kotak tanpa derivasi (case title, planner, search
- * object) → '' (menunggu AI/seed akun/kartu konfirmasi objek chat).
+ * di seluruh registry; kotak "Date/time" lampiran L ber-id `date-time`.
+ * Kotak tanpa derivasi (case title, planner, search object) → ''
+ * (menunggu AI/seed akun/kartu konfirmasi objek chat).
  */
 export function deriveIamsarIdentityHeader(
   fieldId: string,
@@ -97,6 +130,10 @@ export function deriveIamsarIdentityHeader(
       // SETELAH operator mengonfirmasi pilihan objek di kartu chat
       // (IamsarSearchObjectCard) atau mengetik manual di worksheet.
       return '';
+    case 'date-time':
+      // Date/time = tanggal-jam DATUM dari Datum Time ASW (analisis AI);
+      // pilihan operator lewat kartu Datum time kolom chat menimpa.
+      return deriveIamsarDatumDateTime(get);
     default:
       return '';
   }

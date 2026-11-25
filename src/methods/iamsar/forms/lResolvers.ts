@@ -8,11 +8,13 @@
  * "01", Date MMDD Basarnas dari tanggal ter-input worksheet hulu — bila
  * belum ada TANGGAL SAAT INPUT hari ini —, Search plan "A"; Datum
  * left/right = koordinat G.1/G.2 hasil engine Datum, DMS tanpa huruf
- * belahan). Ketikan operator/AI SELALU menang (aturan b.2 — pola identik
- * kotak A.2/B.1/A.3/B.2 worksheet Datum K-13).
+ * belahan; Date/time = Datum Time ASW format Basarnas "MMDD.HHMM Z").
+ * Ketikan operator/AI SELALU menang (aturan b.2 — pola identik kotak
+ * A.2/B.1/A.3/B.2 worksheet Datum K-13).
  *
- * Pola derivasi yang sama berlaku header L-1/L-4 (6 kotak id.*) dan L-18
- * (3 kotak id.*) — registry Batch 2 terikat kunci yang sama.
+ * Pola derivasi yang sama berlaku header L-1/L-4 (6 kotak id.* + Datum
+ * left/right G.1/G.2 + Date/time) dan L-18 (3 kotak id.*) — registry
+ * Batch 2 terikat kunci yang sama.
  */
 import type { IamsarFormField, IamsarResolveContext } from './types';
 import { iamsarChainFeed, lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
@@ -36,9 +38,24 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
     const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
     if (manual.trim() !== '') return manual;
     // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader —
-    // Case/Datum number "01", Date MMDD, Search plan "A"); baris tabel
-    // Zta tak punya derivasi → tetap kosong tanpa rekaan.
-    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+    // Case/Datum number "01", Date MMDD, Search plan "A", Date/time dari
+    // Datum Time ASW); baris tabel Zta tak punya derivasi → tetap kosong
+    // tanpa rekaan.
+    const identity = deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+    if (identity !== '') return identity;
+    // Datum left/right (L-1) = koordinat G.1/G.2 worksheet Datum K-13
+    // (hasil engine) — DMS tanpa huruf belahan (belahan dilingkari template).
+    switch (field.id) {
+      case 'datum-left-lat':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lat, 'lat').text : '';
+      case 'datum-left-lng':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lng, 'lng').text : '';
+      case 'datum-right-lat':
+        return results.datum ? formatDmsDisplay(results.datum.datumRight.lat, 'lat').text : '';
+      case 'datum-right-lng':
+        return results.datum ? formatDmsDisplay(results.datum.datumRight.lng, 'lng').text : '';
+    }
+    return manual;
   }
   const zta = results.zta;
   if (!zta) return '';
@@ -67,8 +84,23 @@ export function resolveL4FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
   if (field.kind === 'input') {
     const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
     if (manual.trim() !== '') return manual;
-    // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader).
-    return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+    // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader — termasuk
+    // Date/time dari Datum Time ASW).
+    const identity = deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
+    if (identity !== '') return identity;
+    // Datum left/right (L-4) = koordinat G.1/G.2 worksheet Datum K-13 —
+    // pola identik L-7/L-1 (aturan b.2: ketikan operator/AI menang).
+    switch (field.id) {
+      case 'datum-left-lat':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lat, 'lat').text : '';
+      case 'datum-left-lng':
+        return results.datum ? formatDmsDisplay(results.datum.datumLeft.lng, 'lng').text : '';
+      case 'datum-right-lat':
+        return results.datum ? formatDmsDisplay(results.datum.datumRight.lat, 'lat').text : '';
+      case 'datum-right-lng':
+        return results.datum ? formatDmsDisplay(results.datum.datumRight.lng, 'lng').text : '';
+    }
+    return manual;
   }
   const wdd = results.wdd;
   if (!wdd) return '';
