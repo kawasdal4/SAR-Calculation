@@ -18,17 +18,46 @@ function computeSearchBox(res) {
   const dLatN = h.centerLat - res.datumLat;
   const dLonN = (h.centerLon - res.datumLon) * Math.cos((res.datumLat * Math.PI) / 180);
   const bearingDeg = ((Math.atan2(dLonN, dLatN) * 180) / Math.PI + 360) % 360;
+  const cxNm = (h.centerLon - res.datumLon) * 60 * Math.max(0.05, Math.cos((res.datumLat * Math.PI) / 180));
+  const cyNm = (h.centerLat - res.datumLat) * 60;
   const th = (bearingDeg * Math.PI) / 180;
   const ux = Math.sin(th);
   const uy = Math.cos(th);
   const vx = uy;
   const vy = -ux;
   const half = sideNm / 2;
-  const corner = (su, sv) => offsetToLatLon(res.datumLat, res.datumLon, su * ux + sv * vx, su * uy + sv * vy);
+  const corner = (su, sv) => offsetToLatLon(res.datumLat, res.datumLon, cxNm + su * ux + sv * vx, cyNm + su * uy + sv * vy);
   return {
     corners: { A: corner(half, -half), B: corner(half, half), C: corner(-half, half), D: corner(-half, -half) },
     sideNm, areaNm2, areaKm2: areaNm2 * NM_TO_KM * NM_TO_KM,
     centerLat: h.centerLat, centerLon: h.centerLon, bearingDeg, hours: h.hours,
+  };
+}
+
+// Mirror computeBoxNow (kotak LIVE): pusat = pusat sebaran aktif (offset NM
+// dari header per jam), sisi tumbuh ∝ waktu (min 0,5 NM) sampai ukuran penuh
+// pada horizon terbesar.
+function computeBoxNow(res, base, cxNm, cyNm, tMs) {
+  const HOUR = 3600_000;
+  const hoursNow = Math.max(0, (tMs - res.tDatumMs) / HOUR);
+  const grow = Math.min(1, hoursNow / base.hours);
+  const sideNow = Math.max(0.5, base.sideNm * grow);
+  const cLat = res.datumLat + cyNm / 60;
+  const cosLat = Math.max(0.05, Math.cos((res.datumLat * Math.PI) / 180));
+  const cLon = res.datumLon + cxNm / (60 * cosLat);
+  const dLat = cLat - res.datumLat;
+  const dLon = cLon - res.datumLon;
+  const bearingDeg = ((Math.atan2(dLon * cosLat, dLat) * 180) / Math.PI + 360) % 360;
+  const th = (bearingDeg * Math.PI) / 180;
+  const ux = Math.sin(th);
+  const uy = Math.cos(th);
+  const vx = uy;
+  const vy = -ux;
+  const half = sideNow / 2;
+  const corner = (su, sv) => offsetToLatLon(res.datumLat, res.datumLon, cxNm + su * ux + sv * vx, cyNm + su * uy + sv * vy);
+  return {
+    corners: { A: corner(half, -half), B: corner(half, half), C: corner(-half, half), D: corner(-half, -half) },
+    sideNm: sideNow, pct: Math.round(grow * 100), bearingDeg, cLat, cLon,
   };
 }
 
@@ -70,6 +99,20 @@ for (let i = 0; i < 4; i++) {
 console.log('  shoelace:', sum2.toFixed(1), sum2 < 0 ? '= SEARAH JARUM JAM ✓' : '= ✗');
 // A harus depan-kiri relatif heading timur → utara pusat: yA > 0
 console.log('  A depan-kiri (yA>0):', o2[0][1] > 0 ? '✓' : '✗', '| B depan-kanan (yB<0):', o2[1][1] < 0 ? '✓' : '✗');
+// pusat kotak harus di pusat sebaran (bukan di datum)
+const ctr = [(b2.corners.A[0] + b2.corners.C[0]) / 2, (b2.corners.A[1] + b2.corners.C[1]) / 2];
+const ctrOff = off(ctr);
+console.log('  pusat kotak offset NM:', ctrOff.map((v) => v.toFixed(1)), '(harus ~[30, 0] = pusat sebaran timur)');
+
+// Case 2b: kotak LIVE tumbuh ∝ waktu — datum t0, horizon 72 j, sisi penuh 30 NM
+const resLive = { datumLat: -6.1, datumLon: 112.3, tDatumMs: 0 };
+const live0 = computeBoxNow(resLive, b2, 30, 0, 0);            // t = T_datum
+const live36 = computeBoxNow(resLive, b2, 15, 7.5, 36 * 3600_000); // t = T+36j, pusat setengah jalan
+const live72 = computeBoxNow(resLive, b2, 30, 0, 72 * 3600_000);   // t = T+72j
+console.log('Case2b kotak live: sisi@0j =', live0.sideNm.toFixed(2), '(min 0,5) · sisi@36j =', live36.sideNm.toFixed(2), '(= 15) · sisi@72j =', live72.sideNm.toFixed(2), '(= 30, penuh)');
+console.log('  pct:', live0.pct, live36.pct, live72.pct, '· pusat@36j offset NM:', off([live36.cLat, live36.cLon]).map((v) => v.toFixed(1)), '(harus ~[15, 7.5])');
+const ok = live0.sideNm === 0.5 && Math.abs(live36.sideNm - 15) < 1e-9 && Math.abs(live72.sideNm - 30) < 1e-9 && live72.pct === 100;
+console.log('  pertumbuhan ∝ waktu:', ok ? '✓' : '✗');
 
 // Case 3: interpolasi partikel (fractional index)
 const snapX = [new Float32Array([0, 1]), new Float32Array([3, 5])]; // NM per jam
