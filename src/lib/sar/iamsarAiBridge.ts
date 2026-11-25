@@ -438,6 +438,10 @@ export function isIamsarCoordinateKey(key: string): boolean {
  *     teks soal utuh "18 November 2026 00.00 WIB") → jam observasi HHMM —
  *     contoh pengisian profil AusSAR. Hanya kunci yang diisi AI (aiFilled);
  *     isian manual operator tidak pernah disentuh.
+ *  3. Kotak "Date/time" lampiran L versi lama (kunci per form zta/wdd/ea
+ *     .dateTime — sering teks bebas "19 November 2026 07.00") → kunci
+ *     bersama id.dateTime format Basarnas "MMDD.HHMM Z" (migrasi senyap —
+ *     kotak L-1/L-4/L-7 tetap berisi nilai yang sudah pernah diisi).
  * Store disimpan ulang hanya bila ada perubahan (sekali — bulir berikutnya
  * sudah kanonik).
  */
@@ -446,7 +450,9 @@ export function loadSanitizedIamsarFormStore(): IamsarFormStore {
   const healedCoords = sanitizeIamsarCoordinates(store.values);
   const healedTimes = healIamsarAswObsTimes(healedCoords, store.aiFilled ?? {});
   // null = langkah heal itu tidak mengubah apa pun → pakai hasil langkah sebelumnya.
-  const healed = healedTimes ?? healedCoords;
+  const healedBase = healedTimes ?? healedCoords;
+  const healedLegacy = healIamsarLegacyDateTime(healedBase);
+  const healed = healedLegacy ?? healedBase;
   if (Object.keys(healed).some((k) => healed[k] !== store.values[k])) {
     const healedStore = { ...store, values: healed };
     saveIamsarFormStore(healedStore);
@@ -480,6 +486,27 @@ function healIamsarAswObsTimes(
     }
   }
   return changed ? out : null;
+}
+
+/**
+ * Migrasi kotak "Date/time" lampiran L versi lama → kunci bersama id.dateTime
+ * (heal on load): kunci per form zta.dateTime / wdd.dateTime / ea.dateTime
+ * (sering berisi teks bebas "19 November 2026 07.00" dari isian AI versi
+ * lama) dipetakan ke id.dateTime format Basarnas "MMDD.HHMM Z" — sekali saja
+ * (id.dateTime yang sudah terisi tidak pernah ditimpa). Null bila tidak ada
+ * yang bisa dimigrasi.
+ */
+export function healIamsarLegacyDateTime(
+  values: Record<string, string>,
+): Record<string, string> | null {
+  if ((values['id.dateTime'] ?? '').trim() !== '') return null;
+  for (const legacy of ['ea.dateTime', 'wdd.dateTime', 'zta.dateTime']) {
+    const raw = (values[legacy] ?? '').trim();
+    if (!raw) continue;
+    const dtg = toBasarnasDtgZ(raw);
+    if (dtg) return { ...values, 'id.dateTime': dtg };
+  }
+  return null;
 }
 
 /**
