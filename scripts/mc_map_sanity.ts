@@ -1,0 +1,91 @@
+// Sanity check math for MCMap computeSearchBox + particle interpolation.
+// Mirrors the exact formulas used in src/montecarlo/components/MCMap.tsx.
+
+const NM_TO_KM = 1.852;
+
+function offsetToLatLon(lat0, lon0, xNm, yNm) {
+  const lat = lat0 + yNm / 60;
+  const latMid = lat0 + (yNm / 60) * 0.5;
+  const cosLat = Math.max(0.05, Math.cos((latMid * Math.PI) / 180));
+  const lon = lon0 + xNm / (60 * cosLat);
+  return [lat, lon];
+}
+
+function computeSearchBox(res) {
+  const h = res.horizons.reduce((a, b) => (b.hours > a.hours ? b : a));
+  const areaNm2 = h.snapshotAreaNm2 > 0.01 ? h.snapshotAreaNm2 : Math.max(0.01, h.envelopeAreaNm2);
+  const sideNm = Math.sqrt(areaNm2);
+  const dLatN = h.centerLat - res.datumLat;
+  const dLonN = (h.centerLon - res.datumLon) * Math.cos((res.datumLat * Math.PI) / 180);
+  const bearingDeg = ((Math.atan2(dLonN, dLatN) * 180) / Math.PI + 360) % 360;
+  const th = (bearingDeg * Math.PI) / 180;
+  const ux = Math.sin(th);
+  const uy = Math.cos(th);
+  const vx = uy;
+  const vy = -ux;
+  const half = sideNm / 2;
+  const corner = (su, sv) => offsetToLatLon(res.datumLat, res.datumLon, su * ux + sv * vx, su * uy + sv * vy);
+  return {
+    corners: { A: corner(half, -half), B: corner(half, half), C: corner(-half, half), D: corner(-half, -half) },
+    sideNm, areaNm2, areaKm2: areaNm2 * NM_TO_KM * NM_TO_KM,
+    centerLat: h.centerLat, centerLon: h.centerLon, bearingDeg, hours: h.hours,
+  };
+}
+
+// Case 1: drift ke utara (bearing ~0) — pusat 20 NM utara datum, area 400 NM² → sisi 20 NM
+const r1 = { datumLat: -6.1, datumLon: 112.3, horizons: [{ hours: 72, snapshotAreaNm2: 400, envelopeAreaNm2: 900, centerLat: -6.1 + 20 / 60, centerLon: 112.3 }] };
+const b1 = computeSearchBox(r1);
+console.log('Case1 (drift utara): bearing', b1.bearingDeg.toFixed(1), 'sisi', b1.sideNm.toFixed(2), 'NM');
+for (const k of ['A', 'B', 'C', 'D']) {
+  const [la, lo] = b1.corners[k];
+  console.log(' ', k, 'lat', la.toFixed(4), 'lon', lo.toFixed(4));
+}
+// shoelace pada (lon, lat): negatif = searah jarum jam di layar peta (y ke atas)
+const pts = ['A', 'B', 'C', 'D'].map((k) => b1.corners[k]);
+let sum = 0;
+for (let i = 0; i < 4; i++) {
+  const [la1, lo1] = pts[i];
+  const [la2, lo2] = pts[(i + 1) % 4];
+  sum += lo1 * la2 - lo2 * la1;
+}
+console.log('  shoelace (lon·lat):', sum.toFixed(3), sum < 0 ? '= SEARAH JARUM JAM ✓' : '= COUNTERCLOCKWISE ✗');
+// sisi maksimum: jarak A-B harus ~20 NM
+const d = (p, q) => Math.hypot((p[0] - q[0]) * 60, (p[1] - q[1]) * 60 * Math.cos((-6.1 * Math.PI) / 180));
+console.log('  |A-B| =', d(pts[0], pts[1]).toFixed(2), 'NM (harus 20)  |B-C| =', d(pts[1], pts[2]).toFixed(2), 'NM (harus 20)');
+
+// Case 2: drift ke timur (bearing ~90) — pusat 30 NM timur, area 900 NM² → sisi 30 NM
+const r2 = { datumLat: -6.1, datumLon: 112.3, horizons: [{ hours: 72, snapshotAreaNm2: 900, envelopeAreaNm2: 900, centerLat: -6.1, centerLon: 112.3 + 30 / (60 * Math.cos((-6.1 * Math.PI) / 180)) }] };
+const b2 = computeSearchBox(r2);
+console.log('Case2 (drift timur): bearing', b2.bearingDeg.toFixed(1), 'sisi', b2.sideNm.toFixed(2), 'NM');
+const p2 = ['A', 'B', 'C', 'D'].map((k) => b2.corners[k]);
+const off = (c) => [(c[1] - 112.3) * 60 * Math.cos((-6.1 * Math.PI) / 180), (c[0] + 6.1) * 60]; // [xEast, yNorth] NM
+const o2 = p2.map(off);
+console.log('  offset NM  A', o2[0].map((v) => v.toFixed(1)), ' B', o2[1].map((v) => v.toFixed(1)), ' C', o2[2].map((v) => v.toFixed(1)), ' D', o2[3].map((v) => v.toFixed(1)));
+let sum2 = 0;
+for (let i = 0; i < 4; i++) {
+  const [x1, y1] = o2[i];
+  const [x2, y2] = o2[(i + 1) % 4];
+  sum2 += x1 * y2 - x2 * y1;
+}
+console.log('  shoelace:', sum2.toFixed(1), sum2 < 0 ? '= SEARAH JARUM JAM ✓' : '= ✗');
+// A harus depan-kiri relatif heading timur → utara pusat: yA > 0
+console.log('  A depan-kiri (yA>0):', o2[0][1] > 0 ? '✓' : '✗', '| B depan-kanan (yB<0):', o2[1][1] < 0 ? '✓' : '✗');
+
+// Case 3: interpolasi partikel (fractional index)
+const snapX = [new Float32Array([0, 1]), new Float32Array([3, 5])]; // NM per jam
+const snapY = [new Float32Array([0, 2]), new Float32Array([6, 8])];
+const snapStranded = [new Float32Array([0, 0]), new Float32Array([1, 0])];
+const fIdx = 0.5;
+const idx = Math.floor(fIdx);
+const idxNext = Math.min(1, idx + 1);
+const frac = fIdx - idx;
+for (let i = 0; i < 2; i++) {
+  let x, y;
+  if (snapStranded[idx][i] > 0 || snapStranded[idxNext][i] > 0 || frac <= 0) {
+    x = snapX[idx][i]; y = snapY[idx][i];
+  } else {
+    x = snapX[idx][i] * (1 - frac) + snapX[idxNext][i] * frac;
+    y = snapY[idx][i] * (1 - frac) + snapY[idxNext][i] * frac;
+  }
+  console.log(`partikel ${i}: x=${x} y=${y} (partikel 1 harus berhenti 1,2.5; bukan 4,5)`);
+}
