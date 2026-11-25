@@ -91,7 +91,7 @@ export function readIamsarPatternPayload(): Record<string, unknown> | null {
 
 /** True bila payload pola sah (objek dengan `inputs` objek). */
 export function isIamsarPatternPayload(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value === 'object' || Array.isArray(value)) return false;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const inputs = (value as Record<string, unknown>)['inputs'];
   return Boolean(inputs && typeof inputs === 'object' && !Array.isArray(inputs));
 }
