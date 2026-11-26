@@ -117,6 +117,7 @@ function fullCaseStore(): IamsarFormStore {
     'ea.datumKind': 'point', 'ea.fsMode': 'normal', 'ea.2a': '12.34',
     'zta.visNm': '5', 'zta.opDate': '19 November 2026', 'zta.tzOffset': '7',
     'zta.sunsetLat': '-6.5', 'zta.sunsetLng': '105.2',
+    'zta.c1.sunsetRef': 'G1', 'zta.c2.sunsetRef': 'G1',
     'zta.c1.dep': '0100', 'zta.c1.r1': 'SRU-1', 'zta.c1.r2': 'CN-235 MPA',
     'zta.c1.r3': '150', 'zta.c1.r4': '5', 'zta.c1.r7': '1000',
     'zta.c2.r1': 'SRU-2', 'zta.c2.r2': 'KN SAR Timur',

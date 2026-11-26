@@ -209,6 +209,7 @@ describe('Addendum §2 — satu sumber data ETA/sunset', () => {
       'id.dateTime': '1118.1400 Z',
       'zta.sunsetLat': '-6.2',
       'zta.sunsetLng': '106.8167',
+      'zta.c1.sunsetRef': 'G1',
       'zta.tzOffset': '7',
       'zta.c1.dep': '12:30',
       'zta.c1.transitGo': '1.0',

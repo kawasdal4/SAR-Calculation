@@ -131,6 +131,7 @@ describe('Daylight hours remaining & peringatan (§8 master prompt)', () => {
     const store = formStoreFromValues({
       'zta.opDate': '2026-06-21',
       'zta.sunsetLat': '-6.2', 'zta.sunsetLng': '106.8', 'zta.tzOffset': '7',
+      'zta.c1.sunsetRef': 'G1',
       'zta.c1.dep': '23:00', 'zta.c1.transitGo': '2',
     });
     const res = buildIamsarResults(store, null);
@@ -167,6 +168,7 @@ describe('Daylight hours remaining & peringatan (§8 master prompt)', () => {
     // memakai sunset opDate (addendum §3.1).
     const mkStore = (date: string, lat: string) => formStoreFromValues({
       'zta.opDate': date, 'zta.sunsetLat': lat, 'zta.sunsetLng': '106.8', 'zta.tzOffset': '7',
+      'zta.c1.sunsetRef': 'G1',
       'zta.c1.dep': '10:00', 'zta.c1.transitGo': '1',
     });
     const r1 = buildIamsarResults(mkStore('2025-03-21', '-6.2'), null);
@@ -207,6 +209,7 @@ describe('OSE dari Alokasi Aset Udara/Laut → L-1 (§6 master prompt)', () => {
       'zta.c1.r1': 'Sub-Area A', // pencocokan via designation
       'zta.c1.r8': '5.0', 'zta.c1.r9': '0.9', 'zta.c1.r10': '1.0', 'zta.c1.r11': '1.0',
       'zta.opDate': '2025-03-21', 'zta.sunsetLat': '-6.8', 'zta.sunsetLng': '112.5', 'zta.tzOffset': '7',
+      'zta.c1.sunsetRef': 'G1',
     });
     const r = buildIamsarResults(store, snapshot);
     const c = r.zta!.columns[0];

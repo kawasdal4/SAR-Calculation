@@ -100,6 +100,16 @@ function useSharedCoordInputFormat(): [CoordInputFormat, (next: CoordInputFormat
   return [format, change];
 }
 
+/**
+ * Hook format koordinat BERSAMA — diekspos untuk komponen tampilan koordinat
+ * di luar CoordinateInput (panel Zta: tombol "Ubah Format Koordinat" +
+ * tampilan read-only G.1/G.2) agar seluruh tampilan/input koordinat aplikasi
+ * berpindah format serentak (DMS default — pilihan tersimpan localStorage).
+ */
+export function useCoordinateFormat(): [CoordInputFormat, (next: CoordInputFormat) => void] {
+  return useSharedCoordInputFormat();
+}
+
 // ---------------------------------------------------------------------------
 // Util string kotak input
 // ---------------------------------------------------------------------------

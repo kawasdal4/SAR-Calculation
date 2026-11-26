@@ -191,6 +191,114 @@ export function joinDmParts(deg: number, min: number, hemi: CoordHemisphere): nu
 }
 
 // ============================================================================
+// TAMPILAN & VALIDASI KOORDINAT PANEL ZTA (profil IAMSAR — permintaan
+// operator): format default DMS + tombol pengubah format DMS/DDM/DD.
+// ADDITIF — tidak mengubah perilaku fungsi di atas (regresi aman).
+// ============================================================================
+
+/**
+ * Format SATU nilai koordinat (derajat desimal bertanda) untuk tampilan
+ * read-only panel Zta (spec panel §5/§6/§7):
+ *  - dms     : `07° 03′ 46.80″ S` — derajat pad (lat 2 / lng 3 digit),
+ *              menit 2 digit, detik 2 DESIMAL.
+ *  - dm      : `07° 03.780′ S` — menit desimal 3 angka.
+ *  - decimal : `-7.063000` — derajat desimal 6 angka bertanda (tanda =
+ *              belahan; tanpa huruf N/S/E/W).
+ * Pembulatan HANYA untuk tampilan — nilai internal (derajat desimal) tidak
+ * pernah dibulatkan. Rounding yang mencapai 60″/60′ dinormalisasi (menit/
+ * derajat naik) agar string tampilan SELALU valid.
+ */
+export function formatCoordDisplay(
+  value: number,
+  axis: CoordAxis,
+  format: CoordInputFormat,
+): string {
+  if (format === 'decimal') return value.toFixed(6);
+  const hemi = axis === 'lat' ? (value >= 0 ? 'N' : 'S') : (value >= 0 ? 'E' : 'W');
+  const degPad = axis === 'lng' ? 3 : 2;
+  const abs = Math.abs(value);
+  let deg = Math.floor(abs);
+  const minFull = (abs - deg) * 60;
+  if (format === 'dm') {
+    let min = Math.round(minFull * 1000) / 1000;
+    if (min >= 60) { min = 0; deg += 1; }
+    return `${String(deg).padStart(degPad, '0')}° ${min.toFixed(3).padStart(6, '0')}′ ${hemi}`;
+  }
+  const min = Math.floor(minFull);
+  let sec = Math.round((minFull - min) * 60 * 100) / 100;
+  let m = min;
+  let d = deg;
+  if (sec >= 60) { sec = 0; m += 1; }
+  if (m >= 60) { m = 0; d += 1; }
+  const [secInt, secDec] = sec.toFixed(2).split('.');
+  return `${String(d).padStart(degPad, '0')}° ${String(m).padStart(2, '0')}′ ${secInt.padStart(2, '0')}.${secDec}″ ${hemi}`;
+}
+
+/**
+ * Validasi komponen input DMS (spec panel Zta §10): derajat/menit/detik
+ * TIDAK boleh negatif (belahan N/S-E/W menentukan tanda), menit & detik
+ * 0–<60, derajat ≤ 90° (lintang) / 180° (bujur); pada 90°/180° menit &
+ * detik harus 0. Return pesan kesalahan (id) atau null bila valid.
+ */
+export function coordDmsPartsError(
+  deg: number,
+  min: number,
+  sec: number,
+  axis: CoordAxis,
+): string | null {
+  if (!Number.isFinite(deg) || !Number.isFinite(min) || !Number.isFinite(sec)) {
+    return 'Input bukan angka yang valid.';
+  }
+  if (deg < 0 || min < 0 || sec < 0) {
+    return 'Derajat/menit/detik tidak boleh negatif — belahan (N/S atau E/W) yang menentukan tanda.';
+  }
+  if (min >= 60) return 'Menit harus 0 sampai kurang dari 60.';
+  if (sec >= 60) return 'Detik harus 0 sampai kurang dari 60.';
+  if (deg > (axis === 'lat' ? 90 : 180)) {
+    return axis === 'lat' ? 'Latitude maksimum 90°.' : 'Longitude maksimum 180°.';
+  }
+  if (deg === (axis === 'lat' ? 90 : 180) && (min > 0 || sec > 0)) {
+    return axis === 'lat'
+      ? 'Pada latitude 90°, menit dan detik harus 0.'
+      : 'Pada longitude 180°, menit dan detik harus 0.';
+  }
+  return null;
+}
+
+/** Validasi komponen input DDM (derajat + menit desimal) — aturan sama §10. */
+export function coordDmPartsError(deg: number, min: number, axis: CoordAxis): string | null {
+  if (!Number.isFinite(deg) || !Number.isFinite(min)) return 'Input bukan angka yang valid.';
+  if (deg < 0 || min < 0) {
+    return 'Derajat/menit tidak boleh negatif — belahan (N/S atau E/W) yang menentukan tanda.';
+  }
+  if (min >= 60) return 'Menit desimal harus 0 sampai kurang dari 60.';
+  if (deg > (axis === 'lat' ? 90 : 180)) {
+    return axis === 'lat' ? 'Latitude maksimum 90°.' : 'Longitude maksimum 180°.';
+  }
+  if (deg === (axis === 'lat' ? 90 : 180) && min > 0) {
+    return axis === 'lat'
+      ? 'Pada latitude 90°, menit harus 0.'
+      : 'Pada longitude 180°, menit harus 0.';
+  }
+  return null;
+}
+
+/**
+ * Validasi derajat desimal bertanda (format DD): latitude -90..+90,
+ * longitude -180..+180 — tanda nilai menentukan belahan.
+ */
+export function coordDecimalError(value: number, axis: CoordAxis): string | null {
+  if (!Number.isFinite(value)) return 'Input bukan angka yang valid.';
+  const limit = axis === 'lat' ? 90 : 180;
+  if (value < -limit || value > limit) {
+    return axis === 'lat'
+      ? 'Latitude harus -90 sampai +90 (tanda menentukan belahan).'
+      : 'Longitude harus -180 sampai +180 (tanda menentukan belahan).';
+  }
+  return null;
+}
+
+// ============================================================================
 // Unit tests
 // ============================================================================
 

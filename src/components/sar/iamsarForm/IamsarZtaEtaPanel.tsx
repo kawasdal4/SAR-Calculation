@@ -2,8 +2,11 @@
 
 /**
  * PANEL ETA ON-SCENE, SUNSET & DAYLIGHT HOURS REMAINING — worksheet L-1 (Zta)
- * (master prompt §7/§8/§36 + ADDENDUM ZTA §1.1/§2/§3/§4) + KARTU VALIDASI WDD
- * (master prompt §22/§23).
+ * (master prompt §7/§8/§36 + ADDENDUM ZTA §1.1/§2/§3/§4) + PEMILIHAN DATUM
+ * SUNSET G.1/G.2 + FORMAT KOORDINAT DMS/DDM/DD (spec "Pemilihan Datum
+ * G.1/G.2 dan Format Koordinat pada Zta Worksheet" — IAMSAR Manual Vol II
+ * 2022, Appendix K — datum positions and divergence distance & Appendix L —
+ * Zta worksheet) + KARTU VALIDASI WDD (master prompt §22/§23).
  *
  * Sumber nilai: hasil engine results.zta (computeIamsarZta) dan store yang
  * SAMA dengan worksheet asli (layar = ekspor — panel menulis kunci store
@@ -16,27 +19,56 @@
  *    transit pergi+kembali — §7.3), dari lembar alokasi atau panel ini;
  *  - Datum Time ← Datum Worksheet (id.dateTime — acuan waktu kasus,
  *    addendum §2.2/§3 — TIDAK ada input Datum Time kedua di panel);
+ *  - Datum sunset ← G.1 (left of downwind) / G.2 (right of downwind) dari
+ *    Datum Worksheet — DUA koordinat TERPISAH (tidak pernah dirata-rata);
+ *    referensi per Search Facility = keputusan planner (Sunset Reference:
+ *    G.1 / G.2 / Both). Referensi belum dipilih → "Sunset Reference
+ *    Required" — daylight final TIDAK dihasilkan (spec §3.4);
  *  - Sunset ← modul sunset NOAA per fasilitas untuk TANGGAL KEDATANGAN
  *    LOKAL (addendum §3/§3.1 — pergantian hari transit ikut dihitung);
+ *    Both Datum Points → kedua sunset dihitung terpisah, yang LEBIH AWAL
+ *    dipakai sebagai batas daylight default (kebijakan konservatif
+ *    aplikasi — BUKAN formula IAMSAR; selalu diberi keterangan);
  *  - Daylight hours remaining (baris 5) ← Sunset(tanggal kedatangan)
  *    − ETA (dibatasi ≥ 0; §8); ETA ≥ sunset → daylight 0, T 0, Z 0 +
  *    KEPUTUSAN Night Search DIMINTA dari planner (addendum §4.1 — sistem
  *    tidak pernah mengubah formula daylight menjadi night search otomatis).
  *
+ * Format koordinat: DMS (derajat-menit-detik, detik desimal) DEFAULT dengan
+ * tombol "Ubah Format Koordinat" (DMS/DDM/DD) — format BERSAMA semua
+ * CoordinateInput aplikasi; nilai internal selalu derajat desimal bertanda
+ * (signed DD) untuk NOAA; pergantian format TIDAK mengubah nilai/data
+ * (spec §5-§7). Planner Override per fasilitas disimpan TERPISAH dari
+ * G.1/G.2 (spec §8); kunci global lama zta.sunsetLat/Lng dipetakan
+ * transparan sebagai override global (spec §3.6).
+ *
  * Continuation sheet (addendum §1.1): fasilitas dikelompokkan per lembar
  * (5 kolom per lembar); subtotal per lembar HANYA informatif — Zta GLOBAL =
- * Σ seluruh fasilitas semua lembar (baris 14 worksheet).
+ * Σ seluruh fasilitas semua lembar (baris 14 worksheet). Formulir cetak L-1
+ * TIDAK diubah (kolom koordinat/sunset hanya di panel ini).
  */
 
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import {
   addDaysIso,
   deriveZtaOpDate,
-  resolveZtaSunset,
+  readZtaSunsetOverride,
+  readZtaSunsetRef,
+  ztaDatumPairOf,
+  ztaGlobalSunsetOverride,
+  ztaTzOffsetHours,
 } from '@/lib/sar/iamsarFormState';
+import {
+  resolveZtaFacilityDatum,
+  ZTA_SUNSET_REF_OPTIONS,
+  type ZtaDatumPoint,
+} from '@/lib/sar/iamsarZtaDatumRef';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
+import { useState } from 'react';
 import { formatHoursHm } from '@/methods/iamsar/sunset';
 import { IamsarEditionLine } from '../ProvenanceBadges';
+import CoordinateInput, { useCoordinateFormat } from '../CoordinateInput';
+import { IamsarCoordFormatButton, IamsarCoordValue } from './IamsarCoordFormatControls';
 import { AlertTriangle, CalendarClock, Clock, Moon, Sun } from 'lucide-react';
 
 const inputCls =
@@ -49,10 +81,316 @@ const FACILITIES_PER_SHEET = 5;
 /** Batas lembar continuation sheet L-1 (harus sama dengan l1Sheets). */
 const L1_MAX_SHEETS = 6;
 
+const NOAA_METHOD_TEXT =
+  'NOAA — algoritma surya Meeus low-precision, zenith 90.833° (dataset NOAA Solar Calculator); dihitung dari koordinat efektif Sunset Reference & tanggal kalender lokal KEDATANGAN fasilitas (bukan tabel kota/statis); zona waktu lokal eksplisit. Perbedaan ±1–2 menit dengan tabel/website online = perbedaan sumber/metode, bukan kesalahan program.';
+
 export interface IamsarZtaEtaPanelProps {
   store: IamsarFormStore;
   results: IamsarEngineResults;
   setStore: (s: IamsarFormStore) => void;
+}
+
+/**
+ * SEKSI DATUM SUNSET SATU FASILITAS (spec §3/§9): select Sunset Reference,
+ * status, koordinat efektif (DMS default + tombol format), Local ETA Date,
+ * Local Sunset Time (Both → kedua sunset + yang terpilih), Planner Override.
+ */
+function FacilityDatumSection({
+  store,
+  c,
+  set,
+  designation,
+  datumLeft,
+  datumRight,
+  etaH,
+  etaDayOffset,
+  opDate,
+}: {
+  store: IamsarFormStore;
+  c: number;
+  set: (key: string) => (value: string) => void;
+  designation: string;
+  datumLeft: ZtaDatumPoint | null;
+  datumRight: ZtaDatumPoint | null;
+  etaH: number | null;
+  etaDayOffset: number | null;
+  opDate: string;
+}) {
+  const [format] = useCoordinateFormat();
+  const [ovDraftLat, setOvDraftLat] = useState<number | null>(null);
+  const [ovDraftLng, setOvDraftLng] = useState<number | null>(null);
+  const [ovErr, setOvErr] = useState('');
+
+  const ref = readZtaSunsetRef(store, c);
+  const override = readZtaSunsetOverride(store, c);
+  const globalOv = ztaGlobalSunsetOverride(store);
+  const tz = ztaTzOffsetHours(store);
+  const arrivalIso = etaH !== null && etaDayOffset !== null ? addDaysIso(opDate, etaDayOffset) : null;
+  const resolution = resolveZtaFacilityDatum(
+    ref,
+    ztaDatumPairOf(datumLeft, datumRight),
+    override,
+    globalOv,
+    arrivalIso ?? opDate,
+    tz,
+  );
+
+  const confirmOverride = () => {
+    const lat = ovDraftLat;
+    const lng = ovDraftLng;
+    if (
+      lat === null || lng === null ||
+      !Number.isFinite(lat) || !Number.isFinite(lng)
+    ) {
+      setOvErr('Koordinat override belum lengkap / bukan angka yang valid — lengkapi kedua field.');
+      return;
+    }
+    if (lat === 0 && lng === 0) {
+      setOvErr('Koordinat masih 0,0 — masukkan koordinat referensi yang sebenarnya (bukan kosong).');
+      return;
+    }
+    setOvErr('');
+    // Nilai internal disimpan sebagai signed derajat desimal (spec §8.6) —
+    // data TERPISAH dari G.1/G.2 Datum Worksheet.
+    set(`zta.c${c}.ovLat`)(String(lat));
+    set(`zta.c${c}.ovLng`)(String(lng));
+    set(`zta.c${c}.ovFmt`)(format);
+  };
+
+  const cancelOverride = () => {
+    set(`zta.c${c}.ovLat`)('');
+    set(`zta.c${c}.ovLng`)('');
+    set(`zta.c${c}.ovFmt`)('');
+    setOvDraftLat(null);
+    setOvDraftLng(null);
+    setOvErr('');
+  };
+
+  return (
+    <div className="mt-2 rounded-md border border-slate-200 bg-white p-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-tight text-slate-600">
+          Datum Sunset Reference — kolom {c}
+        </span>
+        {designation.trim() !== '' && (
+          <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+            Sub-area designation: {designation}
+          </span>
+        )}
+        {ref === '' && (
+          <span className="rounded border border-amber-400 bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+            Sunset Reference Required
+          </span>
+        )}
+        {override && (
+          <span className="rounded border border-emerald-400 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900">
+            Planner Override{override.fmt ? ` — dimasukkan sebagai ${override.fmt.toUpperCase()}` : ''}
+          </span>
+        )}
+        <span className="ml-auto">
+          <IamsarCoordFormatButton />
+        </span>
+      </div>
+
+      <div className="mt-2 grid gap-2 sm:grid-cols-4">
+        <label className="block sm:col-span-2">
+          <span className="text-[10px] font-semibold text-slate-500">
+            Sunset Reference — referensi datum untuk sunset fasilitas ini (keputusan planner)
+          </span>
+          <select
+            value={ref}
+            onChange={(e) => set(`zta.c${c}.sunsetRef`)(e.target.value)}
+            className={inputCls}
+          >
+            {ZTA_SUNSET_REF_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div>
+          <span className="text-[10px] font-semibold text-slate-500">Datum Latitude (efektif)</span>
+          <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1">
+            <IamsarCoordValue value={resolution.usedPoint ? resolution.usedPoint.lat : null} axis="lat" />
+          </div>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold text-slate-500">Datum Longitude (efektif)</span>
+          <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1">
+            <IamsarCoordValue value={resolution.usedPoint ? resolution.usedPoint.lng : null} axis="lng" />
+          </div>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold text-slate-500">Coordinate Format</span>
+          <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 font-semibold text-slate-700">
+            {format.toUpperCase()}
+            <span className="ml-1 text-[10px] font-normal text-slate-500">
+              ({format === 'dms' ? 'derajat° menit′ detik″' : format === 'dm' ? 'derajat° menit desimal′' : 'derajat desimal — tanda = belahan'})
+            </span>
+          </div>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold text-slate-500">Local ETA Date</span>
+          <div className="rounded border border-slate-200 bg-white px-1.5 py-1 font-mono font-bold text-slate-800">
+            {arrivalIso ?? '—'}
+            {col_crossesMidnightHint(etaH)}
+          </div>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold text-slate-500">Local Sunset Time</span>
+          <div className="rounded border border-slate-200 bg-white px-1.5 py-1 font-mono font-bold text-slate-800">
+            {ref !== '' && arrivalIso !== null && resolution.selectedSunsetH !== null
+              ? formatHoursHm(resolution.selectedSunsetH)
+              : '—'}
+          </div>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold text-slate-500">Sumber koordinat sunset</span>
+          <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px] font-semibold text-slate-700">
+            {ref === '' ? '— pilih referensi —' : resolution.usedSource ?? 'koordinat belum tersedia'}
+          </div>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold text-slate-500">NOAA calculation method</span>
+          <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px] text-slate-600" title={NOAA_METHOD_TEXT}>
+            NOAA Meeus low-precision, zenith 90.833°, tanggal kedatangan lokal
+          </div>
+        </div>
+      </div>
+
+      {/* BOTH Datum Points — kedua sunset TERPISAH + yang terpilih (spec §3.3). */}
+      {ref === 'BOTH' && !override && (resolution.g1 || resolution.g2) && (
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <div className="rounded border border-slate-200 bg-slate-50 p-2">
+            <span className="text-[10px] font-semibold text-slate-500">G.1 — Left of Downwind</span>
+            <div className="font-mono text-[11px] font-bold text-slate-800">
+              <IamsarCoordValue value={datumLeft ? datumLeft.lat : null} axis="lat" />{' '}
+              <IamsarCoordValue value={datumLeft ? datumLeft.lng : null} axis="lng" />
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-700">
+              Sunset: <b>{resolution.g1?.sunsetH !== null && resolution.g1 ? formatHoursHm(resolution.g1.sunsetH) : '—'}</b>
+            </div>
+          </div>
+          <div className="rounded border border-slate-200 bg-slate-50 p-2">
+            <span className="text-[10px] font-semibold text-slate-500">G.2 — Right of Downwind</span>
+            <div className="font-mono text-[11px] font-bold text-slate-800">
+              <IamsarCoordValue value={datumRight ? datumRight.lat : null} axis="lat" />{' '}
+              <IamsarCoordValue value={datumRight ? datumRight.lng : null} axis="lng" />
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-700">
+              Sunset: <b>{resolution.g2?.sunsetH !== null && resolution.g2 ? formatHoursHm(resolution.g2.sunsetH) : '—'}</b>
+            </div>
+          </div>
+          <div className="rounded border border-emerald-300 bg-emerald-50 p-2">
+            <span className="text-[10px] font-semibold text-emerald-700">Selected Sunset Time (batas daylight)</span>
+            <div className="font-mono text-[11px] font-bold text-emerald-900">
+              {resolution.selectedSunsetH !== null ? formatHoursHm(resolution.selectedSunsetH) : '—'} — lebih awal dari kedua datum
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Catatan transparansi (kebijakan Both, override, koordinat hilang). */}
+      {ref !== '' && resolution.notes.length > 0 && (
+        <ul className="mt-2 space-y-0.5">
+          {resolution.notes.map((n, i) => (
+            <li key={i} className="text-[10px] leading-relaxed text-slate-500">
+              • {n}
+            </li>
+          ))}
+        </ul>
+      )}
+      {ref === '' && (
+        <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-900">
+          {resolution.notes[0]} Daylight Hours Remaining final, T, Z, dan Zta untuk fasilitas ini tidak
+          dihasilkan sebelum referensi ditetapkan — sistem tidak memilih G.1/G.2/Both secara otomatis.
+        </p>
+      )}
+      {ref !== '' && arrivalIso === null && (
+        <p className="mt-2 text-[10px] font-semibold text-slate-500">
+          ETA on-scene belum ada — tanggal kedatangan lokal (dan sunset terikat tanggal) belum dapat
+          ditentukan; isi keberangkatan + transit (atau lembar Alokasi Aset) terlebih dahulu.
+        </p>
+      )}
+
+      {/* PLANNER OVERRIDE (spec §8) — data terpisah; koordinat asli G.1/G.2
+          tetap tersimpan; format awal DMS mengikuti format bersama; input
+          pakai CoordinateInput (kotak derajat/menit/detik + belahan). */}
+      <details className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-2" open={false}>
+        <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-tight text-slate-600">
+          Planner Override — koordinat referensi lain (opsional)
+        </summary>
+        <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+          Gunakan hanya bila planner memakai koordinat referensi selain G.1/G.2 (mis. koordinat
+          representatif area line datum). Nilai disimpan TERPISAH (signed derajat desimal) — koordinat
+          asli G.1/G.2 Datum Worksheet TIDAK ditimpa. Pergantian format tampilan saja BUKAN override.
+          {override && (
+            <>
+              {' '}Override aktif:{' '}
+              <IamsarCoordValue value={override.lat} axis="lat" />{' '}
+              <IamsarCoordValue value={override.lng} axis="lng" />
+              {' '}· sumber koordinat per referensi: G.1{' '}
+              <IamsarCoordValue value={datumLeft ? datumLeft.lat : null} axis="lat" />{' '}
+              <IamsarCoordValue value={datumLeft ? datumLeft.lng : null} axis="lng" />
+              {' '}, G.2{' '}
+              <IamsarCoordValue value={datumRight ? datumRight.lat : null} axis="lat" />{' '}
+              <IamsarCoordValue value={datumRight ? datumRight.lng : null} axis="lng" />.
+            </>
+          )}
+        </p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <div>
+            <span className="text-[10px] font-semibold text-slate-500">Override Latitude</span>
+            <CoordinateInput
+              axis="lat"
+              value={ovDraftLat ?? 0}
+              onChange={(v) => setOvDraftLat(v)}
+              aria-label={`Kolom ${c} — override latitude`}
+            />
+          </div>
+          <div>
+            <span className="text-[10px] font-semibold text-slate-500">Override Longitude</span>
+            <CoordinateInput
+              axis="lng"
+              value={ovDraftLng ?? 0}
+              onChange={(v) => setOvDraftLng(v)}
+              aria-label={`Kolom ${c} — override longitude`}
+            />
+          </div>
+        </div>
+        {ovErr !== '' && (
+          <p className="mt-1.5 rounded border border-rose-300 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">
+            {ovErr}
+          </p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={confirmOverride}
+            className="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600"
+          >
+            Gunakan Override (simpan internal DD)
+          </button>
+          {override && (
+            <button
+              type="button"
+              onClick={cancelOverride}
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-100"
+            >
+              Batalkan Override — kembali ke G.1/G.2
+            </button>
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** Tanda kecil "(+n hari)" pada Local ETA Date bila kedatangan lintas hari. */
+function col_crossesMidnightHint(etaH: number | null): string {
+  if (etaH === null || etaH < 24) return '';
+  return ` (+${Math.floor(etaH / 24)} hari — lintas tengah malam)`;
 }
 
 export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZtaEtaPanelProps) {
@@ -60,7 +398,7 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
     setStore({ ...store, values: { ...store.values, [key]: value } });
 
   const datumLeft = results.datum ? results.datum.datumLeft : null;
-  const sunset = resolveZtaSunset(store, datumLeft);
+  const datumRight = results.datum ? results.datum.datumRight : null;
   const op = deriveZtaOpDate(store);
   const zta = results.zta;
   const columns = zta?.columns ?? [];
@@ -84,16 +422,17 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
   return (
     <div className="space-y-3 text-xs text-slate-700">
       <div className="flex flex-wrap items-center gap-2">
-        <IamsarEditionLine source="master prompt §6/§7/§8 + addendum §1-§4 — OSE ← Alokasi Aset · ETA = keberangkatan + transit satu arah · Sunset NOAA tanggal kedatangan · Zta global semua lembar" />
+        <IamsarEditionLine source="master prompt §6/§7/§8 + addendum §1-§4 + spec datum sunset — Datum G.1/G.2 Sunset Reference per Search Facility · Both = sunset lebih awal (kebijakan aplikasi) · koordinat DMS default + tombol DMS/DDM/DD · Zta global semua lembar" />
       </div>
 
-      {/* (1) Acuan waktu & sunset lokasi pencarian — sumber tanggal Datum Time */}
+      {/* (1) Acuan waktu & koordinat Datum Worksheet G.1/G.2 — dua titik
+             TERPISAH (Appendix K); tampil DMS default + tombol format. */}
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <div className="flex items-center gap-1.5 font-bold text-slate-800">
           <Sun className="h-3.5 w-3.5 text-amber-500" />
-          Sunset di lokasi pencarian — metode NOAA, acuan Datum Time worksheet Datum
+          Acuan Datum Time &amp; koordinat Datum G.1/G.2 — metode sunset NOAA (IAMSAR Vol II App. K/L)
         </div>
-        <div className="mt-2 grid gap-2 sm:grid-cols-4">
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <label className="block">
             <span className="text-[10px] font-semibold text-slate-500">Datum Time (worksheet Datum — acuan, read-only)</span>
             <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 font-mono text-slate-700">
@@ -107,30 +446,8 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
             </span>
             <input
               type="date"
-              value={sunset.opDate}
+              value={op.opDate}
               onChange={(e) => set('zta.opDate')(e.target.value)}
-              className={inputCls}
-            />
-          </label>
-          <label className="block">
-            <span className="text-[10px] font-semibold text-slate-500">Latitude area pencarian</span>
-            <input
-              type="number"
-              step="0.0001"
-              placeholder={datumLeft ? datumLeft.lat.toFixed(4) : '-6.2000'}
-              value={store.values['zta.sunsetLat'] ?? ''}
-              onChange={(e) => set('zta.sunsetLat')(e.target.value)}
-              className={inputCls}
-            />
-          </label>
-          <label className="block">
-            <span className="text-[10px] font-semibold text-slate-500">Longitude area pencarian</span>
-            <input
-              type="number"
-              step="0.0001"
-              placeholder={datumLeft ? datumLeft.lng.toFixed(4) : '106.8167'}
-              value={store.values['zta.sunsetLng'] ?? ''}
-              onChange={(e) => set('zta.sunsetLng')(e.target.value)}
               className={inputCls}
             />
           </label>
@@ -140,39 +457,50 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
               type="number"
               step="0.5"
               value={store.values['zta.tzOffset'] ?? ''}
-              placeholder={String(sunset.tzOffsetHours)}
+              placeholder={String(ztaTzOffsetHours(store))}
               onChange={(e) => set('zta.tzOffset')(e.target.value)}
               className={inputCls}
             />
           </label>
-          <div className="sm:col-span-3">
-            <span className="text-[10px] font-semibold text-slate-500">Metode perhitungan (transparansi — addendum §3/§3.2)</span>
-            <p className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] text-slate-600">
-              Model NOAA (algoritma surya Meeus low-precision, zenith 90.833° — dataset NOAA Solar
-              Calculator), dihitung dari koordinat LOKASI PENCARIAN &amp; tanggal kedatangan tiap
-              fasilitas — bukan tabel kota/statis. Perbedaan ±1–2 menit dengan tabel/website online
-              = perbedaan sumber/metode, bukan kesalahan program. Lokasi kutub tanpa sunset →
-              status &quot;perlu pemeriksaan&quot; (tanpa nilai rekaan).
+        </div>
+        <div className="mt-2 grid items-end gap-2 sm:grid-cols-3">
+          <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
+            <span className="text-[10px] font-semibold text-slate-500">
+              Datum G.1 — Latitude/Longitude (left of downwind) — otomatis dari Datum Worksheet, read-only
+            </span>
+            <div className="font-mono text-[11px] font-bold text-slate-800">
+              <IamsarCoordValue value={datumLeft ? datumLeft.lat : null} axis="lat" />{' '}
+              <IamsarCoordValue value={datumLeft ? datumLeft.lng : null} axis="lng" />
+            </div>
+          </div>
+          <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
+            <span className="text-[10px] font-semibold text-slate-500">
+              Datum G.2 — Latitude/Longitude (right of downwind) — otomatis dari Datum Worksheet, read-only
+            </span>
+            <div className="font-mono text-[11px] font-bold text-slate-800">
+              <IamsarCoordValue value={datumRight ? datumRight.lat : null} axis="lat" />{' '}
+              <IamsarCoordValue value={datumRight ? datumRight.lng : null} axis="lng" />
+            </div>
+          </div>
+          <div className="text-center sm:text-left">
+            <IamsarCoordFormatButton />
+            <p className="mt-1 text-[9px] text-slate-500">
+              Format berlaku serentak untuk seluruh tampilan/input koordinat panel — nilai internal &amp; hasil perhitungan tidak berubah.
             </p>
           </div>
         </div>
-        <p className="mt-2 text-[11px] text-slate-600">
-          {sunset.sunsetH !== null ? (
-            <>
-              Sunset {formatHoursHm(sunset.sunsetH)} lokal pada tanggal acuan <b>{sunset.opDate}</b>
-              {' '}({sunset.lat?.toFixed(3)}, {sunset.lng?.toFixed(3)}, UTC
-              {sunset.tzOffsetHours >= 0 ? '+' : ''}
-              {sunset.tzOffsetHours}).
-            </>
-          ) : (
-            <span className="text-amber-700">{sunset.note}</span>
-          )}
-          {sunset.sunsetH !== null && (store.values['zta.sunsetLat'] ?? '') === '' && datumLeft && (
-            <span className="text-slate-500">
-              {' '}Koordinat mengikuti Datum G.1 worksheet Datum (isi koordinat bila area pencarian berbeda).
-            </span>
-          )}
+        <p className="mt-2 rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] text-slate-600">
+          {NOAA_METHOD_TEXT} Koordinat G.1/G.2 diambil OTOMATIS dari Datum Worksheet (dua titik
+          terpisah — tidak dirata-rata); sunset per fasilitas mengikuti Sunset Reference yang dipilih
+          planner pada kartu di bawah. Bila planner memakai koordinat representatif lain → Planner
+          Override per fasilitas (data terpisah, sumber ditampilkan).
         </p>
+        {!results.datum && (
+          <p className="mt-2 text-[11px] font-semibold text-amber-700">
+            Koordinat Datum G.1/G.2 belum tersedia — lengkapi Datum Worksheet bagian G (datum
+            divergen akibat leeway) bila kasus memakai dua titik datum.
+          </p>
+        )}
       </div>
 
       {/* (2) Per fasilitas — DIMEKKAN PER LEMBAR L-1 (continuation sheet §1.1);
@@ -180,7 +508,7 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <div className="flex items-center gap-1.5 font-bold text-slate-800">
           <Clock className="h-3.5 w-3.5 text-sky-600" />
-          ETA on-scene &amp; daylight hours remaining — per Search Facility, per lembar L-1
+          ETA on-scene, sunset per Search Facility &amp; daylight hours remaining — per lembar L-1
           (total {totalSheets} lembar)
         </div>
         {columns.length === 0 && (
@@ -212,9 +540,11 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
                     return null; // kolom benar-benar kosong — jangan tampilkan baris hampa
                   }
                   const arrivalIso = col.etaH !== null && col.etaDayOffset !== null
-                    ? addDaysIso(sunset.opDate, col.etaDayOffset)
+                    ? addDaysIso(op.opDate, col.etaDayOffset)
                     : null;
                   const nightDecision = store.values[`zta.c${c}.night`] ?? '';
+                  const designation =
+                    store.values[`zta.c${c}.r1`] ?? col.allocation?.assignedSubArea ?? '';
                   return (
                     <div
                       key={c}
@@ -244,6 +574,21 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
                           </span>
                         )}
                       </div>
+
+                      {/* SEKSI DATUM SUNSET — select referensi, koordinat
+                          efektif, sunset, override (spec §3/§9). */}
+                      <FacilityDatumSection
+                        store={store}
+                        c={c}
+                        set={set}
+                        designation={designation}
+                        datumLeft={datumLeft}
+                        datumRight={datumRight}
+                        etaH={col.etaH}
+                        etaDayOffset={col.etaDayOffset}
+                        opDate={op.opDate}
+                      />
+
                       <div className="mt-2 grid gap-2 sm:grid-cols-4">
                         <label className="block">
                           <span className="text-[10px] font-semibold text-slate-500">Keberangkatan (HH:MM)</span>
@@ -288,18 +633,15 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
                           butir) — SEMUA dari sumber data calculation engine. */}
                       <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
                         Datum Time: <b className="text-slate-700">{datumTimeText || '—'}</b> (worksheet Datum)
-                        {' '}· Search area: <b className="text-slate-700">
-                          {sunset.lat !== null ? `${sunset.lat.toFixed(4)}, ${sunset.lng?.toFixed(4)}` : '—'}
-                        </b> (sumber: {(store.values['zta.sunsetLat'] ?? '').trim() !== '' ? 'input planner' : datumLeft ? 'Datum G.1 worksheet Datum' : 'belum ada'})
                         {' '}· Sunset lokal: <b className="text-slate-700">
                           {col.sunsetH !== null
-                            ? `${formatHoursHm(col.sunsetH)} (${arrivalIso ?? sunset.opDate}${col.etaDayOffset ? ' — tanggal kedatangan, addendum §3.1' : ''})`
+                            ? `${formatHoursHm(col.sunsetH)} (${arrivalIso ?? op.opDate}${col.etaDayOffset ? ' — tanggal kedatangan, addendum §3.1' : ''})`
                             : '—'}
                         </b>
                         {' '}· OSE: {col.oseSource === 'allocation' ? num2(col.allocation?.oseH) : (store.values[`zta.c${c}.r4`] ?? '') || 'belum ada'}
                         {' '}· V cari: {col.vSource === 'allocation' ? num2(col.allocation?.vKts, 1) : (store.values[`zta.c${c}.r3`] ?? '') || 'belum ada'}
                         {' '}· ETA sumber: {col.etaManual ? 'input manual' : col.allocation && col.transitGoSource === 'allocation' ? 'Alokasi Aset (dep + transit Go)' : 'panel (dep + transit Go)'}
-                        {' '}· Sunset sumber: NOAA (zenith 90.833°) tanggal kedatangan.
+                        {' '}· Sunset sumber: NOAA (zenith 90.833°) tanggal kedatangan lokal — koordinat mengikuti Sunset Reference fasilitas.
                       </p>
                       {/* KEPUTUSAN PLANNER NIGHT SEARCH (addendum §4.1) —
                           muncul saat ETA ≥ sunset; sistem TIDAK mengambil
