@@ -79,6 +79,12 @@ import {
   readIamsarAssetAllocPersist,
   writeIamsarAssetAllocPersist,
 } from '@/lib/sar/iamsarAssetAllocStore';
+import IamsarEstOriginalSheet from './IamsarEstOriginalSheet';
+import {
+  EST_AIR_PDF_PATH,
+  EST_MAR_PDF_PATH,
+} from '@/methods/iamsar/estSheetOverlay';
+import { prefetchOriginalPdf } from '@/lib/pdf/originalPageLoader';
 
 const SRU_TYPE_LABELS: Record<SruType, string> = {
   'rescue-vessel': 'Rescue Vessel',
@@ -127,6 +133,13 @@ export default function IamsarAssetAllocationWorksheet({
     if (saved.depTimeByAsset) setDepTimeByAsset(saved.depTimeByAsset);
     setHydrated(true);
   }, [domain]);
+
+  // PREFETCH dokumen lembar EST asli (pdf.js) — permintaan operator: worksheet
+  // tampil LANGSUNG seperti tab lain tanpa loading (cache dibagi semua tab).
+  useEffect(() => {
+    prefetchOriginalPdf(EST_AIR_PDF_PATH);
+    prefetchOriginalPdf(EST_MAR_PDF_PATH);
+  }, []);
 
   // Simpan setiap perubahan setelah hydration (instansi mandiri per domain).
   useEffect(() => {
@@ -307,7 +320,7 @@ export default function IamsarAssetAllocationWorksheet({
                   {domain === 'laut' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-blue-800 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Laut</span>}
                 </CardTitle>
                 <p className="text-[11px] text-slate-500 font-mono">
-                  Lembar EST template Excel ASLI (Formula_IAMSAR.xlsx — sheet EST Air &amp; EST Mar); 1 alut/SRU = 1 lembar (ekstraksi AI); berhenti di OSE → Zta
+                  Worksheet template ASLI tampil + nilai overlay (EST Air/EST Mar — Formula_IAMSAR); 1 worksheet = 1 SRU; berhenti di OSE → Zta
                 </p>
               </div>
             </div>
@@ -755,6 +768,21 @@ export default function IamsarAssetAllocationWorksheet({
               </p>
             </div>
           )}
+
+          {/* ============ LEMBAR EST TEMPLATE ASLI (1 WORKSHEET = 1 SRU) ============
+              Permintaan operator: worksheet Alokasi Aset tampil SEPERTI TAB
+              LAIN — halaman template ASLI (EST Air/EST Mar cetak
+              Formula_IAMSAR.xlsx) digambar utuh + NILAI di-OVERLAY pada kotak
+              isian (engine sama dengan rekapitulasi & ekspor Excel EST).
+              Lembar mengikuti SRU AKTIF di bar pilih lembar di atas; template
+              tetap tampil (kosong) sebelum ada SRU. */}
+          <div className="space-y-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
+              <FileDown className="h-4 w-4 text-purple-700" />
+              Lembar EST Template Asli — 1 Worksheet = 1 SRU
+            </h3>
+            <IamsarEstOriginalSheet domain={domain} asset={activeAsset} result={activeResult} />
+          </div>
 
           {/* ================= REKAPITULASI ARMADA ================= */}
           <div className="space-y-2">
