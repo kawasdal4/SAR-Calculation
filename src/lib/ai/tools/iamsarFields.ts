@@ -15,6 +15,7 @@
  *    sar.iamsar.forms.v2). TIDAK ada jalur tulis ke state AusSAR.
  */
 import { IAMSAR_FORM_REGISTRY } from '@/methods/iamsar/forms/registry';
+import { IAMSAR_L1_MAX_SHEETS } from '@/methods/iamsar/forms/l1Sheets';
 import { IAMSAR_DATUM_DATE_TIME_KEY } from '@/methods/iamsar/forms/identityHeader';
 import { addBasarnasDtgHours, toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 
@@ -97,19 +98,27 @@ export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
   // kalkulasi AI: transit satu arah/ETA/sunset tetap dihitung engine dari
   // Alokasi Aset + modul sunset NOAA; AI hanya mengusulkan waktu keberangkatan
   // yang TERTULIS di soal, tanggal operasi, koordinat area pencarian, dan
-  // zona waktu lokasi pencarian).
+  // zona waktu lokasi pencarian). Kolom dep 1-30 = SELURUH kolom global L-1
+  // (lembar 1 + continuation sheet — addendum §1).
   'iamsar-zta': [
     'zta.unit',
     'zta.opDate',
     'zta.tzOffset',
     'zta.sunsetLat',
     'zta.sunsetLng',
-    'zta.c1.dep',
-    'zta.c2.dep',
-    'zta.c3.dep',
-    'zta.c4.dep',
-    'zta.c5.dep',
+    ...Array.from({ length: IAMSAR_L1_MAX_SHEETS * 5 }, (_, i) => `zta.c${i + 1}.dep`),
   ],
+  // Continuation sheet L-1 (addendum §1 — lembar 2..6): keputusan dep kolom
+  // global masing-masing lembar (fasilitas 6-30).
+  ...Object.fromEntries(
+    Array.from({ length: IAMSAR_L1_MAX_SHEETS - 1 }, (_, i) => {
+      const sheet = i + 2;
+      return [
+        `iamsar-zta-s${sheet}`,
+        Array.from({ length: 5 }, (_, j) => `zta.c${(sheet - 1) * 5 + j + 1}.dep`),
+      ] as const;
+    }),
+  ) as Record<string, readonly string[]>,
   'iamsar-wdd': ['wdd.path'],
   'iamsar-ea': [
     'ea.source',
@@ -272,6 +281,34 @@ export function splitIamsarFieldsCall(rawArgs: unknown): IamsarFieldsCallPart[] 
  * beruntun tetap ditulis apa adanya.
  */
 function compressKeys(keys: string[]): string {
+  // Kolom global L-1 (zta.c{n}.rX) — kompres rentang kolom per baris:
+  // zta.c6.r1 … zta.c10.r1 → zta.c{6..10}.r1 (deskripsi tool tetap ringkas
+  // dengan 30 kolom fasilitas — addendum §1).
+  const colGroups = new Map<string, Set<number>>();
+  const restKeys: string[] = [];
+  for (const key of keys) {
+    const m = key.match(/^(.*)\.c(\d+)\.(.+)$/);
+    if (m) {
+      const gk = `${m[1]}|${m[3]}`;
+      if (!colGroups.has(gk)) colGroups.set(gk, new Set());
+      colGroups.get(gk)!.add(Number(m[2]));
+    } else {
+      restKeys.push(key);
+    }
+  }
+  const colParts: string[] = [];
+  for (const [gk, nums] of colGroups) {
+    const [base, suffix] = gk.split('|');
+    const sorted = [...nums].sort((a, b) => a - b);
+    const contiguous = sorted.length > 1 && sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
+    if (contiguous) colParts.push(`${base}.c{${sorted[0]}..${sorted[sorted.length - 1]}}.${suffix}`);
+    else for (const n of sorted) colParts.push(`${base}.c${n}.${suffix}`);
+  }
+  const remaining = restKeys.filter((k) => {
+    // kunci yang sudah masuk grup kolom tidak diulang
+    return !/^(.*)\.c(\d+)\.(.+)$/.test(k) || !colGroups.has(`${RegExp.$1}|${RegExp.$3}`);
+  });
+  keys = [...remaining, ...colParts];
   const groups = new Map<string, Set<number>>();
   const scalars: string[] = [];
   for (const key of keys) {

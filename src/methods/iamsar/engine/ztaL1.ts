@@ -9,26 +9,29 @@
  *    contoh kerja Appendix Q: P-3 W 5.1×0.9 = 4.59 → 4.6; Z = 200×3.4×4.6 =
  *    3128; Zta = 2065.5 + 3128 = 5193.5 NM²);
  *  - baris 13: Z = V × T × W;
- *  - baris 14: Zta = ΣZ (kolom terisi);
+ *  - baris 14: Zta = ΣZ seluruh kolom terisi (GLOBAL — termasuk kolom 6+ pada
+ *    continuation sheet; addendum §1.1 — subtotal per lembar hanya informatif);
  *  - baris 15: SR baca-balik dari H.3 Datum worksheet (null bila datum kosong).
  *  - baris 16: SR > 4 → Widely diverging datums worksheet (peringatan/arah).
- * Tabel 5 kolom; kolom tanpa isian V diabaikan dari Zta.
+ * Kolom jumlah bebas (lembar L-1 = 5 kolom per halaman; assembler mengirim
+ * seluruh kolom terisi dari semua lembar); kolom tanpa isian diabaikan dari Zta.
  *
- * INTEGRASI ETA ON-SCENE & DAYLIGHT HOURS REMAINING (master prompt §7/§8):
+ * INTEGRASI ETA ON-SCENE & DAYLIGHT HOURS REMAINING (master prompt §7/§8 +
+ * ADDENDUM ZTA §2/§3/§4):
  *  - ETA on-scene per fasilitat = waktu keberangkatan + transit SATU ARAH
  *    (input transitGoHours; BUKAN total transit pergi+kembali) — atau input
- *    langsung etaH (jam desimal).
- *  - Sunset = modul sunset.ts (NOAA) dari tanggal operasi + koordinat lokasi
- *    pencarian + zona waktu — engine menerima hasil jadi (sunsetH) agar fungsi
+ *    langsung etaH (jam desimal; nilai ≥ 24 berarti kedatangan hari berikut).
+ *  - Sunset = modul sunset.ts (NOAA) dihitung per fasilitas untuk TANGGAL
+ *    KEDATANGAN LOKAL (addendum §3.1: bila ETA jatuh pada tanggal kalender
+ *    yang berbeda dari Datum Time, sunset memakai tanggal kedatangan) —
+ *    engine menerima hasil jadi (sunsetH tanggal kedatangan) agar fungsi
  *    murni dan sumber sunset tetap satu (worksheet hulu).
- *  - Daylight hours remaining = Sunset − ETA on-scene (dibatasi ≥ 0); bila
- *    ETA ≥ sunset → daylight 0, T untuk daylight visual search = 0, dan
- *    peringatan "kedatangan melewati batas daylight" muncul (fail-closed —
- *    search malam TIDAK otomatis diperlakukan daylight search).
+ *  - Daylight hours remaining = Sunset(tanggal kedatangan) − ETA (jam hari
+ *    itu, etaH % 24), dibatasi ≥ 0; bila ETA ≥ sunset → daylight 0,
+ *    T untuk daylight visual search = 0, Z = 0, dan peringatan muncul —
+ *    KEPUTUSAN Night Search tetap pada planner (addendum §4.1 — sistem
+ *    TIDAK pernah otomatis memakai formula daylight untuk pencarian malam).
  *  - Nilai manual pada baris 5 (daylight) SELALU menang atas derivasi (b.2).
- *  - Zona waktu/pergantian hari: ETA ≥ 24 jam (melewati tengah malam)
- *    ditandai crossesMidnight — daylight hari yang sama tidak berlaku tanpa
- *    keputusan operator.
  */
 import {
   computeCorrectedSweepWidthZta,
@@ -71,9 +74,13 @@ export interface IamsarZtaColumnInput {
   depTime?: string;
   /** Transit SATU ARAH menuju area (jam desimal; opsional — bukan total transit). */
   transitGoHours?: string;
-  /** ETA on-scene manual (jam desimal; opsional — menang atas dep+transit). */
+  /** ETA on-scene manual (jam desimal; opsional — menang atas dep+transit; ≥ 24 = kedatangan hari berikut). */
   etaH?: string;
-  /** Sunset lokal di lokasi pencarian (jam desimal; dari modul sunset/override). */
+  /**
+   * Sunset lokal di lokasi pencarian pada TANGGAL KEDATANGAN fasilitas
+   * (jam desimal; assembler menghitung per fasilitas via modul sunset NOAA —
+   * addendum §3.1 pergantian tanggal kedatangan).
+   */
   sunsetH?: string;
   /**
    * Derivasi dari lembar Alokasi Aset (OSE/V/transit/dep) untuk kolom ini —
@@ -97,6 +104,8 @@ export interface IamsarZtaInput {
  * menang (aturan b.2).
  */
 export interface IamsarZtaAllocationDerivation {
+  /** ID alut pada lembar alokasi — identitas stabil (addendum §1.2). */
+  assetId: string;
   /** Nama alut pada lembar alokasi (identity — Asset ID). */
   assetName: string;
   /** Domain lembar alokasi sumber. */
@@ -127,19 +136,23 @@ export interface IamsarZtaColumnResult {
   lookupSources: string[];
   /** Kegagalan lookup fail-closed (kolom kosong dibiarkan kosong, bukan nol). */
   lookupErrors: string[];
-  /** ETA on-scene efektif (jam desimal) — manual atau dep + transit satu arah. */
+  /** ETA on-scene efektif (jam desimal, bisa ≥ 24 bila lintas hari) — manual atau dep + transit satu arah. */
   etaH: number | null;
   /** ETA berasal dari input manual etaH (bukan dep+transit)? */
   etaManual: boolean;
-  /** Sunset lokal efektif (jam desimal). */
+  /** Jam pada hari kedatangan (etaH % 24) — acuan perbandingan dengan sunset tanggal kedatangan. */
+  etaHod: number | null;
+  /** Offset hari kedatangan dari tanggal operasi (floor(etaH / 24); 0 = hari sama). */
+  etaDayOffset: number | null;
+  /** Sunset lokal efektif (jam desimal) — pada tanggal kedatangan fasilitas. */
   sunsetH: number | null;
-  /** Daylight hours remaining terpakai (manual menang; else sunset − ETA ≥ 0). */
+  /** Daylight hours remaining terpakai (manual menang; else sunset − ETA hari kedatangan ≥ 0). */
   daylightUsedH: number | null;
   /** Daylight hasil derivasi (null bila tidak bisa dihitung / manual menang). */
   daylightDerivedH: number | null;
-  /** ETA ≥ sunset — daylight visual search habis (T = 0, Z = 0). */
+  /** ETA ≥ sunset — daylight visual search habis (T = 0, Z = 0; keputusan night search pada planner). */
   afterSunset: boolean;
-  /** Dep + transit melewati tengah malam (ETA ≥ 24 jam) — daylight hari sama tidak berlaku. */
+  /** Kedatangan melewati tengah malam (ETA ≥ 24 jam) — sunset dihitung untuk tanggal kedatangan (informasi). */
   crossesMidnight: boolean;
   /** Peringatan validasi kolom ini (master prompt §37 — tanpa angka rekaan). */
   warnings: string[];
@@ -180,13 +193,59 @@ const num = (raw: string): number | null => {
   return Number.isFinite(v) && v >= 0 ? v : null;
 };
 
-/** ETA dari depTime + transit satu arah (jam desimal, tanpa wrap — deteksi midnight). */
+/**
+ * ETA dari depTime + transit satu arah (jam desimal, tanpa wrap — kedatangan
+ * ≥ 24 jam berarti lintas tengah malam; tanggal kedatangan = +floor(eta/24)).
+ */
 function etaFromDep(depTime: string, transitGoHours: string): { etaH: number | null; crossesMidnight: boolean } {
   const depMin = parseHmToMinutes(depTime ?? '');
   const go = num(transitGoHours ?? '');
   if (depMin === null || go === null) return { etaH: null, crossesMidnight: false };
   const etaMinutes = depMin + go * 60;
   return { etaH: etaMinutes / 60, crossesMidnight: etaMinutes >= 24 * 60 };
+}
+
+/** Jam pada hari kedatangan (etaH % 24) — 24.0 tepat → 00:00 hari berikutnya. */
+export function etaHourOfDay(etaH: number): number {
+  const hod = etaH % 24;
+  return hod < 0 ? hod + 24 : hod;
+}
+
+/** Offset hari kedatangan dari tanggal operasi/acuan (floor(etaH / 24)). */
+export function etaDayOffsetOf(etaH: number): number {
+  return Math.floor(etaH / 24);
+}
+
+export interface ZtaColumnEtaResolved {
+  /** ETA efektif (jam desimal; bisa ≥ 24 = lintas hari). */
+  etaH: number | null;
+  /** ETA manual (bukan dep + transit)? */
+  etaManual: boolean;
+  /** Sumber transit satu arah. */
+  transitGoSource: 'manual' | 'allocation' | null;
+}
+
+/**
+ * Resolusi ETA SATU kolom (sumber tunggal dipakai identik assembler store
+ * — untuk memilih tanggal sunset kedatangan — dan engine, sehingga nilai
+ * tidak bisa berbeda antara panel/sunset dan perhitungan T — addendum §2.2).
+ * Precedensi: input manual etaH > depTime + transitGo (manual > derivasi
+ * lembar Alokasi Aset).
+ */
+export function resolveZtaColumnEta(
+  col: Pick<IamsarZtaColumnInput, 'etaH' | 'depTime' | 'transitGoHours' | 'allocation'>,
+): ZtaColumnEtaResolved {
+  const etaManual = num(col.etaH ?? '');
+  const alloc = col.allocation ?? null;
+  const depTime = (col.depTime ?? '').trim() || (alloc?.depTime ?? '');
+  const transitGoRaw = (col.transitGoHours ?? '').trim();
+  const transitGoSource: 'manual' | 'allocation' | null =
+    transitGoRaw !== '' ? 'manual' : alloc?.transitGoH != null ? 'allocation' : null;
+  const fromDep = etaFromDep(
+    depTime,
+    transitGoRaw !== '' ? transitGoRaw : alloc?.transitGoH != null ? String(alloc.transitGoH) : '',
+  );
+  return { etaH: etaManual ?? fromDep.etaH, etaManual: etaManual !== null, transitGoSource };
 }
 
 /** Engine Zta — fungsi murni; pembulatan W 1 desimal terdokumentasi (App. Q). */
@@ -221,29 +280,28 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
       lookupSources = res.sources;
       lookupErrors = res.errors;
     }
-    // ETA on-scene (§7): manual etaH > dep (panel/manual alokasi) + transit
-    // satu arah (manual > derivasi lembar alokasi).
-    const etaManual = num(col.etaH ?? '');
-    const depTime = (col.depTime ?? '').trim() || (alloc?.depTime ?? '');
-    const transitGoRaw = (col.transitGoHours ?? '').trim();
-    const transitGoSource: 'manual' | 'allocation' | null =
-      transitGoRaw !== '' ? 'manual' : alloc?.transitGoH != null ? 'allocation' : null;
-    const fromDep = etaFromDep(
-      depTime,
-      transitGoRaw !== '' ? transitGoRaw : alloc?.transitGoH != null ? String(alloc.transitGoH) : '',
-    );
-    const etaH = etaManual ?? fromDep.etaH;
-    const crossesMidnight = etaManual === null && fromDep.crossesMidnight;
-    // Sunset (§8.1): nilai dari modul sunset (worksheet hulu) atau override.
+    // ETA on-scene (§7 + addendum §2.2): satu fungsi resolusi bersama dengan
+    // assembler store (tanggal sunset kedatangan) — manual etaH > dep +
+    // transit satu arah (manual > derivasi lembar alokasi).
+    const eta = resolveZtaColumnEta(col);
+    const etaH = eta.etaH;
+    const etaManual = eta.etaManual;
+    const transitGoSource = eta.transitGoSource;
+    const crossesMidnight = etaH !== null && etaH >= 24;
+    // Jam pada hari kedatangan + offset hari (addendum §3.1 — pergantian
+    // tanggal kedatangan dipakai memilih tanggal sunset oleh assembler).
+    const etaHod = etaH !== null ? etaHourOfDay(etaH) : null;
+    const etaDayOffset = etaH !== null ? etaDayOffsetOf(etaH) : null;
+    // Sunset (§8.1): nilai dari modul sunset (worksheet hulu — TANGGAL
+    // KEDATANGAN per fasilitas) atau override.
     const sunsetH = num(col.sunsetH ?? '');
-    // Daylight (§8): manual baris 5 menang; else Sunset − ETA (dibatasi ≥ 0).
-    // ETA melewati tengah malam → perbandingan dengan sunset hari yang sama
-    // tidak sah — daylight TIDAK diturunkan (fail-closed, keputusan operator).
+    // Daylight (§8 + addendum §3.1/§4): manual baris 5 menang; else Sunset
+    // (tanggal kedatangan) − ETA jam hari itu (dibatasi ≥ 0). ETA ≥ sunset →
+    // daylight 0, T 0, Z 0 — night search TIDAK otomatis (§4.1 planner).
     let daylightDerivedH: number | null = null;
-    const afterSunset =
-      !crossesMidnight && etaH !== null && sunsetH !== null && etaH >= sunsetH;
-    if (etaH !== null && sunsetH !== null && !crossesMidnight) {
-      daylightDerivedH = Math.max(0, sunsetH - etaH);
+    const afterSunset = etaHod !== null && sunsetH !== null && etaHod >= sunsetH;
+    if (etaHod !== null && sunsetH !== null) {
+      daylightDerivedH = Math.max(0, sunsetH - etaHod);
     }
     const daylightUsedH = daylightManual ?? daylightDerivedH;
 
@@ -279,8 +337,12 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
       if (sunsetH === null) warnings.push('Sunset belum dapat dihitung — tanggal operasi, koordinat lokasi pencarian, dan zona waktu diperlukan.');
       else if (daylightManual === null && daylightDerivedH === null) warnings.push('Daylight hours remaining belum tersedia.');
       if (daylightUsedH === null && endurance !== null) warnings.push('Search endurance (T) tidak dapat dihitung tanpa daylight hours remaining.');
-      if (crossesMidnight) warnings.push('Keberangkatan + transit melewati tengah malam — daylight hari yang sama tidak berlaku (butuh keputusan operator).');
-      if (afterSunset) warnings.push('ETA on-scene sama dengan atau lebih lambat dari sunset — daylight hours remaining = 0; search endurance daylight visual search = 0 (search malam tidak otomatis dipakai).');
+      if (crossesMidnight && etaDayOffset !== null) {
+        warnings.push(
+          `Kedatangan melewati tengah malam (+${etaDayOffset} hari) — sunset dihitung untuk tanggal kedatangan lokal (addendum §3.1); keputusan Night Search tetap pada planner.`,
+        );
+      }
+      if (afterSunset) warnings.push('ETA on-scene sama dengan atau lebih lambat dari sunset — daylight hours remaining = 0; search endurance daylight visual search = 0, Z = 0. Tentukan rencana Night Search (keputusan planner — formula daylight tidak dipakai untuk pencarian malam).');
       if (v === null && (endurance !== null || wu !== null)) warnings.push('Search facility speed (V) belum tersedia.');
       if (wu === null && (v !== null || endurance !== null)) warnings.push('Uncorrected sweep width (Wu) belum dipilih — Table N-4/N-5/N-6 (laut) atau N-9 (darat).');
       if (fw === null && wu !== null) warnings.push('Weather/terrain correction factor belum dapat ditentukan (Table N-7 laut / N-10 darat).');
@@ -296,7 +358,9 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
       lookupSources,
       lookupErrors,
       etaH,
-      etaManual: etaManual !== null,
+      etaManual,
+      etaHod,
+      etaDayOffset,
       sunsetH,
       daylightUsedH,
       daylightDerivedH,

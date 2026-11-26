@@ -40,6 +40,8 @@ import ChartDistanceGuide from './chart-distance/ChartDistanceGuide';
 import { TabsContent } from '@/components/ui/tabs';
 import { iamsarProfile } from '@/methods/iamsar';
 import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
+import { iamsarZtaSheetChain } from '@/methods/iamsar/forms/l1Sheets';
+import { iamsarZtaSheetCount } from '@/lib/sar/iamsarFormState';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 
@@ -97,6 +99,34 @@ function IamsarCaseUps() {
   );
 }
 
+/**
+ * TAB ZTA (L-1) dengan CONTINUATION SHEET OTOMATIS (addendum §1): jumlah
+ * lembar mengikuti jumlah Search Facility pada kumpulan data kasus (store +
+ * hasil engine yang sama dengan worksheet) — 5 fasilitas per lembar;
+ * fasilitas ke-6 dst otomatis membuka lembar lanjutan (switcher "Zta (L-1)
+ * · lbr N"). Store live via hook yang mendengarkan bridge AI + save tab
+ * form sehingga lembar baru MUNCUL SEKETIKA fasilitas ke-6 terisi.
+ */
+function IamsarZtaTab() {
+  const { store, results } = useIamsarFormStoreLive();
+  const sheetCount = useMemo(() => iamsarZtaSheetCount(store, results), [store, results]);
+  const chain = useMemo(() => iamsarZtaSheetChain(sheetCount), [sheetCount]);
+  return (
+    <IamsarFormChainTab
+      statusBarTitle="IAMSAR · 7. Zta"
+      chain={chain}
+      defaultFormId="iamsar-zta"
+      extraPanel={(ctx) => <IamsarZtaEtaPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />}
+      applicability={{
+        level: 'WAJIB',
+        condition:
+          'Wajib sebelum alokasi usaha — total available search effort Zta GLOBAL dari seluruh Search Facility (baris 14 → L-4/EA; SR baris 15 → SR > 4 ke worksheet L-4). Formulir L-1 asli = 5 kolom; fasilitas ke-6 dst otomatis continuation sheet (Page X of Y — struktur/header/format halaman asli dipertahankan; Zta = ΣZ SEMUA lembar, subtotal per lembar hanya informatif). OSE baris 4 & V baris 3 diisi dari lembar Alokasi Aset Udara/Laut yang cocok; baris 5 daylight = Sunset (tanggal kedatangan) − ETA on-scene (panel di bawah worksheet).',
+      }}
+      provenanceSource="engine L-2 (T = 85%, W koreksi dibulatkan 1 desimal App. Q, Z = V×T×W, sunset NOAA per tanggal kedatangan, Zta global semua lembar)"
+    />
+  );
+}
+
 const PANELS: Record<string, () => JSX.Element> = {
   // Batch 1: form asli App. K penuh — AWA (K-10), ADW (K-6/K-7), ASW (K-19)
   // masing-masing satu tab; WS 1 = rantai datum (K-13/K-14 + TWC + WC + LW + E).
@@ -124,23 +154,11 @@ const PANELS: Record<string, () => JSX.Element> = {
   // sehingga tidak menyentuh state AusSAR (pemisahan profil §5b).
   'asset-allocation-udara': () => <IamsarAssetAllocationWorksheet domain="udara" />,
   'asset-allocation-laut': () => <IamsarAssetAllocationWorksheet domain="laut" />,
-  // Batch 2: perencanaan pencarian App. L — Zta, Datums Diverging,
-  // Effort Allocation (L-7/L-8 satu tab), EA Generalized (L-18/L-19 tab
-  // terpisah), Action Plan (template pesan + corner-point), Evaluation.
-  zta: () => (
-    <IamsarFormChainTab
-      statusBarTitle="IAMSAR · 7. Zta"
-      chain={['iamsar-zta']}
-      defaultFormId="iamsar-zta"
-      extraPanel={(ctx) => <IamsarZtaEtaPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />}
-      applicability={{
-        level: 'WAJIB',
-        condition:
-          'Wajib sebelum alokasi usaha — total available search effort Zta dari seluruh fasilitas (baris 14 → L-4/EA; SR baris 15 → SR > 4 ke worksheet L-4). OSE baris 4 & V baris 3 diisi dari lembar Alokasi Aset Udara/Laut yang cocok; baris 5 daylight = Sunset − ETA on-scene (panel di bawah worksheet).',
-      }}
-      provenanceSource="engine L-2 (T = 85%, W koreksi dibulatkan 1 desimal App. Q, Z = V×T×W, sunset NOAA)"
-    />
-  ),
+  // Batch 2: perencanaan pencarian App. L — Zta (continuation sheet otomatis
+  // untuk > 5 fasilitas), Datums Diverging, Effort Allocation (L-7/L-8 satu
+  // tab), EA Generalized (L-18/L-19 tab terpisah), Action Plan (template
+  // pesan + corner-point), Evaluation.
+  zta: () => <IamsarZtaTab />,
   wdd: () => (
     <IamsarFormChainTab
       statusBarTitle="IAMSAR · 8. Datums Diverging"

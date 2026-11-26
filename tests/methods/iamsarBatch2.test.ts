@@ -329,8 +329,11 @@ describe('B2 — registry form asli L (halaman & jumlah field terkunci)', () => 
     const pages = IAMSAR_PLANNING_CHAIN.flatMap((id) => [...IAMSAR_FORM_REGISTRY[id].def.pages]);
     expect(pages).toEqual([387, 390, 393, 394, 404, 405, 409, 410, 414]);
     const counts = [IAMSAR_L1_FORM, IAMSAR_L4_FORM, IAMSAR_L7_FORM, IAMSAR_L18_FORM, IAMSAR_L23_FORM, IAMSAR_L28_FORM].map((d) => d.fields.length);
-    expect(counts).toEqual([79, 19, 46, 45, 0, 45]);
-    expect(counts.reduce((a, b) => a + b, 0)).toBe(234);
+    // L-1: 79 kotak asli + 1 penanda continuation sheet di MARGIN KOSONG
+    // (addendum §1.5 — bukan kotak formulir asli; hanya tergambar bila > 1
+    // lembar).
+    expect(counts).toEqual([80, 19, 46, 45, 0, 45]);
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(235);
     // L-23/L-24 = template pesan — TANPA field (0 segmen garis terkalibrasi)
     expect(IAMSAR_L23_FORM.fields.length).toBe(0);
     for (const def of [IAMSAR_L1_FORM, IAMSAR_L4_FORM, IAMSAR_L7_FORM, IAMSAR_L18_FORM, IAMSAR_L28_FORM]) {

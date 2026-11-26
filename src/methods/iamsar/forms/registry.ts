@@ -19,6 +19,11 @@ import { IAMSAR_AWA_FORM, resolveAwaFieldValue } from './awa';
 import { IAMSAR_WC_FORM, resolveWcFieldValue } from './wc';
 import { IAMSAR_ADW_FORM, resolveAdwFieldValue } from './adw';
 import { IAMSAR_L1_FORM } from './l1';
+import {
+  IAMSAR_L1_MAX_SHEETS,
+  buildIamsarZtaSheetDef,
+  iamsarZtaSheetFormId,
+} from './l1Sheets';
 import { IAMSAR_L4_FORM } from './l4';
 import { IAMSAR_L7_FORM } from './l7';
 import { IAMSAR_L18_FORM } from './l18';
@@ -49,6 +54,23 @@ export interface IamsarRegisteredForm {
 }
 
 export const IAMSAR_FORM_REGISTRY: Record<string, IamsarRegisteredForm> = {
+  // CONTINUATION SHEET L-1 (addendum §1) — fasilitas ke-6 dst otomatis lembar
+  // lanjutan (satu lembar = 5 kolom tercetak asli; maks 6 lembar = 30
+  // fasilitas; Zta baris 14 GLOBAL semua lembar). Sheet 1 = 'iamsar-zta'.
+  ...Object.fromEntries(
+    Array.from({ length: IAMSAR_L1_MAX_SHEETS - 1 }, (_, i) => {
+      const sheet = i + 2;
+      return [
+        iamsarZtaSheetFormId(sheet),
+        {
+          def: buildIamsarZtaSheetDef(sheet),
+          resolve: resolveL1FieldValue,
+          shortLabel: `Zta (L-1) · lbr ${sheet}`,
+          exportFile: `iamsar-zta-l${sheet}-terisi.pdf`,
+        } satisfies IamsarRegisteredForm,
+      ];
+    }),
+  ) as Record<string, IamsarRegisteredForm>,
   'iamsar-k13-datum': {
     def: IAMSAR_K13_FORM,
     resolve: resolveK13FieldValue,

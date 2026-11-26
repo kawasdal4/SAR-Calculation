@@ -48,8 +48,10 @@ import { iamsarProbMapGrid } from '@/methods/iamsar/forms/probMap';
 import {
   datumIntervalHoursFromAsw,
   deriveDatumStartPos,
+  parseBasarnasDistressText,
 } from '@/methods/iamsar/forms/datumAutoFill';
 import { computeSunsetLocal } from '@/methods/iamsar/sunset';
+import { resolveZtaColumnEta } from '@/methods/iamsar/engine/ztaL1';
 import { calculateIamsarSruAsset } from '@/methods/iamsar/assetAllocation';
 import { type SruAssetInput } from '@/lib/sar/assetAllocation';
 import {
@@ -379,7 +381,16 @@ function twcComponent(store: IamsarFormStore, dirKey: string, spdKey: string, er
   };
 }
 
+/** Kolom tabel EA/EG/EV (form L-7/L-18/L-28 masing-masing 5 kolom tercetak). */
 const ZTA_COLS = 5;
+
+/**
+ * Kolom fasilitas maksimum L-1 GLOBAL (addendum §1): satu lembar L-1 hanya
+ * 5 kolom tercetak — fasilitas ke-6 dst otomatis masuk continuation sheet
+ * (maks 6 lembar = 30 fasilitas; identitas per kolom global tetap satu
+ * kumpulan data — Zta dihitung dari SELURUH kolom, bukan lembar pertama).
+ */
+export const IAMSAR_ZTA_MAX_COLS = 30;
 
 /**
  * Snapshot instansi Alokasi Aset IAMSAR (kedua domain) — dibaca pemanggil UI
@@ -443,6 +454,7 @@ function matchAssetAllocation(
     depTime = (persist.depTimeByAsset?.[matched.id] ?? '').trim();
     const calc = calculateIamsarSruAsset(matched, persist.csp, persist.exitPoint);
     return {
+      assetId: matched.id,
       assetName: matched.name,
       domain,
       oseH: calc.oseMinutes !== null && calc.oseMinutes > 0 ? calc.oseMinutes / 60 : null,
@@ -464,11 +476,24 @@ function todayIsoLocal(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+/** Geser tanggal ISO n hari (UTC-safe — tanpa efek zona waktu lokal). */
+export function addDaysIso(iso: string, days: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return iso;
+  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + days * 86400000;
+  const d = new Date(t);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
 export interface IamsarZtaSunsetInfo {
   /** Sunset lokal (jam desimal) — null bila tidak dapat dihitung (fail-closed). */
   sunsetH: number | null;
-  /** Tanggal operasi terpakai. */
+  /** Tanggal operasi terpakai (acuan Datum Time — addendum §5C). */
   opDate: string;
+  /** Sumber tanggal operasi: manual panel > Datum Time worksheet Datum > hari ini. */
+  opDateSource: 'manual' | 'datum-time' | 'today';
+  /** Teks Datum Time (id.dateTime / asw.datumTime) yang jadi acuan — ''. */
+  datumTimeText: string;
   /** Koordinat lokasi pencarian terpakai (null = belum tersedia). */
   lat: number | null;
   lng: number | null;
@@ -479,6 +504,73 @@ export interface IamsarZtaSunsetInfo {
 }
 
 /**
+ * Tanggal operasi acuan (addendum §5C): `zta.opDate` manual (panel — ketikan
+ * operator SELALU menang, aturan b.2) > tanggal Datum Time worksheet Datum
+ * (id.dateTime / asw.datumTime — format Basarnas MMDD; tahun = tahun saat
+ * ini, transparan di panel) > tanggal saat input. Datum Time adalah acuan
+ * waktu utama kasus — BUKAN input tanggal berdiri sendiri.
+ */
+export function deriveZtaOpDate(store: IamsarFormStore): {
+  opDate: string;
+  source: 'manual' | 'datum-time' | 'today';
+  datumTimeText: string;
+} {
+  const manual = lookupValue(store, 'zta.opDate').trim();
+  if (manual !== '') return { opDate: manual, source: 'manual', datumTimeText: '' };
+  for (const key of ['id.dateTime', 'asw.datumTime']) {
+    const raw = lookupValue(store, key).trim();
+    if (!raw) continue;
+    const parsed = parseBasarnasDistressText(raw);
+    if (!parsed?.dateMmdd) continue;
+    const mm = parsed.dateMmdd.slice(0, 2);
+    const dd = parsed.dateMmdd.slice(2, 4);
+    const iso = `${new Date().getFullYear()}-${mm}-${dd}`;
+    if (parseIsoDateSafe(iso)) return { opDate: iso, source: 'datum-time', datumTimeText: raw };
+  }
+  return { opDate: todayIsoLocal(), source: 'today', datumTimeText: '' };
+}
+
+/** Validasi ringan tanggal ISO hasil derivasi (YYYY-MM-DD nyata). */
+function parseIsoDateSafe(iso: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return dt.getUTCMonth() === Number(m[2]) - 1 && dt.getUTCDate() === Number(m[3]) ? iso : null;
+}
+
+/**
+ * Sunset NOAA di lokasi pencarian untuk TANGGAL SEMBARANG (addendum §3.1 —
+ * per fasilitas dipakai tanggal KEDATANGAN lokal: opDate + offset hari ETA).
+ * Fail-closed: koordinat/tanggal invalid → null + alasan.
+ */
+export function ztaSunsetForDateIso(
+  store: IamsarFormStore,
+  datumLeft: { lat: number; lng: number } | null,
+  dateIso: string,
+): { sunsetH: number | null; lat: number | null; lng: number | null; tzOffsetHours: number; note: string } {
+  const latRaw = parseFloat(lookupValue(store, 'zta.sunsetLat').trim());
+  const lngRaw = parseFloat(lookupValue(store, 'zta.sunsetLng').trim());
+  const lat = Number.isFinite(latRaw) ? latRaw : datumLeft ? datumLeft.lat : null;
+  const lng = Number.isFinite(lngRaw) ? lngRaw : datumLeft ? datumLeft.lng : null;
+  const tzRaw = parseFloat(lookupValue(store, 'zta.tzOffset').trim());
+  const tzOffsetHours = Number.isFinite(tzRaw) ? tzRaw : 7;
+  if (lat === null || lng === null) {
+    return { sunsetH: null, lat, lng, tzOffsetHours, note: 'Koordinat lokasi pencarian belum tersedia — isi zta.sunsetLat/Lng atau lengkapi Datum worksheet.' };
+  }
+  const res = computeSunsetLocal(dateIso, lat, lng, tzOffsetHours);
+  if (res.localHours === null) {
+    return { sunsetH: null, lat, lng, tzOffsetHours, note: res.reason };
+  }
+  return {
+    sunsetH: res.localHours,
+    lat,
+    lng,
+    tzOffsetHours,
+    note: `Sunset (NOAA) ${dateIso} @ ${lat.toFixed(3)}, ${lng.toFixed(3)} UTC${tzOffsetHours >= 0 ? '+' : ''}${tzOffsetHours}`,
+  };
+}
+
+/**
  * Sunset di lokasi pencarian (master prompt §8.1) — tanggal operasi
  * (`zta.opDate`; fallback tanggal saat input), koordinat (`zta.sunsetLat/Lng`;
  * fallback koordinat Datum G.1 worksheet Datum — lokasi area pencarian), zona
@@ -486,41 +578,54 @@ export interface IamsarZtaSunsetInfo {
  * (kolom daylight tetap kosong, TIDAK ada nilai rekaan).
  */
 export function resolveZtaSunset(store: IamsarFormStore, datumLeft: { lat: number; lng: number } | null): IamsarZtaSunsetInfo {
-  const getVal = (key: string): string => lookupValue(store, key);
-  const opDateRaw = getVal('zta.opDate').trim();
-  const opDate = opDateRaw !== '' ? opDateRaw : todayIsoLocal();
-  const latRaw = parseFloat(getVal('zta.sunsetLat').trim());
-  const lngRaw = parseFloat(getVal('zta.sunsetLng').trim());
-  const lat = Number.isFinite(latRaw) ? latRaw : datumLeft ? datumLeft.lat : null;
-  const lng = Number.isFinite(lngRaw) ? lngRaw : datumLeft ? datumLeft.lng : null;
-  const tzRaw = parseFloat(getVal('zta.tzOffset').trim());
-  const tzOffsetHours = Number.isFinite(tzRaw) ? tzRaw : 7;
-  let sunsetH: number | null = null;
-  let note = '';
-  if (lat === null || lng === null) {
-    note = 'Koordinat lokasi pencarian belum tersedia — isi zta.sunsetLat/Lng atau lengkapi Datum worksheet.';
-  } else {
-    const res = computeSunsetLocal(opDate, lat, lng, tzOffsetHours);
-    if (res.localHours === null) note = res.reason;
-    else {
-      sunsetH = res.localHours;
-      note = `Sunset (NOAA) ${opDate} @ ${lat.toFixed(3)}, ${lng.toFixed(3)} UTC+${tzOffsetHours}`;
-    }
-  }
-  return { sunsetH, opDate, lat, lng, tzOffsetHours, note };
+  const op = deriveZtaOpDate(store);
+  const res = ztaSunsetForDateIso(store, datumLeft, op.opDate);
+  const sourceLabel =
+    op.source === 'manual' ? 'tanggal operasi manual (panel)' :
+    op.source === 'datum-time' ? `Datum Time worksheet Datum (${op.datumTimeText})` :
+    'tanggal saat input (Datum Time belum ada)';
+  return {
+    sunsetH: res.sunsetH,
+    opDate: op.opDate,
+    opDateSource: op.source,
+    datumTimeText: op.datumTimeText,
+    lat: res.lat,
+    lng: res.lng,
+    tzOffsetHours: res.tzOffsetHours,
+    note: res.sunsetH !== null
+      ? `Sunset (NOAA, model sama NOAA Solar Calculator) ${op.opDate} @ ${res.lat?.toFixed(3)}, ${res.lng?.toFixed(3)}, UTC${res.tzOffsetHours >= 0 ? '+' : ''}${res.tzOffsetHours} — acuan tanggal: ${sourceLabel}. Perbedaan ±1–2 menit dengan tabel/website online = perbedaan metode, bukan kesalahan program.`
+      : res.note,
+  };
 }
 
 function ztaColumnInputs(
   store: IamsarFormStore,
   ctx: { datumLeft: { lat: number; lng: number } | null; assetAlloc: IamsarAssetAllocSnapshot | null },
 ): IamsarZtaInput['columns'] {
-  const sunset = resolveZtaSunset(store, ctx.datumLeft);
-  const sunsetRaw = sunset.sunsetH !== null ? String(Number(sunset.sunsetH.toFixed(5))) : '';
+  // Tanggal operasi acuan (addendum §5C) + koordinat area pencarian (satu
+  // sumber untuk seluruh fasilitas — addendum §2.2 single source of truth).
+  const op = deriveZtaOpDate(store);
   const cols: IamsarZtaInput['columns'] = [];
-  for (let c = 1; c <= ZTA_COLS; c++) {
+  for (let c = 1; c <= IAMSAR_ZTA_MAX_COLS; c++) {
     const designation = lookupValue(store, `zta.c${c}.r1`);
     const facility = lookupValue(store, `zta.c${c}.r2`);
     const allocation = matchAssetAllocation(ctx.assetAlloc, facility, designation);
+    // ETA per kolom dengan FUNGSI RESOLUSI YANG SAMA dengan engine (addendum
+    // §2.2) — tanggal kedatangan = opDate + floor(eta/24) (addendum §3.1:
+    // sunset dihitung untuk tanggal kalender lokal saat fasilitas TIBA,
+    // bukan selalu tanggal Datum Time).
+    const eta = resolveZtaColumnEta({
+      etaH: lookupValue(store, `zta.c${c}.eta`),
+      depTime: lookupValue(store, `zta.c${c}.dep`),
+      transitGoHours: lookupValue(store, `zta.c${c}.transitGo`),
+      allocation: allocation ?? undefined,
+    });
+    let sunsetRaw = '';
+    if (eta.etaH !== null) {
+      const arrivalIso = addDaysIso(op.opDate, Math.floor(eta.etaH / 24));
+      const arr = ztaSunsetForDateIso(store, ctx.datumLeft, arrivalIso);
+      if (arr.sunsetH !== null) sunsetRaw = String(Number(arr.sunsetH.toFixed(5)));
+    }
     cols.push({
       designation,
       facility,
@@ -540,6 +645,41 @@ function ztaColumnInputs(
     });
   }
   return cols;
+}
+
+/**
+ * Jumlah lembar L-1 yang dibutuhkan (addendum §1/§1.3): 5 fasilitas per
+ * lembar — fasilitas ke-6 dst otomatis continuation sheet. Fasilitas dihitung
+ * dari kumpulan data kasus yang sama dengan engine: kolom global yang berisi
+ * isian apa pun (baris 1-5/7-11, dep/transit/ETA) ATAU cocok lembar Alokasi
+ * Aset. Min 1 lembar (formulir asli selalu ada; lembar kosong tidak dibuat).
+ * Identitas kasus TIDAK terikat nomor lembar/kolom — Asset ID dari pencocokan
+ * Alokasi Aset tetap satu kumpulan data untuk semua lembar (§1.2).
+ */
+export function iamsarZtaSheetCount(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): number {
+  return Math.max(1, Math.ceil(iamsarZtaFilledColumnMax(store, results) / 5));
+}
+
+/**
+ * Kolom global L-1 terakhir yang berisi data (0 = kasus kosong) — sumber
+ * penanda halaman continuation sheet ("Facility 6-8" — addendum contoh §1.1).
+ */
+export function iamsarZtaFilledColumnMax(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): number {
+  let maxC = 0;
+  for (let c = 1; c <= IAMSAR_ZTA_MAX_COLS; c++) {
+    const hasManual = [
+      'r1', 'r2', 'r3', 'r4', 'r5', 'r7', 'r8', 'r9', 'r10', 'r11', 'dep', 'transitGo', 'eta',
+    ].some((k) => lookupValue(store, `zta.c${c}.${k}`).trim() !== '');
+    const hasAllocation = results.zta?.columns[c - 1]?.allocation != null;
+    if (hasManual || hasAllocation) maxC = c;
+  }
+  return maxC;
 }
 
 // ============================================================================
@@ -1056,6 +1196,13 @@ export const IAMSAR_FORM_KEY_PROJECTION: Record<string, string[]> = {
   'iamsar-ea-gen': ['eg.', 'zta.'],
   'iamsar-eval': ['ev.'],
   'iamsar-sap': ['sap.'],
+  // CONTINUATION SHEET L-1 (addendum §1) — proyeksi kunci sama dengan lembar 1
+  // (seluruh kolom global zta.* + header id.* terikat bersama).
+  'iamsar-zta-s2': ['zta.'],
+  'iamsar-zta-s3': ['zta.'],
+  'iamsar-zta-s4': ['zta.'],
+  'iamsar-zta-s5': ['zta.'],
+  'iamsar-zta-s6': ['zta.'],
   // Batch 6 — penyiapan peta awal App. M; huruf alternatif (mpm.letter)
   // dipakai bersama M-1/M-4 → keduanya stale bila berganti.
   'iamsar-mpm-point': ['mpm.point.', 'mpm.letter'],

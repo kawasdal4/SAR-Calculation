@@ -88,14 +88,31 @@ describe('Search object — kunci bersama id.searchObject (registry)', () => {
   });
 
   test('Halaman asli TANPA garis Search object tidak diberi kotak hantu', () => {
+    // Continuation sheet L-1 (addendum §1 — 'iamsar-zta-s2'..'s6') = halaman
+    // asli 387 yang SAMA dengan 'iamsar-zta' (PUNYA garis Search object) —
+    // dikecualikan dari daftar "tanpa garis".
+    const continuationSheets = Object.keys(IAMSAR_FORM_REGISTRY).filter((id) =>
+      /^iamsar-zta-s\d+$/.test(id),
+    );
+    expect(continuationSheets.length).toBeGreaterThan(0);
     const withoutLine = Object.entries(IAMSAR_FORM_REGISTRY)
-      .filter(([formId]) => !(FORMS_WITH_OBJECT_LINE as readonly string[]).includes(formId))
+      .filter(
+        ([formId]) =>
+          !(FORMS_WITH_OBJECT_LINE as readonly string[]).includes(formId) &&
+          !continuationSheets.includes(formId),
+      )
       .map(([formId]) => formId);
     for (const formId of withoutLine) {
       const field = IAMSAR_FORM_REGISTRY[formId].def.fields.find(
         (f) => f.storeKey === 'id.searchObject',
       );
       expect(field).toBeUndefined();
+    }
+    // Continuation sheet memang mewarisi garis Search object halaman asli.
+    for (const formId of continuationSheets) {
+      expect(
+        IAMSAR_FORM_REGISTRY[formId].def.fields.find((f) => f.storeKey === 'id.searchObject'),
+      ).toBeDefined();
     }
     // Contoh konkret — K-10/K-19/K-22/K-26/K-31.
     for (const formId of ['iamsar-awa', 'iamsar-asw', 'iamsar-twc', 'iamsar-wc', 'iamsar-total-e']) {

@@ -226,7 +226,13 @@ describe('AI — kunci bersama id.dateTime via set_iamsar_fields', () => {
       values: { [IAMSAR_DATUM_DATE_TIME_KEY]: '1118.1400 Z' },
     });
     const owners = parts.map((p) => p.formId).sort();
-    expect(owners).toEqual(['iamsar-ea', 'iamsar-wdd', 'iamsar-zta']);
+    // Continuation sheet L-1 (addendum §1 — halaman asli 387 lembar 2..6)
+    // mewarisi kotak Date/time lembar pertama → ikut menerima kunci bersama.
+    const continuation = owners.filter((id) => /^iamsar-zta-s\d+$/.test(id));
+    expect(continuation).toEqual(['iamsar-zta-s2', 'iamsar-zta-s3', 'iamsar-zta-s4', 'iamsar-zta-s5', 'iamsar-zta-s6']);
+    expect(owners.filter((id) => !/^iamsar-zta-s\d+$/.test(id))).toEqual([
+      'iamsar-ea', 'iamsar-wdd', 'iamsar-zta',
+    ]);
     for (const part of parts) {
       expect(part.values[IAMSAR_DATUM_DATE_TIME_KEY]).toBe('1118.1400 Z');
     }

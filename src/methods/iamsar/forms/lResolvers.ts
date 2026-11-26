@@ -17,7 +17,13 @@
  * Batch 2 terikat kunci yang sama.
  */
 import type { IamsarFormField, IamsarResolveContext } from './types';
-import { iamsarChainFeed, lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
+import {
+  iamsarChainFeed,
+  iamsarZtaFilledColumnMax,
+  iamsarZtaSheetCount,
+  lookupComputed,
+  lookupValue,
+} from '@/lib/sar/iamsarFormState';
 import { formatDmsDisplay } from './overlay';
 import { deriveIamsarIdentityHeader, deriveIamsarDatumTimeDtg, deriveIamsarHeaderDateMmdd } from './identityHeader';
 
@@ -49,7 +55,7 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
     // SAJA — ketikan operator/AI selalu menang (aturan b.2).
     // Baris 5 (daylight hours remaining) = Sunset − ETA on-scene (§8) bila
     // keduanya tersedia — nilai manual baris 5 selalu menang.
-    const colMatch = field.storeKey?.match(/^zta\.c([1-5])\.r([345])$/);
+    const colMatch = field.storeKey?.match(/^zta\.c(\d+)\.r([345])$/);
     if (colMatch && results.zta) {
       const col = results.zta.columns[parseInt(colMatch[1], 10) - 1];
       if (col) {
@@ -80,7 +86,22 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
   }
   const zta = results.zta;
   if (!zta) return '';
-  const m = field.id.match(/^(r\d+)-c(\d)$/);
+  // CONTINUATION SHEET marker (addendum §1.5) — identitas kasus + "Page X of
+  // Y" di margin kosong; HANYA digambar bila kasus memakai > 1 lembar (kasus
+  // satu lembar = formulir asli tanpa tambahan apa pun).
+  const markerM = field.id.match(/^sheet-marker-s(\d+)$/);
+  if (markerM) {
+    const total = iamsarZtaSheetCount(store, results);
+    if (total <= 1) return '';
+    const s = parseInt(markerM[1], 10);
+    const maxC = iamsarZtaFilledColumnMax(store, results);
+    const first = (s - 1) * 5 + 1;
+    const last = Math.min(s * 5, Math.max(maxC, s * 5));
+    const caseTitle = lookupValue(store, 'id.caseTitle').trim();
+    const caseNumber = lookupValue(store, 'id.caseNumber').trim() || '01';
+    return `L-1 Page ${s} of ${total} - continuation sheet - Case ${caseNumber}${caseTitle ? `: ${caseTitle}` : ''} - Facility ${first}-${last}`;
+  }
+  const m = field.id.match(/^(r\d+)-c(\d+)$/);
   if (m) {
     const row = m[1];
     const col = parseInt(m[2], 10) - 1;

@@ -21,6 +21,7 @@ import {
   type IamsarAssetAllocSnapshot,
 } from '../../src/lib/sar/iamsarFormState';
 import { computeIamsarZta, type IamsarZtaInput } from '../../src/methods/iamsar/engine/ztaL1';
+import { computeSunsetLocal } from '../../src/methods/iamsar/sunset';
 import { computeIamsarWdd } from '../../src/methods/iamsar/engine/wddL4';
 import { computeIamsarEa } from '../../src/methods/iamsar/engine/eaL7';
 
@@ -110,14 +111,39 @@ describe('Daylight hours remaining & peringatan (§8 master prompt)', () => {
     expect(r.columns[0].warnings.some((w) => w.toLowerCase().includes('sunset'))).toBe(true);
   });
 
-  test('ETA melewati tengah malam → ditandai (tanpa daylight rekaan hari sama)', () => {
+  test('ETA melewati tengah malam → sunset tanggal kedatangan (addendum §3.1)', () => {
+    // Engine: sunsetH yang diberikan = sunset TANGGAL KEDATANGAN (dipilih
+    // assembler per fasilitas); ETA 25.0 → jam hari itu 01:00.
     const r = computeIamsarZta({ unit: '', columns: [
-      col({ v: '180', endurance: '3.0', daylight: '', wu: '5.0', fw: '0.9', fv: '1.0', ff: '1.0', depTime: '23:00', transitGoHours: '2.0', sunsetH: '18' }),
+      col({ v: '180', endurance: '3.0', daylight: '', wu: '5.0', fw: '0.9', fv: '1.0', ff: '1.0', depTime: '23:00', transitGoHours: '2.0', sunsetH: '18.4' }),
     ] }, null);
-    expect(r.columns[0].crossesMidnight).toBe(true);
-    expect(r.columns[0].daylightDerivedH).toBeNull();
-    expect(r.columns[0].tH).toBeNull();
-    expect(r.columns[0].warnings.some((w) => w.includes('tengah malam'))).toBe(true);
+    const c = r.columns[0];
+    expect(c.crossesMidnight).toBe(true);
+    expect(close(c.etaH, 25, 1e-9)).toBe(true);
+    expect(close(c.etaHod, 1, 1e-9)).toBe(true);
+    // Daylight = sunset tanggal kedatangan − jam hari itu (BUKAN diblokir
+    // tanpa nilai — addendum §3.1: tanggal lokal saat fasilitas tiba).
+    expect(close(c.daylightDerivedH, 17.4, 1e-6)).toBe(true);
+    expect(close(c.tH, 0.85 * 3.0, 1e-9)).toBe(true);
+    expect(c.warnings.some((w) => w.includes('tengah malam'))).toBe(true);
+    // Assembler: sunset kolom dihitung untuk opDate + 1 hari (pergantian
+    // tanggal kedatangan), Datum Time/tanggal operasi TIDAK diubah.
+    const store = formStoreFromValues({
+      'zta.opDate': '2026-06-21',
+      'zta.sunsetLat': '-6.2', 'zta.sunsetLng': '106.8', 'zta.tzOffset': '7',
+      'zta.c1.dep': '23:00', 'zta.c1.transitGo': '2',
+    });
+    const res = buildIamsarResults(store, null);
+    const col1 = res.zta!.columns[0];
+    const sunsetD1 = computeSunsetLocal('2026-06-21', -6.2, 106.8, 7);
+    const sunsetD2 = computeSunsetLocal('2026-06-22', -6.2, 106.8, 7);
+    expect(sunsetD1.localHours).not.toBeNull();
+    expect(sunsetD2.localHours).not.toBeNull();
+    // Assembler membulatkan sunset ke 5 desimal — eps 1e-4 mengakomodasi.
+    expect(close(col1.sunsetH, sunsetD2.localHours!, 1e-4)).toBe(true);
+    expect(close(col1.sunsetH, sunsetD1.localHours!, 1e-4)).toBe(false);
+    expect(close(col1.daylightDerivedH, sunsetD2.localHours! - 1, 1e-4)).toBe(true);
+    expect(col1.etaDayOffset).toBe(1);
   });
 
   test('Test 6 — perubahan OSE memperbarui T, Z, Zta (tanpa field EST); manual menang', () => {
@@ -136,8 +162,12 @@ describe('Daylight hours remaining & peringatan (§8 master prompt)', () => {
   });
 
   test('Test 7 — perubahan tanggal/lokasi mengubah sunset → daylight berubah (dependency)', () => {
+    // Sunset per kolom mengikuti TANGGAL KEDATANGAN = opDate + offset hari
+    // ETA — kolom dengan ETA (dep 10:00 + transit 1 → tiba 11:00 hari sama)
+    // memakai sunset opDate (addendum §3.1).
     const mkStore = (date: string, lat: string) => formStoreFromValues({
       'zta.opDate': date, 'zta.sunsetLat': lat, 'zta.sunsetLng': '106.8', 'zta.tzOffset': '7',
+      'zta.c1.dep': '10:00', 'zta.c1.transitGo': '1',
     });
     const r1 = buildIamsarResults(mkStore('2025-03-21', '-6.2'), null);
     const r2 = buildIamsarResults(mkStore('2025-06-21', '-6.2'), null);
