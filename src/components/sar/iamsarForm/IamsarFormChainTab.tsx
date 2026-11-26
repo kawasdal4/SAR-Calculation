@@ -31,7 +31,7 @@ import {
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { computeOverlayItems, rawEditText } from '@/methods/iamsar/forms/overlay';
 import { overlayFormItems } from '@/methods/iamsar/forms/exportDatumWorksheet';
-import { iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs } from '@/methods/iamsar/reference';
+import { IAMSAR_WS_SOURCE_FILE, iamsarWorksheetDocUrl } from '@/methods/iamsar/reference';
 import {
   addOverride,
   approveIamsarFormSnapshot,
@@ -266,11 +266,11 @@ export default function IamsarFormChainTab({
   const filled = items.filter((it) => it.kind === 'text').length;
   const fillLabel = fillable.length ? `${filled}/${fillable.length} terisi` : '';
 
-  const docUrl = useMemo(() => {
-    const base = iamsarReferenceBaseUrl();
-    const file = iamsarReferenceDocs().find((d) => d.id === 'iamsar-vol-ii')?.file;
-    return base && file ? iamsarDocUrl(base, file) : null;
-  }, []);
+  // docUrl SELALU lewat proxy same-origin /api/iamsar-doc — bucket r2.dev
+  // tidak mengirim header CORS sehingga fetch bytes pdf.js dari browser
+  // langsung ke R2 selalu gagal "Failed to fetch" (semua worksheet asli
+  // menampilkan panel error). Route meneruskan Range/206 ke upstream.
+  const docUrl = useMemo(() => iamsarWorksheetDocUrl(IAMSAR_WS_SOURCE_FILE), []);
 
   // Input manual user (jalur kedua selain AI): nilai ditulis apa adanya dan
   // tanda provenance AI untuk kunci ini DIHAPUS — manual selalu menang.

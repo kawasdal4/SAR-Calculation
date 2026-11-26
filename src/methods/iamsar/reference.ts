@@ -154,3 +154,24 @@ export function parseIamsarFormPages(refs: string): number[] {
 export function iamsarFormPageUrl(baseUrl: string, file: string, page: number): string {
   return `${iamsarDocUrl(baseUrl, file)}#page=${page}&view=FitH`;
 }
+
+/**
+ * URL DOKUMEN untuk pdf.js (worksheet asli + ekspor PDF terisi) — SELALU
+ * lewat proxy same-origin /api/iamsar-doc.
+ *
+ * Alasan (perbaikan 2026-11-26): bucket r2.dev TIDAK mengirim header CORS
+ * (Access-Control-Allow-Origin — hanya "Vary: Origin"), sehingga fetch bytes
+ * langsung dari browser SELALU gagal "Failed to fetch" → panel "Form asli
+ * gagal dimuat · Fase: network · Jaringan/CORS gagal" di SEMUA worksheet
+ * asli. Lewat proxy same-origin, CORS tidak berlaku dan permintaan Range
+ * pdf.js tetap dipasok (206 passthrough di route handler). URL tidak lagi
+ * tergantung env NEXT_PUBLIC_R2_IAMSAR_BASE di sisi client — env dibaca
+ * server-side oleh route (fallback bucket terverifikasi bila kosong).
+ */
+export function iamsarWorksheetDocUrl(file: string): string {
+  return `/api/iamsar-doc?file=${encodeURIComponent(file)}`;
+}
+
+/** Berkas sumber worksheet asli profil IAMSAR — Vol II 2022 (form K-x). */
+export const IAMSAR_WS_SOURCE_FILE =
+  DOCS_TEMPLATE.find((d) => d.id === 'iamsar-vol-ii')?.file ?? 'iamsar 2022 vol 2.pdf';

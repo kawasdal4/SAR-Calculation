@@ -19,7 +19,7 @@ import { computeIamsarSapCorners, formatSapCorner } from '@/methods/iamsar/engin
 import { buildIamsarAreaScene } from '@/methods/iamsar/areaSceneL';
 import IamsarSceneSvg from '../IamsarSceneSvg';
 import { IAMSAR_L23_FORM } from '@/methods/iamsar/forms/l23';
-import { iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs } from '@/methods/iamsar/reference';
+import { IAMSAR_WS_SOURCE_FILE, iamsarWorksheetDocUrl } from '@/methods/iamsar/reference';
 import IamsarOriginalFormSheet from './IamsarOriginalFormSheet';
 import IamsarWorksheetLayout, { type AccordionSection } from './IamsarWorksheetLayout';
 import IamsarManualDialog from '../IamsarManualDialog';
@@ -114,11 +114,11 @@ export default function IamsarSapTab() {
     if (Number.isFinite(eaOrientation)) setOrientation(String(Math.round(eaOrientation * 10) / 10));
   };
 
-  const docUrl = useMemo(() => {
-    const base = iamsarReferenceBaseUrl();
-    const file = iamsarReferenceDocs().find((d) => d.id === 'iamsar-vol-ii')?.file;
-    return base && file ? iamsarDocUrl(base, file) : null;
-  }, []);
+  // docUrl SELALU lewat proxy same-origin /api/iamsar-doc — bucket r2.dev
+  // tidak mengirim header CORS sehingga fetch bytes pdf.js dari browser
+  // langsung ke R2 selalu gagal "Failed to fetch" (panel error di semua
+  // worksheet asli). Route meneruskan Range/206 ke upstream.
+  const docUrl = useMemo(() => iamsarWorksheetDocUrl(IAMSAR_WS_SOURCE_FILE), []);
 
   const corners = useMemo(() => {
     const lat = parseDegText(centerLat);
