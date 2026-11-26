@@ -303,8 +303,10 @@ export default function IamsarUpsSheet({
   ]);
 
   const [manualPoints, setManualPoints] = useState<UserPlotPoint[]>([]);
-  const [startLat, setStartLat] = useState(lkp.lat);
-  const [startLng, setStartLng] = useState(lkp.lng);
+  // Kondisi bersih (permintaan operator): kotak CSP mulai dari 0/0, bukan
+  // prefilled pusat Indonesia — operator mengetik sendiri titik awal plot.
+  const [startLat, setStartLat] = useState(0);
+  const [startLng, setStartLng] = useState(0);
   const [bearingInput, setBearingInput] = useState('0');
   const [distanceInput, setDistanceInput] = useState('0');
   const [legFromId, setLegFromId] = useState('');

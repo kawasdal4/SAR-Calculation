@@ -79,6 +79,35 @@ export const IAMSAR_PATTERN_DEFAULTS: IamsarPatternInputs = {
   side: 'right',
 };
 
+/**
+ * Kondisi BERSIH worksheet pola pencarian (permintaan operator: setelah login /
+ * "Bersihkan Semua" semua worksheet bersih) — koordinat '-', angka '0', kode
+ * pola/varian/sisi belum diputuskan ('' — select kosong; cast union). Engine
+ * `buildSceneInput` mengembalikan null untuk input ini → TIDAK ada pola contoh
+ * yang tergambar di worksheet/peta. IAMSAR_PATTERN_DEFAULTS TETAP fixture uji.
+ */
+export const IAMSAR_PATTERN_CLEAN_INPUTS: IamsarPatternInputs = {
+  lat: '-',
+  lng: '-',
+  mode: 'pattern',
+  code: '' as IamsarPatternInputs['code'],
+  trackSpacingNm: '0',
+  speedKts: '0',
+  orientationDeg: '0',
+  lengthNm: '0',
+  widthNm: '0',
+  turnDirection: '' as IamsarPatternInputs['turnDirection'],
+  sectorAngleDeg: '0',
+  sectorLegLengthNm: '0',
+  sectorLegCount: '0',
+  tlLatStart: '-',
+  tlLngStart: '-',
+  tlLatEnd: '-',
+  tlLngEnd: '-',
+  variant: '' as IamsarPatternInputs['variant'],
+  side: '' as IamsarPatternInputs['side'],
+};
+
 const num = (raw: string): number | null => {
   const v = parseFloat(raw.trim());
   return Number.isFinite(v) ? v : null;

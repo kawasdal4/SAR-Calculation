@@ -61,6 +61,31 @@ export const IAMSAR_WS1_DEFAULTS: IamsarWs1Inputs = {
 };
 
 /**
+ * Kondisi BERSIH worksheet WS 1 (permintaan operator: setelah login / "Bersihkan
+ * Semua" semua worksheet bersih) — angka '0', koordinat (teks) '-', TANPA contoh
+ * kerja App. Q. Fallback panel legacy IamsarDatumWorksheet saat storage kosong.
+ * IAMSAR_WS1_DEFAULTS TETAP dipakai fixture uji kontrak golden & migrasi lama.
+ */
+export const IAMSAR_WS1_CLEAN_INPUTS: IamsarWs1Inputs = {
+  lat: '-',
+  lng: '-',
+  intervalHours: '0',
+  aswdVeKts: '0',
+  twcDir: '0',
+  twcSpeed: '0',
+  twcError: '0',
+  lwLeftDir: '0',
+  lwLeftSpeed: '0',
+  lwRightDir: '0',
+  lwRightSpeed: '0',
+  lwError: '0',
+  fixErrorNm: '0',
+  drRatePct: '0',
+  drDistanceNm: '0',
+  facilityFixErrorNm: '0',
+};
+
+/**
  * Parse teks koordinat → derajat desimal bertanda. Format diterima:
  * - desimal: "37.1667"
  * - derajat-menit: "37-10", "37°10'", "37 10"

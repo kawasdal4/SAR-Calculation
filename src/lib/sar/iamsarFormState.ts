@@ -55,6 +55,7 @@ import { resolveZtaColumnEta } from '@/methods/iamsar/engine/ztaL1';
 import { calculateIamsarSruAsset } from '@/methods/iamsar/assetAllocation';
 import { type SruAssetInput } from '@/lib/sar/assetAllocation';
 import {
+  iamsarAssetAllocStorageKey,
   readIamsarAssetAllocPersist,
   type IamsarAssetAllocDomain,
   type IamsarAssetAllocPersist,
@@ -86,6 +87,15 @@ export interface IamsarFormStore {
    * ini (manual menang, tanpa overwrite diam-diam).
    */
   aiFilled?: Record<string, string>;
+  /**
+   * KONDISI AWAL BERSIH (permintaan operator): true HANYA pada store baru
+   * yang belum disentuh siapa pun (login baru / "Bersihkan Semua"). Saat
+   * pristine, overlay worksheet asli TIDAK menggambar derivasi resolver,
+   * hasil engine, maupun lingkaran "circle one" — kotak berisi apa yang
+   * ada di store saja ('0' angka / '-' teks). SUNTINGAN PERTAMA (manual,
+   * AI, atau Load Case) membalik flag ini ke false → perilaku normal.
+   */
+  pristine?: boolean;
 }
 
 export const IAMSAR_FORMS_STORAGE_KEY = 'sar.iamsar.forms.v2';
@@ -123,23 +133,31 @@ const IAMSAR_STORE_DATA_CASE_EMPTY_KEYS: ReadonlyArray<keyof IamsarWs1Inputs> = 
 ];
 
 /**
- * Kunci identitas kasus header worksheet (L-7 dkk.) — default EDITABLE yang
- * di-seed store (aturan b.2 tetap berlaku: ketikan operator/AI menimpa):
- *  - id.caseNumber / id.datumNumber = "01";
- *  - id.searchPlan = "A" (lingkaran Search plan A worksheet L-7);
- * id.caseTitle / id.date / id.planner TIDAK di-seed (diisi AI asisten,
- * derivasi tanggal resolver, dan seed nama akun login).
+ * Kunci identitas kasus header worksheet (L-7 dkk.) — seed store kondisi
+ * BERSIH (permintaan operator: setelah login semua worksheet bersih, input
+ * teks = "-"): SEMUA kunci id.* diisi "-" supaya tidak ada default "01",
+ * tanggal hari ini, atau "Search plan A" yang muncul/dilingkari sendiri.
+ * Aturan b.2 tetap berlaku: ketikan operator/AI menimpa. Kotak yang
+ * DIKOSONGKAN operator kembali memicu derivasi resolver (aturan lama).
  */
 export const IAMSAR_IDENTITY_DEFAULTS: Readonly<Record<string, string>> = {
-  'id.caseNumber': '01',
-  'id.datumNumber': '01',
-  'id.searchPlan': 'A',
+  'id.caseTitle': '-',
+  'id.caseNumber': '-',
+  'id.date': '-',
+  'id.planner': '-',
+  'id.searchObject': '-',
+  'id.dateTime': '-',
+  'id.datumNumber': '-',
+  'id.searchPlan': '-',
 };
 
 /** Nilai store awal: bentuk kunci legacy W1 dengan data kasus KOSONG + seed identitas header. */
 function storeValuesFromDefaults(): Record<string, string> {
   const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS, ...IAMSAR_IDENTITY_DEFAULTS };
   for (const key of IAMSAR_STORE_DATA_CASE_EMPTY_KEYS) values[key] = '';
+  // ASWDVe bukan data kasus — kondisi bersih = '0' (permintaan operator:
+  // angka kosong ditampilkan 0, bukan contoh instruksi 0.3).
+  values.aswdVeKts = '0';
   return values;
 }
 
@@ -164,7 +182,22 @@ function mergeStoredValues(stored: Record<string, string> | undefined): Record<s
 
 /** Nilai default store: legacy W1 (data kasus kosong) + kunci baris kosong. */
 export function defaultIamsarFormStore(): IamsarFormStore {
-  return { values: storeValuesFromDefaults(), overrides: [], snapshots: {}, aiFilled: {} };
+  return { values: storeValuesFromDefaults(), overrides: [], snapshots: {}, aiFilled: {}, pristine: true };
+}
+
+/**
+ * Suntingan pertama (manual, AI, atau Load Case) membalik kondisi bersih →
+ * perilaku normal: derivasi resolver, hasil engine, dan lingkaran kembali
+ * digambar overlay. Panggil di SETIAP jalur penulisan nilai ke store.
+ */
+export function withIamsarStoreEdited(store: IamsarFormStore): IamsarFormStore {
+  return store.pristine === false ? store : { ...store, pristine: false };
+}
+
+/** Nilai terhitung "belum diisi" pada store bersih: kosong, '-', atau nol murni. */
+function isCleanSeedValue(val: string): boolean {
+  const t = val.trim();
+  return t === '' || t === '-' || /^0(\.0+)?$/.test(t);
 }
 
 export function loadIamsarFormStore(): IamsarFormStore {
@@ -178,6 +211,7 @@ export function loadIamsarFormStore(): IamsarFormStore {
         overrides: Array.isArray(parsed.overrides) ? parsed.overrides : [],
         snapshots: parsed.snapshots ?? {},
         aiFilled: parsed.aiFilled ?? {},
+        pristine: parsed.pristine === true,
       };
     }
     // migrasi satu arah dari store W1 lama (nilai hulu tetap ada) — kunci
@@ -186,9 +220,16 @@ export function loadIamsarFormStore(): IamsarFormStore {
     if (old) {
       const legacy = JSON.parse(old) as { inputs?: IamsarWs1Inputs };
       if (legacy.inputs) {
+        // Panel legacy kondisi bersih menulis '0'/'-' (bukan ketikan operator)
+        // — jangan diimpor sebagai data kasus.
+        const emptyKeys = IAMSAR_STORE_DATA_CASE_EMPTY_KEYS as ReadonlyArray<keyof IamsarWs1Inputs>;
+        const inputs = { ...legacy.inputs };
+        for (const key of emptyKeys) {
+          if (isCleanSeedValue(String(inputs[key] ?? ''))) delete inputs[key];
+        }
         return {
           ...defaultIamsarFormStore(),
-          values: mergeStoredValues(legacy.inputs as unknown as Record<string, string>),
+          values: mergeStoredValues(inputs as unknown as Record<string, string>),
         };
       }
     }
@@ -208,6 +249,48 @@ export function saveIamsarFormStore(store: IamsarFormStore): void {
   } catch {
     /* kuota penuh → biarkan (state tetap di memori) */
   }
+}
+
+// ============================================================================
+// Kondisi bersih — setelah login & tombol "Bersihkan Semua" (permintaan
+// operator): SELURUH worksheet profil IAMSAR kembali bersih, angka = '0',
+// teks = '-', tanpa lingkaran/derivasi default. SATU fungsi untuk kedua
+// pemicu supaya perilakunya dijamin identik.
+// ============================================================================
+
+/** Seluruh kunci localStorage instansi worksheet profil IAMSAR. */
+export const IAMSAR_WORKSPACE_KEYS: readonly string[] = [
+  IAMSAR_FORMS_STORAGE_KEY, // sar.iamsar.forms.v2 — worksheet asli (L-1..L-28, K-13 dkk.)
+  'sar.iamsar.ws1.v1', // panel legacy Datum WS 1
+  'sar.iamsar.ws2.v1', // worksheet Sweep Width
+  'sar.iamsar.pattern.v1', // worksheet pola pencarian (peta)
+  'sar.iamsar.forms.v1', // SITREP/briefing legacy
+  'sar.iamsar.escort.v1', // Escort & Intercept
+  iamsarAssetAllocStorageKey('udara'), // lembar Alokasi Aset Udara
+  iamsarAssetAllocStorageKey('laut'), // lembar Alokasi Aset Laut
+];
+
+/**
+ * Kosongkan seluruh data worksheet profil IAMSAR (kembali ke kondisi bersih
+ * = persis kondisi setelah login). Menghapus semua kunci instansi lalu
+ * memberi tahu komponen yang sedang ter-mount (live store media/UPS, lembar
+ * alokasi aset, overlay pola peta); panel lain memuat ulang store bersih
+ * saat remount (key `profileVersion` pada IamsarTabPanel di page.tsx).
+ * DIPAKAI DUA TEMPAT: halaman login (sukses login) dan tombol
+ * "Bersihkan Semua" (page.tsx) — perilaku sama persis.
+ */
+export function clearIamsarWorkspaceData(): void {
+  if (typeof window === 'undefined') return;
+  for (const key of IAMSAR_WORKSPACE_KEYS) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      /* storage diblokir — biarkan (kondisi bersih tetap berlaku di memori) */
+    }
+  }
+  window.dispatchEvent(new CustomEvent('sar:iamsar-store-changed'));
+  window.dispatchEvent(new CustomEvent('sar:iamsar-assets-clear'));
+  window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
 }
 
 // ============================================================================

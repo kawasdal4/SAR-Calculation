@@ -86,6 +86,30 @@ export const IAMSAR_WS2_DEFAULTS: IamsarWs2Inputs = {
   assetEfforts: '5193.5',
 };
 
+/**
+ * Kondisi BERSIH worksheet Sweep Width (permintaan operator: setelah login /
+ * "Bersihkan Semua" semua worksheet bersih) — angka '0', pilih katalog kosong
+ * (string kosong — TANPA contoh liferaft-6/moderate), teks '-'. Cast union
+ * karena select yang belum diputuskan operator sengaja dibiarkan tanpa nilai.
+ * IAMSAR_WS2_DEFAULTS TETAP dipakai fixture uji rantan resmi.
+ */
+export const IAMSAR_WS2_CLEAN_INPUTS: IamsarWs2Inputs = {
+  object: '' as MarineObjectN4,
+  visibilityNm: '0',
+  weather: '' as WeatherBandN7,
+  fatigue: false,
+  speedKts: '0',
+  onSceneH: '0',
+  daylightH: '0',
+  spacingNm: '0',
+  datumKind: '' as DatumKindEffort,
+  divergenceNm: '0',
+  lineLengthNm: '',
+  eTotalNm: '0',
+  conditions: '' as IamsarWs2Inputs['conditions'],
+  assetEfforts: '0',
+};
+
 /** Konteks WS 1 yang terbawa (read-only dari snapshot `sar.iamsar.ws1.v1`). */
 export interface Ws1CarryContext {
   eNm: number;

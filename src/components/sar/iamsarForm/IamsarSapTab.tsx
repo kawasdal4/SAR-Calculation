@@ -53,7 +53,8 @@ function NumField({
 }
 
 export default function IamsarSapTab() {
-  const [designation, setDesignation] = useState('A-1');
+  // Kondisi bersih (permintaan operator): designation '-' bukan contoh 'A-1'.
+  const [designation, setDesignation] = useState('-');
   const [centerLat, setCenterLat] = useState('');
   const [centerLng, setCenterLng] = useState('');
   const [lengthNm, setLengthNm] = useState('');

@@ -50,6 +50,19 @@ export const IAMSAR_FORMS_DEFAULTS: IamsarFormsInputs = {
   prevSitrepNumbers: '1, 2',
 };
 
+/**
+ * Kondisi BERSIH SITREP/briefing legacy (permintaan operator: setelah login /
+ * "Bersihkan Semua" semua worksheet bersih) — nomor SITREP sebelumnya '-'
+ * (bukan contoh "1, 2"). `mode` tetap 'sitrep-short': pemilih JENIS dokumen
+ * (struktural, bukan isian worksheet — tanpa pilihan aktif panel tidak punya
+ * field). IAMSAR_FORMS_DEFAULTS TETAP dipakai fixture uji.
+ */
+export const IAMSAR_FORMS_CLEAN_INPUTS: IamsarFormsInputs = {
+  mode: 'sitrep-short',
+  values: {},
+  prevSitrepNumbers: '-',
+};
+
 /** Definisi field per mode (flatten section defs; SITREP penuh = short + extra). */
 export function fieldsForMode(mode: FormsMode): FormField[] {
   switch (mode) {

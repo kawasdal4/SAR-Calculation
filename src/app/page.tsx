@@ -126,7 +126,7 @@ import AeronauticalDriftWorksheet from '@/components/sar/AeronauticalDriftWorksh
 import type { AeroDriftResult } from '@/lib/sar/aeroDriftCalculations';
 import type { SetFieldsApplied, SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
 import { emitIamsarAiFieldUpdate, emitIamsarFormStoreReplace } from '@/lib/sar/iamsarAiBridge';
-import { defaultIamsarFormStore, loadIamsarFormStore, saveIamsarFormStore } from '@/lib/sar/iamsarFormState';
+import { clearIamsarWorkspaceData, loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { isIamsarCaseState, parseIamsarStorePayload, readIamsarPatternPayload, writeIamsarPatternPayload } from '@/lib/sar/caseProfile';
 import type { CaseApplyStep } from '@/lib/ai/parseCase';
 import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
@@ -1372,10 +1372,11 @@ export default function Home() {
   const handleClearAll = useCallback(() => {
     setIsClearConfirmOpen(false);
     if (activeProfile.id === 'iamsar') {
-      saveIamsarFormStore(defaultIamsarFormStore());
-      // Alokasi Aset IAMSAR (copy fitur AusSAR) mengelola state lokal
-      // sendiri per domain — kosongkan via event khusus (instansi mandiri).
-      window.dispatchEvent(new CustomEvent('sar:iamsar-assets-clear'));
+      // Kondisi bersih = PERSIS kondisi setelah login (permintaan operator):
+      // satu fungsi yang sama menghapus semua kunci instansi worksheet IAMSAR
+      // (forms.v2, ws1, ws2, pattern, forms v1, escort, alokasi aset) dan
+      // memberi sinyal ke komponen yang ter-mount.
+      clearIamsarWorkspaceData();
       setProfileVersion((v) => v + 1);
       toast.success('Seluruh worksheet profil IAMSAR berhasil dikosongkan!');
       return;
@@ -4837,7 +4838,10 @@ export default function Home() {
             </TabsContent>
               </>
             ) : (
-              <IamsarTabPanel activeTab={activeTab} />
+              // key profileVersion: "Bersihkan Semua" IAMSAR me-remount seluruh
+              // tab supaya panel ber-state sendiri (WS1/WS2/pattern/escort/
+              // SITREP legacy) memuat ulang store bersih dari localStorage.
+              <IamsarTabPanel key={`iamsar-${profileVersion}`} activeTab={activeTab} />
             )}
           </Tabs>
         </section>

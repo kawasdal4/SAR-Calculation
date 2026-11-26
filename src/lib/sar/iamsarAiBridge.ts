@@ -13,7 +13,7 @@
  * Jalur ini TIDAK menyentuh state AusSAR — dua profil tetap terpisah total;
  * "wiring" hanya di dalam profil IAMSAR (AI → form IAMSAR).
  */
-import { loadIamsarFormStore, saveIamsarFormStore, type IamsarFormStore } from './iamsarFormState';
+import { loadIamsarFormStore, saveIamsarFormStore, withIamsarStoreEdited, type IamsarFormStore } from './iamsarFormState';
 import {
   aswNormalizeClockText,
   aswObsDisplay,
@@ -568,11 +568,12 @@ export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   const now = new Date().toISOString();
   const filledAt: Record<string, string> = {};
   for (const key of Object.keys(valuesToMerge)) filledAt[key] = now;
-  saveIamsarFormStore({
+  // Hasil ekstraksi AI = suntingan → kondisi bersih berakhir (pristine false).
+  saveIamsarFormStore(withIamsarStoreEdited({
     ...store,
     values: { ...store.values, ...valuesToMerge },
     aiFilled: { ...(store.aiFilled ?? {}), ...filledAt },
-  });
+  }));
   const payload: IamsarAiUpdate = { kind: 'merge', formId: update.formId, values: valuesToMerge, filledAt };
   for (const listener of [...listeners]) listener(payload);
 }
@@ -584,7 +585,9 @@ export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
  * semua instance form yang aktif. TIDAK menyentuh state AusSAR.
  */
 export function emitIamsarFormStoreReplace(store: IamsarFormStore): void {
-  saveIamsarFormStore(store);
-  const payload: IamsarAiUpdate = { kind: 'replace', store };
+  // Kasus yang dimuat = data nyata → kondisi bersih berakhir (pristine false).
+  const restored = withIamsarStoreEdited(store);
+  saveIamsarFormStore(restored);
+  const payload: IamsarAiUpdate = { kind: 'replace', store: restored };
   for (const listener of [...listeners]) listener(payload);
 }

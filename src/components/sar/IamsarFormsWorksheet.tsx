@@ -17,7 +17,7 @@ import {
   fieldsForMode,
   FORMS_EDITION,
   FORMS_MODE_LABELS,
-  IAMSAR_FORMS_DEFAULTS,
+  IAMSAR_FORMS_CLEAN_INPUTS,
   type FormsMode,
   type IamsarFormsInputs,
 } from '@/lib/sar/iamsarFormsState';
@@ -35,18 +35,19 @@ interface PersistedState {
   snapshot: Ws1Snapshot | null;
 }
 
+// Fallback kondisi BERSIH (permintaan operator) — nomor SITREP '-' bukan "1, 2".
 function loadPersisted(): PersistedState {
-  if (typeof window === 'undefined') return { inputs: IAMSAR_FORMS_DEFAULTS, snapshot: null };
+  if (typeof window === 'undefined') return { inputs: IAMSAR_FORMS_CLEAN_INPUTS, snapshot: null };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { inputs: IAMSAR_FORMS_DEFAULTS, snapshot: null };
+    if (!raw) return { inputs: IAMSAR_FORMS_CLEAN_INPUTS, snapshot: null };
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (!parsed || typeof parsed !== 'object' || !parsed.inputs) {
-      return { inputs: IAMSAR_FORMS_DEFAULTS, snapshot: null };
+      return { inputs: IAMSAR_FORMS_CLEAN_INPUTS, snapshot: null };
     }
     return { inputs: parsed.inputs, snapshot: parsed.snapshot ?? null };
   } catch {
-    return { inputs: IAMSAR_FORMS_DEFAULTS, snapshot: null };
+    return { inputs: IAMSAR_FORMS_CLEAN_INPUTS, snapshot: null };
   }
 }
 

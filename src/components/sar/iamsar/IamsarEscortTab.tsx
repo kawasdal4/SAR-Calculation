@@ -52,19 +52,22 @@ interface EscortState {
   fuelSruUsable: string; fuelSruBurn: string; fuelSruReserve: string;
 }
 
+// Kondisi BERSIH (permintaan operator: setelah login semua worksheet bersih):
+// koordinat/teks '-', angka '0', metode & satuan belum dipilih ('' — cast
+// union), TANPA contoh posisi Makassar / jam 09:00 / nama leg.
 const DEFAULT_STATE: EscortState = {
-  method: 'head-on',
-  targetLat: '-4.6', targetLng: '118.9', targetTrack: '080', targetGs: '', targetTas: '',
-  sruLat: '-4.0', sruLng: '118.0', sruTrack: '260', sruGs: '', sruTas: '',
-  refTime: '09:00', separation: '',
-  windFrom: '', windSpd: '', leadMin: '10',
+  method: '' as EscortMethod,
+  targetLat: '-', targetLng: '-', targetTrack: '0', targetGs: '', targetTas: '',
+  sruLat: '-', sruLng: '-', sruTrack: '0', sruGs: '', sruTas: '',
+  refTime: '-', separation: '',
+  windFrom: '', windSpd: '', leadMin: '0',
   dfPrevBrg: '', dfCurBrg: '', dfCourse: '',
   mttsiD: '', mttsiVb: '', mttsiVa1: '', mttsiVa2: '',
   mttsiEnd: '', mttsiReserve: '', mttsiOnScene: '', mttsiT1: '',
   mttsiAeroLat: '', mttsiAeroLng: '',
   elNoDanger: false, elSameAero: false, elAccurate: false,
-  escortLegName: 'Intercept → Aerodrome', escortLegDist: '', escortLegGs: '',
-  fuelTargetUsable: '', fuelTargetBurn: '', fuelTargetReserve: '', fuelUnit: 'kg',
+  escortLegName: '-', escortLegDist: '', escortLegGs: '',
+  fuelTargetUsable: '', fuelTargetBurn: '', fuelTargetReserve: '', fuelUnit: '',
   fuelSruUsable: '', fuelSruBurn: '', fuelSruReserve: '',
 };
 
@@ -125,7 +128,7 @@ function TraceRow({ label, expr, provenance }: { label: string; expr: string; pr
 export default function IamsarEscortTab() {
   const [st, setSt] = useState<EscortState>(loadState);
   const [legs, setLegs] = useState<Array<{ name: string; distNm: string; gsKts: string }>>([
-    { name: 'Intercept → Aerodrome', distNm: '', gsKts: '' },
+    { name: '', distNm: '', gsKts: '' },
   ]);
 
   useEffect(() => {

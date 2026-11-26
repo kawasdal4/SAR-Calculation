@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, RotateCcw, Link2 } from 'lucide-react';
 import {
   computeWs2Results,
-  IAMSAR_WS2_DEFAULTS,
+  IAMSAR_WS2_CLEAN_INPUTS,
   readWs1CarryContext,
   type IamsarWs2Inputs,
   type Ws1CarryContext,
@@ -46,9 +46,11 @@ interface PersistedState {
 }
 
 function loadPersisted(carry: Ws1CarryContext | null): PersistedState {
+  // Fallback kondisi BERSIH (permintaan operator): angka '0', katalog kosong —
+  // konteks WS 1 yang terbawa (E/DD hasil engine) tetap diisi bila ada.
   const defaults = carry
-    ? { ...IAMSAR_WS2_DEFAULTS, eTotalNm: carry.eNm.toFixed(3), divergenceNm: carry.ddNm.toFixed(2) }
-    : IAMSAR_WS2_DEFAULTS;
+    ? { ...IAMSAR_WS2_CLEAN_INPUTS, eTotalNm: carry.eNm.toFixed(3), divergenceNm: carry.ddNm.toFixed(2) }
+    : IAMSAR_WS2_CLEAN_INPUTS;
   if (typeof window === 'undefined') return { inputs: defaults, snapshot: null };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);

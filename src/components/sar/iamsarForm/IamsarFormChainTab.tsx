@@ -42,6 +42,7 @@ import {
   removeOverride,
   saveIamsarFormStore,
   seedIamsarIdentityPlanner,
+  withIamsarStoreEdited,
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
@@ -202,10 +203,10 @@ export default function IamsarFormChainTab({
   // profil IAMSAR: pulihkan store penuh dari kasus dimuat.
   useEffect(() => onIamsarAiFieldUpdate((upd) => {
     if (upd.kind === 'replace') {
-      setStore(upd.store);
+      setStore(withIamsarStoreEdited(upd.store));
       return;
     }
-    setStore((prev) => ({
+    setStore((prev) => withIamsarStoreEdited({
       ...prev,
       values: { ...prev.values, ...upd.values },
       aiFilled: { ...(prev.aiFilled ?? {}), ...(upd.filledAt ?? {}) },
@@ -278,7 +279,7 @@ export default function IamsarFormChainTab({
     setStore((prev) => {
       const aiFilled = { ...(prev.aiFilled ?? {}) };
       delete aiFilled[key];
-      return { ...prev, values: { ...prev.values, [key]: value }, aiFilled };
+      return withIamsarStoreEdited({ ...prev, values: { ...prev.values, [key]: value }, aiFilled });
     });
 
   // Keputusan rantai (bukan field form asli): entri leeway, hemisfer WC,
@@ -287,7 +288,7 @@ export default function IamsarFormChainTab({
   const setDecision = (key: string, value: string) => setStore((prev) => {
     const aiFilled = { ...(prev.aiFilled ?? {}) };
     delete aiFilled[key];
-    return { ...prev, values: { ...prev.values, [key]: value }, aiFilled };
+    return withIamsarStoreEdited({ ...prev, values: { ...prev.values, [key]: value }, aiFilled });
   });
 
   const onFieldInput = (fieldId: string, value: string) => {
@@ -950,7 +951,7 @@ export default function IamsarFormChainTab({
                 spec={iamsarComputedTip(activeFormId, field, r.value, provenanceSource, ovr)}
                 override={ovr}
                 onCommit={(value, reason) =>
-                  setStore((prev) => addOverride(prev, { key: ovrKey, value, reason }))
+                  setStore((prev) => withIamsarStoreEdited(addOverride(prev, { key: ovrKey, value, reason })))
                 }
                 onRemove={() => setStore((prev) => removeOverride(prev, ovrKey))}
               />
@@ -1064,7 +1065,7 @@ export default function IamsarFormChainTab({
               type="button"
               disabled={!ovrKey.trim() || !ovrReason.trim()}
               onClick={() => {
-                setStore((prev) => addOverride(prev, { key: ovrKey.trim(), value: ovrValue, reason: ovrReason.trim() }));
+                setStore((prev) => withIamsarStoreEdited(addOverride(prev, { key: ovrKey.trim(), value: ovrValue, reason: ovrReason.trim() })));
                 setOvrKey('');
                 setOvrValue('');
                 setOvrReason('');

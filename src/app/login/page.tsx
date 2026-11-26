@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { User, Lock, Eye, EyeOff, LogIn, GraduationCap } from 'lucide-react';
 import CopyrightFooter from '@/components/sar/CopyrightFooter';
+import { clearIamsarWorkspaceData } from '@/lib/sar/iamsarFormState';
 
 /**
  * Portal login — meniru desain "Portal Login SAR Basarnas Modern":
@@ -31,6 +32,11 @@ export default function LoginPage() {
         body: JSON.stringify({ identifier, password }),
       });
       if (res.ok) {
+        // PERMINTAAN OPERATOR: setelah login, semua worksheet profil IAMSAR
+        // dalam keadaan BERSIH (angka '0', teks '-', tanpa lingkaran default).
+        // Hapus seluruh data instansi IAMSAR dari sesi browser ini supaya
+        // sisa isian sesi/akun sebelumnya tidak terbawa ke worksheet.
+        clearIamsarWorkspaceData();
         router.replace('/');
         return;
       }

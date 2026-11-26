@@ -279,6 +279,12 @@ export function computeOverlayItems(
   const items: OverlayItem[] = [];
   const warnings: CalibrationWarning[] = [];
   const fieldById = new Map(form.fields.map((f) => [f.id, f]));
+  // KONDISI BERSIH (permintaan operator — setelah login / "Bersihkan Semua"):
+  // store yang belum disentuh siapa pun → TANPA derivasi resolver, TANPA
+  // hasil engine, TANPA lingkaran "circle one". Worksheet asli hanya berisi
+  // isian store itu sendiri ('0' angka / '-' teks). Suntingan pertama
+  // (withIamsarStoreEdited) membalik flag → perilaku normal kembali.
+  const pristine = store.pristine === true;
 
   for (const field of form.fields) {
     if (field.kind === 'unbound') continue;
@@ -298,7 +304,7 @@ export function computeOverlayItems(
       // menampilkan derivasi worksheet hulu (Distress Time ASW/ADW B.13,
       // posisi ADW B.14, Total hours ASW) — warna DERIVED supaya operator
       // tahu nilainya otomatis; ketikan manual tetap menimpa.
-      const resolved = resolve(field, { store, results }).trim();
+      const resolved = pristine ? '' : resolve(field, { store, results }).trim();
       const effective = resolved || raw.trim();
       derivedOnInput = raw.trim() === '' && resolved !== '';
       if (!effective) continue; // aturan B.8 — kosong tidak menggambar
@@ -306,7 +312,7 @@ export function computeOverlayItems(
         ? formatCoordDisplay(raw, coordinateAxis(field)).text || effective
         : effective;
     } else {
-      text = resolve(field, { store, results });
+      text = pristine ? '' : resolve(field, { store, results });
       if (!text) continue;
     }
     text = sanitizeWinAnsiText(text);
@@ -381,7 +387,9 @@ export function computeOverlayItems(
   }
 
   // Lingkaran "circle one" (aturan C.2) — hanya bila nilai sumber cocok.
+  // Kondisi bersih: tidak ada keputusan operator → tidak ada lingkaran.
   for (const circle of form.circles ?? []) {
+    if (pristine) continue;
     if (circle.source.kind === 'identity') continue; // menunggu store v2
     if (circle.source.kind === 'decision') {
       // Keputusan operator: lingkaran pada huruf tercetak bila nilai kunci = opsi.

@@ -18,7 +18,7 @@ import { computeMarineDatum } from '@/methods/iamsar/datum';
 import {
   buildMarineDatumInput,
   formatDm,
-  IAMSAR_WS1_DEFAULTS,
+  IAMSAR_WS1_CLEAN_INPUTS,
   ws1Staleness,
   type IamsarWs1Inputs,
   type Ws1Snapshot,
@@ -34,18 +34,20 @@ interface PersistedState {
   snapshot: Ws1Snapshot | null;
 }
 
+// Fallback kondisi BERSIH (permintaan operator): angka '0', koordinat '-' —
+// bukan lagi contoh kerja App. Q (IAMSAR_WS1_DEFAULTS khusus fixture uji).
 function loadPersisted(): PersistedState {
-  if (typeof window === 'undefined') return { inputs: IAMSAR_WS1_DEFAULTS, snapshot: null };
+  if (typeof window === 'undefined') return { inputs: IAMSAR_WS1_CLEAN_INPUTS, snapshot: null };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { inputs: IAMSAR_WS1_DEFAULTS, snapshot: null };
+    if (!raw) return { inputs: IAMSAR_WS1_CLEAN_INPUTS, snapshot: null };
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (!parsed || typeof parsed !== 'object' || !parsed.inputs) {
-      return { inputs: IAMSAR_WS1_DEFAULTS, snapshot: null };
+      return { inputs: IAMSAR_WS1_CLEAN_INPUTS, snapshot: null };
     }
     return { inputs: parsed.inputs, snapshot: parsed.snapshot ?? null };
   } catch {
-    return { inputs: IAMSAR_WS1_DEFAULTS, snapshot: null };
+    return { inputs: IAMSAR_WS1_CLEAN_INPUTS, snapshot: null };
   }
 }
 

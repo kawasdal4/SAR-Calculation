@@ -12,7 +12,7 @@ import { ClipboardCheck, Compass, RotateCcw } from 'lucide-react';
 import {
   computeIamsarPattern,
   iamsarLkpDatumBearing,
-  IAMSAR_PATTERN_DEFAULTS,
+  IAMSAR_PATTERN_CLEAN_INPUTS,
   PATTERN_EDITION,
   type GeometricCode,
   type IamsarPatternInputs,
@@ -40,18 +40,20 @@ interface PersistedState {
   snapshot: Ws1Snapshot | null;
 }
 
+// Fallback kondisi BERSIH (permintaan operator): koordinat '-', angka '0',
+// kode pola belum dipilih — TANPA contoh kerja PS 30×12 @ 3.55N 127.35E.
 function loadPersisted(): PersistedState {
-  if (typeof window === 'undefined') return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+  if (typeof window === 'undefined') return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+    if (!raw) return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (!parsed || typeof parsed !== 'object' || !parsed.inputs) {
-      return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+      return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
     }
     return { inputs: parsed.inputs, snapshot: parsed.snapshot ?? null };
   } catch {
-    return { inputs: IAMSAR_PATTERN_DEFAULTS, snapshot: null };
+    return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
   }
 }
 

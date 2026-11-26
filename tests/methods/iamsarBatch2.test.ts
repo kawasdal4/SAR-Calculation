@@ -65,6 +65,9 @@ function lStore(): IamsarFormStore {
   v['lat'] = '37-10';
   v['lng'] = '065-45W';
   v['intervalHours'] = '18.75';
+  // ASWDVe golden App. Q (0.3 kt) — store bersih tidak lagi men-seed default
+  // instruksi K-20, maka nilai golden ditulis eksplisit di sini.
+  v['aswdVeKts'] = '0.3';
   v['fixErrorNm'] = '2.0';
   v['drRatePct'] = '15';
   v['drDistanceNm'] = '184';
