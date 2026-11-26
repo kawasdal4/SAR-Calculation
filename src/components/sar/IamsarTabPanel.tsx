@@ -33,6 +33,7 @@ import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import IamsarScenarioGeneratorPanel from './IamsarScenarioGeneratorPanel';
 import IamsarLandSearchPanel from './IamsarLandSearchPanel';
 import IamsarEscortTab from './iamsar/IamsarEscortTab';
+import IamsarAssetAllocationWorksheet from './iamsar/IamsarAssetAllocationWorksheet';
 import BasicCalculation from './BasicCalculation';
 import ChartDistanceGuide from './chart-distance/ChartDistanceGuide';
 import { TabsContent } from '@/components/ui/tabs';
@@ -113,6 +114,15 @@ const PANELS: Record<string, () => JSX.Element> = {
   // (panduan §15) via IamsarUpsSheet props eksternal — tab ini menyematkan
   // UPS sendiri sehingga tidak masuk matriks WORKSHEET_MEDIA (§B).
   escort: () => <IamsarEscortTab />,
+  // Alokasi Aset SRU — COPY FITUR dari profil AusSAR (permintaan operator):
+  // penghitungan transit/OSE/luas sapuan per alut (1 alut = 1 lembar).
+  // BAGIAN PENGHITUNGAN EST DIHAPUS di profil IAMSAR — tanpa lembar EST
+  // Udara/Maritim dan tanpa faktor 0.85 × OSE (lihat komponen & modul
+  // methods/iamsar/assetAllocation). Instansi mandiri per domain: state
+  // aset/CSP/Exit/Ao persist localStorage `sar.iamsar.assetAlloc.<domain>`
+  // sehingga tidak menyentuh state AusSAR (pemisahan profil §5b).
+  'asset-allocation-udara': () => <IamsarAssetAllocationWorksheet domain="udara" />,
+  'asset-allocation-laut': () => <IamsarAssetAllocationWorksheet domain="laut" />,
   // Batch 2: perencanaan pencarian App. L — Zta, Datums Diverging,
   // Effort Allocation (L-7/L-8 satu tab), EA Generalized (L-18/L-19 tab
   // terpisah), Action Plan (template pesan + corner-point), Evaluation.

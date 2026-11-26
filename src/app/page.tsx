@@ -1364,6 +1364,9 @@ export default function Home() {
     setIsClearConfirmOpen(false);
     if (activeProfile.id === 'iamsar') {
       saveIamsarFormStore(defaultIamsarFormStore());
+      // Alokasi Aset IAMSAR (copy fitur AusSAR) mengelola state lokal
+      // sendiri per domain — kosongkan via event khusus (instansi mandiri).
+      window.dispatchEvent(new CustomEvent('sar:iamsar-assets-clear'));
       setProfileVersion((v) => v + 1);
       toast.success('Seluruh worksheet profil IAMSAR berhasil dikosongkan!');
       return;
@@ -3574,9 +3577,10 @@ export default function Home() {
 
                 {/* KELOMPOK 1 — DOMAIN UDARA — worksheet udara IAMSAR Vol II
                     App. K: AWA (K-10) + Aero Drift (K-6/K-7). Alat lintas
-                    domain (UPS, Hitung Dasar) ada di Komando; Intercept/
-                    Alokasi Aset/Renops TIDAK ada worksheet-nya di IAMSAR
-                    (inventaris §5) → dihapus dari bar IAMSAR. */}
+                    domain (UPS, Hitung Dasar) ada di Komando; Intercept &
+                    Renops TIDAK ada worksheet-nya di IAMSAR (inventaris §5).
+                    Alokasi Aset DITAMBAH sebagai COPY FITUR dari profil
+                    AusSAR (tanpa penghitungan EST — permintaan operator). */}
                 <div data-mm-group="udara" className="px-1 py-1.5">
                   {/* Section heading kategori — badge berwarna + garis halus,
                       TANPA card/border/background sendiri */}
@@ -3584,7 +3588,7 @@ export default function Home() {
                     <span
                       data-mm-badge="udara"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-sky-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Domain udara: worksheet aeronautical IAMSAR — AWA (K-10) dan Aeronautical Drift (K-6/K-7)"
+                      title="Domain udara: worksheet aeronautical IAMSAR — AWA (K-10), Aeronautical Drift (K-6/K-7), Intercept & Escort (Sec. 19), Alokasi Aset (copy AusSAR, tanpa EST)"
                     >
                       <Plane className="h-3 w-3" /> Udara
                     </span>
@@ -3603,6 +3607,12 @@ export default function Home() {
                   <TabsTrigger value="escort" className={NAV_TAB_BASE} data-tab-value="escort">
                     <Target className="h-3.5 w-3.5 mr-1" /> 3. Intercept &amp; Escort (Sec. 19){aiBadgeDot('escort')}
                   </TabsTrigger>
+                  {/* Alokasi Aset — COPY FITUR dari AusSAR (transit/OSE/luas
+                      sapuan per alut) TANPA penghitungan EST; instansi
+                      mandiri IAMSAR via IamsarTabPanel. */}
+                  <TabsTrigger value="asset-allocation-udara" className={NAV_TAB_BASE} data-tab-value="asset-allocation-udara">
+                    <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> 4. Alokasi Aset
+                  </TabsTrigger>
                   </div>
                 </div>
 
@@ -3618,7 +3628,7 @@ export default function Home() {
                     <span
                       data-mm-badge="laut"
                       className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-blue-800 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
-                      title="Domain laut: worksheet marine IAMSAR — ASW (K-19), Sweep Width (N-4/N-7), Datum K-13/K-14 + rantai current (TWC K-22, WC K-26, LW K-28)"
+                      title="Domain laut: worksheet marine IAMSAR — ASW (K-19), Sweep Width (N-4/N-7), Datum K-13/K-14 + rantai current (TWC K-22, WC K-26, LW K-28), Alokasi Aset (copy AusSAR, tanpa EST)"
                     >
                       <Ship className="h-3 w-3" /> Laut
                     </span>
@@ -3633,6 +3643,12 @@ export default function Home() {
                   </TabsTrigger>
                   <TabsTrigger value="ws1" className={NAV_TAB_BASE} data-tab-value="ws1">
                     <Ship className="h-3.5 w-3.5 mr-1" /> 3. Datum (K-13/K-14){aiBadgeDot('ws1')}
+                  </TabsTrigger>
+                  {/* Alokasi Aset — COPY FITUR dari AusSAR (transit/OSE/luas
+                      sapuan per alut) TANPA penghitungan EST; instansi
+                      mandiri IAMSAR via IamsarTabPanel. */}
+                  <TabsTrigger value="asset-allocation-laut" className={NAV_TAB_BASE} data-tab-value="asset-allocation-laut">
+                    <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> 4. Alokasi Aset
                   </TabsTrigger>
                   </div>
                 </div>
