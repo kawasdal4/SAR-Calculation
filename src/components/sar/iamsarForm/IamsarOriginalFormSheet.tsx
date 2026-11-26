@@ -21,6 +21,7 @@ import { AlertTriangle } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   loadOriginalPdf,
+  peekOriginalPdf,
   PdfPageError,
   renderOriginalPage,
 } from '@/lib/pdf/originalPageLoader';
@@ -85,7 +86,13 @@ export default function IamsarOriginalFormSheet({
 }: IamsarFormSheetProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number>(0);
-  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
+  // DOKUMEN SINKRON DARI CACHE (permintaan operator — template langsung
+  // muncul tanpa loading): bila dokumen untuk URL ini sudah pernah dimuat
+  // (cache modul), state awal TIDAK null — canvas langsung digambar bitmap
+  // cache pada render pertama, tanpa frame kosong.
+  const initialDoc = docUrl ? peekOriginalPdf(docUrl) : null;
+  const [doc, setDoc] = useState<PDFDocumentProxy | null>(initialDoc);
+  const loadedUrlRef = useRef<string | null>(initialDoc ? docUrl : null);
   const [error, setError] = useState<SheetError | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   // Popup input koordinat (permintaan operator): klik field koordinat pada
@@ -99,15 +106,28 @@ export default function IamsarOriginalFormSheet({
   const { pageSize: pageSizeDef, printedPageLabels } = form;
   const pagesLabel = form.pages.map((p) => printedPageLabels[p] ?? String(p)).join('/');
 
-  // ukuran kontainer → skala fit (debounce 150 ms — render ulang halus)
+  // ukuran kontainer → skala fit: pengukuran PERTAMA langsung (tanpa delay —
+  // render mulai pada frame yang sama), pengukuran lanjutan (resize) debounced
+  // 150 ms agar render ulang halus
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+    let measured = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width ?? 0;
+    const apply = (w: number) => {
+      if (w <= 0) return;
+      if (!measured) {
+        measured = true;
+        setWidth(w); // pengukuran pertama — tanpa debounce (template langsung)
+        return;
+      }
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => setWidth(w), 150);
+    };
+    // ukur sinkron di layout pertama (ResizeObserver butuh satu frame)
+    apply(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver((entries) => {
+      apply(entries[0]?.contentRect.width ?? 0);
     });
     ro.observe(el);
     return () => {
@@ -116,16 +136,21 @@ export default function IamsarOriginalFormSheet({
     };
   }, []);
 
-  // muat dokumen sekali (lazy, Range per halaman)
+  // muat dokumen — CACHE DIBAGI SEMUA TAB: bila dokumen untuk URL ini sudah
+  // termuat (state awal sinkron dari cache modul), effect TIDAK men-reset doc
+  // ke null (tanpa frame kosong/loading) dan TIDAK memuat ulang apa pun.
+  // Dokumen TIDAK dihancurkan saat unmount — dipakai ulang tab berikutnya.
   useEffect(() => {
     if (!docUrl) return;
+    if (doc && loadedUrlRef.current === docUrl) return;
     let cancelled = false;
-    const docLocal = doc;
-    setDoc(null);
     setError(null);
     loadOriginalPdf(docUrl)
       .then((d) => {
-        if (!cancelled) setDoc(d);
+        if (!cancelled) {
+          loadedUrlRef.current = docUrl;
+          setDoc(d);
+        }
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -137,9 +162,8 @@ export default function IamsarOriginalFormSheet({
       });
     return () => {
       cancelled = true;
-      (docLocal as unknown as { destroy?: () => Promise<void> })?.destroy?.();
     };
-  }, [docUrl]);
+  }, [docUrl, doc, title, pagesLabel]);
 
   const scale = useMemo(() => {
     if (zoom !== 'fit') return zoom;
@@ -150,7 +174,8 @@ export default function IamsarOriginalFormSheet({
     if (scale > 0) onScaleChange?.(scale);
   }, [scale, onScaleChange]);
 
-  // render semua halaman ketika doc/scale berubah (canvas × dpr 2–3 — tajam)
+  // render semua halaman ketika doc/scale berubah (canvas × dpr 2–3 — tajam;
+  // cacheKey = docUrl → mount ulang/pindah tab menggambar bitmap cache)
   useEffect(() => {
     if (!doc || scale <= 0) return;
     let cancelled = false;
@@ -159,7 +184,7 @@ export default function IamsarOriginalFormSheet({
         const canvas = canvasRefs.current.get(p);
         if (!canvas) continue;
         try {
-          await renderOriginalPage(doc, p, canvas, scale);
+          await renderOriginalPage(doc, p, canvas, scale, docUrl ?? undefined);
         } catch (err) {
           if (cancelled) return;
           const pe =
@@ -174,7 +199,7 @@ export default function IamsarOriginalFormSheet({
     return () => {
       cancelled = true;
     };
-  }, [doc, scale, form.pages, title, pagesLabel]);
+  }, [doc, scale, form.pages, title, pagesLabel, docUrl]);
 
   const setCanvas = useCallback(
     (page: number) => (el: HTMLCanvasElement | null) => {

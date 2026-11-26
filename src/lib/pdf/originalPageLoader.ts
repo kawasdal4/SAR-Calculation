@@ -2,12 +2,26 @@
  * LOADER HALAMAN ASLI (pdf.js) — khusus client.
  *
  * Memuat halaman tunggal dari PDF R2 via HTTP Range (server mendukung:
- * Accept-Ranges + 206 + CORS terverifikasi) — TIDAK mengunduh seluruh
- * volume. Render ke canvas pada skala tertentu. Dokumen TIDAK pernah
- * masuk repo/bundle: hanya byte runtime di memori browser (aturan 4).
+ * Accept-Ranges + 206) — TIDAK mengunduh seluruh volume. Render ke canvas
+ * pada skala tertentu. Dokumen TIDAK pernah masuk repo/bundle: hanya byte
+ * runtime di memori browser (aturan 4).
  *
  * Kegagalan → PdfPageError terklasifikasi (aturan 3): panel error wajib
  * menampilkan nama form, halaman, dan penyebab — TANPA fallback tampilan.
+ *
+ * CACHE TANPA LOADING (permintaan operator — "template worksheet asli
+ * langsung muncul tanpa loading di seluruh tab"):
+ *  1. CACHE DOKUMEN per URL — satu PDFDocumentProxy dibagi SEMUA tab
+ *     worksheet (IAMSAR satu volume; AusSAR satu volume). Pindah tab tidak
+ *     pernah memuat ulang dokumen (dulu: setiap mount membuka dokumen baru
+ *     dengan puluhan Range request 206 + menghancurkannya saat unmount —
+ *     canvas kosong berperan "loading").
+ *  2. CACHE BITMAP HALAMAN (LRU) — hasil render pdf.js per
+ *     (dokumen, halaman, skala×dpr) disimpan sebagai ImageBitmap; mount/
+ *     pindah-zoom-ulang menggambar ulang lewat drawImage SINKRON (satu
+ *     operasi GPU) tanpa menyentuh pdf.js — template langsung tampak.
+ *  3. PREFETCH — prefetchOriginalPdf(url) dipanggil saat profil dibuka
+ *     sehingga dokumen sudah siap sebelum tab worksheet pertama diklik.
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
@@ -32,41 +46,114 @@ async function ensureWorker(): Promise<void> {
   workerConfigured = true;
 }
 
+const docCache = new Map<string, Promise<PDFDocumentProxy>>();
+
+/** Dokumen yang SUDAH selesai dimuat (baca sinkron — tanpa menunggu). */
+const docResolved = new Map<string, PDFDocumentProxy>();
+
 /** Muat dokumen (lazy — pdf.js hanya mengambil objek halaman yang diminta). */
 export async function loadOriginalPdf(url: string): Promise<PDFDocumentProxy> {
   await ensureWorker();
+  const cached = docCache.get(url);
+  if (cached) return cached;
   const pdfjs = await import('pdfjs-dist');
-  try {
-    return await pdfjs.getDocument({
+  const promise = pdfjs
+    .getDocument({
       url,
       // pemuatan hemat: tanpa auto-fetch seluruh berkas — Range per kebutuhan
       disableAutoFetch: true,
       disableStream: true,
       rangeChunkSize: 65536,
-    }).promise;
-  } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    const status =
-      err && typeof err === 'object' && 'status' in err && typeof err.status === 'number'
-        ? err.status
-        : undefined;
-    if (/UnexpectedResponse|HTTP/i.test(raw) && status !== undefined) {
-      throw new PdfPageError('network', `HTTP ${status} saat memuat dokumen asli`, status);
+    })
+    .promise.then((d: PDFDocumentProxy) => {
+      docResolved.set(url, d);
+      return d;
+    })
+    .catch((err: unknown) => {
+      // entri gagal dibuang — percobaan berikutnya memuat ulang (error panel
+      // tetap tampil; tidak ada cache error permanen)
+      if (docCache.get(url) === promise) docCache.delete(url);
+      docResolved.delete(url);
+      throw err;
+    });
+  docCache.set(url, promise);
+  return promise;
+}
+
+/**
+ * Baca SINKRON dokumen yang sudah selesai dimuat untuk URL ini (null bila
+ * belum). Dipakai komponen sheet sebagai state awal — mount ulang tab
+ * menampilkan template TANPA frame kosong/loading.
+ */
+export function peekOriginalPdf(url: string | null): PDFDocumentProxy | null {
+  if (!url) return null;
+  return docResolved.get(url) ?? null;
+}
+
+/**
+ * Panaskan cache dokumen di latar (dipanggil saat profil dibuka — sebelum
+ * tab worksheet pertama diklik). Tanpa melempar: kegagalan dibiarkan ke
+ * penanganan error panel saat tab benar-benar dibuka.
+ */
+export function prefetchOriginalPdf(url: string | null): void {
+  if (!url) return;
+  void loadOriginalPdf(url).catch(() => {
+    /* prefetch diam — error ditangani pemanggil saat tab dibuka */
+  });
+}
+
+/** Batas cache bitmap (LRU) — ~8 halaman terakhir yang ditampilkan. */
+const BITMAP_CACHE_MAX = 8;
+const pageBitmapCache = new Map<string, ImageBitmap>();
+
+function pageBitmapCacheKey(cacheKey: string, pageNo: number, effectiveScale: number): string {
+  return `${cacheKey}#${pageNo}@${effectiveScale.toFixed(3)}`;
+}
+
+function cacheBitmap(key: string, bitmap: ImageBitmap): void {
+  if (pageBitmapCache.has(key)) pageBitmapCache.delete(key);
+  pageBitmapCache.set(key, bitmap);
+  while (pageBitmapCache.size > BITMAP_CACHE_MAX) {
+    const oldestKey = pageBitmapCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = pageBitmapCache.get(oldestKey);
+    pageBitmapCache.delete(oldestKey);
+    try {
+      oldest?.close();
+    } catch {
+      /* sudah ditutup — abaikan */
     }
-    if (/Failed to fetch|NetworkError|CORS|cross-origin/i.test(raw)) {
-      throw new PdfPageError('network', `Jaringan/CORS gagal: ${raw}`);
-    }
-    throw new PdfPageError('parse', `Dokumen tidak dapat dibuka: ${raw}`);
   }
 }
 
-/** Render satu halaman ke canvas pada skala px/pt tertentu. */
+/** Render satu halaman ke canvas pada skala px/pt tertentu (cache bitmap). */
 export async function renderOriginalPage(
   doc: PDFDocumentProxy,
   pageNo: number,
   canvas: HTMLCanvasElement,
   scalePxPerPt: number,
+  cacheKey?: string,
 ): Promise<void> {
+  // Ketajaman (aturan A.4): render minimal 2x, target 3x perangkat —
+  // kanvas ditampilkan pada ukuran CSS lebih kecil, bukan diperbesar.
+  const dpr = typeof window !== 'undefined' ? Math.min(Math.max(window.devicePixelRatio || 1, 2), 3) : 2;
+  const effectiveScale = scalePxPerPt * dpr;
+  const key = cacheKey ? pageBitmapCacheKey(cacheKey, pageNo, effectiveScale) : null;
+  if (key) {
+    const cached = pageBitmapCache.get(key);
+    if (cached) {
+      // HIT — gambar ulang bitmap yang sudah dirender (sinkron, tanpa pdf.js)
+      // → template langsung muncul tanpa loading saat pindah tab/mount ulang.
+      pageBitmapCache.delete(key);
+      pageBitmapCache.set(key, cached); // segarkan urutan LRU
+      canvas.width = cached.width;
+      canvas.height = cached.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new PdfPageError('parse', 'Canvas 2D tidak tersedia');
+      ctx.drawImage(cached, 0, 0);
+      return;
+    }
+  }
   let page;
   try {
     page = await doc.getPage(pageNo);
@@ -76,13 +163,18 @@ export async function renderOriginalPage(
       `Halaman ${pageNo} tidak ada/tidak dapat dibaca: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  // Ketajaman (aturan A.4): render minimal 2x, target 3x perangkat —
-  // kanvas ditampilkan pada ukuran CSS lebih kecil, bukan diperbesar.
-  const dpr = typeof window !== 'undefined' ? Math.min(Math.max(window.devicePixelRatio || 1, 2), 3) : 2;
-  const viewport = page.getViewport({ scale: scalePxPerPt * dpr });
+  const viewport = page.getViewport({ scale: effectiveScale });
   canvas.width = Math.floor(viewport.width);
   canvas.height = Math.floor(viewport.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new PdfPageError('parse', 'Canvas 2D tidak tersedia');
   await page.render({ canvasContext: ctx, viewport }).promise;
+  // simpan hasil render sebagai bitmap — mount/zoom berikutnya instan
+  if (key && typeof createImageBitmap === 'function' && canvas.width > 0 && canvas.height > 0) {
+    try {
+      cacheBitmap(key, await createImageBitmap(canvas));
+    } catch {
+      /* browser tanpa createImageBitmap — render ulang pdf.js tetap bekerja */
+    }
+  }
 }

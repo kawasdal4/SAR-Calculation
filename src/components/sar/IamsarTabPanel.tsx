@@ -11,7 +11,7 @@
  */
 
 import type { JSX } from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import ProfileSkeletonPage from './ProfileSkeletonPage';
 import IamsarWs1FormTab from './iamsarForm/IamsarWs1FormTab';
 import IamsarAwaFormTab from './iamsarForm/IamsarAwaFormTab';
@@ -42,6 +42,8 @@ import { iamsarProfile } from '@/methods/iamsar';
 import { IAMSAR_MAP_PREP_CHAIN } from '@/methods/iamsar/forms/registry';
 import { iamsarZtaSheetChain } from '@/methods/iamsar/forms/l1Sheets';
 import { iamsarZtaSheetCount } from '@/lib/sar/iamsarFormState';
+import { IAMSAR_WS_SOURCE_FILE, iamsarWorksheetDocUrl } from '@/methods/iamsar/reference';
+import { prefetchOriginalPdf } from '@/lib/pdf/originalPageLoader';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 
@@ -306,6 +308,13 @@ const PANELS: Record<string, () => JSX.Element> = {
 };
 
 export default function IamsarTabPanel({ activeTab }: { activeTab: string }) {
+  // PREFETCH dokumen worksheet asli (pdf.js) begitu profil IAMSAR dibuka —
+  // permintaan operator: template worksheet asli di SEMUA tab muncul LANGSUNG
+  // tanpa loading. Dokumen dibagi seluruh tab (cache modul per URL) + bitmap
+  // halaman di-cache (LRU) sehingga pindah tab menggambar ulang seketika.
+  useEffect(() => {
+    prefetchOriginalPdf(iamsarWorksheetDocUrl(IAMSAR_WS_SOURCE_FILE));
+  }, []);
   const Panel = PANELS[activeTab];
   if (!Panel) {
     return <ProfileSkeletonPage profile={iamsarProfile} activeTab={activeTab} />;
