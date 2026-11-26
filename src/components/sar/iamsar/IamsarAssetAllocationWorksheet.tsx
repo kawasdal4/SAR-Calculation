@@ -9,17 +9,26 @@
  * (persist di localStorage) sehingga instance IAMSAR dan AusSAR tidak saling
  * memengaruhi.
  *
- * PERBEDAAN WAJIB dari versi AusSAR (permintaan operator):
- *  - BAGIAN PENGHITUNGAN EST DIHAPUS: lembar "EST Air Asset"/"EST Maritime"
- *    (kurikulum Diklat Basarnas) tidak dirender, kotak/kolom "EST (jam)"
- *    dihilangkan, dan faktor 0.85 × OSE tidak dipakai.
- *  - TSF seragam = Tr Go + Tr Back (total transit); OSE = endurance − TSF.
- *  - Luas sapuan A = Waktu Cari (OSE/60 jam) × V_cari × S.
+ * LEMBAR EST TEMPLATE EXCEL ASLI (permintaan operator): worksheet mengikuti
+ * template Formula_IAMSAR.xlsx (sheet "EST Air" alut udara & "EST Mar" alut
+ * laut — file asli dipatch, bukan dibuat ulang):
+ *  - ENGINE OSE = engine profil AusSAR TANPA EST (faktor 0.85 tidak dipakai):
+ *    TSF udara = Tr Go + Tr Back + variable transit (piston 15%/turbin 10%)
+ *    + reserve (piston 45'/turbin 30'/heli 30') + TAF (cerah 0'/inter 30'/
+ *    tempo 60'); TSF laut = Tr Go + Tr Back; OSE = endurance − TSF.
+ *  - Jarak transit diukur DI PETA: 1 menit peta = 1 NM (chartMinutesNm) —
+ *    S go = pangkalan → CSP, S back = Exit Point → pangkalan.
+ *  - Worksheet BERHENTI di OSE; hasil OSE diteruskan ke worksheet Zta (L-1
+ *    baris 4) via matchAssetAllocation.
+ *  - Baris NOTES diisi otomatis: mampu/tidak menyapu search area, alasannya,
+ *    dan selisih waktunya (tanpa angka rekaan).
+ *  - Tombol "Unduh Excel EST" meng-input nilai ke FILE TEMPLATE ASLI
+ *    (src/methods/iamsar/forms/exportEstWorksheet.ts).
  *  - Kalkulasi memakai src/methods/iamsar/assetAllocation.ts (modul profil).
  *
  * CSP, Exit Point, dan Ao diisi MANUAL mengikuti hasil worksheet IAMSAR
  * (Datum K-13/K-14 & App. L) — tanpa nilai rekaan. Kalkulasi engine IAMSAR
- * tidak diotak-ek (pemisahan profil §5b).
+ * tidak diotak-ek di luar modul profil (pemisahan profil §5b).
  */
 
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
@@ -35,7 +44,9 @@ import {
   AlertTriangle,
   Compass,
   Printer,
+  FileDown,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import CoordinateFieldPopup from '../CoordinateFieldPopup';
 import { formatDMS } from '@/lib/sar/coordFormat';
@@ -54,6 +65,12 @@ import {
 import {
   calculateIamsarAssetAllocationSummary,
 } from '@/methods/iamsar/assetAllocation';
+import {
+  EST_TEMPLATE_PATH,
+} from '@/methods/iamsar/estWorksheet';
+import {
+  buildEstWorkbookBytes,
+} from '@/methods/iamsar/forms/exportEstWorksheet';
 import {
   type IamsarAssetCaseEventDetail,
   type IamsarAssetAllocPersist,
@@ -229,6 +246,52 @@ export default function IamsarAssetAllocationWorksheet({
     }));
   };
 
+  // Unduh file Excel TEMPLATE ASLI (Formula_IAMSAR.xlsx — bukan generate
+  // ulang): nilai lembar EST kedua domain di-INPUT ke sel milik template
+  // (patch in-place, formula asli tetap hidup). 1 alut = 1 lembar EST Air /
+  // EST Mar; header dari data lembar (ekstraksi soal Kasus AI Asisten);
+  // worksheet berhenti di OSE — hasil OSE dipakai worksheet Zta.
+  const [exportingEst, setExportingEst] = useState(false);
+  const handleExportEstExcel = async () => {
+    setExportingEst(true);
+    try {
+      const current = readIamsarAssetAllocPersist(domain);
+      const other = readIamsarAssetAllocPersist(domain === 'udara' ? 'laut' : 'udara');
+      const csp: LatLng = current.csp.lat !== 0 || current.csp.lng !== 0 ? current.csp : other.csp;
+      const exitPoint: LatLng = current.exitPoint.lat !== 0 || current.exitPoint.lng !== 0
+        ? current.exitPoint
+        : other.exitPoint;
+      const aoNm2 = current.ao > 0 ? current.ao : other.ao;
+      const allAssets = [...current.assets, ...other.assets];
+      const res = await fetch(EST_TEMPLATE_PATH);
+      if (!res.ok) throw new Error(`Template EST tidak dapat dimuat (HTTP ${res.status}).`);
+      const source = new Uint8Array(await res.arrayBuffer());
+      const bytes = await buildEstWorkbookBytes(source, {
+        airAssets: allAssets,
+        marAssets: allAssets,
+        csp,
+        exitPoint,
+        aoNm2,
+      });
+      // JSZip mengembalikan Uint8Array penuh — buffer-nya adalah blob part sah.
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Formula_IAMSAR_EST_Terisi.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success('File Excel EST (template asli) berhasil diisi dan diunduh.');
+    } catch (err) {
+      console.error('Gagal menyiapkan Excel EST:', err);
+      toast.error(err instanceof Error ? err.message : 'Gagal menyiapkan file Excel EST.');
+    } finally {
+      setExportingEst(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Main Container Card */}
@@ -244,7 +307,7 @@ export default function IamsarAssetAllocationWorksheet({
                   {domain === 'laut' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-blue-800 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Laut</span>}
                 </CardTitle>
                 <p className="text-[11px] text-slate-500 font-mono">
-                  Copy fitur dari profil AusSAR — 1 alut/SRU di soal kasus = 1 lembar (ekstraksi AI otomatis membuat lembar per SRU), TANPA lembar EST (penghitungan EST dihapus)
+                  Lembar EST template Excel ASLI (Formula_IAMSAR.xlsx — sheet EST Air &amp; EST Mar); 1 alut/SRU = 1 lembar (ekstraksi AI); berhenti di OSE → Zta
                 </p>
               </div>
             </div>
@@ -259,6 +322,16 @@ export default function IamsarAssetAllocationWorksheet({
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">
                 Total Sweep Area A: {summary.totalSweepAreaNm2.toFixed(2)} NM² / Ao: {ao.toFixed(2)} NM²
               </span>
+              <button
+                type="button"
+                onClick={handleExportEstExcel}
+                disabled={exportingEst}
+                title="Input nilai lembar EST ke file template Excel ASLI (Formula_IAMSAR.xlsx) lalu unduh — alut udara → EST Air, alut laut → EST Mar, berhenti di OSE"
+                className="flex items-center gap-1.5 text-xs bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                {exportingEst ? 'Menyiapkan…' : 'Unduh Excel EST (Template Asli)'}
+              </button>
               <button
                 type="button"
                 onClick={() => printActiveWorksheetFit()}
@@ -536,6 +609,66 @@ export default function IamsarAssetAllocationWorksheet({
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1.5" suppressHydrationWarning
                   />
                 </div>
+                <div className="md:col-span-2">
+                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">CAPTAIN / PIC (header lembar EST)</label>
+                  <input
+                    type="text"
+                    value={activeAsset.pic ?? ''}
+                    onChange={(e) => updateAsset(activeAsset.id, 'pic', e.target.value)}
+                    placeholder="Nama kapten/PIC bila disebut soal — kosong bila tidak ada"
+                    className="w-full bg-white border border-slate-300 rounded px-2 py-1.5" suppressHydrationWarning
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Luas Sub-Area Ditugaskan (NM²)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={activeAsset.assignedAreaNm2 ?? ''}
+                    onChange={(e) => updateAsset(activeAsset.id, 'assignedAreaNm2', Number(e.target.value) || 0)}
+                    placeholder="0 = fallback Ao"
+                    className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-right font-mono font-bold" suppressHydrationWarning
+                  />
+                  <span className="text-[9px] text-slate-500 block mt-0.5">Bahan baris NOTES (mampu/tidak menyapu area)</span>
+                </div>
+                {activeDomain === 'udara' && activeAsset.type !== 'helicopter' && (
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Engine Type (fixed-wing)</label>
+                    <select
+                      value={activeAsset.airEngineType ?? ''}
+                      onChange={(e) => updateAsset(activeAsset.id, 'airEngineType', e.target.value === '' ? undefined : e.target.value as 'piston' | 'turbine')}
+                      className="w-full bg-white border border-slate-300 rounded px-2 py-1.5"
+                    >
+                      <option value="">Belum diisi</option>
+                      <option value="piston">Piston (variable 15%, reserve 45&apos;)</option>
+                      <option value="turbine">Turbin (variable 10%, reserve 30&apos;)</option>
+                    </select>
+                  </div>
+                )}
+                {activeDomain === 'udara' && (
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">TAF (Terminal Aerodrome Forecast)</label>
+                    <select
+                      value={activeAsset.tafCondition ?? ''}
+                      onChange={(e) => updateAsset(activeAsset.id, 'tafCondition', e.target.value === '' ? undefined : e.target.value as 'cerah' | 'inter' | 'tempo')}
+                      className="w-full bg-white border border-slate-300 rounded px-2 py-1.5"
+                    >
+                      <option value="">Belum diisi</option>
+                      <option value="cerah">Cerah (0&apos;)</option>
+                      <option value="inter">Inter (30&apos;)</option>
+                      <option value="tempo">Tempo (60&apos;)</option>
+                    </select>
+                  </div>
+                )}
+                {activeDomain === 'udara' && activeAsset.type === 'helicopter' && (
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Engine Helikopter</label>
+                    <div className="w-full bg-slate-100 border border-slate-300 rounded px-2 py-1.5 text-slate-600">
+                      Helikopter → variable transit 10%, reserve 30&apos;
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Hasil hitung lembar ini — TANPA kotak EST (dihapus). */}
@@ -584,11 +717,14 @@ export default function IamsarAssetAllocationWorksheet({
                   </p>
                 </div>
               )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-2 text-[11px]">
                 {[
                   { label: 'Transit Go', value: activeResult ? `${activeResult.transitGoDistanceNm.toFixed(1)} NM / ${activeResult.transitGoHours.toFixed(2)} jam` : '—' },
                   { label: 'Transit Back', value: activeResult ? `${activeResult.transitBackDistanceNm.toFixed(1)} NM / ${activeResult.transitBackHours.toFixed(2)} jam` : '—' },
-                  { label: 'TSF (min)', value: activeResult && activeResult.isValid ? activeResult.tsfMinutes.toFixed(2) : '—' },
+                  { label: 'Variable Transit (min)', value: activeDomain === 'udara' && activeResult && activeResult.variableTransitMinutes !== null ? activeResult.variableTransitMinutes.toFixed(2) : '—' },
+                  { label: 'Reserve (min)', value: activeDomain === 'udara' && activeResult && activeResult.reserveMinutes !== null ? String(activeResult.reserveMinutes) : '—' },
+                  { label: 'TAF (min)', value: activeDomain === 'udara' && activeResult && activeResult.tafMinutes !== null ? String(activeResult.tafMinutes) : '—' },
+                  { label: 'TSF (min)', value: activeResult && activeResult.tsfMinutes !== null ? activeResult.tsfMinutes.toFixed(2) : '—' },
                   { label: 'OSE (min)', value: activeResult && activeResult.oseMinutes !== null ? activeResult.oseMinutes.toFixed(2) : '—' },
                   { label: 'Sweep Area A (NM²)', value: activeResult?.isValid ? activeResult.sweepAreaNm2.toFixed(2) : '—' },
                 ].map((box) => (
@@ -599,10 +735,23 @@ export default function IamsarAssetAllocationWorksheet({
                 ))}
               </div>
               {activeResult && <p className="text-[10px] text-slate-500 font-mono">{activeResult.statusMessage}</p>}
+              {/* Baris NOTES lembar EST (template Excel asli): mampu/tidak
+                  menyapu search area + alasan + selisih waktu. */}
+              {activeResult && activeResult.notes.length > 0 && (
+                <div className="rounded border border-slate-300 bg-amber-50/70 px-2.5 py-2">
+                  <span className="block text-[9px] font-bold uppercase tracking-wide text-amber-800">NOTES (baris lembar EST — diteruskan ke file Excel)</span>
+                  <div className="mt-1 space-y-0.5">
+                    {activeResult.notes.map((line, i) => (
+                      <p key={i} className="text-[11px] text-amber-950 leading-snug">{line}</p>
+                    ))}
+                  </div>
+                </div>
+              )}
               <p className="text-[10px] text-slate-500">
-                Jarak transit dihitung pangkalan → CSP (Go) dan Exit Point → pangkalan (Back).
-                {' '}TSF = Tr Go + Tr Back untuk semua alut; OSE = endurance − TSF; luas sapuan A = (OSE/60) × V cari × S —
-                {' '}tanpa penghitungan EST (sesuai profil IAMSAR).
+                Jarak transit diukur di peta (skala 1 menit peta = 1 NM): pangkalan → CSP (Go) dan Exit Point → pangkalan (Back).
+                {' '}TSF udara = Tr Go + Tr Back + variable transit (piston 15%/turbin 10%) + reserve (45&apos;/30&apos;) + TAF (cerah 0&apos;/inter 30&apos;/tempo 60&apos;);
+                {' '}TSF laut = Tr Go + Tr Back; OSE = endurance − TSF; luas sapuan A = (OSE/60) × V cari × S —
+                {' '}tanpa faktor EST 0.85 (engine AusSAR, perbedaan IAMSAR); worksheet berhenti di OSE → nilai diteruskan ke worksheet Zta.
               </p>
             </div>
           )}
@@ -650,7 +799,7 @@ export default function IamsarAssetAllocationWorksheet({
                         </span>
                       </td>
                       <td className="py-1.5 px-3 text-right text-slate-600">
-                        {res.isValid ? res.tsfMinutes.toFixed(2) : '—'}
+                        {res.tsfMinutes !== null ? res.tsfMinutes.toFixed(2) : '—'}
                       </td>
                       <td className="py-1.5 px-3 text-right font-bold text-blue-900 bg-blue-50/40">
                         {res.oseMinutes !== null ? res.oseMinutes.toFixed(2) : '—'}

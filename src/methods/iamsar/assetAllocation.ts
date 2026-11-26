@@ -2,24 +2,28 @@
  * KALKULASI ALOKASI ASET SRU — PROFIL IAMSAR (COPY FITUR dari AusSAR).
  *
  * Sumber: src/lib/sar/assetAllocation.ts (profil AusSAR) — disalin lalu
- * DIMODIFIKASI sesuai kebutuhan IAMSAR:
- *  1. BAGIAN PENGHITUNGAN EST DIHAPUS (permintaan operator):
- *     - Tidak ada Effective Search Time (EST = 0.85 × OSE) — faktor 0.85
- *       milik lembar EST Diklat Basarnas tidak dipakai di profil IAMSAR.
- *     - Tidak ada TSF udara gaya lembar EST (variable transit %, reserve,
- *       TAF) karena input-input itu hidup di lembar EST yang dihapus.
- *  2. TSF seragam untuk SEMUA alut (udara & laut) = Tr Go + Tr Back
- *     (total transit) — OSE = endurance − TSF.
+ * DIMODIFIKASI sesuai kebutuhan IAMSAR (permintaan operator, lembar EST
+ * template Excel ASLI Formula_IAMSAR.xlsx kembali dipakai):
+ *  1. ENGINE OSE mengikuti engine profil AusSAR (calculateSruAsset — TSF
+ *     udara = total transit + variable transit piston 15%/turbin 10% +
+ *     reserve 45'/30' + TAF cerah 0'/inter 30'/tempo 60'; TSF laut = Tr Go +
+ *     Tr Back) dengan SATU PERBEDAAN: TIDAK ADA penghitungan EST (faktor
+ *     0.85 × OSE milik lembar EST Diklat Basarnas tidak dipakai di profil
+ *     IAMSAR). Worksheet berhenti di OSE; hasil OSE diteruskan ke worksheet
+ *     Zta (L-1 baris 4) via matchAssetAllocation.
+ *  2. Jarak transit diukur DI PETA dengan skala 1 menit peta = 1 NM
+ *     (chartMinutesNm — metode menit peta), bukan geodesi bola.
  *  3. Luas sapuan A = Waktu Cari (OSE/60 jam) × V_search × S.
  *
  * Tipe aset (SruType/SruAssetInput) & klasifikasi domain tetap dipakai dari
  * modul AusSAR agar bank aset dan preset pangkalan berbagi satu sumber.
  */
 
-import { type LatLng, distanceNm } from '@/lib/sar/sarCalculations';
+import { type LatLng } from '@/lib/sar/sarCalculations';
 import { type SruAssetInput } from '@/lib/sar/assetAllocation';
+import { computeEstWorksheet } from './estWorksheet';
 
-/** Hasil hitung SATU lembar SRU (versi IAMSAR — tanpa EST). */
+/** Hasil hitung SATU lembar SRU (lembar EST template asli — tanpa EST 0.85). */
 export interface IamsarAssetCalculation {
   asset: SruAssetInput;
   transitGoDistanceNm: number;
@@ -27,14 +31,29 @@ export interface IamsarAssetCalculation {
   transitBackDistanceNm: number;
   transitBackHours: number;
   totalTransitHours: number;
-  /** TSF (Total Safety Fuel) menit = Tr Go + Tr Back (seragam udara/laut). */
-  tsfMinutes: number;
+  /** TSF (Total Safety Fuel) menit — null bila data udara belum lengkap. */
+  tsfMinutes: number | null;
+  /** Komponen TSF udara (null pada alut laut / engine-TAF belum diisi). */
+  variableTransitMinutes: number | null;
+  reserveMinutes: number | null;
+  tafMinutes: number | null;
+  enduranceMinutes: number;
   /** OSE (On Scene Endurance) menit = endurance − TSF (bila endurance > 0). */
   oseMinutes: number | null;
-  /** Waktu cari (jam) = OSE / 60 — pengganti EST yang dihapus. */
+  /** OSE jam. */
+  oseHours: number | null;
+  /** Waktu cari (jam) = OSE / 60 — TANPA faktor EST 0.85 (profil IAMSAR). */
   searchTimeHours: number;
   /** Luas sapuan A (NM²) = searchTimeHours × V_search × S. */
   sweepAreaNm2: number;
+  /** Luas area yang dinilai (NM²): luas sub-area ditugaskan, fallback Ao. */
+  assignedAreaNm2: number;
+  /** Waktu sapu dibutuhkan (jam) = area ÷ (V cari × S). */
+  sweepTimeNeededHours: number | null;
+  /** Selisih waktu (>0 = defisit; jam): butuh − tersedia (baris NOTES). */
+  timeDeficitHours: number | null;
+  /** Baris NOTES lembar EST: mampu/tidak menyapu search area + alasan. */
+  notes: string[];
   isValid: boolean;
   isEnduranceDeficit: boolean;
   statusMessage: string;
@@ -62,67 +81,35 @@ export interface IamsarAllocationCombination {
 }
 
 /**
- * Hitung satu lembar SRU (versi IAMSAR — tanpa penghitungan EST):
- * TSF = total transit; OSE = endurance − TSF; A = (OSE/60) × V_search × S.
+ * Hitung satu lembar SRU (lembar EST template asli, engine AusSAR TANPA EST):
+ * udara → TSF = total transit + variable + reserve + TAF; laut → TSF = total
+ * transit; OSE = endurance − TSF; A = (OSE/60) × V_search × S. Jarak transit
+ * diukur di peta (1 menit peta = 1 NM). `aoNm2` opsional untuk baris NOTES
+ * (fallback luas area bila lembar tidak ditugaskan sub-area tertentu).
  */
 export function calculateIamsarSruAsset(
   input: SruAssetInput,
   csp: LatLng,
-  exitPoint: LatLng
+  exitPoint: LatLng,
+  aoNm2 = 0,
 ): IamsarAssetCalculation {
-  const validTransitSpeed = input.transitSpeedKts > 0;
-  const transitGoDist = distanceNm(input.homeBasePos, csp);
-  const transitBackDist = distanceNm(exitPoint, input.homeBasePos);
-  const transitGoHours = validTransitSpeed ? transitGoDist / input.transitSpeedKts : 0;
-  const transitBackHours = validTransitSpeed ? transitBackDist / input.transitSpeedKts : 0;
-  const totalTransitHours = transitGoHours + transitBackHours;
-  const tsfMinutes = totalTransitHours * 60;
-
-  const enduranceMinutes = input.enduranceHours * 60;
-  const oseMinutes = input.enduranceHours > 0 ? enduranceMinutes - tsfMinutes : null;
-  const isEnduranceDeficit = oseMinutes !== null && oseMinutes <= 0;
-
-  const validInputs = validTransitSpeed
-    && input.name.trim() !== '' && input.name !== '-'
-    && input.homeBaseName.trim() !== '' && input.homeBaseName !== '-'
-    && input.searchSpeedKts > 0 && input.sweepWidthNm > 0
-    && input.enduranceHours > 0;
-  const searchTimeHours = validInputs && oseMinutes !== null && oseMinutes > 0
-    ? oseMinutes / 60
-    : 0;
-  const sweepAreaNm2 = searchTimeHours * input.searchSpeedKts * input.sweepWidthNm;
-  const isValid = validInputs && oseMinutes !== null && oseMinutes > 0;
-  const statusMessage = !validInputs
-    ? 'Lengkapi nama, pangkalan, endurance, V transit, V cari, dan S; TSF = Tr Go + Tr Back (otomatis).'
-    : isEnduranceDeficit
-      ? `OSE tidak positif (${oseMinutes?.toFixed(2)} menit); kapasitas sapuan tidak tersedia.`
-      : 'Perhitungan OSE, waktu cari, dan Sweep Width Area valid (tanpa EST).';
-
+  const est = computeEstWorksheet(input, csp, exitPoint, aoNm2);
   return {
-    asset: input,
-    transitGoDistanceNm: transitGoDist,
-    transitGoHours,
-    transitBackDistanceNm: transitBackDist,
-    transitBackHours,
-    totalTransitHours,
-    tsfMinutes,
-    oseMinutes,
-    searchTimeHours,
-    sweepAreaNm2,
-    isValid,
-    isEnduranceDeficit,
-    statusMessage,
+    ...est,
+    totalTransitHours: est.transitGoHours + est.transitBackHours,
   };
 }
 
-/** Rekapitulasi seluruh aset terhadap Ao (veri IAMSAR tanpa EST). */
+/** Rekapitulasi seluruh aset terhadap Ao (lembar EST IAMSAR tanpa EST 0.85). */
 export function calculateIamsarAssetAllocationSummary(
   assets: SruAssetInput[],
   csp: LatLng,
   exitPoint: LatLng,
   requiredAreaAoNm2: number
 ): IamsarAssetAllocationSummary {
-  const perAsset = assets.map((a) => calculateIamsarSruAsset(a, csp, exitPoint));
+  // Ao diteruskan ke tiap lembar untuk fallback luas area pada baris NOTES
+  // (lembar tanpa sub-area tertentu dinilai terhadap Ao penuh).
+  const perAsset = assets.map((a) => calculateIamsarSruAsset(a, csp, exitPoint, requiredAreaAoNm2));
   const totalSweepAreaNm2 = perAsset.filter((r) => r.isValid).reduce((sum, r) => sum + r.sweepAreaNm2, 0);
   const Ao = requiredAreaAoNm2;
   const coverageRatio = Ao > 0 ? totalSweepAreaNm2 / Ao : 0;

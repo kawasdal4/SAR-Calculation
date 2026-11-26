@@ -191,6 +191,10 @@ describe('OSE dari Alokasi Aset Udara/Laut → L-1 (§6 master prompt)', () => {
         homeBaseName: 'Pangkalan', homeBasePos: { lat: -7.0, lng: 112.0 },
         transitSpeedKts: 200, searchSpeedKts: 180, enduranceHours: 4, sweepWidthNm: 5,
         assignedSubArea: 'Sub-Area A',
+        // Lembar EST template Excel asli: TSF udara = total transit + variable
+        // transit + reserve + TAF → engine type & TAF wajib terisi (turbin:
+        // variable 10% + reserve 30'; cerah: 0 menit).
+        airEngineType: 'turbine', tafCondition: 'cerah',
       }],
       csp: { lat: -6.8, lng: 112.5 }, exitPoint: { lat: -6.8, lng: 112.5 }, ao: 800,
       depTimeByAsset: { 'sru-fw1': '08:00' },
@@ -210,7 +214,8 @@ describe('OSE dari Alokasi Aset Udara/Laut → L-1 (§6 master prompt)', () => {
     expect(c.allocation!.assetName).toBe('Fixed Wing 1');
     expect(c.oseSource).toBe('allocation');
     expect(c.vSource).toBe('allocation');
-    // OSE = endurance − TSF (TSF = Tr Go + Tr Back) > 0 dan < endurance.
+    // OSE = endurance − TSF (TSF udara = Tr Go + Tr Back + variable + reserve
+    // + TAF — lembar EST template asli, tanpa EST 0.85) > 0 dan < endurance.
     expect(c.allocation!.oseH).toBeGreaterThan(0);
     expect(c.allocation!.oseH).toBeLessThan(4);
     // ETA = 08:00 + Tr Go (satu arah) — bukan total transit.

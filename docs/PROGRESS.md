@@ -1248,3 +1248,57 @@ akhir (528 uji; sisa kerja: kosong).
   login→IAMSAR→tab13 (klik mouse CDP — klik DOM tidak mengganti tab Radix;
   dev server harus produksi `next start` — `next dev` kena OOM-kill saat
   berjalan bersama browser).
+
+## Tahap: Lembar EST Template Excel ASLI — Alokasi Aset Udara & Laut (2026-11-26)
+
+Permintaan operator: worksheet alokasi aset Alut Udara & Alut Laut memakai
+template Excel ASLI `Formula_IAMSAR.xlsx` (2 sheet terlihat: "EST Air" & "EST
+Mar"; 6 master "OSE *" tetap hidden) — file ASLI di-patch nilainya, BUKAN
+generate ulang; penghitungan berhenti di OSE dan hasil OSE diteruskan ke
+worksheet Zta.
+
+- Template asli disimpan `public/templates/iamsar/Formula_IAMSAR.xlsx` (byte
+  identik dengan berkas operator; md5 264b95258d8205020bca945bf19a1094).
+- Engine baru `src/methods/iamsar/estWorksheet.ts`: OSE mengikuti engine
+  profil AusSAR (`calculateSruAsset`) TANPA EST 0.85 — TSF udara = Tr Go +
+  Tr Back + variable transit (piston 15% / turbin-helikopter 10%) + reserve
+  (piston 45' / turbin-heli 30') + TAF (cerah 0' / inter 30' / tempo 60');
+  TSF laut = Tr Go + Tr Back; OSE = E − TSF; A = (OSE/60) × V cari × S.
+  Jarak transit diukur DI PETA skala 1 menit peta = 1 NM (`chartMinutesNm`,
+  metode menit peta dLat'² + (dLon'×cos lat)²) — S go = pangkalan → CSP,
+  S back = Exit Point → pangkalan.
+- `calculateIamsarSruAsset` kini mendelegasikan ke engine EST per domain
+  (udara → EST Air, laut → EST Mar) sehingga derivasi OSE→Zta
+  (matchAssetAllocation) otomatis memakai OSE lembar EST. Fixture §6 test
+  integrasi diperbarui: fixed-wing kini wajib `airEngineType` + `tafCondition`
+  (engine AusSAR: TSF udara null bila engine/TAF belum diisi — fail-closed).
+- Baris NOTES otomatis per lembar (permintaan operator): mampu / tidak mampu
+  menyapu search area + alasan + selisih waktu defisit. Luas area yang dinilai
+  = luas sub-area ditugaskan (field opsional baru `assignedAreaNm2`), fallback
+  Ao penuh bila lembar tanpa sub-area; data belum lengkap → "belum dapat
+  dinilai" (tanpa angka rekaan). Field opsional baru lain: `pic` (CAPTAIN/PIC
+  header EST) pada SruAssetInput + AssetAllocationCaseInput + merge tool AI.
+- Patch file template ASLI `src/methods/iamsar/forms/exportEstWorksheet.ts`
+  (JSZip XML — bytes-in/bytes-out): sel input milik template di-INPUT nilai
+  (header SRU NAME / CAPTAIN-PIC / E / V TAS / V search / SPACING dari data
+  lembar hasil ekstraksi soal Kasus AI Asisten), wiring piston (J15 bawaan)
+  vs turbin/helikopter (H16=0.1 + J16=P13), reserve N19/N20/N21, TAF
+  N24/N25/N26, NOTES C40+/C25+; SRU ke-2 dst = klon XML sheet dasar + rels
+  printer (1 alut = 1 lembar, nama "EST Air 2", dst); `xl/calcChain.xml`
+  dihapus + `calcPr fullCalcOnLoad="1"` → Excel menghitung ulang formula
+  ASLI saat file dibuka; gaya sel, merge, hidden master, print settings tetap
+  utuh. Extra Fuel (P29 air / P15 laut) sengaja tidak diisi engine — operator
+  mengisi manual di Excel (paritas engine AusSAR).
+- UI `IamsarAssetAllocationWorksheet`: breakdown variable/reserve/TAF + blok
+  NOTES per lembar, input engine type/TAF (udara), PIC, luas sub-area, dan
+  tombol "Unduh Excel EST (Template Asli)" (patch template kedua domain →
+  unduh satu workbook).
+- Uji baru `tests/methods/iamsarEstWorksheet.test.ts` (18: chartMinutesNm;
+  engine vs contoh master 'OSE Formula _INA' → TSF 91 / OSE 149 menit persis;
+  helikopter; TSF null fail-closed; NOTES mampu/tidak + selisih waktu;
+  patchSheetXml insert/gaya; builder patch udara & laut; patch workbook ASLI —
+  SheetJS baca ulang, formula asli hidup, calcChain hilang, fullCalcOnLoad).
+  Script: `bun run test:est`. Gerbang: bun test penuh **1906 pass / 0 fail**,
+  tsc 0 error, `bun run build` EXIT=0; hasil patch diverifikasi openpyxl
+  (sheet klon + nilai + formula + merge) dan LibreOffice (konversi PDF sukses,
+  formula terhitung ulang dari nilai patch).

@@ -26,6 +26,11 @@ export interface SruAssetInput {
   assignedSubArea?: string; // Sub-area yang ditugaskan (misal 'Datum Kiri', 'Datum Kanan', 'Sub-Area 1')
   airEngineType?: 'piston' | 'turbine';
   tafCondition?: 'cerah' | 'inter' | 'tempo';
+  /** CAPTAIN / PIC pada header lembar EST (isi manual bila soal menyebut). */
+  pic?: string;
+  /** Luas sub-area yang ditugaskan (NM²) — bahan baris NOTES lembar EST;
+   *  kosong + tanpa sub-area → fallback luas Ao penuh. */
+  assignedAreaNm2?: number;
   /** @deprecated Tidak dipakai lagi — TSF alut laut kini DIHITUNG OTOMATIS
    *  dari Tr Go + Tr Back (total transit). Field disimpan demi kompatibilitas
    *  snapshot kasus lama; nilai diabaikan kalkulasi. */
@@ -80,6 +85,10 @@ export interface AssetAllocationCaseInput {
   airEngineType?: 'piston' | 'turbine';
   tafCondition?: 'cerah' | 'inter' | 'tempo';
   assignedSubArea?: string;
+  /** CAPTAIN / PIC header lembar EST — bila soal menyebut nama komandan. */
+  pic?: string;
+  /** Luas sub-area ditugaskan (NM²) — bahan baris NOTES lembar EST. */
+  assignedAreaNm2?: number;
 }
 
 export interface SruAssetCalculation {

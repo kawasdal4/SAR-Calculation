@@ -125,6 +125,12 @@ export function mergeIamsarAssetAllocCase(
     enduranceHours: data.enduranceHours ?? existing?.enduranceHours ?? 0,
     sweepWidthNm: data.sweepWidthNm ?? existing?.sweepWidthNm ?? 0,
     assignedSubArea: data.assignedSubArea ?? existing?.assignedSubArea ?? '-',
+    // Komponen TSF udara lembar EST (template Excel asli) + header NOTES:
+    // engine type & TAF dari ekstraksi soal, PIC & luas sub-area opsional.
+    airEngineType: data.airEngineType ?? existing?.airEngineType,
+    tafCondition: data.tafCondition ?? existing?.tafCondition,
+    pic: data.pic ?? existing?.pic,
+    assignedAreaNm2: data.assignedAreaNm2 ?? existing?.assignedAreaNm2,
   };
   const persist: IamsarAssetAllocPersist = {
     ...current,
