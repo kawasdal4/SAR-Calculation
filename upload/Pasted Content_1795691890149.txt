@@ -1,0 +1,1089 @@
+# MASTER PROMPT — AUDIT, INTEGRASI, DAN PENYEMPURNAAN WORKSHEET IAMSAR SAR CALCULATOR
+
+## 1. PERAN DAN TUJUAN
+
+Bertindak sebagai Senior Full-Stack Engineer, SAR Search Planning Systems Engineer, dan Technical Analyst yang memahami metodologi **IAMSAR Manual Volume II – Mission Coordination, 2022 Edition**.
+
+Tugas utama adalah melakukan audit dan menyempurnakan integrasi antar-worksheet pada **profil IAMSAR** di web app SAR Calculator.
+
+Fokus pekerjaan adalah memastikan seluruh perhitungan, sumber data, alur perpindahan hasil, dan ketergantungan antar-worksheet berjalan secara konsisten sesuai IAMSAR Manual 2022, khususnya:
+
+- Appendix K — Determining Datum.
+- Appendix L — Search Planning and Evaluation Worksheets.
+- Appendix N — Tables and Graphs.
+- Chapter 4 — Search Planning and Evaluation Concepts.
+- Chapter 5 — Search Techniques and Operations.
+
+Jangan hanya membuat tampilan atau menghubungkan nilai secara kosmetik. Lakukan audit terhadap formula, struktur data, sumber nilai, state management, dan dependency antar-worksheet.
+
+**Prinsip utama: satu data memiliki satu sumber kebenaran (single source of truth). Setiap hasil perhitungan harus dapat ditelusuri sumbernya.**
+
+---
+
+## 2. BATASAN PERUBAHAN
+
+Pekerjaan ini hanya untuk profil **IAMSAR**.
+
+Ketentuan wajib:
+
+1. Jangan mengubah, menghapus, atau mengganggu profil AusSAR.
+2. Jangan mengubah formula yang sudah berjalan pada profil AusSAR.
+3. Jangan mengubah fitur Save Case dan Load Case yang sudah ada, kecuali perubahan kompatibilitas pada data IAMSAR memang diperlukan.
+4. Jangan mengubah Generator Soal, AI Assistant AusSAR, atau fitur lain yang tidak berkaitan langsung dengan pekerjaan ini.
+5. Jangan melakukan refactor besar pada komponen bersama apabila tidak benar-benar diperlukan.
+6. Apabila ada komponen bersama yang harus diubah, pastikan perubahan tidak menimbulkan regresi pada profil lain.
+7. Pertahankan seluruh worksheet, perhitungan, dan fitur IAMSAR yang sudah benar.
+8. Jangan menghapus formula lama sebelum mengetahui fungsi, dependensi, dan dampaknya.
+9. Jangan membuat formula baru berdasarkan asumsi atau sekadar mengikuti rumus umum yang ditemukan di internet.
+10. Jangan menerjemahkan istilah teknis resmi IAMSAR yang memang digunakan dalam Manual. Nama istilah seperti `On-scene endurance`, `Search endurance`, `Search effort`, `Corrected sweep width`, `Total available search effort`, `Widely diverging datums`, dan `Effort allocation` tetap menggunakan istilah asli.
+
+**Kondisi implementasi saat ini:**
+- Field `EST` sudah dihapus dari Air Asset Allocation Worksheet pada profil IAMSAR.
+- Field `EST` sudah dihapus dari Sea Asset Allocation Worksheet pada profil IAMSAR.
+- Jangan membuat kembali field EST pada kedua worksheet tersebut.
+- Jangan mengembalikan perhitungan EST lama ke worksheet alokasi aset.
+- Gunakan `On-scene endurance (OSE)` sebagai sumber nilai endurance untuk perhitungan Zta.
+- Periksa apakah masih terdapat kode, state, mapping, atau dependency lama yang merujuk ke field EST yang sudah dihapus. Bersihkan atau arahkan dependency tersebut ke sumber data yang benar tanpa merusak fungsi lainnya.
+
+Jika terdapat perbedaan antara implementasi lama dan IAMSAR Manual 2022, identifikasi terlebih dahulu, jelaskan perbedaannya, lalu lakukan perbaikan hanya pada bagian yang diperlukan.
+
+---
+
+# BAGIAN A — AUDIT STRUKTUR DAN DEPENDENSI WORKSHEET
+
+## 3. LAKUKAN AUDIT TERLEBIH DAHULU
+
+Sebelum mengubah kode, periksa seluruh struktur proyek dan profil IAMSAR.
+
+Identifikasi:
+
+- Seluruh worksheet yang tersedia dalam profil IAMSAR.
+- Formula yang digunakan pada setiap worksheet.
+- Field input dan output masing-masing worksheet.
+- Hubungan antar-worksheet.
+- Sumber nilai setiap field.
+- Mekanisme penyimpanan dan pemanggilan data.
+- Mekanisme kalkulasi ulang ketika input berubah.
+- Apakah ada nilai yang dihitung dua kali pada worksheet berbeda.
+- Apakah ada formula yang menggunakan output worksheet yang tidak semestinya.
+- Apakah ada perhitungan yang masih memerlukan input manual padahal nilainya sudah tersedia pada worksheet lain.
+- Apakah terdapat referensi kode yang masih menggunakan field EST yang sudah dihapus.
+
+Buat peta dependensi sebelum melakukan perubahan.
+
+Setiap worksheet harus memiliki identitas data yang jelas, setidaknya berdasarkan:
+
+- Case ID.
+- Datum ID.
+- Asset ID / Search Facility ID.
+- Worksheet ID.
+- Search Plan ID jika sistem memang menggunakan lebih dari satu Search Plan.
+
+Jangan menggunakan indeks baris atau posisi tampilan sebagai identitas utama fasilitas SAR. Gunakan ID yang stabil.
+
+## 4. TARGET ALUR KERJA ANTAR-WORKSHEET
+
+Susun integrasi dengan alur logika berikut:
+
+**A. Data kasus dan fasilitas SAR**
+
+PDF laporan kejadian atau data yang dimasukkan pengguna menjadi sumber informasi kasus.
+
+AI Assistant melakukan ekstraksi data, kemudian data fasilitas SAR masuk ke Asset Registry.
+
+**B. Penentuan posisi kejadian**
+
+Untuk kasus pesawat lost contact, apabila Worksheet ADW digunakan, hasil perhitungan Worksheet ADW menjadi sumber LKP (Last Known Position) untuk proses penghitungan datum berikutnya.
+
+Jangan langsung menggunakan koordinat laporan awal sebagai LKP apabila hasil ADW merupakan posisi terakhir yang harus digunakan berdasarkan kasus tersebut.
+
+**C. Perhitungan kesiapan fasilitas SAR**
+
+- Air Asset Allocation Worksheet.
+- Sea Asset Allocation Worksheet.
+
+Keduanya tetap menjadi worksheet tersendiri.
+
+Hasil yang diperlukan dari worksheet tersebut adalah ketersediaan fasilitas, khususnya `On-scene endurance (OSE)` dan informasi waktu kedatangan di lokasi pencarian.
+
+**D. Perhitungan posisi datum**
+
+- Datum Worksheet.
+- TPE Worksheet atau bagian penghitungan Total Probable Error of Position yang sudah tersedia.
+
+Pastikan data LKP, koordinat, waktu, drift, dan error diteruskan sesuai ketergantungan perhitungan yang berlaku.
+
+**E. Perhitungan kemampuan pencarian**
+
+- Total available search effort (Zta) Worksheet.
+
+Worksheet ini menjadi tempat utama perhitungan `Search endurance (T)`, `Corrected sweep width (W)`, `Search effort (Z)`, dan `Total available search effort (Zta)`.
+
+**F. Penanganan datum yang berjauhan**
+
+- Widely Diverging Datums Worksheet, hanya apabila kondisi `SR > 4` terpenuhi.
+
+**G. Penentuan alokasi pencarian**
+
+- Effort Allocation Worksheet.
+
+**H. Perencanaan dan evaluasi**
+
+- Search Action Plan Worksheet.
+- Search Evaluation Worksheet.
+
+Pastikan alur tersebut menggunakan hasil worksheet sebelumnya sebagai sumber data, bukan menghitung ulang nilai yang sudah tersedia tanpa alasan metodologis.
+
+---
+
+# BAGIAN B — AIR ASSET ALLOCATION DAN SEA ASSET ALLOCATION
+
+## 5. PERTAHANKAN KEDUA WORKSHEET ALOKASI FASILITAS
+
+Jangan menggabungkan Air Asset Allocation Worksheet dan Sea Asset Allocation Worksheet menjadi satu worksheet.
+
+Keduanya tetap memiliki perhitungan masing-masing sesuai karakteristik fasilitas.
+
+### 5.1 Air Asset Allocation Worksheet
+
+Pertahankan dan audit field serta perhitungan yang sudah ada, termasuk:
+
+- Total Transit.
+- Total Safety Fuel (TSF).
+- Variable Transit.
+- Fixed Reserve.
+- TAF.
+- On-scene endurance (OSE).
+- ETA on-scene atau informasi waktu kedatangan yang dapat diturunkan dari data keberangkatan dan transit.
+
+Jangan mengganti formula alokasi bahan bakar atau perhitungan endurance yang sudah benar.
+
+### 5.2 Sea Asset Allocation Worksheet
+
+Pertahankan dan audit perhitungan yang sudah ada, termasuk:
+
+- Total Transit.
+- Total Safety Fuel (TSF).
+- Perhitungan endurance kapal.
+- On-scene endurance (OSE).
+- ETA on-scene atau informasi waktu kedatangan kapal di lokasi pencarian.
+
+Pertahankan formula yang memang sudah benar dan sesuai karakteristik fasilitas laut.
+
+## 6. OSE ADALAH SUMBER ENDURANCE UNTUK ZTA
+
+Kedua worksheet alokasi fasilitas harus menyediakan nilai `On-scene endurance (OSE)` sebagai sumber data untuk Zta.
+
+Definisi OSE yang digunakan:
+
+Waktu yang tersedia bagi Search Facility untuk melakukan kegiatan di lokasi pencarian. Waktu transit menuju dan kembali dari area pencarian tidak dimasukkan ke dalam OSE.
+
+Periksa apakah nilai OSE yang dihasilkan oleh masing-masing worksheet sudah sesuai dengan definisi ini.
+
+**Ketentuan implementasi:**
+
+1. Air Asset Allocation menghasilkan OSE untuk setiap fasilitas udara.
+2. Sea Asset Allocation menghasilkan OSE untuk setiap fasilitas laut.
+3. OSE diteruskan ke Zta sesuai Case ID dan Asset ID.
+4. Jangan membuat field EST kembali pada kedua worksheet alokasi.
+5. Jangan menghitung allowance 15% pada worksheet alokasi aset.
+6. Jangan menggunakan hasil perhitungan EST lama sebagai input Search endurance (T).
+7. Periksa dan bersihkan referensi kode, mapping, state, atau dependency yang masih mengacu pada field EST yang sudah dihapus.
+8. Jangan mengganti OSE dengan nilai lain hanya untuk mengatasi error dependency.
+9. Jangan merusak perhitungan transit, fuel reserve, atau endurance yang sudah benar.
+
+**Prinsip akhir: Air Asset Allocation dan Sea Asset Allocation menghasilkan OSE. Zta menggunakan OSE tersebut untuk menghitung Search endurance (T).**
+
+---
+
+# BAGIAN C — INTEGRASI ETA DAN DAYLIGHT HOURS REMAINING
+
+## 7. SUMBER ETA ON-SCENE
+
+Setiap Search Facility harus memiliki `Estimated time of arrival on scene (ETA)` yang digunakan untuk menentukan waktu mulai pencarian.
+
+Prioritas sumber data:
+
+1. Gunakan ETA on-scene yang sudah dihitung atau tersedia pada worksheet alokasi fasilitas.
+2. Jika ETA belum tersedia, hitung dari waktu keberangkatan ditambah waktu transit satu arah menuju area pencarian.
+3. Jangan menggunakan Total Transit sebagai transit satu arah apabila Total Transit pada worksheet merupakan gabungan perjalanan pergi dan kembali.
+4. Jangan menggunakan waktu tiba di pangkalan atau waktu keberangkatan sebagai pengganti ETA on-scene.
+
+Pastikan penghitungan memperhatikan pergantian hari dan zona waktu.
+
+Setiap fasilitas harus memiliki ETA tersendiri karena waktu keberangkatan, kecepatan transit, dan jarak menuju area pencarian dapat berbeda.
+
+## 8. SUMBER DAYLIGHT HOURS REMAINING
+
+`Daylight hours remaining` merupakan jumlah waktu antara:
+
+- ETA Search Facility di lokasi pencarian atau waktu mulai searching; dan
+- Waktu sunset pada lokasi pencarian pada tanggal operasi tersebut.
+
+Rumus:
+
+`Daylight hours remaining = Sunset time − ETA on-scene`
+
+Contoh:
+
+- ETA on-scene: 15:30.
+- Sunset: 18:00.
+- Daylight hours remaining: 2.5 jam.
+
+Daylight hours remaining bukan berasal dari OSE dan bukan merupakan nilai input manual yang menggantikan perhitungan waktu kedatangan dan sunset.
+
+### 8.1 Cara mendapatkan sunset
+
+Gunakan kombinasi data:
+
+- Tanggal operasi.
+- Latitude lokasi pencarian.
+- Longitude lokasi pencarian.
+- Zona waktu lokal lokasi pencarian.
+
+Waktu sunset harus dihitung atau diperoleh berdasarkan lokasi pencarian, bukan lokasi pangkalan fasilitas.
+
+Gunakan metode astronomi atau sumber data sunset yang dapat dipertanggungjawabkan. Hindari penggunaan waktu sunset statis berdasarkan kota atau lokasi yang tidak sesuai dengan koordinat search area.
+
+Pastikan konversi zona waktu benar dan transparan.
+
+### 8.2 Perhitungan per Search Facility
+
+Daylight hours remaining harus dihitung secara independen untuk masing-masing fasilitas.
+
+Contoh:
+
+| Fasilitas | ETA On-scene | Sunset | Daylight Remaining |
+|---|---:|---:|---:|
+| Fixed-wing | 14:30 | 18:00 | 3.5 jam |
+| Helicopter | 15:15 | 18:00 | 2.75 jam |
+| Vessel | 16:00 | 18:00 | 2 jam |
+
+Nilai pada tabel hanya ilustrasi. Sistem harus menggunakan data kasus yang sebenarnya.
+
+### 8.3 Validasi kondisi setelah sunset
+
+Jika ETA on-scene sama dengan atau lebih lambat dari sunset:
+
+- Daylight hours remaining = 0.
+- Search endurance (T) untuk DAYLIGHT VISUAL SEARCH = 0.
+- Search effort (Z) untuk metode ini tidak boleh menghasilkan nilai positif.
+- Berikan peringatan bahwa waktu kedatangan sudah melewati batas daylight visual search.
+
+Jangan menganggap bahwa pencarian malam dapat menggunakan formula daylight visual search yang sama.
+
+Jika operasi memerlukan night search, perlakukan sebagai kebutuhan perencanaan dengan metode dan worksheet yang sesuai. Jangan otomatis mengubahnya menjadi daylight search.
+
+---
+
+# BAGIAN D — TOTAL AVAILABLE SEARCH EFFORT (ZTA) WORKSHEET
+
+## 9. ZTA MENJADI PUSAT PERHITUNGAN SEARCH EFFORT
+
+Gunakan Zta sebagai satu-satunya tempat perhitungan `Search endurance (T)` berdasarkan OSE dan Daylight hours remaining.
+
+Worksheet ini harus mengikuti struktur Appendix L IAMSAR Manual Volume II 2022.
+
+Zta harus mampu menerima lebih dari satu Search Facility dalam satu kasus.
+
+Contoh komposisi:
+
+- Fixed-wing aircraft.
+- Helicopter.
+- Vessel.
+
+Atau:
+
+- Fixed-wing aircraft.
+- Helicopter 1.
+- Helicopter 2.
+- Vessel.
+
+Setiap fasilitas harus dihitung tersendiri.
+
+Jangan menggunakan satu nilai V, OSE, T, W, atau correction factor yang sama untuk semua fasilitas apabila karakteristik atau kondisi masing-masing berbeda.
+
+## 10. FIELD ZTA UNTUK SETIAP SEARCH FACILITY
+
+Setiap baris fasilitas harus memiliki field berikut:
+
+1. Search sub-area designation.
+2. Search facility assigned.
+3. Search facility speed (V).
+4. On-scene endurance (OSE).
+5. ETA on-scene.
+6. Sunset time.
+7. Daylight hours remaining.
+8. Search endurance (T).
+9. Search altitude.
+10. Uncorrected sweep width.
+11. Weather / terrain correction factor (`f_w` / `f_t`).
+12. Velocity correction factor (`f_v`).
+13. Fatigue correction factor (`f_f`).
+14. Corrected sweep width (W).
+15. Search effort (Z).
+
+Setelah semua fasilitas dihitung, tampilkan:
+
+16. Total available search effort (Zta).
+17. Separation ratio (SR), untuk leeway divergence datums.
+18. Keputusan alur berikutnya berdasarkan hasil SR.
+
+Gunakan istilah asli sesuai Manual.
+
+## 11. SEARCH FACILITY SPEED (V)
+
+Nilai V adalah kecepatan rata-rata fasilitas selama melakukan pencarian.
+
+Untuk aircraft, `True Airspeed (TAS)` saat searching umumnya dapat digunakan sebagai pendekatan yang memadai.
+
+Jangan mencampur kecepatan transit dengan kecepatan search.
+
+Gunakan kecepatan search yang sesuai untuk masing-masing fasilitas.
+
+## 12. SEARCH ENDURANCE (T)
+
+Gunakan formula IAMSAR Appendix L:
+
+`T = 0.85 × MIN(OSE, Daylight hours remaining)`
+
+Keterangan:
+
+- `T` = Search endurance.
+- `OSE` = On-scene endurance yang berasal dari Air Asset Allocation atau Sea Asset Allocation.
+- `Daylight hours remaining` = Waktu antara ETA on-scene dan sunset.
+- `0.85` = allowance produktivitas pencarian, yaitu pengurangan 15% untuk mengakomodasi investigasi sightings serta navigasi saat berbelok pada ujung search legs.
+
+PENTING:
+
+Jangan menghitung `T = 0.85 × OSE` secara terpisah apabila daylight hours remaining lebih kecil daripada OSE.
+
+Contoh:
+
+**Kasus 1**
+
+- OSE = 5 jam.
+- Daylight hours remaining = 7 jam.
+
+Maka:
+
+`T = 0.85 × MIN(5,7)`
+
+`T = 4.25 jam`
+
+**Kasus 2**
+
+- OSE = 5 jam.
+- Daylight hours remaining = 3 jam.
+
+Maka:
+
+`T = 0.85 × MIN(5,3)`
+
+`T = 2.55 jam`
+
+Artinya, batas waktu yang lebih kecil menjadi dasar penghitungan productive search time.
+
+Jangan menerapkan allowance 15% pada OSE di worksheet alokasi aset, karena allowance tersebut diterapkan pada perhitungan Search endurance (T) di Zta.
+
+## 13. UNCORRECTED SWEEP WIDTH
+
+Nilai `Uncorrected sweep width` harus berasal dari tabel yang sesuai pada Appendix N.
+
+Jangan menggunakan satu tabel untuk semua jenis fasilitas atau semua jenis pencarian.
+
+Untuk maritime search, gunakan tabel yang sesuai dengan jenis Search Facility sebagaimana ditentukan Manual:
+
+- Table N-4.
+- Table N-5.
+- Table N-6.
+
+Untuk land search:
+
+- Table N-9.
+
+Pemilihan tabel harus mempertimbangkan kategori yang relevan, seperti:
+
+- Jenis search facility.
+- Search object.
+- Search altitude.
+- Visibility.
+- Parameter lain yang menjadi persyaratan tabel terkait.
+
+Jika nilai perlu diinterpolasi, lakukan berdasarkan aturan interpolasi yang berlaku pada tabel sumber.
+
+Jangan membuat nilai sweep width sendiri.
+
+Tampilkan referensi tabel dan parameter yang digunakan agar planner dapat memeriksa asal nilainya.
+
+## 14. WEATHER / TERRAIN CORRECTION FACTOR
+
+Gunakan correction factor sesuai jenis pencarian.
+
+### Maritime search
+
+Gunakan:
+
+`f_w` dari Table N-7.
+
+### Land search
+
+Gunakan:
+
+`f_t` dari Table N-10.
+
+Jangan menggunakan `f_w` untuk land search.
+
+Jangan menggunakan `f_t` untuk maritime search.
+
+Pemilihan correction factor harus mengikuti kategori kondisi yang ditentukan tabel sumber.
+
+Apabila input kondisi tidak cukup untuk menentukan faktor yang valid, tandai sebagai missing input dan minta konfirmasi planner. Jangan mengarang angka.
+
+## 15. VELOCITY CORRECTION FACTOR (f_v)
+
+Gunakan:
+
+- Aircraft conducting search over water: ambil nilai `f_v` dari Table N-8.
+- Vessel conducting search: `f_v = 1.0`.
+- Search over land: `f_v = 1.0`.
+
+Pastikan pemilihan `f_v` mempertimbangkan jenis aircraft, kecepatan pencarian, serta kategori search object sesuai Table N-8.
+
+Jangan menerapkan Table N-8 kepada vessel.
+
+Jangan menerapkan velocity correction aircraft over water kepada land search.
+
+## 16. FATIGUE CORRECTION FACTOR (f_f)
+
+Gunakan ketentuan Appendix L:
+
+- Jika terdapat indikasi crew mengalami atau akan mengalami significant fatigue: `f_f = 0.9`.
+- Jika fatigue tidak dianggap sebagai faktor signifikan: `f_f = 1.0`.
+
+Jangan otomatis menganggap semua crew mengalami significant fatigue.
+
+Sediakan pilihan input yang jelas untuk planner beserta penjelasan singkat.
+
+## 17. CORRECTED SWEEP WIDTH (W)
+
+Hitung:
+
+`W = Uncorrected sweep width × Weather/Terrain correction factor × Velocity correction factor × Fatigue correction factor`
+
+Dalam simbol:
+
+- Maritime: `W = W_u × f_w × f_v × f_f`
+- Land: `W = W_u × f_t × 1.0 × f_f`
+
+Keterangan:
+
+- `W_u` = Uncorrected sweep width.
+- `f_w` = Weather correction factor.
+- `f_t` = Terrain correction factor.
+- `f_v` = Velocity correction factor.
+- `f_f` = Fatigue correction factor.
+
+Jangan menghilangkan correction factor yang relevan.
+
+Jangan menerapkan faktor yang sama dua kali.
+
+## 18. SEARCH EFFORT (Z)
+
+Hitung untuk setiap Search Facility:
+
+`Z = V × T × W`
+
+Keterangan:
+
+- V = Search facility speed.
+- T = Search endurance.
+- W = Corrected sweep width.
+- Z = Search effort.
+
+Pastikan unit konsisten.
+
+Untuk maritime search:
+
+- V dalam knots.
+- T dalam hours.
+- W dalam nautical miles.
+- Z dalam square nautical miles (NM²).
+
+Untuk land search, pastikan konversi satuan dilakukan secara konsisten sehingga tidak terjadi pencampuran satuan jarak dan luas.
+
+## 19. TOTAL AVAILABLE SEARCH EFFORT (ZTA)
+
+Setelah semua fasilitas dihitung:
+
+`Zta = Z1 + Z2 + Z3 + ... + Zn`
+
+Contoh:
+
+| Search Facility | Search Effort |
+|---|---:|
+| Fixed-wing | Z1 |
+| Helicopter | Z2 |
+| Vessel | Z3 |
+| Total | Z1 + Z2 + Z3 |
+
+Jangan menghitung Zta dengan cara mengalikan total kecepatan, total endurance, dan satu sweep width bersama.
+
+**Z dihitung secara individual untuk setiap fasilitas, kemudian seluruh hasil Z dijumlahkan menjadi Zta.**
+
+## 20. VALIDASI HASIL TERHADAP CONTOH IAMSAR 2022
+
+Gunakan contoh pada Appendix Q IAMSAR Manual Volume II 2022 sebagai salah satu regression test.
+
+Data contoh:
+
+| Parameter | C-130 | P-3 |
+|---|---:|---:|
+| Search facility speed (V) | 180 | 200 |
+| On-scene endurance | 3.0 | 4.0 |
+| Daylight hours remaining | 7.5 | 7.5 |
+| Search endurance (T) | 2.55 | 3.4 |
+| Uncorrected sweep width | 5.0 | 5.1 |
+| Weather correction factor | 0.9 | 0.9 |
+| Velocity correction factor | 1.0 | 1.0 |
+| Fatigue correction factor | 1.0 | 1.0 |
+| Corrected sweep width (W) | 4.5 | 4.6 |
+| Search effort (Z) | 2,065.5 | 3,128 |
+
+Total:
+
+`Zta = 2,065.5 + 3,128 = 5,193.5 NM²`
+
+Gunakan contoh ini untuk menguji kesesuaian formula dan aturan pembulatan pada worksheet.
+
+Perhatikan presisi angka yang digunakan dalam contoh sumber, termasuk pembulatan `Corrected sweep width` sebelum penghitungan `Z`.
+
+Jangan menggunakan pembulatan yang berbeda antara UI, backend, dan hasil ekspor/print. Tetapkan satu aturan pembulatan yang konsisten dan dokumentasikan.
+
+---
+
+# BAGIAN E — WIDELY DIVERGING DATUMS
+
+## 21. KONDISI PEMICU
+
+Setelah Zta selesai dihitung, sistem harus memeriksa nilai:
+
+`Separation ratio (SR)`
+
+Sumber SR:
+
+Datum Worksheet, khusus untuk leeway divergence datums.
+
+Kondisi:
+
+- Jika `SR ≤ 4`, lanjutkan langsung ke Effort Allocation Worksheet.
+- Jika `SR > 4`, arahkan planner ke Widely Diverging Datums Worksheet.
+
+Jangan menampilkan worksheet ini sebagai langkah wajib untuk semua jenis datum.
+
+Jangan memicu worksheet ini jika SR tidak relevan terhadap jenis datum yang sedang digunakan.
+
+## 22. KEPUTUSAN TIDAK BOLEH DILAKUKAN OTOMATIS
+
+Apabila `SR > 4`, sistem menampilkan dua pilihan kepada planner:
+
+**Option A — Two separate point datums**
+
+Dua datum diperlakukan sebagai dua single point datums yang terpisah. Setiap datum memiliki search area tersendiri.
+
+**Option B — A line datum between two point datums**
+
+Garis yang menghubungkan kedua datum diperlakukan sebagai baseline dari datum line. Search area direncanakan di sekitar datum line tersebut.
+
+Planner harus memilih berdasarkan kondisi kejadian dan pertimbangan operasional.
+
+JANGAN:
+
+- Otomatis membagi search effort menjadi dua tanpa persetujuan planner.
+- Otomatis memilih line datum.
+- Menganggap kedua datum selalu harus dicari sebagai dua area terpisah.
+- Mengambil keputusan berdasarkan SR saja tanpa memberi pilihan perencanaan kepada planner.
+
+Sediakan penjelasan dan informasi pendukung agar planner dapat memahami konsekuensi kedua pilihan.
+
+## 23. DATA WIDELY DIVERGING DATUMS
+
+Worksheet harus menerima:
+
+1. Total available search effort (Zta), dari Zta Worksheet.
+2. Divergence distance (DD), dari line G.3 Datum Worksheet.
+3. Total probable error of position (E), dari line H.2 Datum Worksheet.
+4. Pilihan jenis datum untuk perencanaan.
+
+Periksa konsistensi bahwa kondisi `DD > 4 × E` sesuai dengan penggunaan worksheet ini. Jika tidak terpenuhi, beri peringatan dan arahkan planner kembali ke Effort Allocation Worksheet sesuai instruksi Manual.
+
+## 24. OPTION A — TWO SEPARATE POINT DATUMS
+
+Apabila planner memilih dua datum terpisah:
+
+Sediakan input:
+
+- Available search effort for the left datum (`Za left`).
+- Available search effort for the right datum (`Za right`).
+
+Validasi:
+
+`0 ≤ Za(left) ≤ Zta`
+
+`0 ≤ Za(right) ≤ Zta`
+
+Dan:
+
+`Zta = Za(left) + Za(right)`
+
+Apabila tidak ada alasan operasional untuk memberikan prioritas kepada salah satu datum, pembagian sama besar dapat ditawarkan sebagai nilai awal.
+
+Namun, pembagian sama besar hanya menjadi default yang dapat diedit, bukan keputusan otomatis yang tidak dapat diubah.
+
+Setelah alokasi disetujui:
+
+- Buat Effort Allocation Worksheet untuk left datum.
+- Buat Effort Allocation Worksheet untuk right datum.
+
+Masing-masing worksheet harus menggunakan nilai Za sesuai alokasi yang telah dipilih.
+
+Pastikan total search effort kedua datum sama dengan Zta awal.
+
+## 25. OPTION B — LINE DATUM BETWEEN TWO POINT DATUMS
+
+Apabila planner memilih line datum:
+
+Hitung panjang datum line:
+
+`L = DD + (2 × E)`
+
+Keterangan:
+
+- L = Length of the datum line.
+- DD = Divergence distance.
+- E = Total probable error of position.
+
+Selanjutnya:
+
+- Gunakan satu Effort Allocation Worksheet.
+- Gunakan Zta penuh sebagai Available Search Effort.
+- Gunakan L sebagai Length of Datum Line.
+
+Pastikan sistem mengikuti perhitungan Effort Allocation untuk line datum, bukan single point datum.
+
+---
+
+# BAGIAN F — EFFORT ALLOCATION DAN WORKSHEET LANJUTAN
+
+## 26. EFFORT ALLOCATION WORKSHEET
+
+Perbaiki sumber data Effort Allocation agar menerima nilai yang benar sesuai jalur perencanaan.
+
+Jika SR ≤ 4:
+
+- Available search effort (Za) berasal dari Zta.
+
+Jika SR > 4 dan planner memilih two separate point datums:
+
+- Effort Allocation untuk left datum menerima Za(left).
+- Effort Allocation untuk right datum menerima Za(right).
+
+Jika SR > 4 dan planner memilih line datum:
+
+- Available search effort menerima Zta.
+- Length of datum line menerima L hasil Widely Diverging Datums Worksheet.
+
+Jangan mengubah formula Effort Allocation yang sudah sesuai dengan IAMSAR Manual 2022 hanya untuk menyesuaikan wiring.
+
+Audit bahwa formula, tabel, input, dan outputnya tetap menggunakan metodologi Appendix L.
+
+## 27. SEARCH ACTION PLAN
+
+Pastikan hasil Effort Allocation dapat diteruskan ke Search Action Plan.
+
+Data yang relevan harus terhubung, antara lain:
+
+- Search facility assigned.
+- Search sub-area.
+- Search pattern.
+- Search altitude.
+- Search speed.
+- Track spacing.
+- Search area dimensions.
+- Datum reference.
+- Search plan designation.
+
+Jangan membuat data baru apabila field tersebut sudah tersedia pada worksheet sebelumnya.
+
+Pastikan satu Search Facility dapat dihubungkan dengan sub-area dan search plan yang benar.
+
+## 28. SEARCH EVALUATION
+
+Pastikan data hasil pencarian dapat diteruskan ke Search Evaluation sesuai struktur worksheet yang sudah ada.
+
+Jangan mengubah metodologi evaluasi yang sudah benar.
+
+Pastikan keterkaitan dengan case, datum, search plan, dan Search Facility tetap konsisten.
+
+---
+
+# BAGIAN G — INTEGRASI AI ASSISTANT DAN EKSTRAKSI PDF
+
+## 29. PRINSIP AI ASSISTANT
+
+AI Assistant digunakan untuk membantu membaca dan mengekstrak informasi dari laporan kejadian, dokumen, dan PDF.
+
+AI bukan mesin kalkulasi SAR.
+
+Pemisahan tanggung jawab wajib:
+
+- AI melakukan ekstraksi dan interpretasi informasi yang tertulis pada dokumen.
+- Calculation Engine melakukan perhitungan sesuai formula IAMSAR 2022.
+- Planner melakukan verifikasi dan persetujuan terhadap data yang akan digunakan.
+
+AI tidak boleh mengarang koordinat, waktu, kecepatan, endurance, cuaca, search object, atau nilai parameter lain yang tidak terdapat dalam sumber.
+
+## 30. EKSTRAKSI DATA PDF
+
+Saat pengguna mengunggah PDF laporan kejadian melalui AI Assistant:
+
+1. Identifikasi seluruh informasi yang relevan.
+2. Ekstrak data kasus.
+3. Ekstrak informasi setiap fasilitas SAR yang disebutkan.
+4. Pisahkan data fixed-wing, helicopter, vessel, dan fasilitas lainnya.
+5. Identifikasi waktu, koordinat, keterangan posisi, kondisi kejadian, search object, dan informasi operasional.
+6. Identifikasi nilai yang belum tersedia.
+7. Catat sumber informasi dari halaman PDF yang relevan.
+
+Setiap hasil ekstraksi minimal memiliki:
+
+- Field name.
+- Extracted value.
+- Unit.
+- Source document.
+- Page number.
+- Original text atau potongan informasi sumber.
+- Confidence atau tingkat kepastian.
+- Status: extracted, assumed, atau missing.
+
+Jangan mengubah angka atau satuan secara diam-diam.
+
+Jika melakukan konversi, simpan nilai asli dan nilai hasil konversi.
+
+## 31. DATA MISSING DAN ASSUMPTION
+
+Jika informasi tidak ditemukan dalam PDF:
+
+- Tandai `Missing`.
+- Jangan membuat angka pengganti.
+- Jangan menganggap nilai standar sebagai fakta dari laporan.
+
+Apabila AI mengusulkan nilai asumsi berdasarkan aturan atau referensi tertentu:
+
+- Tandai dengan jelas sebagai `Assumed`.
+- Jelaskan alasan penggunaan asumsi.
+- Tampilkan referensinya jika memang tersedia.
+- Minta konfirmasi planner sebelum nilai tersebut digunakan dalam perhitungan.
+
+Untuk nilai yang memerlukan pilihan tabel, kategori search object, atau interpretasi teknis, sediakan pilihan yang dapat dikonfirmasi pengguna.
+
+Jangan menerapkan hasil ekstraksi langsung ke worksheet sebelum pengguna menyetujui data tersebut.
+
+## 32. MEKANISME APPLY DATA
+
+Setelah planner menyetujui ekstraksi:
+
+1. Data kasus masuk ke Case Data.
+2. Data Search Facility masuk ke Asset Registry.
+3. Data operasional masuk ke worksheet sumber yang sesuai.
+4. Hasil ADW diteruskan ke Datum Worksheet jika kondisi kasus mengharuskannya.
+5. Worksheet lanjutan menerima data berdasarkan dependency yang telah ditetapkan.
+
+Pastikan data yang disetujui tidak tertimpa oleh proses ekstraksi berikutnya tanpa konfirmasi pengguna.
+
+AI hanya mengirimkan data terstruktur kepada aplikasi. Semua formula perhitungan tetap dijalankan oleh calculation engine.
+
+---
+
+# BAGIAN H — STRUKTUR DATA DAN KONSISTENSI
+
+## 33. SINGLE SOURCE OF TRUTH
+
+Hindari duplikasi data antar-worksheet.
+
+Contoh:
+
+- OSE bersumber dari Air Asset Allocation atau Sea Asset Allocation.
+- ETA on-scene bersumber dari perhitungan atau input waktu kedatangan fasilitas.
+- Daylight hours remaining dihitung menggunakan ETA, tanggal operasi, dan lokasi pencarian.
+- Search endurance (T) dihitung di Zta.
+- Corrected sweep width (W) dihitung di Zta.
+- Search effort (Z) dihitung per fasilitas di Zta.
+- Total available search effort (Zta) merupakan penjumlahan semua nilai Z.
+- SR dan DD bersumber dari Datum Worksheet.
+- E bersumber dari TPE / Datum Worksheet sesuai struktur yang sudah ada.
+
+Jangan menyimpan hasil perhitungan yang sama sebagai beberapa nilai independen yang dapat berbeda satu sama lain.
+
+Jangan membuat kembali field EST di Air Asset Allocation maupun Sea Asset Allocation.
+
+## 34. AUTO-UPDATE DAN RECALCULATION
+
+Jika salah satu data sumber berubah, sistem harus memperbarui seluruh hasil yang bergantung pada data tersebut.
+
+Contoh:
+
+- Perubahan OSE memperbarui T, Z, dan Zta.
+- Perubahan ETA memperbarui Daylight hours remaining, T, Z, dan Zta.
+- Perubahan lokasi atau tanggal operasi memperbarui sunset dan Daylight hours remaining.
+- Perubahan search speed memperbarui Z sesuai formula.
+- Perubahan sweep width atau correction factor memperbarui W, Z, dan Zta.
+- Perubahan SR dapat mengubah alur berikutnya antara Effort Allocation dan Widely Diverging Datums.
+- Perubahan DD atau E memperbarui perhitungan Widely Diverging Datums.
+
+Perhatikan dependency agar tidak terjadi circular calculation.
+
+Apabila data berubah dan membuat hasil sebelumnya tidak lagi valid, tandai hasil lama sebagai perlu dihitung ulang atau diperiksa.
+
+Jangan menampilkan hasil yang sudah stale sebagai hasil final.
+
+---
+
+# BAGIAN I — USER INTERFACE DAN INTERAKSI
+
+## 35. TAMPILAN ZTA
+
+Buat tampilan Zta yang dapat menampung fasilitas secara dinamis.
+
+Planner dapat menambah atau menghapus baris Search Facility sesuai kebutuhan.
+
+Jangan membatasi implementasi hanya untuk dua fasilitas.
+
+Minimum harus mampu menangani contoh:
+
+- 2 aircraft + 1 vessel.
+- 1 fixed-wing + 2 helicopters + 1 vessel.
+- Kombinasi fasilitas lain sesuai kebutuhan operasi.
+
+Setiap fasilitas memiliki perhitungan dan informasi sendiri.
+
+Tampilkan dengan jelas:
+
+- Search Facility.
+- Search Sub-area.
+- V.
+- OSE.
+- ETA.
+- Sunset.
+- Daylight hours remaining.
+- T.
+- Uncorrected sweep width.
+- Correction factors.
+- W.
+- Z.
+
+Tampilkan pula total Zta di bagian akhir.
+
+## 36. TRANSPARANSI PERHITUNGAN
+
+Sediakan informasi asal angka dan formula yang digunakan.
+
+Pengguna harus dapat membuka detail perhitungan setiap fasilitas untuk melihat:
+
+- Nilai input.
+- Sumber nilai.
+- Formula.
+- Tabel referensi.
+- Correction factor yang dipakai.
+- Hasil sebelum dan setelah koreksi.
+- Hasil akhir.
+
+Jangan hanya menampilkan nilai hasil tanpa penjelasan.
+
+Nilai yang berasal dari worksheet lain harus ditandai sebagai nilai referensi atau hasil otomatis, bukan seolah-olah input manual.
+
+## 37. VALIDASI DAN PERINGATAN
+
+Sediakan validasi apabila:
+
+- OSE belum tersedia.
+- ETA belum tersedia.
+- Tanggal operasi belum tersedia.
+- Koordinat lokasi pencarian tidak tersedia.
+- Sunset tidak dapat dihitung.
+- Search speed belum tersedia.
+- Uncorrected sweep width belum dipilih.
+- Correction factor belum dapat ditentukan.
+- Unit tidak konsisten.
+- T menghasilkan nilai negatif atau tidak valid.
+- SR belum tersedia pada kondisi yang membutuhkan SR.
+- Alokasi search effort pada dua datum tidak sama dengan Zta.
+
+Jangan mengubah input yang tidak valid menjadi angka nol secara diam-diam.
+
+Bedakan antara:
+
+- Nilai nol yang memang hasil kalkulasi.
+- Nilai yang belum tersedia.
+- Nilai yang tidak valid.
+- Nilai yang memerlukan keputusan planner.
+
+---
+
+# BAGIAN J — TESTING DAN VERIFIKASI
+
+## 38. UNIT TEST
+
+Buat unit test untuk formula berikut:
+
+1. Perhitungan ETA on-scene.
+2. Daylight hours remaining.
+3. Search endurance (T).
+4. Uncorrected sweep width selection.
+5. Weather correction factor.
+6. Terrain correction factor.
+7. Velocity correction factor.
+8. Fatigue correction factor.
+9. Corrected sweep width (W).
+10. Search effort (Z).
+11. Total available search effort (Zta).
+12. Trigger SR > 4.
+13. Pembagian Za untuk two separate point datums.
+14. Perhitungan datum line length.
+15. Perubahan dependency dan recalculation.
+
+## 39. TEST MULTI-SRU
+
+Uji kasus:
+
+**Test 1 — Satu aircraft**
+
+Satu fixed-wing dengan satu nilai OSE, ETA, V, W, dan T.
+
+**Test 2 — Dua aircraft**
+
+Fixed-wing dan helicopter dengan OSE serta ETA berbeda.
+
+**Test 3 — Dua aircraft dan satu vessel**
+
+Z dihitung secara terpisah untuk ketiga fasilitas dan dijumlahkan.
+
+**Test 4 — Banyak fasilitas**
+
+Tambahkan fasilitas lebih dari tiga. Pastikan sistem tetap dinamis dan semua nilai Z masuk ke Zta.
+
+**Test 5 — ETA setelah sunset**
+
+Pastikan Daylight hours remaining = 0 dan T untuk daylight visual search tidak menghasilkan nilai positif.
+
+**Test 6 — Perubahan OSE**
+
+Pastikan perubahan OSE memperbarui T, Z, dan Zta tanpa mengandalkan field EST.
+
+**Test 7 — Perubahan tanggal dan lokasi**
+
+Pastikan sunset dihitung kembali dan memengaruhi Daylight hours remaining.
+
+## 40. TEST WIDELY DIVERGING DATUMS
+
+Uji kondisi:
+
+- SR ≤ 4: langsung ke Effort Allocation.
+- SR > 4: tampilkan Widely Diverging Datums.
+- Pilihan separate point datums.
+- Pilihan line datum.
+- Alokasi Za kiri dan kanan harus berjumlah sama dengan Zta.
+- Panjang datum line harus mengikuti `L = DD + (2 × E)`.
+
+Pastikan tidak ada pemilihan otomatis yang menghilangkan hak keputusan planner.
+
+## 41. REGRESSION TEST
+
+Pastikan:
+
+- Profil IAMSAR tetap berfungsi.
+- Profil AusSAR tidak berubah.
+- Formula lama yang tidak menjadi target perubahan tetap berjalan.
+- Save Case dan Load Case tetap kompatibel.
+- Data kasus lama tidak rusak.
+- AI Assistant tetap dapat melakukan ekstraksi dan konfirmasi data.
+- Worksheet yang tidak menjadi target perubahan tidak mengalami regresi.
+- Tidak ada dependency aktif yang masih mewajibkan field EST pada Air Asset Allocation atau Sea Asset Allocation.
+- Tidak ada proses yang secara otomatis membuat kembali field EST pada kedua worksheet tersebut.
+
+Jika perlu perubahan struktur data, buat mekanisme kompatibilitas atau migrasi yang aman.
+
+---
+
+# BAGIAN K — DELIVERABLE CODING AGENT
+
+## 42. HASIL YANG WAJIB DISERAHKAN
+
+Setelah implementasi, berikan laporan hasil pekerjaan yang mencakup:
+
+**A. Audit awal**
+
+- Worksheet yang diperiksa.
+- Formula yang ditemukan.
+- Dependency yang ditemukan.
+- Duplikasi perhitungan yang ditemukan.
+- Referensi kode lama yang masih mengacu pada EST, jika ditemukan.
+
+**B. Perubahan implementasi**
+
+- File atau modul yang diubah.
+- Worksheet yang diperbaiki.
+- Formula yang diperbaiki.
+- Dependency yang dihubungkan.
+- Perubahan struktur data bila ada.
+- Konfirmasi bahwa field EST tidak dibuat kembali pada Air Asset Allocation maupun Sea Asset Allocation.
+
+**C. Formula dan sumber**
+
+Untuk setiap formula yang diubah, jelaskan:
+
+- Formula sebelum.
+- Formula sesudah.
+- Alasan perubahan.
+- Referensi IAMSAR Manual 2022.
+- Dampaknya pada worksheet lain.
+
+**D. Hasil pengujian**
+
+- Unit test.
+- Integration test.
+- Multi-SRU test.
+- Widely Diverging Datums test.
+- Regression test.
+- Hasil pencocokan terhadap contoh Appendix Q.
+
+**E. Temuan yang belum terselesaikan**
+
+Jika ada data atau formula yang belum dapat dipastikan dari implementasi atau referensi, tuliskan secara terbuka.
+
+Jangan menyatakan implementasi telah sesuai IAMSAR 2022 apabila belum dilakukan verifikasi.
+
+---
+
+# INSTRUKSI TERAKHIR — WAJIB DIPATUHI
+
+1. Audit kode yang ada sebelum melakukan perubahan.
+2. Jangan membuat ulang semua worksheet dari nol.
+3. Jangan mengubah formula yang sudah benar dan tidak berkaitan dengan pekerjaan ini.
+4. Jangan membuat asumsi angka atau parameter SAR.
+5. Jangan melakukan kalkulasi melalui AI Assistant. Kalkulasi harus dilakukan oleh calculation engine.
+6. Gunakan IAMSAR Manual Volume II 2022 sebagai referensi utama.
+7. Gunakan Appendix L dan Appendix N untuk formula serta tabel yang menjadi dasar perhitungan Zta.
+8. Pastikan setiap nilai dapat ditelusuri ke sumbernya.
+9. OSE harus berasal dari Air Asset Allocation atau Sea Asset Allocation.
+10. Daylight hours remaining dihitung dari ETA on-scene sampai sunset di lokasi pencarian.
+11. Search endurance (T) dihitung di Zta dengan formula `0.85 × MIN(OSE, Daylight hours remaining)`.
+12. Jangan membuat kembali EST di kedua worksheet alokasi aset.
+13. Setiap Search Facility dihitung secara individual.
+14. Total Zta merupakan penjumlahan seluruh nilai Z.
+15. Widely Diverging Datums hanya dipicu ketika kondisi SR > 4 terpenuhi dan jenis datum memang relevan.
+16. Keputusan antara two separate point datums dan line datum tetap berada pada planner.
+17. Jangan mengubah profil AusSAR atau fitur lain yang tidak berkaitan.
+18. Jangan berhenti pada perubahan tampilan. Pastikan formula, dependency, data, dan hasil kalkulasi benar-benar berfungsi.
+
+**Mulai dengan audit repository dan pemetaan dependency. Setelah itu implementasikan perubahan secara bertahap, jalankan seluruh pengujian, dan laporkan hasilnya.**
