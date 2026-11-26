@@ -49,6 +49,14 @@ import { SRU_BASES } from '@/lib/sar/sruBases';
 import {
   calculateIamsarAssetAllocationSummary,
 } from '@/methods/iamsar/assetAllocation';
+import {
+  type IamsarAssetCaseEventDetail,
+  type IamsarAssetAllocPersist,
+  IAMSAR_ASSET_ALLOC_EMPTY_POS,
+  IAMSAR_ASSET_CASE_EVENT,
+  readIamsarAssetAllocPersist,
+  writeIamsarAssetAllocPersist,
+} from '@/lib/sar/iamsarAssetAllocStore';
 
 const SRU_TYPE_LABELS: Record<SruType, string> = {
   'rescue-vessel': 'Rescue Vessel',
@@ -70,70 +78,72 @@ interface IamsarAssetAllocationWorksheetProps {
   domain: 'udara' | 'laut';
 }
 
-/** Bentuk persist lokal per domain (localStorage — instansi mandiri IAMSAR). */
-interface IamsarAssetAllocPersist {
-  assets: SruAssetInput[];
-  csp: LatLng;
-  exitPoint: LatLng;
-  ao: number;
-}
-
-const EMPTY_POS: LatLng = { lat: 0, lng: 0 };
-
 export default function IamsarAssetAllocationWorksheet({
   domain,
 }: IamsarAssetAllocationWorksheetProps) {
-  const storageKey = `sar.iamsar.assetAlloc.${domain}`;
   // Lembar aktif = SRU yang sedang diedit; fallback ke lembar pertama.
   const [activeAssetId, setActiveAssetId] = useState<string>('');
   const [assets, setAssets] = useState<SruAssetInput[]>([]);
-  const [csp, setCsp] = useState<LatLng>(EMPTY_POS);
-  const [exitPoint, setExitPoint] = useState<LatLng>(EMPTY_POS);
+  const [csp, setCsp] = useState<LatLng>(IAMSAR_ASSET_ALLOC_EMPTY_POS);
+  const [exitPoint, setExitPoint] = useState<LatLng>(IAMSAR_ASSET_ALLOC_EMPTY_POS);
   const [ao, setAo] = useState<number>(0);
   // Tanda persist lokal sudah dimuat — mencegah save default menimpa data.
   const [hydrated, setHydrated] = useState(false);
 
   // Muat persist lokal (khusus IAMSAR — tidak menyentuh state profil AusSAR).
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) {
-        const saved = JSON.parse(raw) as Partial<IamsarAssetAllocPersist>;
-        if (Array.isArray(saved.assets)) setAssets(saved.assets);
-        if (saved.csp && typeof saved.csp.lat === 'number') setCsp(saved.csp);
-        if (saved.exitPoint && typeof saved.exitPoint.lat === 'number') setExitPoint(saved.exitPoint);
-        if (typeof saved.ao === 'number') setAo(saved.ao);
-      }
-    } catch {
-      // data lokal rusak → mulai bersih, jangan crash.
-    }
+    const saved = readIamsarAssetAllocPersist(domain);
+    if (saved.assets.length > 0) setAssets(saved.assets);
+    if (saved.csp.lat !== 0 || saved.csp.lng !== 0) setCsp(saved.csp);
+    if (saved.exitPoint.lat !== 0 || saved.exitPoint.lng !== 0) setExitPoint(saved.exitPoint);
+    if (saved.ao > 0) setAo(saved.ao);
     setHydrated(true);
-  }, [storageKey]);
+  }, [domain]);
 
   // Simpan setiap perubahan setelah hydration (instansi mandiri per domain).
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      const payload: IamsarAssetAllocPersist = { assets, csp, exitPoint, ao };
-      window.localStorage.setItem(storageKey, JSON.stringify(payload));
-    } catch {
-      // kuota/pribadi mode — abaikan, UI tetap jalan.
-    }
-  }, [hydrated, storageKey, assets, csp, exitPoint, ao]);
+    writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao } satisfies IamsarAssetAllocPersist);
+  }, [domain, hydrated, assets, csp, exitPoint, ao]);
 
   // "Bersihkan Semua" profil IAMSAR (page.tsx) menyiarkan event ini —
   // kosongkan instansi alokasi aset IAMSAR juga.
   useEffect(() => {
     const onClear = () => {
       setAssets([]);
-      setCsp(EMPTY_POS);
-      setExitPoint(EMPTY_POS);
+      setCsp(IAMSAR_ASSET_ALLOC_EMPTY_POS);
+      setExitPoint(IAMSAR_ASSET_ALLOC_EMPTY_POS);
       setAo(0);
       setActiveAssetId('');
     };
     window.addEventListener('sar:iamsar-assets-clear', onClear);
     return () => window.removeEventListener('sar:iamsar-assets-clear', onClear);
   }, []);
+
+  // Lembar dari ekstraksi soal kasus (tool AI set_iamsar_asset_allocation_case
+  // via handler page.tsx — 1 alut = 1 lembar): page.tsx menulis localStorage
+  // domain ini lalu menyiarkan event live-sync. Instansi yang sedang ter-mount
+  // (tab domain itu aktif) menerima event dan menambah/memperbarui lembar SRU
+  // tanpa reload; instansi domain lain memuat dari localStorage saat di-mount.
+  useEffect(() => {
+    const onCase = (event: Event) => {
+      const detail = (event as CustomEvent<IamsarAssetCaseEventDetail>).detail;
+      if (!detail || detail.domain !== domain || !detail.asset) return;
+      const incoming = detail.asset;
+      setAssets((prev) => {
+        const existing = prev.find((asset) => asset.id === incoming.id
+          || (incoming.name.trim() !== ''
+            && asset.name.trim().toLowerCase() === incoming.name.trim().toLowerCase()));
+        if (existing) {
+          return prev.map((asset) => (asset.id === existing.id ? { ...incoming, id: existing.id } : asset));
+        }
+        return [...prev, incoming];
+      });
+      setActiveAssetId(incoming.id);
+    };
+    window.addEventListener(IAMSAR_ASSET_CASE_EVENT, onCase);
+    return () => window.removeEventListener(IAMSAR_ASSET_CASE_EVENT, onCase);
+  }, [domain]);
 
   // Kalkulasi versi IAMSAR — TANPA penghitungan EST (lihat header modul).
   const summary = useMemo(() => {
@@ -194,7 +204,7 @@ export default function IamsarAssetAllocationWorksheet({
                   {domain === 'laut' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-blue-800 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Laut</span>}
                 </CardTitle>
                 <p className="text-[11px] text-slate-500 font-mono">
-                  Copy fitur dari profil AusSAR — 1 alut = 1 lembar, TANPA lembar EST (penghitungan EST dihapus)
+                  Copy fitur dari profil AusSAR — 1 alut/SRU di soal kasus = 1 lembar (ekstraksi AI otomatis membuat lembar per SRU), TANPA lembar EST (penghitungan EST dihapus)
                 </p>
               </div>
             </div>

@@ -189,6 +189,12 @@ import {
 } from '@/lib/sar/assetAllocation';
 import { deepEqualValue, firstFilledSnapshot, mergeAswSnapshot, hasFilledValue, describeRestoredCaseSections } from '@/lib/sar/stateSync';
 import {
+  IAMSAR_ASSET_CASE_EVENT,
+  iamsarAssetAllocationTab,
+  mergeIamsarAssetAllocCase,
+  writeIamsarAssetAllocPersist,
+} from '@/lib/sar/iamsarAssetAllocStore';
+import {
   SAR_DOMAINS,
   SAR_DOMAIN_LABELS,
   type SarDomain,
@@ -1903,6 +1909,34 @@ export default function Home() {
     setCaseVersion((version) => version + 1);
     // Buka tab Alokasi Aset sesuai domain alut yang diterapkan AI.
     setActiveTab(assetDomain(data.sruType) === 'udara' ? 'asset-allocation-udara' : 'asset-allocation-laut');
+  }, []);
+
+  const handleApplyIamsarAssetAllocation = useCallback((data: AssetAllocationCaseInput) => {
+    // Profil IAMSAR — Worksheet Alokasi Aset SRU: 1 alut/SRU di soal kasus =
+    // 1 lembar. Ekstraksi AI memanggil tool SEKALI PER SRU; lembar ditambah/
+    // diperbarui pada INSTANSI domain alutnya (fixed wing/helikopter → tab
+    // udara, kapal/perahu → tab laut) tanpa menyentuh state profil AusSAR
+    // (pemisahan profil §5b). Pangkalan diresolusi sama dengan jalur AusSAR:
+    // koordinat soal apa adanya → preset Basarnas → fasilitas CSV → 0,0.
+    const tab = iamsarAssetAllocationTab(data.sruType);
+    if (tab === null) return; // alut darat belum punya lembar alokasi
+    const hasCoords = Number.isFinite(data.homeBaseLat) && Number.isFinite(data.homeBaseLng)
+      && (data.homeBaseLat !== 0 || data.homeBaseLng !== 0);
+    const preset = SRU_BASE_PRESETS.find((p) => p.name.toLowerCase() === data.homeBaseName.trim().toLowerCase());
+    const facilityMatch = preset ? null : matchSruBaseFacility(data.homeBaseName);
+    const basePos = hasCoords
+      ? { lat: data.homeBaseLat ?? 0, lng: data.homeBaseLng ?? 0 }
+      : preset?.pos
+        ?? (facilityMatch ? { lat: facilityMatch.entry.lat, lng: facilityMatch.entry.lng } : null)
+        ?? { lat: 0, lng: 0 };
+    const domain = assetDomain(data.sruType) === 'udara' ? 'udara' as const : 'laut' as const;
+    const { persist, asset } = mergeIamsarAssetAllocCase(domain, data, basePos);
+    writeIamsarAssetAllocPersist(domain, persist);
+    // Sinkron instansi yang sedang ter-mount (tab domain itu terbuka) —
+    // instansi domain lain memuat ulang dari localStorage saat di-mount.
+    window.dispatchEvent(new CustomEvent(IAMSAR_ASSET_CASE_EVENT, { detail: { domain, asset } }));
+    // Buka tab Alokasi Aset sesuai domain alut yang diterapkan AI.
+    setActiveTab(tab);
   }, []);
 
   const handleApplySearchPattern = useCallback((data: SearchPatternPlanInitialState) => {
@@ -5182,6 +5216,7 @@ export default function Home() {
         onApplyWS4={handleApplyWS4}
         onApplyWS8={handleApplyWS8}
         onApplyAssetAllocation={handleApplyAssetAllocation}
+        onApplyIamsarAssetAllocation={handleApplyIamsarAssetAllocation}
         onApplySearchPattern={handleApplySearchPattern}
         onApplyIntercept={handleApplyIntercept}
         onApplySetFields={handleApplySetFields}

@@ -719,7 +719,10 @@ export function normalizeCaseToolArgs(toolName: string, rawArgs: Args | undefine
       if (sru) args.sruName = sru;
       break;
     }
-    case 'set_asset_allocation_case': {
+    case 'set_asset_allocation_case':
+    // Profil IAMSAR: jalur alokasi aset sama bentuknya TANPA TAF/engine type
+    // (penghitungan EST dihapus di profil IAMSAR — TSF = Tr Go + Tr Back).
+    case 'set_iamsar_asset_allocation_case': {
       const sruType = normalizeSruType(args.sruType);
       if (sruType) args.sruType = sruType;
       for (const key of ['transitSpeedKts', 'searchSpeedKts', 'enduranceHours', 'sweepWidthNm', 'homeBaseLat', 'homeBaseLng']) {

@@ -46,11 +46,14 @@ const TOOL_LABELS: Record<string, string> = {
   set_ws2_case: 'Worksheet 2 — WSC maritime',
   set_search_pattern_case: 'Search pattern (PS/CS/SS/VS/TS)',
   set_ws8_case: 'Worksheet 8 — WSC vessel',
+  set_iamsar_asset_allocation_case: 'Worksheet Alokasi Aset SRU — IAMSAR (1 alut = 1 lembar, tanpa EST)',
   set_lkp: 'LKP — titik awal kasus',
   save_case_data_bank: 'Bank Data kasus',
 };
 
 const numArg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const coerceLabel = (v: unknown): string => typeof v === 'string' ? v.trim() : '';
 
 const fmtCoord = (lat: unknown, lng: unknown): string => {
   const latS = numArg(lat) ? lat.toFixed(4) : '?';
@@ -140,6 +143,24 @@ export function buildChatPreviewContract(call: ChatToolCall): MapPreviewContract
       requiresUserConfirmation: true,
       reversible: true,
       warnings: ['Hanya storeKey terdaftar yang diubah; data diterapkan ke form asli IAMSAR.'],
+    };
+  }
+  // Profil IAMSAR: lembar Alokasi Aset SRU — SATU lembar per panggilan
+  // (1 alut = 1 lembar; soal dengan N SRU = N panggilan). Penghitungan EST
+  // dihapus di profil IAMSAR — payload tanpa TAF/engine type.
+  if (call.name === 'set_iamsar_asset_allocation_case') {
+    const sruName = coerceLabel(call.args.sruName);
+    const sruTypeRaw = typeof call.args.sruType === 'string' ? call.args.sruType : '';
+    const baseName = coerceLabel(call.args.homeBaseName);
+    const isAir = sruTypeRaw === 'helicopter' || sruTypeRaw === 'fixed-wing-aircraft';
+    return {
+      operation: 'iamsar-asset-allocation',
+      summary: `Menambah/memperbarui SATU lembar Alokasi Aset SRU IAMSAR untuk ${sruName || 'SRU'}${sruTypeRaw ? ` (${isAir ? 'alut udara' : 'alut laut'} — ${sruTypeRaw})` : ''}${baseName ? `, pangkalan ${baseName}` : ''}. Soal dengan N SRU = N lembar (2 lembar udara untuk fixed wing + helikopter, 1 lembar laut untuk kapal, dst.).`,
+      target: 'state',
+      features: [],
+      requiresUserConfirmation: true,
+      reversible: true,
+      warnings: ['Lembar lain tidak tersentuh (dicocokkan per sruName).', 'Penghitungan EST tidak ada di profil IAMSAR — TSF = Tr Go + Tr Back otomatis.'],
     };
   }
   return {

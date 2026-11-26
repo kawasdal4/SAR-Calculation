@@ -1,0 +1,135 @@
+/**
+ * PENYIMPANAN LEMBAR ALOKASI ASET SRU PROFIL IAMSAR (per domain).
+ *
+ * Worksheet Alokasi Aset IAMSAR (copy fitur dari AusSAR — penghitungan EST
+ * dihapus) memakai INSTANSI MANDIRI per domain: state aset/CSP/Exit Point/Ao
+ * persist di localStorage `sar.iamsar.assetAlloc.<domain>` sehingga tidak
+ * menyentuh state profil AusSAR (pemisahan profil §5b).
+ *
+ * Modul ini satu sumber kebenaran untuk:
+ *  - bentuk persist (interface + storage key) yang dipakai komponen worksheet
+ *    (IamsarAssetAllocationWorksheet) dan page.tsx (handler apply tool AI),
+ *  - merge payload tool AI `set_iamsar_asset_allocation_case` — 1 alut =
+ *    1 lembar: lembar dicocokkan per sruName (lembar SRU lain tidak
+ *    tersentuh, paritas dengan jalur AusSAR handleApplyAssetAllocation),
+ *  - event live-sync `sar:iamsar-assets-case` ke instansi worksheet yang
+ *    sedang ter-mount. IamsarTabPanel hanya merender tab aktif, jadi instansi
+ *    domain lain membaca ulang localStorage saat di-mount nanti — penulisan
+ *    localStorage oleh page.tsx menjamin lembar sudah ada di sana.
+ *
+ * Alur ekstraksi soal kasus (permintaan operator): soal dengan N SRU →
+ * AI memanggil tool SEKALI PER SRU → tiap panggilan menambah/memperbarui
+ * SATU lembar pada instansi domain alutnya (fixed wing + helikopter → 2
+ * lembar tab udara; kapal → 1 lembar tab laut), tanpa lembar EST.
+ */
+
+import {
+  type AssetAllocationCaseInput,
+  type SruAssetInput,
+  type SruType,
+  assetDomain,
+} from './assetAllocation';
+import { type LatLng } from './sarCalculations';
+
+export type IamsarAssetAllocDomain = 'udara' | 'laut';
+
+/** Bentuk persist lokal per domain (localStorage — instansi mandiri IAMSAR). */
+export interface IamsarAssetAllocPersist {
+  assets: SruAssetInput[];
+  csp: LatLng;
+  exitPoint: LatLng;
+  ao: number;
+}
+
+export const IAMSAR_ASSET_ALLOC_EMPTY_POS: LatLng = { lat: 0, lng: 0 };
+
+export const IAMSAR_ASSET_ALLOC_EMPTY_PERSIST: IamsarAssetAllocPersist = {
+  assets: [],
+  csp: IAMSAR_ASSET_ALLOC_EMPTY_POS,
+  exitPoint: IAMSAR_ASSET_ALLOC_EMPTY_POS,
+  ao: 0,
+};
+
+/** Key persist instansi domain (satu sumber dengan komponen worksheet). */
+export const iamsarAssetAllocStorageKey = (domain: IamsarAssetAllocDomain): string =>
+  `sar.iamsar.assetAlloc.${domain}`;
+
+/** Event live-sync instansi worksheet yang sedang ter-mount (tab domain itu aktif). */
+export const IAMSAR_ASSET_CASE_EVENT = 'sar:iamsar-assets-case';
+
+export interface IamsarAssetCaseEventDetail {
+  domain: IamsarAssetAllocDomain;
+  asset: SruAssetInput;
+}
+
+/** Baca persist lokal domain; data rusak/tidak ada → kondisi awal (jangan crash). */
+export function readIamsarAssetAllocPersist(domain: IamsarAssetAllocDomain): IamsarAssetAllocPersist {
+  if (typeof window === 'undefined') return IAMSAR_ASSET_ALLOC_EMPTY_PERSIST;
+  try {
+    const raw = window.localStorage.getItem(iamsarAssetAllocStorageKey(domain));
+    if (!raw) return IAMSAR_ASSET_ALLOC_EMPTY_PERSIST;
+    const saved = JSON.parse(raw) as Partial<IamsarAssetAllocPersist>;
+    const persist: IamsarAssetAllocPersist = { ...IAMSAR_ASSET_ALLOC_EMPTY_PERSIST };
+    if (Array.isArray(saved.assets)) persist.assets = saved.assets;
+    if (saved.csp && typeof saved.csp.lat === 'number' && typeof saved.csp.lng === 'number') persist.csp = saved.csp;
+    if (saved.exitPoint && typeof saved.exitPoint.lat === 'number' && typeof saved.exitPoint.lng === 'number') persist.exitPoint = saved.exitPoint;
+    if (typeof saved.ao === 'number') persist.ao = saved.ao;
+    return persist;
+  } catch {
+    return IAMSAR_ASSET_ALLOC_EMPTY_PERSIST;
+  }
+}
+
+/** Tulis persist lokal domain (best-effort — kuota/pribadi mode diabaikan). */
+export function writeIamsarAssetAllocPersist(domain: IamsarAssetAllocDomain, persist: IamsarAssetAllocPersist): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(iamsarAssetAllocStorageKey(domain), JSON.stringify(persist));
+  } catch {
+    // kuota/pribadi mode — abaikan, UI tetap jalan.
+  }
+}
+
+/**
+ * Merge payload tool AI alokasi aset (SATU lembar) ke persist domain:
+ * lembar dicocokkan per sruName (case-insensitive) — lembar SRU lain tidak
+ * tersentuh (paritas dengan jalur AusSAR). Field angka kosong pada payload
+ * tidak menimpa nilai lama lembar yang sudah ada; `homeBasePos` sudah
+ * diresolusi pemanggil (koordinat soal apa adanya → preset/fasilitas → 0,0).
+ */
+export function mergeIamsarAssetAllocCase(
+  domain: IamsarAssetAllocDomain,
+  data: AssetAllocationCaseInput,
+  homeBasePos: LatLng,
+): { persist: IamsarAssetAllocPersist; asset: SruAssetInput } {
+  const current = readIamsarAssetAllocPersist(domain);
+  const sruName = (data.sruName ?? '').trim();
+  const existing = sruName !== ''
+    ? current.assets.find((asset) => asset.name.trim().toLowerCase() === sruName.toLowerCase())
+    : undefined;
+  const asset: SruAssetInput = {
+    id: existing?.id ?? `sru-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: sruName || existing?.name?.trim() || 'SRU',
+    type: data.sruType,
+    homeBaseName: data.homeBaseName.trim(),
+    homeBasePos,
+    transitSpeedKts: data.transitSpeedKts ?? existing?.transitSpeedKts ?? 0,
+    searchSpeedKts: data.searchSpeedKts ?? existing?.searchSpeedKts ?? 0,
+    enduranceHours: data.enduranceHours ?? existing?.enduranceHours ?? 0,
+    sweepWidthNm: data.sweepWidthNm ?? existing?.sweepWidthNm ?? 0,
+    assignedSubArea: data.assignedSubArea ?? existing?.assignedSubArea ?? '-',
+  };
+  const persist: IamsarAssetAllocPersist = {
+    ...current,
+    assets: existing
+      ? current.assets.map((item) => (item.id === existing.id ? asset : item))
+      : [...current.assets, asset],
+  };
+  return { persist, asset };
+}
+
+/** Tab alokasi aset tujuan dari jenis SRU (darat belum punya lembar → null). */
+export function iamsarAssetAllocationTab(type: SruType): 'asset-allocation-udara' | 'asset-allocation-laut' | null {
+  const domain = assetDomain(type);
+  return domain === 'udara' ? 'asset-allocation-udara' : domain === 'laut' ? 'asset-allocation-laut' : null;
+}

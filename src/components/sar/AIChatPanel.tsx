@@ -202,6 +202,11 @@ interface AIChatPanelProps {
   onApplyWS8?: (data: Worksheet8InitialState) => void;
   /** Worksheet Alokasi Aset: 1 alut = 1 lembar — dipanggil untuk SETIAP SRU. */
   onApplyAssetAllocation?: (data: AssetAllocationCaseInput) => void;
+  /** Profil IAMSAR — Worksheet Alokasi Aset SRU: 1 alut/SRU di soal kasus = 1
+   *  lembar pada instansi domain alutnya (fixed wing/helikopter → tab udara,
+   *  kapal/perahu → tab laut); dipanggil untuk SETIAP SRU hasil ekstraksi.
+   *  TANPA penghitungan EST — payload tidak punya TAF/engine type. */
+  onApplyIamsarAssetAllocation?: (data: AssetAllocationCaseInput) => void;
   onApplySearchPattern?: (data: SearchPatternPlanInitialState) => void;
   onApplyIntercept?: (data: InterceptInput) => boolean;
   /** Fase 2 tool `set_fields`: isi beberapa field terdaftar sekaligus (keputusan
@@ -479,6 +484,7 @@ export default function AIChatPanel({
   onApplyWS4,
   onApplyWS8,
   onApplyAssetAllocation,
+  onApplyIamsarAssetAllocation,
   onApplySearchPattern,
   onApplyIntercept,
   onApplySetFields,
@@ -876,6 +882,35 @@ export default function AIChatPanel({
           }
           break;
         }
+        case 'set_iamsar_asset_allocation_case': {
+          // Profil IAMSAR — Worksheet Alokasi Aset SRU (copy fitur AusSAR,
+          // penghitungan EST DIHAPUS): 1 alut/SRU di soal kasus = 1 lembar pada
+          // instansi domain alutnya. Validasi sama dengan jalur AusSAR TANPA
+          // airEngineType/tafCondition (TSF IAMSAR = Tr Go + Tr Back otomatis;
+          // TAF tidak dipakai) — payload di luar itu diabaikan.
+          const dataIamsar = args as unknown as AssetAllocationCaseInput;
+          attempted = true;
+          const validTypeIamsar = ['rescue-vessel', 'patrol-boat', 'rib', 'sea-rider', 'helicopter', 'fixed-wing-aircraft'].includes(dataIamsar.sruType ?? '');
+          const validBaseNameIamsar = typeof dataIamsar.homeBaseName === 'string' && dataIamsar.homeBaseName.trim() !== '';
+          const validBaseCoordsIamsar = (dataIamsar.homeBaseLat === undefined && dataIamsar.homeBaseLng === undefined)
+            || (Number.isFinite(dataIamsar.homeBaseLat) && Math.abs(dataIamsar.homeBaseLat ?? 0) <= 90
+              && Number.isFinite(dataIamsar.homeBaseLng) && Math.abs(dataIamsar.homeBaseLng ?? 0) <= 180);
+          const nonNegativeIamsar = (value?: number) => value === undefined || (Number.isFinite(value) && value >= 0);
+          if (validTypeIamsar && validBaseNameIamsar && validBaseCoordsIamsar
+            && nonNegativeIamsar(dataIamsar.transitSpeedKts) && nonNegativeIamsar(dataIamsar.searchSpeedKts)
+            && nonNegativeIamsar(dataIamsar.enduranceHours) && nonNegativeIamsar(dataIamsar.sweepWidthNm)) {
+            onApplyIamsarAssetAllocation?.(dataIamsar);
+            applied = true;
+            appliedWorksheets.push(
+              dataIamsar.sruType === 'helicopter' || dataIamsar.sruType === 'fixed-wing-aircraft'
+                ? 'asset-allocation-udara'
+                : 'asset-allocation-laut',
+            );
+          } else {
+            failedWorksheets.push('Alokasi Aset (IAMSAR)');
+          }
+          break;
+        }
         case 'set_search_pattern_case': {
           const data = args as unknown as SearchPatternPlanInitialState;
           attempted = true;
@@ -943,7 +978,7 @@ export default function AIChatPanel({
           : appliedWorksheets.includes('asw') || appliedWorksheets.includes('iamsar-asw') ? 'asw' : '';
     if (preferredWorksheet) onFocusWorksheet?.(preferredWorksheet);
     return { applied, invalidIntercept, attempted, appliedWorksheetNames: appliedWorksheets, failedWorksheets, incompleteWorksheetNames: incompleteWorksheets, preferredWorksheet, iamsarObjectProposal };
-  }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplySearchPattern, onApplyIntercept, onApplySetFields, onApplyIamsarFields, onFocusWorksheet]);
+  }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplyAssetAllocation, onApplyIamsarAssetAllocation, onApplySearchPattern, onApplyIntercept, onApplySetFields, onApplyIamsarFields, onFocusWorksheet]);
 
   // Load session ID & chat history from localStorage — PER PROFIL (AusSAR dan
   // IAMSAR masing-masing punya sesi & riwayat sendiri; kunci lama tanpa sufiks

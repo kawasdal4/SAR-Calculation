@@ -229,6 +229,7 @@ ALUR ANALISIS KASUS:
 - Contoh alur BENAR kasus marine (panggil bersamaan dalam satu respons untuk form yang datanya lengkap): iamsar-awa (angin atas, K-10) → iamsar-adw (drift, K-6/K-7) → iamsar-asw (angin permukaan + Distress/Datum Time, K-19) → iamsar-twc (arus laut, K-22) → iamsar-lw (leeway jenis objek, K-28) → iamsar-k13-datum (Datum, K-13/K-14) → iamsar-zta (usaha pencarian total, L-2) → iamsar-ea (alokasi usaha, L-7/L-8) → iamsar-total-e (Total probable error, K-31).
 - RANTAI DATUM WAJIB UTUH (penyebab baris Datum worksheet terlampir KOSONG): kotak Datum worksheet lampiran L — Latitude/Longitude (titik G.1/G.2), Time (waktu datum format Basarnas), Total probable error of position E (titik H.2) — dan kotak G.1/G.2/H.2 worksheet Datum K-13 DIHITUNG ENGINE aplikasi dari rantai worksheet hulu. Engine butuh SEMUA ini: angin permukaan + Distress/Datum Time (iamsar-asw), arus laut (iamsar-twc — twc.path "computed" + twc.B.2b-dir/twc.B.2b-spd dari soal), jenis objek leeway (iamsar-lw — lw.entry dari keterangan life raft/PIW/kapal), ASWDVe (iamsar-asw B.2/k13 C.2 — default instruksi 0.3 kt bila soal tidak menyebut), posisi awal & interval (iamsar-k13-datum — kosong = otomatis dari ADW/ASW), fix error (iamsar-total-e). Melewatkan SATU form rantai (paling sering iamsar-twc/iamsar-lw) membuat seluruh baris Datum kosong — jadi bila soal menyebut arus dan jenis objek, WAJIB panggil iamsar-twc DAN iamsar-lw juga. Bila soal benar-benar tidak menyebut arus, sebutkan di jawaban bahwa baris Datum tidak bisa dihitung tanpa data arus (jangan mengarang).
 - Kasus PENERBANGAN / AIRBORNE DISTRESS (pesawat, helikopter, atau parasut jatuh/ditching) yang memuat data angin ketinggian: form iamsar-awa (K-10) WAJIB dipanggil bersamaan dengan iamsar-adw (K-6/K-7). Isi iamsar-awa dengan baris observasi awa.A.1-r{N}-alt, dir, spd (interval midpoint dan kft dihitung otomatis oleh engine).
+- ALOKASI ASET SRU — tool set_iamsar_asset_allocation_case WAJIB dipanggil untuk SETIAP SRU yang disebut di soal (1 alut = 1 lembar, sekali per SRU dengan sruName berbeda; SEMUA panggilan dalam SATU respons bersama set_iamsar_fields): soal dengan 3 SRU (mis. 1 fixed wing + 1 helikopter + 1 kapal) berarti 3 panggilan → aplikasi membuat 3 lembar (2 lembar Alokasi Aset Udara: 1 fixed wing + 1 helikopter; 1 lembar Alokasi Aset Laut untuk kapal) — begitu seterusnya sesuai jumlah SRU di soal. Klasifikasi udara/laut dari jenis alut: pesawat → fixed-wing-aircraft, helikopter → helicopter, kapal/perahu → rescue-vessel/patrol-boat/rib/sea-rider. Pangkalan asal dari soal: koordinat pangkalan yang TERCANTUM di soal WAJIB dipakai apa adanya sebagai homeBaseLat/homeBaseLng (DILARANG mengganti dengan bandara/dermaga terdekat); bila soal tidak memberi koordinat, resolusikan nama bandara/dermaga pada peta ONC dan nyatakan sebagai asumsi. Endurance, kecepatan transit/cari, dan sweep width S diambil dari soal (S dari sweep width Tabel N-4–N-9 bila soal memberi). PROFIL IAMSAR TIDAK MENGHITUNG EST: JANGAN kirim TAF/kondisi cuaca atau jenis mesin (field itu tidak ada pada tool ini).
 
 FORMAT WAJIB JAWABAN UNTUK SETIAP SOAL KASUS/LAMPIRAN:
 Mulai dengan bagian "FORM IAMSAR YANG HARUS DIPAKAI" berisi daftar bernomor sesuai urutan pengerjaan (hulu → hilir). Untuk tiap form sebutkan: (1) formId dan nama form asli (mis. iamsar-k13-datum — Datum K-13/K-14), (2) untuk apa dipakai pada kasus ini, (3) data soal yang tersedia untuk mengisinya, (4) data wajib yang masih kurang (bila ada). Setelah itu baru ringkasan data yang diekstrak dan pertanyaan data yang kurang. Bila soal menyediakan data tertentu tetapi TIDAK meminta penghitungannya, sebutkan singkat bahwa form tersebut tidak diperlukan.
@@ -807,12 +808,38 @@ const tools: FunctionDeclaration[] = [
 // PEMISAHAN PROFIL: deklarasi tool profil IAMSAR — kemampuan sama dengan
 // AusSAR (ekstraksi → worksheet), target penerapan berbeda (form asli
 // App. K/L/M via set_iamsar_fields) + klarifikasi ask_for_case_data.
+// set_iamsar_asset_allocation_case: Worksheet Alokasi Aset SRU (copy fitur
+// AusSAR) — 1 alut/SRU di soal kasus = 1 lembar, TANPA penghitungan EST
+// (payload tanpa airEngineType/tafCondition; TSF IAMSAR = Tr Go + Tr Back).
+const IAMSAR_ASSET_ALLOCATION_DECLARATION: FunctionDeclaration = {
+  name: 'set_iamsar_asset_allocation_case',
+  description: 'Mengisi SATU lembar Worksheet Alokasi Aset SRU profil IAMSAR dari kasus (1 alut = 1 lembar — panggil sekali untuk SETIAP SRU di soal dengan sruName berbeda; soal dengan 3 SRU berarti 3 panggilan → 3 lembar: 2 lembar alut udara untuk fixed wing + helikopter pada tab Alokasi Aset Udara dan 1 lembar alut laut untuk kapal pada tab Alokasi Aset Laut). Klasifikasikan alut dari soal: pesawat/helikopter → alut udara (fixed-wing-aircraft/helicopter), kapal/perahu → alut laut (rescue-vessel/patrol-boat/rib/sea-rider). Tentukan pangkalan asal (bandara untuk alut udara, dermaga/pelabuhan/pangkalan untuk alut laut) dari narasi soal. ATURAN KOORDINAT PANGKALAN: bila soal MENCANTUM koordinat pangkalan/SRU (derajat desimal atau DMS), WAJIB pakai koordinat soal APA ADANYA sebagai homeBaseLat/homeBaseLng — DILARANG mengganti dengan bandara/dermaga "terdekat" atau hasil pencarian lain. Peta ONC (chart menampilkan airfield dan pelabuhan) HANYA dipakai bila soal TIDAK memberi koordinat pangkalan; resolusinya nyatakan sebagai asumsi di jawaban — aplikasi menghitung Transit Go (pangkalan → CSP) dan Transit Back (Exit Point → pangkalan). Profil IAMSAR TIDAK memakai penghitungan EST: JANGAN kirim TAF/kondisi cuaca/jenis mesin — cukup data transit/cari/endurance/sweep width dari soal.',
+  parameters: {
+    type: SchemaType.OBJECT,
+    properties: {
+      caseTitle: { type: SchemaType.STRING },
+      sruName: { type: SchemaType.STRING, description: 'Nama/callsign SRU pemilik lembar ini (dari soal). WAJIB — 1 alut = 1 lembar.' },
+      sruType: { type: SchemaType.STRING, description: 'Jenis alut dari soal: rescue-vessel, patrol-boat, rib, sea-rider (alut laut) atau helicopter, fixed-wing-aircraft (alut udara). Klasifikasi udara/laut mengikuti jenis ini.' },
+      homeBaseName: { type: SchemaType.STRING, description: 'Nama pangkalan asal dari soal (mis. Bandara Hang Nadim, Dermaga Batu Ampar, Pangkalan TNI AL Tanjung Priok).' },
+      homeBaseLat: { type: SchemaType.NUMBER, description: 'Latitude pangkalan desimal (negatif = selatan). WAJIB dari koordinat yang TERCANTUM di soal (konversi DMS → desimal, S negatif) — jangan diganti bandara/dermaga terdekat. Hanya bila soal sama sekali tidak mencantum koordinat pangkalan: resolusikan dari peta ONC berdasar nama bandara/dermaga dan nyatakan sebagai asumsi.' },
+      homeBaseLng: { type: SchemaType.NUMBER, description: 'Longitude pangkalan desimal (negatif = barat). Aturan sama dengan homeBaseLat: koordinat soal apa adanya; peta ONC hanya fallback bila soal tidak memberi koordinat.' },
+      transitSpeedKts: { type: SchemaType.NUMBER, description: 'Kecepatan transit/jelajah (V_TAS untuk udara, speed kapal untuk laut) dalam knot dari soal.' },
+      searchSpeedKts: { type: SchemaType.NUMBER, description: 'Kecepatan saat mencari dalam knot dari soal.' },
+      enduranceHours: { type: SchemaType.NUMBER, description: 'Endurance bahan bakar dalam jam dari soal.' },
+      sweepWidthNm: { type: SchemaType.NUMBER, description: 'Track spacing S (NM) dari rencana pencarian/worksheet terkait (mis. hasil sweep width Tabel N-4–N-9); bila belum ada, kirim 0.' },
+      assignedSubArea: { type: SchemaType.STRING, description: 'Sub-area yang ditugaskan bila soal menyebut (mis. Sub-Area 1, Datum Kiri).' },
+    },
+    required: ['sruName', 'sruType', 'homeBaseName'],
+  },
+};
+
 const IAMSAR_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: IAMSAR_SET_FIELDS_TOOL_NAME,
     description: setIamsarFieldsToolDescription(),
     parameters: setIamsarFieldsToolParameters() as FunctionDeclaration['parameters'],
   },
+  IAMSAR_ASSET_ALLOCATION_DECLARATION,
   ...tools.filter((tool) => tool.name === 'ask_for_case_data'),
 ];
 
@@ -924,7 +951,7 @@ async function runForcedWorksheetRetry(
   systemPrompt: string = SYSTEM_PROMPT,
   deadlineMs?: number,
   /** PEMISAHAN PROFIL: profil IAMSAR memakai instruksi & tool IAMSAR. */
-  retryConfig?: { instruction: string; toolNames: readonly string[] },
+  retryConfig?: { instruction: string; toolNames: readonly string[]; declarations?: FunctionDeclaration[] },
 ): Promise<Array<{ type?: string; name?: string; arguments?: unknown }> | null> {
   const orderedModels = [primaryModel, ...modelChain.filter((model) => model !== primaryModel)];
   for (const model of orderedModels) {
@@ -955,7 +982,7 @@ async function runForcedWorksheetRetry(
           // satu pun tool worksheet).
           tool_choice: 'any',
         },
-        tools: tools
+        tools: (retryConfig?.declarations ?? tools)
           .filter((tool) => (retryConfig?.toolNames ?? WORKSHEET_TOOL_NAMES).includes(tool.name))
           .map((tool) => ({
             type: 'function',
@@ -1822,8 +1849,11 @@ ${describeDependencyGraph()}`;
         normalizeSchema,
         effectiveSystemPrompt,
         geminiDeadlineMs,
-        // Profil IAMSAR: instruksi + tool set_iamsar_fields (bukan worksheet AusSAR).
-        isIamsarProfile ? { instruction: IAMSAR_FORCED_RETRY_INSTRUCTION, toolNames: IAMSAR_TOOL_NAMES } : undefined,
+        // Profil IAMSAR: instruksi + tool IAMSAR (set_iamsar_fields +
+        // set_iamsar_asset_allocation_case + ask_for_case_data) — bukan
+        // worksheet AusSAR; deklarasi dikirim eksplisit karena array modul
+        // "tools" hanya memuat deklarasi AusSAR.
+        isIamsarProfile ? { instruction: IAMSAR_FORCED_RETRY_INSTRUCTION, toolNames: IAMSAR_TOOL_NAMES, declarations: IAMSAR_TOOL_DECLARATIONS } : undefined,
       );
       const retryWorksheet = forcedRetrySteps?.filter((step) => step.type === 'function_call' && typeof step.name === 'string'
         && step.name !== 'save_case_data_bank') ?? [];
