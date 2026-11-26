@@ -167,12 +167,19 @@ function resolveAssignedAreaNm2(input: SruAssetInput, aoNm2: number): number {
   return 0;
 }
 
-function estCommon(input: SruAssetInput, csp: LatLng, exitPoint: LatLng, aoNm2: number) {
+function estCommon(input: SruAssetInput, csp: LatLng, exitPoint: LatLng, aoNm2: number, route?: EstRoutePoints) {
   const validTransitSpeed = input.transitSpeedKts > 0;
-  const transitGoDist = chartMinutesNm(input.homeBasePos, csp);
-  const transitBackDist = chartMinutesNm(exitPoint, input.homeBasePos);
-  const transitGoHours = validTransitSpeed ? transitGoDist / input.transitSpeedKts : 0;
-  const transitBackHours = validTransitSpeed ? transitBackDist / input.transitSpeedKts : 0;
+  // Rute transit (master prompt §7/§8): Transit Go = Departure Point → CSP;
+  // Transit Back = Exit Point → Return Destination. Kosong → fallback posisi
+  // pangkalan lembar (perilaku lama — pemanggil tanpa rute tidak berubah).
+  const goFrom = route?.goFrom ?? input.homeBasePos;
+  const backTo = route?.backTo ?? input.homeBasePos;
+  const transitGoDist = chartMinutesNm(goFrom, csp);
+  const transitBackDist = chartMinutesNm(exitPoint, backTo);
+  const goSpeedKts = route?.goSpeedKts ?? input.transitSpeedKts;
+  const backSpeedKts = route?.backSpeedKts ?? input.transitSpeedKts;
+  const transitGoHours = goSpeedKts > 0 ? transitGoDist / goSpeedKts : 0;
+  const transitBackHours = backSpeedKts > 0 ? transitBackDist / backSpeedKts : 0;
   const totalTransitMinutes = (transitGoHours + transitBackHours) * 60;
   return {
     validTransitSpeed,
@@ -186,14 +193,32 @@ function estCommon(input: SruAssetInput, csp: LatLng, exitPoint: LatLng, aoNm2: 
   };
 }
 
+/**
+ * Titik & kecepatan rute transit per-leg (master prompt §7/§8) — Transit Go
+ * dihitung Departure Point → CSP (BUKAN pangkalan → datum/pusat area),
+ * Transit Back Exit Point → Return Destination (BUKAN area → pusat/datum).
+ * Kecepatan per-leg kosong → fallback V transit lembar (tidak dicampur V cari).
+ */
+export interface EstRoutePoints {
+  /** Departure Point rute Transit Go (default: posisi pangkalan lembar). */
+  goFrom?: LatLng;
+  /** Return Destination rute Transit Back (default: posisi pangkalan lembar). */
+  backTo?: LatLng;
+  /** Transit Speed Go (kt) — kosong → V transit lembar. */
+  goSpeedKts?: number;
+  /** Transit Speed Back (kt) — kosong → V transit lembar. */
+  backSpeedKts?: number;
+}
+
 /** Lembar EST AIR — engine AusSAR (calculateSruAsset) TANPA EST. */
 export function computeEstAirWorksheet(
   input: SruAssetInput,
   csp: LatLng,
   exitPoint: LatLng,
   aoNm2 = 0,
+  route?: EstRoutePoints,
 ): EstWorksheetResult {
-  const t = estCommon(input, csp, exitPoint, aoNm2);
+  const t = estCommon(input, csp, exitPoint, aoNm2, route);
   const engine = estEngineType(input);
   // Paritas AusSAR: variable 15% piston / 10% turbin & helikopter; reserve
   // 45' piston / 30' turbin & helikopter; TAF cerah 0' / inter 30' / tempo 60'.
@@ -280,8 +305,9 @@ export function computeEstMaritimeWorksheet(
   csp: LatLng,
   exitPoint: LatLng,
   aoNm2 = 0,
+  route?: EstRoutePoints,
 ): EstWorksheetResult {
-  const t = estCommon(input, csp, exitPoint, aoNm2);
+  const t = estCommon(input, csp, exitPoint, aoNm2, route);
   const tsfMinutes = t.totalTransitMinutes;
 
   const oseMinutes = input.enduranceHours > 0 ? t.enduranceMinutes - tsfMinutes : null;
@@ -355,10 +381,11 @@ export function computeEstWorksheet(
   csp: LatLng,
   exitPoint: LatLng,
   aoNm2 = 0,
+  route?: EstRoutePoints,
 ): EstWorksheetResult {
   return assetDomain(input.type) === 'udara'
-    ? computeEstAirWorksheet(input, csp, exitPoint, aoNm2)
-    : computeEstMaritimeWorksheet(input, csp, exitPoint, aoNm2);
+    ? computeEstAirWorksheet(input, csp, exitPoint, aoNm2, route)
+    : computeEstMaritimeWorksheet(input, csp, exitPoint, aoNm2, route);
 }
 
 // ============================================================================

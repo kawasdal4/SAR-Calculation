@@ -188,10 +188,10 @@ export default function IamsarEstOriginalSheet({
     return (
       <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-red-300 bg-red-50 px-6 py-10 text-center">
         <AlertTriangle className="h-7 w-7 text-red-600" />
-        <div className="text-sm font-bold text-slate-900">
+        <div className="text-[9px] font-bold text-slate-900">
           Lembar EST asli gagal dimuat — {sheetLabel}
         </div>
-        <p className="max-w-lg text-xs leading-relaxed text-slate-700">
+        <p className="max-w-lg text-[9px] leading-relaxed text-slate-700">
           Lembar: {sheetLabel} · Halaman: 1 · Fase: {error.phase} · Penyebab: {error.cause}. Tidak
           ada tampilan pengganti sesuai kebijakan worksheet asli — muat ulang setelah masalah
           jaringan/konfigurasi teratasi.
@@ -207,15 +207,15 @@ export default function IamsarEstOriginalSheet({
     <div className="space-y-2">
       {/* Bilah zoom (idiom IamsarWorksheetLayout) + legenda overlay */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
-        <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
+        <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[9px] font-bold text-white">
           Halaman asli · {sheetLabel} (Formula_IAMSAR)
         </span>
         {asset && (
-          <span className="rounded-md bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-900 border border-purple-200">
+          <span className="rounded-md bg-purple-50 px-2 py-0.5 text-[9px] font-bold text-purple-900 border border-purple-200">
             SRU: {asset.name?.trim() || '(belum dinamai)'} — 1 worksheet = 1 SRU
           </span>
         )}
-        <span className="mr-1 ml-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+        <span className="mr-1 ml-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
           Zoom
         </span>
         {ZOOM_PRESETS.map((p) => (
@@ -224,7 +224,7 @@ export default function IamsarEstOriginalSheet({
             type="button"
             onClick={() => setZoom(p.value)}
             className={
-              'rounded-md px-2 py-1 text-[11px] font-bold transition-colors ' +
+              'rounded-md px-2 py-1 text-[9px] font-bold transition-colors ' +
               (zoom === p.value
                 ? 'bg-slate-900 text-white'
                 : 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50')
@@ -249,10 +249,10 @@ export default function IamsarEstOriginalSheet({
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
-        <span className="ml-1 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700">
+        <span className="ml-1 rounded-md bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-700">
           {zoomLabel}
         </span>
-        <span className="ml-auto flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+        <span className="ml-auto flex flex-wrap items-center gap-2 text-[9px] text-slate-500">
           <span className="flex items-center gap-1">
             <span className="inline-block h-2 w-4 rounded-sm" style={{ background: FILL_COLOR }} />
             isian operator
@@ -357,7 +357,7 @@ export default function IamsarEstOriginalSheet({
       </div>
 
       {!asset && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[9px] text-amber-900">
           Template lembar EST {sheetLabel} tampil kosong — tambahkan SRU (tombol{" "}
           <b>＋ Alut {domain === 'udara' ? 'Udara' : 'Laut'}</b> atau dari bank data) lalu lengkapi
           input lembar; nilai mengisi lembar ini otomatis dari engine yang sama dengan

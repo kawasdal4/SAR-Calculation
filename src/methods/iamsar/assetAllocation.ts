@@ -21,7 +21,31 @@
 
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import { type SruAssetInput } from '@/lib/sar/assetAllocation';
-import { computeEstWorksheet } from './estWorksheet';
+import { computeEstWorksheet, type EstRoutePoints } from './estWorksheet';
+
+/**
+ * Rute transit SATU lembar SRU (master prompt §7/§8): Transit Go =
+ * Departure Point → CSP, Transit Back = Exit Point → Return Destination.
+ * CSP/Exit Point per SRU berasal dari geometri search pattern lembar itu
+ * (modul assetPattern) — TIDAK lagi satu CSP/Exit global untuk semua SRU.
+ */
+export interface IamsarAssetRoute {
+  /** Commence Search Point (tujuan Transit Go) — geometri/override lembar. */
+  csp: LatLng;
+  /** Exit Point (awal rute Transit Back) — geometri/override lembar. */
+  exitPoint: LatLng;
+  /** Departure Point (default: posisi pangkalan lembar). */
+  goFrom?: LatLng;
+  /** Return Destination (default: posisi pangkalan lembar). */
+  backTo?: LatLng;
+  /** Transit Speed Go (kt) — default: V transit lembar. */
+  goSpeedKts?: number;
+  /** Transit Speed Back (kt) — default: V transit lembar. */
+  backSpeedKts?: number;
+}
+
+/** Peta rute per Asset ID (multi-SRU — setiap fasilitas berdiri sendiri). */
+export type IamsarAssetRoutesByAsset = Record<string, IamsarAssetRoute>;
 
 /** Hasil hitung SATU lembar SRU (lembar EST template asli — tanpa EST 0.85). */
 export interface IamsarAssetCalculation {
@@ -92,8 +116,19 @@ export function calculateIamsarSruAsset(
   csp: LatLng,
   exitPoint: LatLng,
   aoNm2 = 0,
+  route?: IamsarAssetRoute,
 ): IamsarAssetCalculation {
-  const est = computeEstWorksheet(input, csp, exitPoint, aoNm2);
+  // Rute per-SRU (master prompt §12): bila lembar punya CSP/Exit/departure/
+  // return sendiri, pakai itu; fallback argumen global (kompatibilitas lama).
+  const est = computeEstWorksheet(
+    input,
+    route?.csp ?? csp,
+    route?.exitPoint ?? exitPoint,
+    aoNm2,
+    route
+      ? { goFrom: route.goFrom, backTo: route.backTo, goSpeedKts: route.goSpeedKts, backSpeedKts: route.backSpeedKts }
+      : undefined,
+  );
   return {
     ...est,
     totalTransitHours: est.transitGoHours + est.transitBackHours,
@@ -105,11 +140,15 @@ export function calculateIamsarAssetAllocationSummary(
   assets: SruAssetInput[],
   csp: LatLng,
   exitPoint: LatLng,
-  requiredAreaAoNm2: number
+  requiredAreaAoNm2: number,
+  routesByAsset?: IamsarAssetRoutesByAsset,
 ): IamsarAssetAllocationSummary {
   // Ao diteruskan ke tiap lembar untuk fallback luas area pada baris NOTES
-  // (lembar tanpa sub-area tertentu dinilai terhadap Ao penuh).
-  const perAsset = assets.map((a) => calculateIamsarSruAsset(a, csp, exitPoint, requiredAreaAoNm2));
+  // (lembar tanpa sub-area tertentu dinilai terhadap Ao penuh). Rute per
+  // lembar (routesByAsset) menang atas CSP/Exit global — multi-SRU §12.
+  const perAsset = assets.map((a) =>
+    calculateIamsarSruAsset(a, csp, exitPoint, requiredAreaAoNm2, routesByAsset?.[a.id]),
+  );
   const totalSweepAreaNm2 = perAsset.filter((r) => r.isValid).reduce((sum, r) => sum + r.sweepAreaNm2, 0);
   const Ao = requiredAreaAoNm2;
   const coverageRatio = Ao > 0 ? totalSweepAreaNm2 / Ao : 0;

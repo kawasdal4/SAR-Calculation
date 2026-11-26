@@ -30,6 +30,10 @@ import {
   assetDomain,
 } from './assetAllocation';
 import { type LatLng } from './sarCalculations';
+import {
+  sanitizeAssetPatternPlan,
+  type IamsarAssetPatternPlan,
+} from '@/methods/iamsar/assetPattern';
 
 export type IamsarAssetAllocDomain = 'udara' | 'laut';
 
@@ -46,6 +50,14 @@ export interface IamsarAssetAllocPersist {
    * (tidak ada angka rekaan).
    */
   depTimeByAsset?: Record<string, string>;
+  /**
+   * Rencana Search Pattern & Transit Route per lembar SRU (assetId → plan;
+   * master prompt §3/§12 — setiap Search Facility punya pattern, S, CSP,
+   * Exit Point, departure/return sendiri). CSP/Exit Point hasil geometri
+   * plan MENANG atas `csp`/`exitPoint` global (legacy fallback untuk lembar
+   * tanpa plan). Field aditif — persist lama tanpa kunci ini tetap sah.
+   */
+  plansByAsset?: Record<string, IamsarAssetPatternPlan>;
 }
 
 export const IAMSAR_ASSET_ALLOC_EMPTY_POS: LatLng = { lat: 0, lng: 0 };
@@ -81,6 +93,14 @@ export function readIamsarAssetAllocPersist(domain: IamsarAssetAllocDomain): Iam
     if (saved.csp && typeof saved.csp.lat === 'number' && typeof saved.csp.lng === 'number') persist.csp = saved.csp;
     if (saved.exitPoint && typeof saved.exitPoint.lat === 'number' && typeof saved.exitPoint.lng === 'number') persist.exitPoint = saved.exitPoint;
     if (typeof saved.ao === 'number') persist.ao = saved.ao;
+    if (saved.depTimeByAsset) persist.depTimeByAsset = saved.depTimeByAsset;
+    if (saved.plansByAsset && typeof saved.plansByAsset === 'object') {
+      const plans: Record<string, IamsarAssetPatternPlan> = {};
+      for (const [assetId, raw] of Object.entries(saved.plansByAsset)) {
+        plans[assetId] = sanitizeAssetPatternPlan(raw, assetId);
+      }
+      persist.plansByAsset = plans;
+    }
     return persist;
   } catch {
     return IAMSAR_ASSET_ALLOC_EMPTY_PERSIST;

@@ -32,7 +32,7 @@
  */
 
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -64,7 +64,22 @@ import {
 } from '@/lib/sar/iamsarAssetBank';
 import {
   calculateIamsarAssetAllocationSummary,
+  type IamsarAssetRoutesByAsset,
+  type IamsarAssetRoute,
 } from '@/methods/iamsar/assetAllocation';
+import {
+  emptyAssetPatternPlan,
+  computeAssetPatternGeometry,
+  effectivePlanPoints,
+  resolveEffectiveTrackSpacing,
+  resolveChainStatus,
+  recordChainIteration,
+  countTrackSpacingChanges,
+  iterationSignature,
+  type IamsarAssetPatternPlan,
+} from '@/methods/iamsar/assetPattern';
+import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import IamsarAssetPatternPanel from './IamsarAssetPatternPanel';
 import {
   EST_TEMPLATE_PATH,
 } from '@/methods/iamsar/estWorksheet';
@@ -120,6 +135,10 @@ export default function IamsarAssetAllocationWorksheet({
   // on-scene (master prompt §5.1/§5.2/§7: ETA = keberangkatan + transit satu
   // arah Tr Go; disimpan di persist domain ini — bukan tipe bersama AusSAR).
   const [depTimeByAsset, setDepTimeByAsset] = useState<Record<string, string>>({});
+  // Rencana Search Pattern & Transit Route per lembar SRU (master prompt §3/
+  // §12): pattern, track spacing preliminary/final, CSP/Exit Point geometri,
+  // override planner, departure/return, status chain & riwayat iterasi.
+  const [plansByAsset, setPlansByAsset] = useState<Record<string, IamsarAssetPatternPlan>>({});
   // Tanda persist lokal sudah dimuat — mencegah save default menimpa data.
   const [hydrated, setHydrated] = useState(false);
 
@@ -131,6 +150,7 @@ export default function IamsarAssetAllocationWorksheet({
     if (saved.exitPoint.lat !== 0 || saved.exitPoint.lng !== 0) setExitPoint(saved.exitPoint);
     if (saved.ao > 0) setAo(saved.ao);
     if (saved.depTimeByAsset) setDepTimeByAsset(saved.depTimeByAsset);
+    if (saved.plansByAsset) setPlansByAsset(saved.plansByAsset);
     setHydrated(true);
   }, [domain]);
 
@@ -144,8 +164,8 @@ export default function IamsarAssetAllocationWorksheet({
   // Simpan setiap perubahan setelah hydration (instansi mandiri per domain).
   useEffect(() => {
     if (!hydrated) return;
-    writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao, depTimeByAsset } satisfies IamsarAssetAllocPersist);
-  }, [domain, hydrated, assets, csp, exitPoint, ao, depTimeByAsset]);
+    writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao, depTimeByAsset, plansByAsset } satisfies IamsarAssetAllocPersist);
+  }, [domain, hydrated, assets, csp, exitPoint, ao, depTimeByAsset, plansByAsset]);
 
   // "Bersihkan Semua" profil IAMSAR (page.tsx) menyiarkan event ini —
   // kosongkan instansi alokasi aset IAMSAR juga.
@@ -156,6 +176,7 @@ export default function IamsarAssetAllocationWorksheet({
       setExitPoint(IAMSAR_ASSET_ALLOC_EMPTY_POS);
       setAo(0);
       setDepTimeByAsset({});
+      setPlansByAsset({});
       setActiveAssetId('');
     };
     window.addEventListener('sar:iamsar-assets-clear', onClear);
@@ -188,15 +209,168 @@ export default function IamsarAssetAllocationWorksheet({
   }, [domain]);
 
   // Kalkulasi versi IAMSAR — TANPA penghitungan EST (lihat header modul).
+  // Track spacing & rute per-SRU: S final (baris 10 EA kolom tertaut) menang
+  // atas S preliminary; CSP/Exit Point dari geometri pattern lembar (atau
+  // Planner Override) menang atas CSP/Exit global domain (fallback legacy).
+  const { store: formStore, results: formResults } = useIamsarFormStoreLive();
+  const eaColumnSnm = (col: number): number | null => {
+    const v = parseFloat(formStore.values[`ea.c${col}.s`]?.trim() ?? '');
+    return Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const eaColumns = useMemo(() => {
+    return Array.from({ length: 5 }, (_, i) => ({
+      col: i + 1,
+      soNm: formResults.ea?.soByColumn?.[i] ?? null,
+      sNm: formResults.ea?.columns?.[i]?.sNm ?? eaColumnSnm(i + 1),
+    }));
+     
+  }, [formResults.ea, formStore.values]);
+
+  /** Rute transit satu lembar dari rencana pola (undefined = fallback global). */
+  const routeOfPlan = (asset: SruAssetInput, plan: IamsarAssetPatternPlan | undefined): IamsarAssetRoute | undefined => {
+    if (!plan || plan.code === '') return undefined;
+    const eaS = plan.eaColumn >= 1 ? eaColumnSnm(plan.eaColumn) : null;
+    const effS = resolveEffectiveTrackSpacing(plan, eaS);
+    const geometry = computeAssetPatternGeometry(plan, effS.sNm);
+    const points = effectivePlanPoints(plan, geometry, effS.sNm);
+    if (!points.csp || !points.exit) return undefined;
+    return {
+      csp: points.csp,
+      exitPoint: points.exit,
+      goFrom: plan.departurePos ?? undefined,
+      backTo: plan.returnPos ?? undefined,
+      goSpeedKts: plan.transitSpeedGoKts > 0 ? plan.transitSpeedGoKts : undefined,
+      backSpeedKts: plan.transitSpeedBackKts > 0 ? plan.transitSpeedBackKts : undefined,
+    };
+  };
+
+  const routesByAsset = useMemo<IamsarAssetRoutesByAsset>(() => {
+    const routes: IamsarAssetRoutesByAsset = {};
+    for (const a of assets) {
+      const route = routeOfPlan(a, plansByAsset[a.id]);
+      if (route) routes[a.id] = route;
+    }
+    return routes;
+     
+  }, [assets, plansByAsset, formStore.values['ea.c1.s'], formStore.values['ea.c2.s'], formStore.values['ea.c3.s'], formStore.values['ea.c4.s'], formStore.values['ea.c5.s']]);
+
   const summary = useMemo(() => {
-    return calculateIamsarAssetAllocationSummary(assets, csp, exitPoint, ao);
-  }, [assets, csp, exitPoint, ao]);
+    return calculateIamsarAssetAllocationSummary(assets, csp, exitPoint, ao, routesByAsset);
+  }, [assets, csp, exitPoint, ao, routesByAsset]);
   const hasValidAssets = summary.perAsset.some((result) => result.isValid);
   const activeAsset = assets.find((asset) => asset.id === activeAssetId) ?? assets[0];
   const activeResult = activeAsset
     ? summary.perAsset.find((result) => result.asset.id === activeAsset.id)
     : undefined;
   const activeDomain = activeAsset ? assetDomain(activeAsset.type) : domain;
+
+  // ===== Rencana Search Pattern lembar AKTIF (master prompt §3/§10/§11) =====
+  const activePlan = useMemo(() => {
+    if (!activeAsset) return undefined;
+    return plansByAsset[activeAsset.id] ?? emptyAssetPatternPlan(activeAsset.id);
+  }, [activeAsset, plansByAsset]);
+
+  const activePattern = useMemo(() => {
+    if (!activePlan) return undefined;
+    const eaS = activePlan.eaColumn >= 1 ? eaColumnSnm(activePlan.eaColumn) : null;
+    const effS = resolveEffectiveTrackSpacing(activePlan, eaS);
+    const geometry = computeAssetPatternGeometry(activePlan, effS.sNm);
+    const points = effectivePlanPoints(activePlan, geometry, effS.sNm);
+    return { effS, geometry, points };
+     
+  }, [activePlan, formStore.values['ea.c1.s'], formStore.values['ea.c2.s'], formStore.values['ea.c3.s'], formStore.values['ea.c4.s'], formStore.values['ea.c5.s']]);
+
+  // Signature hasil berjalan (S, CSP, Exit, TrGo, TrBack, OSE) — perubahan
+  // apapun = satu iterasi baru pada riwayat berbatas (master prompt §11).
+  const iterValues = activePattern && activePlan && activePlan.code !== ''
+    && activePattern.points.csp !== null && activePattern.points.exit !== null
+    ? {
+      sNm: activePattern.effS.sNm,
+      sSource: activePattern.effS.source,
+      csp: activePattern.points.csp,
+      exit: activePattern.points.exit,
+      transitGoNm: activeResult && activeResult.transitGoDistanceNm > 0 ? activeResult.transitGoDistanceNm : null,
+      transitBackNm: activeResult && activeResult.transitBackDistanceNm > 0 ? activeResult.transitBackDistanceNm : null,
+      oseMinutes: activeResult?.oseMinutes ?? null,
+    }
+    : null;
+  const currentSig = iterValues ? iterationSignature(iterValues) : null;
+  const patternStatus: ReturnType<typeof resolveChainStatus> = activePattern && activePlan
+    ? resolveChainStatus({
+      plan: activePlan,
+      sNm: activePattern.effS.sNm,
+      sSource: activePattern.effS.source,
+      pointsOk: activePattern.points.csp !== null && activePattern.points.exit !== null,
+      sChangeCount: countTrackSpacingChanges(activePlan),
+      lastRecordedSig: activePlan.history.length > 0
+        ? iterationSignature(activePlan.history[activePlan.history.length - 1])
+        : null,
+      currentSig,
+    })
+    : 'initial-estimate';
+
+  // Catat iterasi berjalan bila signature berubah (riwayat dedupe by sig —
+  // tidak ada loop render: nilai sama → recordChainIteration mengembalikan
+  // objek lama → state tidak berubah).
+  const iterRef = useRef<{ sig: string; entry: Parameters<typeof recordChainIteration>[1] } | null>(null);
+  iterRef.current = currentSig && iterValues && activePattern
+    ? {
+      sig: currentSig,
+      entry: {
+        ...iterValues,
+        trigger: activePattern.effS.source === 'ea-final'
+          ? 'ea-final'
+          : activePattern.effS.source === 'preliminary' ? 'preliminary' : 'parameter',
+      },
+    }
+    : null;
+  useEffect(() => {
+    const cur = iterRef.current;
+    if (!cur || !activeAsset) return;
+    setPlansByAsset((prev) => {
+      const existing = prev[activeAsset.id];
+      if (!existing) return prev;
+      const next = recordChainIteration(existing, cur.entry);
+      if (next === existing) return prev;
+      return { ...prev, [activeAsset.id]: next };
+    });
+     
+  }, [currentSig, activeAssetId, domain]);
+
+  /** Perbarui rencana pola lembar (patch aditif — field lain tetap). */
+  const updatePlan = (assetId: string, patch: Partial<IamsarAssetPatternPlan>) => {
+    setPlansByAsset((prev) => ({
+      ...prev,
+      [assetId]: { ...(prev[assetId] ?? emptyAssetPatternPlan(assetId)), ...patch },
+    }));
+  };
+  /** Simpan override CSP/Exit TERPISAH dari geometri + alasan + S saat disimpan. */
+  const setPointOverride = (assetId: string, kind: 'csp' | 'exit', pos: LatLng, reason: string) => {
+    setPlansByAsset((prev) => {
+      const base = prev[assetId] ?? emptyAssetPatternPlan(assetId);
+      const eaS = base.eaColumn >= 1 ? eaColumnSnm(base.eaColumn) : null;
+      const effS = resolveEffectiveTrackSpacing(base, eaS);
+      return {
+        ...prev,
+        [assetId]: {
+          ...base,
+          [kind === 'csp' ? 'cspOverride' : 'exitOverride']: { pos, reason, ackSnm: effS.sNm ?? 0, setAt: new Date().toISOString() },
+        },
+      };
+    });
+  };
+  const clearPointOverride = (assetId: string, kind: 'csp' | 'exit') => {
+    setPlansByAsset((prev) => {
+      const base = prev[assetId] ?? emptyAssetPatternPlan(assetId);
+      return { ...prev, [assetId]: { ...base, [kind === 'csp' ? 'cspOverride' : 'exitOverride']: null } };
+    });
+  };
+  const toggleConfirmPlan = (assetId: string) => {
+    setPlansByAsset((prev) => {
+      const base = prev[assetId] ?? emptyAssetPatternPlan(assetId);
+      return { ...prev, [assetId]: { ...base, confirmed: !base.confirmed } };
+    });
+  };
 
   const addAsset = (type: SruType) => {
     const newAsset: SruAssetInput = {
@@ -314,12 +488,12 @@ export default function IamsarAssetAllocationWorksheet({
             <div className="flex items-center gap-2">
               <Anchor className="h-5 w-5 text-purple-700" />
               <div>
-                <CardTitle className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                <CardTitle className="text-[9px] text-[9px] font-bold text-slate-900 tracking-tight">
                   PENGHITUNGAN ALOKASI ASET SRU — IAMSAR
-                  {domain === 'udara' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-sky-700 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Udara</span>}
-                  {domain === 'laut' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-blue-800 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Laut</span>}
+                  {domain === 'udara' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-sky-700 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Udara</span>}
+                  {domain === 'laut' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-blue-800 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Laut</span>}
                 </CardTitle>
-                <p className="text-[11px] text-slate-500 font-mono">
+                <p className="text-[9px] text-slate-500 font-mono">
                   Worksheet template ASLI tampil + nilai overlay (EST Air/EST Mar — Formula_IAMSAR); 1 worksheet = 1 SRU; berhenti di OSE → Zta
                 </p>
               </div>
@@ -332,7 +506,7 @@ export default function IamsarAssetAllocationWorksheet({
                   ? 'Input/Area Belum Lengkap'
                   : summary.isSufficient ? 'Sweep Capacity: SUFFICIENT' : 'Sweep Capacity: DEFICIT'}
               </Badge>
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">
+              <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">
                 Total Sweep Area A: {summary.totalSweepAreaNm2.toFixed(2)} NM² / Ao: {ao.toFixed(2)} NM²
               </span>
               <button
@@ -340,7 +514,7 @@ export default function IamsarAssetAllocationWorksheet({
                 onClick={handleExportEstExcel}
                 disabled={exportingEst}
                 title="Input nilai lembar EST ke file template Excel ASLI (Formula_IAMSAR.xlsx) lalu unduh — alut udara → EST Air, alut laut → EST Mar, berhenti di OSE"
-                className="flex items-center gap-1.5 text-xs bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
+                className="flex items-center gap-1.5 text-[9px] bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
               >
                 <FileDown className="h-3.5 w-3.5" />
                 {exportingEst ? 'Menyiapkan…' : 'Unduh Excel EST (Template Asli)'}
@@ -348,7 +522,7 @@ export default function IamsarAssetAllocationWorksheet({
               <button
                 type="button"
                 onClick={() => printActiveWorksheetFit()}
-                className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
+                className="flex items-center gap-1.5 text-[9px] bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Cetak Lembar Ini
@@ -358,10 +532,25 @@ export default function IamsarAssetAllocationWorksheet({
         </CardHeader>
 
         <CardContent className="p-4 space-y-5">
+          {/* ======= LEMBAR EST TEMPLATE ASLI — PANEL PALING ATAS =======
+              Permintaan operator: template worksheet ASLI alokasi aset
+              digeser ke panel teratas (sebelum konteks operasi & input
+              lembar); lembar mengikuti SRU AKTIF di bar pilih lembar.
+              Nilai overlay dari engine yang sama dengan rekapitulasi. */}
+          <div className="space-y-2">
+            <h3 className="flex items-center gap-1.5 text-[9px] font-bold text-slate-800 uppercase tracking-wider">
+              <FileDown className="h-4 w-4 text-purple-700" />
+              Lembar EST Template Asli — 1 Worksheet = 1 SRU
+            </h3>
+            <IamsarEstOriginalSheet domain={domain} asset={activeAsset} result={activeResult} />
+          </div>
+
           {/* Konteks operasi — DIISI MANUAL (hasil worksheet IAMSAR: Datum
               K-13/K-14 untuk titik, App. L untuk luas area). Tanpa nilai
-              rekaan; angka 0 berarti belum diisi. */}
-          <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 text-xs grid grid-cols-1 md:grid-cols-3 gap-3">
+              rekaan; angka 0 berarti belum diisi. CSP/Exit Point global ini
+              kini FALLBACK untuk lembar tanpa rencana Search Pattern —
+              lembar dengan rencana memakai CSP/Exit geometrinya sendiri. */}
+          <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 text-[9px] grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="text-purple-900 font-bold block mb-1">Target Search Area (Ao):</label>
               <input
@@ -370,15 +559,15 @@ export default function IamsarAssetAllocationWorksheet({
                 step="0.01"
                 value={ao || ''}
                 onChange={(e) => setAo(Number(e.target.value) || 0)}
-                className="w-28 bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono text-base font-extrabold text-purple-950" suppressHydrationWarning
+                className="w-28 bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono text-[9px] font-extrabold text-purple-950" suppressHydrationWarning
               />
               <span className="font-mono text-purple-900 font-bold ml-1">NM²</span>
-              <span className="text-[10px] text-purple-700 block mt-0.5 font-sans">
+              <span className="text-[9px] text-purple-700 block mt-0.5 font-sans">
                 Luas area pencarian dari App. L (EA/EA Generalized)
               </span>
             </div>
             <div>
-              <span className="text-purple-900 font-bold block mb-1">Commence Search Point (CSP):</span>
+              <span className="text-purple-900 font-bold block mb-1">CSP Global (fallback):</span>
               <div className="flex gap-1.5">
                 <CoordinateFieldPopup
                   axis="lat"
@@ -393,12 +582,12 @@ export default function IamsarAssetAllocationWorksheet({
                   className="w-full bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono"
                 />
               </div>
-              <span className="text-[10px] text-purple-700 block mt-0.5 font-sans">
-                (Tujuan rute Transit Go seluruh SRU — dari Datum K-13/K-14)
+              <span className="text-[9px] text-purple-700 block mt-0.5 font-sans">
+                Tujuan Transit Go lembar TANPA rencana pola (dari Datum K-13/K-14)
               </span>
             </div>
             <div>
-              <span className="text-purple-900 font-bold block mb-1">Search Area Exit Point:</span>
+              <span className="text-purple-900 font-bold block mb-1">Exit Point Global (fallback):</span>
               <div className="flex gap-1.5">
                 <CoordinateFieldPopup
                   axis="lat"
@@ -413,8 +602,8 @@ export default function IamsarAssetAllocationWorksheet({
                   className="w-full bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono"
                 />
               </div>
-              <span className="text-[10px] text-purple-700 block mt-0.5 font-sans">
-                (Titik awal rute Transit Back ke Pangkalan Asal)
+              <span className="text-[9px] text-purple-700 block mt-0.5 font-sans">
+                Awal rute Transit Back lembar TANPA rencana pola
               </span>
             </div>
           </div>
@@ -438,12 +627,12 @@ export default function IamsarAssetAllocationWorksheet({
               <span className="flex items-center gap-1.5">
                 {/* Tab domain: hanya tampilkan tombol tambah sesuai domain tab. */}
                 {domain === 'laut' && (
-                  <button type="button" onClick={() => addAsset('rescue-vessel')} className="flex items-center gap-1 text-[11px] bg-blue-700 hover:bg-blue-800 text-white font-bold px-2.5 py-1 rounded-full transition">
+                  <button type="button" onClick={() => addAsset('rescue-vessel')} className="flex items-center gap-1 text-[9px] bg-blue-700 hover:bg-blue-800 text-white font-bold px-2.5 py-1 rounded-full transition">
                     <Plus className="h-3 w-3" /> Alut Laut
                   </button>
                 )}
                 {domain === 'udara' && (
-                  <button type="button" onClick={() => addAsset('fixed-wing-aircraft')} className="flex items-center gap-1 text-[11px] bg-sky-700 hover:bg-sky-800 text-white font-bold px-2.5 py-1 rounded-full transition">
+                  <button type="button" onClick={() => addAsset('fixed-wing-aircraft')} className="flex items-center gap-1 text-[9px] bg-sky-700 hover:bg-sky-800 text-white font-bold px-2.5 py-1 rounded-full transition">
                     <Plus className="h-3 w-3" /> Alut Udara
                   </button>
                 )}
@@ -458,7 +647,7 @@ export default function IamsarAssetAllocationWorksheet({
                     e.currentTarget.value = '';
                   }}
                   title="Tambah lembar dari bank data alut udara & laut (copy profil AusSAR)"
-                  className="text-[11px] font-semibold bg-white border border-slate-300 hover:border-slate-400 rounded-full px-2.5 py-1 max-w-52 truncate"
+                  className="text-[9px] font-semibold bg-white border border-slate-300 hover:border-slate-400 rounded-full px-2.5 py-1 max-w-52 truncate"
                 >
                   <option value="">＋ Dari Bank ({bankAlut.length})…</option>
                   {bankAlut.map((entry) => (
@@ -476,7 +665,7 @@ export default function IamsarAssetAllocationWorksheet({
             <div className="space-y-4 border border-slate-300 rounded-lg p-4 bg-white">
               {/* Identitas lembar */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                <h3 className="text-[9px] font-bold text-slate-900 uppercase tracking-wider">
                   Lembar SRU: {activeAsset.name?.trim() || 'Belum dinamai'}
                   <span className="ml-2 font-normal normal-case text-slate-500">{SRU_TYPE_LABELS[activeAsset.type]}</span>
                 </h3>
@@ -499,9 +688,9 @@ export default function IamsarAssetAllocationWorksheet({
               </div>
 
               {/* Input parameter lembar ini */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-[9px]">
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Nama Aset / Call Sign</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Nama Aset / Call Sign</label>
                   <input
                     type="text"
                     value={activeAsset.name}
@@ -510,7 +699,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Jenis SRU (klasifikasi udara/laut)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Jenis SRU (klasifikasi udara/laut)</label>
                   <select
                     value={activeAsset.type}
                     onChange={(e) => updateAsset(activeAsset.id, 'type', e.target.value as SruType)}
@@ -525,7 +714,7 @@ export default function IamsarAssetAllocationWorksheet({
                   </select>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Pangkalan Asal (bandara/dermaga/pelabuhan)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Pangkalan Asal (bandara/dermaga/pelabuhan)</label>
                   <input
                     type="text"
                     value={activeAsset.homeBaseName}
@@ -535,7 +724,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Preset Pangkalan (bank bandara/pelabuhan/dermaga)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Preset Pangkalan (bank bandara/pelabuhan/dermaga)</label>
                   <select
                     value=""
                     onChange={(e) => {
@@ -564,7 +753,7 @@ export default function IamsarAssetAllocationWorksheet({
                   </select>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Latitude Pangkalan (DMS)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Latitude Pangkalan (DMS)</label>
                   <CoordinateFieldPopup
                     axis="lat"
                     value={activeAsset.homeBasePos.lat}
@@ -573,7 +762,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Longitude Pangkalan (DMS)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Longitude Pangkalan (DMS)</label>
                   <CoordinateFieldPopup
                     axis="lng"
                     value={activeAsset.homeBasePos.lng}
@@ -582,7 +771,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">{activeDomain === 'udara' ? 'V_TAS Transit (kt)' : 'V Transit (kt)'}</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">{activeDomain === 'udara' ? 'V_TAS Transit (kt)' : 'V Transit (kt)'}</label>
                   <input
                     type="number" min="0" value={activeAsset.transitSpeedKts || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'transitSpeedKts', Number(e.target.value) || 0)}
@@ -590,7 +779,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">V Cari (kt)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">V Cari (kt)</label>
                   <input
                     type="number" min="0" value={activeAsset.searchSpeedKts || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'searchSpeedKts', Number(e.target.value) || 0)}
@@ -598,7 +787,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Endurance E (jam)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Endurance E (jam)</label>
                   <input
                     type="number" step="0.5" min="0" value={activeAsset.enduranceHours || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'enduranceHours', Number(e.target.value) || 0)}
@@ -606,7 +795,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Track Spacing S (NM)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Track Spacing S (NM)</label>
                   <input
                     type="number" step="0.1" min="0" value={activeAsset.sweepWidthNm || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'sweepWidthNm', Number(e.target.value) || 0)}
@@ -614,7 +803,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Sub-Area yang Ditugaskan</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Sub-Area yang Ditugaskan</label>
                   <input
                     type="text"
                     value={activeAsset.assignedSubArea ?? '-'}
@@ -623,7 +812,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">CAPTAIN / PIC (header lembar EST)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">CAPTAIN / PIC (header lembar EST)</label>
                   <input
                     type="text"
                     value={activeAsset.pic ?? ''}
@@ -633,7 +822,7 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Luas Sub-Area Ditugaskan (NM²)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Luas Sub-Area Ditugaskan (NM²)</label>
                   <input
                     type="number"
                     min="0"
@@ -647,7 +836,7 @@ export default function IamsarAssetAllocationWorksheet({
                 </div>
                 {activeDomain === 'udara' && activeAsset.type !== 'helicopter' && (
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Engine Type (fixed-wing)</label>
+                    <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Engine Type (fixed-wing)</label>
                     <select
                       value={activeAsset.airEngineType ?? ''}
                       onChange={(e) => updateAsset(activeAsset.id, 'airEngineType', e.target.value === '' ? undefined : e.target.value as 'piston' | 'turbine')}
@@ -661,7 +850,7 @@ export default function IamsarAssetAllocationWorksheet({
                 )}
                 {activeDomain === 'udara' && (
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">TAF (Terminal Aerodrome Forecast)</label>
+                    <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">TAF (Terminal Aerodrome Forecast)</label>
                     <select
                       value={activeAsset.tafCondition ?? ''}
                       onChange={(e) => updateAsset(activeAsset.id, 'tafCondition', e.target.value === '' ? undefined : e.target.value as 'cerah' | 'inter' | 'tempo')}
@@ -676,13 +865,45 @@ export default function IamsarAssetAllocationWorksheet({
                 )}
                 {activeDomain === 'udara' && activeAsset.type === 'helicopter' && (
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Engine Helikopter</label>
+                    <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Engine Helikopter</label>
                     <div className="w-full bg-slate-100 border border-slate-300 rounded px-2 py-1.5 text-slate-600">
                       Helikopter → variable transit 10%, reserve 30&apos;
                     </div>
                   </div>
                 )}
               </div>
+
+              {/* ============ SEARCH PATTERN & TRANSIT ROUTE PLANNING ============
+                  Master prompt §3: panel khusus SEBELUM perhitungan akhir
+                  Transit Go/Back dan OSE — pola (katalog IAMSAR), track
+                  spacing preliminary vs final (baris 10 EA), CSP/Exit Point
+                  dari geometri engine, rute transit, override planner,
+                  status chain & riwayat iterasi berbatas. */}
+              {activeAsset && activePlan && activePattern && (
+                <IamsarAssetPatternPanel
+                  domain={domain}
+                  asset={{
+                    id: activeAsset.id,
+                    name: activeAsset.name,
+                    transitSpeedKts: activeAsset.transitSpeedKts,
+                    searchSpeedKts: activeAsset.searchSpeedKts,
+                    homeBasePos: activeAsset.homeBasePos,
+                    homeBaseName: activeAsset.homeBaseName,
+                    assignedSubArea: activeAsset.assignedSubArea,
+                  }}
+                  plan={activePlan}
+                  eaColumns={eaColumns}
+                  geometry={activePattern.geometry}
+                  points={activePattern.points}
+                  effS={activePattern.effS}
+                  status={patternStatus}
+                  sChangeCount={countTrackSpacingChanges(activePlan)}
+                  onUpdate={(patch) => updatePlan(activeAsset.id, patch)}
+                  onSetOverride={(kind, pos, reason) => setPointOverride(activeAsset.id, kind, pos, reason)}
+                  onClearOverride={(kind) => clearPointOverride(activeAsset.id, kind)}
+                  onToggleConfirm={() => toggleConfirmPlan(activeAsset.id)}
+                />
+              )}
 
               {/* Hasil hitung lembar ini — TANPA kotak EST (dihapus). */}
               {/* ETA on-scene (master prompt §5.1/§5.2/§7): waktu keberangkatan +
@@ -703,7 +924,7 @@ export default function IamsarAssetAllocationWorksheet({
                           return next;
                         })
                       }
-                      className="mt-0.5 w-32 rounded border border-slate-300 bg-white px-1.5 py-1 text-xs font-mono focus:border-sky-500 focus:outline-none"
+                      className="mt-0.5 w-32 rounded border border-slate-300 bg-white px-1.5 py-1 text-[9px] font-mono focus:border-sky-500 focus:outline-none"
                     />
                   </label>
                   <div className="rounded border border-slate-200 bg-white px-2 py-1.5">
@@ -724,13 +945,13 @@ export default function IamsarAssetAllocationWorksheet({
                       })()}
                     </span>
                   </div>
-                  <p className="max-w-md text-[10px] text-slate-500">
+                  <p className="max-w-md text-[9px] text-slate-500">
                     ETA on-scene = keberangkatan + transit satu arah (Tr Go). Kosong = belum tersedia —
                     worksheet Zta (L-1) memakai nilai lembar ini bila kolom ETA-nya kosong.
                   </p>
                 </div>
               )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-2 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-2 text-[9px]">
                 {[
                   { label: 'Transit Go', value: activeResult ? `${activeResult.transitGoDistanceNm.toFixed(1)} NM / ${activeResult.transitGoHours.toFixed(2)} jam` : '—' },
                   { label: 'Transit Back', value: activeResult ? `${activeResult.transitBackDistanceNm.toFixed(1)} NM / ${activeResult.transitBackHours.toFixed(2)} jam` : '—' },
@@ -747,7 +968,7 @@ export default function IamsarAssetAllocationWorksheet({
                   </div>
                 ))}
               </div>
-              {activeResult && <p className="text-[10px] text-slate-500 font-mono">{activeResult.statusMessage}</p>}
+              {activeResult && <p className="text-[9px] text-slate-500 font-mono">{activeResult.statusMessage}</p>}
               {/* Baris NOTES lembar EST (template Excel asli): mampu/tidak
                   menyapu search area + alasan + selisih waktu. */}
               {activeResult && activeResult.notes.length > 0 && (
@@ -755,13 +976,13 @@ export default function IamsarAssetAllocationWorksheet({
                   <span className="block text-[9px] font-bold uppercase tracking-wide text-amber-800">NOTES (baris lembar EST — diteruskan ke file Excel)</span>
                   <div className="mt-1 space-y-0.5">
                     {activeResult.notes.map((line, i) => (
-                      <p key={i} className="text-[11px] text-amber-950 leading-snug">{line}</p>
+                      <p key={i} className="text-[9px] text-amber-950 leading-snug">{line}</p>
                     ))}
                   </div>
                 </div>
               )}
-              <p className="text-[10px] text-slate-500">
-                Jarak transit diukur di peta (skala 1 menit peta = 1 NM): pangkalan → CSP (Go) dan Exit Point → pangkalan (Back).
+              <p className="text-[9px] text-slate-500">
+                Jarak transit diukur di peta (skala 1 menit peta = 1 NM): Departure Point → CSP (Go) dan Exit Point → Return Destination (Back) — dari rencana Search Pattern lembar; tanpa rencana → CSP/Exit global fallback.
                 {' '}TSF udara = Tr Go + Tr Back + variable transit (piston 15%/turbin 10%) + reserve (45&apos;/30&apos;) + TAF (cerah 0&apos;/inter 30&apos;/tempo 60&apos;);
                 {' '}TSF laut = Tr Go + Tr Back; OSE = endurance − TSF; luas sapuan A = (OSE/60) × V cari × S —
                 {' '}tanpa faktor EST 0.85 (engine AusSAR, perbedaan IAMSAR); worksheet berhenti di OSE → nilai diteruskan ke worksheet Zta.
@@ -769,29 +990,14 @@ export default function IamsarAssetAllocationWorksheet({
             </div>
           )}
 
-          {/* ============ LEMBAR EST TEMPLATE ASLI (1 WORKSHEET = 1 SRU) ============
-              Permintaan operator: worksheet Alokasi Aset tampil SEPERTI TAB
-              LAIN — halaman template ASLI (EST Air/EST Mar cetak
-              Formula_IAMSAR.xlsx) digambar utuh + NILAI di-OVERLAY pada kotak
-              isian (engine sama dengan rekapitulasi & ekspor Excel EST).
-              Lembar mengikuti SRU AKTIF di bar pilih lembar di atas; template
-              tetap tampil (kosong) sebelum ada SRU. */}
-          <div className="space-y-2">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
-              <FileDown className="h-4 w-4 text-purple-700" />
-              Lembar EST Template Asli — 1 Worksheet = 1 SRU
-            </h3>
-            <IamsarEstOriginalSheet domain={domain} asset={activeAsset} result={activeResult} />
-          </div>
-
           {/* ================= REKAPITULASI ARMADA ================= */}
           <div className="space-y-2">
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-[9px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
               <Compass className="h-4 w-4 text-emerald-700" /> Rekapitulasi: Transit, OSE & Sweep Width Area A (Seluruh Lembar)
             </h3>
 
             <div className="overflow-x-auto border border-slate-300 rounded shadow-2xs">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-[9px] border-collapse">
                 <thead>
                   <tr className="bg-slate-200/80 text-slate-700 font-semibold border-b border-slate-300">
                     <th className="py-2 px-3 text-left">Unit SRU</th>
@@ -803,26 +1009,26 @@ export default function IamsarAssetAllocationWorksheet({
                     <th className="py-2 px-3 text-right bg-emerald-50 text-emerald-950">Sweep Width Area A (NM²)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
+                <tbody className="divide-y divide-slate-200 font-mono text-[9px]">
                   {summary.perAsset.map((res) => (
                     <tr key={res.asset.id} className={`hover:bg-slate-50 ${res.asset.id === activeAsset?.id ? 'bg-purple-50/60' : ''}`}>
                       <td className="py-1.5 px-3 font-sans font-bold text-slate-900">
                         <button type="button" onClick={() => setActiveAssetId(res.asset.id)} className="hover:underline text-left">
                           {res.asset.name || '(tanpa nama)'}
                         </button>
-                        <span className="block text-[10px] text-slate-500 font-normal">
+                        <span className="block text-[9px] text-slate-500 font-normal">
                           {assetDomain(res.asset.type) === 'udara' ? 'Alut udara — ' : 'Alut laut — '}{SRU_TYPE_LABELS[res.asset.type]}
                         </span>
                       </td>
                       <td className="py-1.5 px-3 text-right">
                         {res.transitGoDistanceNm.toFixed(1)} NM
-                        <span className="block text-[10px] text-slate-500 font-sans">
+                        <span className="block text-[9px] text-slate-500 font-sans">
                           ({res.transitGoHours.toFixed(2)} jam)
                         </span>
                       </td>
                       <td className="py-1.5 px-3 text-right">
                         {res.transitBackDistanceNm.toFixed(1)} NM
-                        <span className="block text-[10px] text-slate-500 font-sans">
+                        <span className="block text-[9px] text-slate-500 font-sans">
                           ({res.transitBackHours.toFixed(2)} jam)
                         </span>
                       </td>
@@ -845,7 +1051,7 @@ export default function IamsarAssetAllocationWorksheet({
                   {/* Summary Row */}
                   <tr className="bg-slate-100 font-bold border-t-2 border-slate-600 text-slate-900">
                     <td colSpan={6} className="py-2.5 px-3 text-right font-sans">TOTAL SWEEP AREA (Σ A):</td>
-                    <td className="py-2.5 px-3 text-right text-emerald-950 bg-emerald-200 text-xs font-black">{summary.totalSweepAreaNm2.toFixed(2)} NM²</td>
+                    <td className="py-2.5 px-3 text-right text-emerald-950 bg-emerald-200 text-[9px] font-black">{summary.totalSweepAreaNm2.toFixed(2)} NM²</td>
                   </tr>
                 </tbody>
               </table>
@@ -854,17 +1060,17 @@ export default function IamsarAssetAllocationWorksheet({
 
           {/* Summary Decision Matrix — sama dengan AusSAR tanpa istilah EST */}
           <div className="p-4 rounded-lg border-2 border-slate-300 bg-slate-50 space-y-3">
-            <div className="font-bold text-slate-900 text-xs uppercase tracking-wider">
+            <div className="font-bold text-slate-900 text-[9px] uppercase tracking-wider">
               Kesimpulan Alokasi Armada:
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-[9px]">
               <div className="bg-white p-2.5 rounded border border-slate-200">
                 <span className="text-slate-500 font-sans block">Total capability of all SRU:</span>
-                <span className="text-base font-extrabold text-blue-900">{summary.totalSweepAreaNm2.toFixed(2)} NM²</span>
+                <span className="text-[9px] font-extrabold text-blue-900">{summary.totalSweepAreaNm2.toFixed(2)} NM²</span>
               </div>
               <div className="bg-white p-2.5 rounded border border-slate-200">
                 <span className="text-slate-500 font-sans block">Target Search Area (Ao):</span>
-                <span className="text-base font-extrabold text-purple-900">{ao.toFixed(2)} NM²</span>
+                <span className="text-[9px] font-extrabold text-purple-900">{ao.toFixed(2)} NM²</span>
               </div>
               <div className={`p-2.5 rounded border font-sans font-bold flex items-center gap-2 ${
                 ao <= 0 || !hasValidAssets ? 'bg-amber-100 border-amber-300 text-amber-950' : summary.isSufficient ? 'bg-emerald-100 border-emerald-300 text-emerald-950' : 'bg-rose-100 border-rose-300 text-rose-950'
@@ -886,15 +1092,15 @@ export default function IamsarAssetAllocationWorksheet({
             </div>
           </div>
           <div className="rounded-lg border border-slate-300 bg-white p-4 space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">Uji Kombinasi SRU</h3>
-            <p className="text-[10px] text-slate-600">Total A dibandingkan dengan Ao. Gabungkan aset hanya bila area dan pola pencariannya dikoordinasikan; ini evaluasi kapasitas, bukan keputusan operasi.</p>
-            {ao <= 0 ? <p className="text-xs text-slate-500">Masukkan Ao sebelum menilai kombinasi.</p> : summary.combinations.length === 0 ? <p className="text-xs text-slate-500">Belum ada aset dengan hitungan valid.</p> : (() => {
+            <h3 className="text-[9px] font-bold uppercase tracking-wider text-slate-800">Uji Kombinasi SRU</h3>
+            <p className="text-[9px] text-slate-600">Total A dibandingkan dengan Ao. Gabungkan aset hanya bila area dan pola pencariannya dikoordinasikan; ini evaluasi kapasitas, bukan keputusan operasi.</p>
+            {ao <= 0 ? <p className="text-[9px] text-slate-500">Masukkan Ao sebelum menilai kombinasi.</p> : summary.combinations.length === 0 ? <p className="text-[9px] text-slate-500">Belum ada aset dengan hitungan valid.</p> : (() => {
               const meets = summary.combinations.filter((combo) => combo.meetsTarget).slice(0, 8);
               const shortfalls = summary.combinations.filter((combo) => !combo.meetsTarget).sort((a, b) => b.coveragePercent - a.coveragePercent).slice(0, 3);
               const displayed = [...meets, ...shortfalls.filter((combo) => !meets.includes(combo))];
-              return <div className="overflow-x-auto"><table className="w-full text-xs border-collapse"><thead><tr className="bg-slate-100 text-slate-700"><th className="p-2 text-left">Kombinasi</th><th className="p-2 text-right">Total A (NM²)</th><th className="p-2 text-right">Coverage</th><th className="p-2 text-right">Surplus / Defisit (NM²)</th><th className="p-2 text-left">Status</th></tr></thead><tbody>{displayed.map((combo) => <tr key={combo.assetIds.join('|')} className="border-t border-slate-200"><td className="p-2">{combo.assetNames.join(' + ')}</td><td className="p-2 text-right font-mono">{combo.totalSweepAreaNm2.toFixed(2)}</td><td className="p-2 text-right font-mono">{combo.coveragePercent.toFixed(2)}%</td><td className="p-2 text-right font-mono">{combo.surplusNm2 >= 0 ? '+' : ''}{combo.surplusNm2.toFixed(2)}</td><td className="p-2">{combo.meetsTarget ? 'Memenuhi' : 'Belum memenuhi'}</td></tr>)}</tbody></table></div>;
+              return <div className="overflow-x-auto"><table className="w-full text-[9px] border-collapse"><thead><tr className="bg-slate-100 text-slate-700"><th className="p-2 text-left">Kombinasi</th><th className="p-2 text-right">Total A (NM²)</th><th className="p-2 text-right">Coverage</th><th className="p-2 text-right">Surplus / Defisit (NM²)</th><th className="p-2 text-left">Status</th></tr></thead><tbody>{displayed.map((combo) => <tr key={combo.assetIds.join('|')} className="border-t border-slate-200"><td className="p-2">{combo.assetNames.join(' + ')}</td><td className="p-2 text-right font-mono">{combo.totalSweepAreaNm2.toFixed(2)}</td><td className="p-2 text-right font-mono">{combo.coveragePercent.toFixed(2)}%</td><td className="p-2 text-right font-mono">{combo.surplusNm2 >= 0 ? '+' : ''}{combo.surplusNm2.toFixed(2)}</td><td className="p-2">{combo.meetsTarget ? 'Memenuhi' : 'Belum memenuhi'}</td></tr>)}</tbody></table></div>;
             })()}
-            <p className="text-xs font-semibold text-slate-800">{summary.recommendation}</p>
+            <p className="text-[9px] font-semibold text-slate-800">{summary.recommendation}</p>
           </div>
         </CardContent>
       </Card>

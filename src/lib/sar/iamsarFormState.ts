@@ -60,7 +60,16 @@ import {
   type ZtaSunsetRef,
 } from '@/lib/sar/iamsarZtaDatumRef';
 import { resolveZtaColumnEta } from '@/methods/iamsar/engine/ztaL1';
-import { calculateIamsarSruAsset } from '@/methods/iamsar/assetAllocation';
+import {
+  calculateIamsarSruAsset,
+  type IamsarAssetRoute,
+} from '@/methods/iamsar/assetAllocation';
+import {
+  computeAssetPatternGeometry,
+  effectivePlanPoints,
+  resolveEffectiveTrackSpacing,
+  sanitizeAssetPatternPlan,
+} from '@/methods/iamsar/assetPattern';
 import { type SruAssetInput } from '@/lib/sar/assetAllocation';
 import {
   iamsarAssetAllocStorageKey,
@@ -608,10 +617,50 @@ export function readIamsarAssetAllocSnapshot(): IamsarAssetAllocSnapshot {
  *  3. sub-area designation (baris 1) = assignedSubArea lembar alokasi.
  * Tanpa match → null (tanpa derivasi — fail-closed).
  */
+/**
+ * Rute transit per-SRU dari rencana Search Pattern lembar itu (master prompt
+ * §7/§8/§12): CSP/Exit Point hasil geometri pattern (atau Planner Override),
+ * departure/return yang bisa berbeda dari pangkalan, dan kecepatan transit
+ * go/back terpisah. Tanpa plan (atau geometri gagal) → undefined → fallback
+ * CSP/Exit global persist (fail-closed — tanpa koordinat rekaan).
+ */
+function assetRouteForPlan(
+  persist: IamsarAssetAllocPersist,
+  assetId: string,
+  eaColumnSnmFor?: (eaColumn: number) => number | null,
+): IamsarAssetRoute | undefined {
+  const raw = persist.plansByAsset?.[assetId];
+  if (!raw) return undefined;
+  const plan = sanitizeAssetPatternPlan(raw, assetId);
+  if (plan.code === '') return undefined;
+  const eaS = plan.eaColumn >= 1 && eaColumnSnmFor ? eaColumnSnmFor(plan.eaColumn) : null;
+  const eff = resolveEffectiveTrackSpacing(plan, eaS);
+  const geom = computeAssetPatternGeometry(plan, eff.sNm);
+  const pts = effectivePlanPoints(plan, geom, eff.sNm);
+  if (!pts.csp || !pts.exit) return undefined;
+  return {
+    csp: pts.csp,
+    exitPoint: pts.exit,
+    goFrom: plan.departurePos ?? undefined,
+    backTo: plan.returnPos ?? undefined,
+    goSpeedKts: plan.transitSpeedGoKts > 0 ? plan.transitSpeedGoKts : undefined,
+    backSpeedKts: plan.transitSpeedBackKts > 0 ? plan.transitSpeedBackKts : undefined,
+  };
+}
+
+/** S final (baris 10 kolom EA) dari store — input planner, bukan hasil engine. */
+function eaColumnSnmResolver(store: IamsarFormStore): (eaColumn: number) => number | null {
+  return (eaColumn: number) => {
+    const v = parseFloat(lookupValue(store, `ea.c${eaColumn}.s`).trim());
+    return Number.isFinite(v) && v > 0 ? v : null;
+  };
+}
+
 function matchAssetAllocation(
   snapshot: IamsarAssetAllocSnapshot | null,
   facility: string,
   designation: string,
+  eaColumnSnmFor?: (eaColumn: number) => number | null,
 ): IamsarZtaAllocationDerivation | null {  if (!snapshot) return null;
   const fac = facility.trim().toLowerCase();
   const desig = designation.trim().toLowerCase();
@@ -635,7 +684,12 @@ function matchAssetAllocation(
     }
     if (!matched) continue;
     depTime = (persist.depTimeByAsset?.[matched.id] ?? '').trim();
-    const calc = calculateIamsarSruAsset(matched, persist.csp, persist.exitPoint);
+    // Rute per-SRU (CSP/Exit/departure/return dari geometri pattern lembar)
+    // — tanpa plan → fallback CSP/Exit global persist (perilaku lama).
+    const route = eaColumnSnmFor
+      ? assetRouteForPlan(persist, matched.id, eaColumnSnmFor)
+      : assetRouteForPlan(persist, matched.id);
+    const calc = calculateIamsarSruAsset(matched, persist.csp, persist.exitPoint, 0, route);
     return {
       assetId: matched.id,
       assetName: matched.name,
@@ -826,7 +880,7 @@ function ztaColumnInputs(
   for (let c = 1; c <= IAMSAR_ZTA_MAX_COLS; c++) {
     const designation = lookupValue(store, `zta.c${c}.r1`);
     const facility = lookupValue(store, `zta.c${c}.r2`);
-    const allocation = matchAssetAllocation(ctx.assetAlloc, facility, designation);
+    const allocation = matchAssetAllocation(ctx.assetAlloc, facility, designation, eaColumnSnmResolver(store));
     const altitude = lookupValue(store, `zta.c${c}.r7`);
     const vCol = lookupValue(store, `zta.c${c}.r3`);
     // LOOKUP OPSIONAL Appendix N (§5.2/§9 — wiring tabel/kurva yang kosong, permintaan
@@ -1200,6 +1254,7 @@ export function buildIamsarResults(
         assetAlloc ?? null,
         lookupValue(store, `zta.c${i + 1}.r2`),
         lookupValue(store, `zta.c${i + 1}.r1`),
+        eaColumnSnmResolver(store),
       );
       return { s: colAlloc?.sweepWidthNm != null ? String(colAlloc.sweepWidthNm) : '' };
     }),
