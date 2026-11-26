@@ -33,6 +33,18 @@ import {
 } from './styleGuide';
 import { activeAdwPassOf, buildAdwB7NoteSeed, fitNoteParts, type AdwNotePart } from './adwNotes';
 import { deriveDatumStartPos } from './datumAutoFill';
+import { deriveIamsarIdentityHeader } from './identityHeader';
+
+/**
+ * Kunci identitas bersama → id field header seragamnya — sumber fallback
+ * derivasi lingkaran decision (kotak Search plan/ketentuan header yang sama).
+ */
+const IAMSAR_IDENTITY_FIELD_BY_KEY: Readonly<Record<string, string>> = {
+  'id.searchPlan': 'header-search-plan',
+  'id.caseNumber': 'header-case-number',
+  'id.date': 'header-date',
+  'id.datumNumber': 'header-datum-number',
+};
 
 export type OverlayColorKey = 'fill' | 'derived';
 
@@ -392,8 +404,19 @@ export function computeOverlayItems(
     if (pristine) continue;
     if (circle.source.kind === 'identity') continue; // menunggu store v2
     if (circle.source.kind === 'decision') {
-      // Keputusan operator: lingkaran pada huruf tercetak bila nilai kunci = opsi.
-      if (lookupValue(store, circle.source.storeKey) !== circle.option) continue;
+      // Keputusan operator: lingkaran pada huruf tercetak bila nilai kunci =
+      // opsi. Ketentuan SAMA dengan kotaknya (aturan b.2): nilai store
+      // menang; bila KOSONG dan kuncinya identitas header, ikuti derivasi
+      // resolver (kasus nyata: default Search plan "A" baru dilingkari
+      // begitu kasus diekstraksi — meski AI tidak mengirim id.searchPlan).
+      const raw = lookupValue(store, circle.source.storeKey);
+      const eff = raw.trim()
+        ? raw
+        : deriveIamsarIdentityHeader(
+            IAMSAR_IDENTITY_FIELD_BY_KEY[circle.source.storeKey] ?? '',
+            (k) => lookupValue(store, k),
+          );
+      if (eff !== circle.option) continue;
       const g = circleGeometry(circle.box);
       items.push({
         kind: 'circle',

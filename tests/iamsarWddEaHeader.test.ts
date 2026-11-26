@@ -151,6 +151,10 @@ describe('Kasus life raft (contoh operator) — L-4 & L-7 serentak', () => {
     const base = defaultIamsarFormStore();
     const store: IamsarFormStore = {
       ...base,
+      // Kasus contoh operator = data nyata yang sudah diekstraksi/diisi →
+      // kondisi bersih BERAKHIR (pristine false) — derivasi + lingkaran
+      // digambar overlay (kondisi bersih menggambar tidak ada-nya).
+      pristine: false,
       values: {
         ...base.values,
         'asw.distressTime': '1118.0656 Z',

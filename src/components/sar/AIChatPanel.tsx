@@ -628,6 +628,13 @@ export default function AIChatPanel({
           if (appliedIamsarOk) {
             applied = true;
             appliedWorksheets.push(parsedIamsar.applied.formId);
+            // Kunci asing tidak lagi menggagalkan panggilan — cukup catatan
+            // konsol (sisanya sudah diterapkan ke worksheet).
+            if (parsedIamsar.ignored.length > 0) {
+              console.warn(
+                `[set_iamsar_fields] ${parsedIamsar.ignored.length} storeKey tidak terdaftar diabaikan: ${parsedIamsar.ignored.slice(0, 5).join(', ')}${parsedIamsar.ignored.length > 5 ? ' …' : ''}`,
+              );
+            }
           } else {
             failedWorksheets.push(parsedIamsar.applied.formId);
           }

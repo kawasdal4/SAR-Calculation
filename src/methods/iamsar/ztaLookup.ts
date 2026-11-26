@@ -30,6 +30,8 @@ import {
   type ObjectClassN8,
   type AirAltitudeFt,
   type LandAltitudeFt,
+  type SpeedBandN8Fw,
+  type SpeedBandN8Heli,
 } from './sweepWidthN';
 import { lookupFtN10, type LandObjectN10, type TerrainBandN10 } from './podEffort';
 
@@ -157,4 +159,142 @@ export function resolveZtaFactors(req: ZtaLookupRequest): ZtaLookupResult {
   }
 
   return { wuNm, fwNm, fvNm, sources, errors };
+}
+
+// ============================================================================
+// KLASIFIKASI REQUEST LOOKUP DARI DATA WORKSHEET (wiring tabel Appendix N)
+// ============================================================================
+
+/** Input klasifikasi: semua dari worksheet/kunci store yang sudah ada. */
+export interface ZtaLookupClassifyInput {
+  /** Baris 2 — nama fasilitas (teks bebas). */
+  facilityText: string;
+  /** Baris 1 — designation/sub-area (teks bebas). */
+  designationText: string;
+  /** Tipe alut lembar Alokasi Aset bila cocok (SruType — 'helicopter' dll.). */
+  assetType?: string;
+  /** Teks objek pencarian gabungan (id.searchObject + lw.entry). */
+  objectText: string;
+  /** Visibilitas aktual (NM) — kunci zta.visNm; null → fail-closed. */
+  visibilityNm: number | null;
+  /** Altitude (ft) baris 7 — wajib untuk udara/darat. */
+  altitudeFt: number | null;
+  /** Band cuaca N-7 (keputusan operator/AI — pakai yang lebih buruk). */
+  weatherBand: 'calm' | 'moderate' | 'severe' | null;
+  /** V cari (kts) baris 3 — memilih band kecepatan Table N-8. */
+  searchSpeedKts: number | null;
+}
+
+const N4_RAFT_CAPS = [4, 6, 15, 25] as const;
+const N56_RAFT_CAPS = [1, 4, 6, 8, 10, 15, 20, 25] as const;
+const N8_FW_BANDS: SpeedBandN8Fw[] = [150, 180, 210];
+const N8_HELI_BANDS: SpeedBandN8Heli[] = [60, 90, 120, 140];
+
+function nearest<T extends number>(v: number, list: readonly T[]): T {
+  return list.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) ? x : best));
+}
+
+/** Kapasitas rakit dari teks ("life raft kapasitas 6 orang") → null bila nihil. */
+function raftCapacity(text: string): number | null {
+  const m = /(?:raft|rakit|kolam)[^\d]{0,24}(\d{1,2})\s*(?:orang|person|pax|manusia)?/i.exec(text);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) && n >= 1 && n <= 50 ? n : null;
+}
+
+/** Panjang kapal dari teks ("KM 12 m", "boat 7m") → null bila nihil. */
+function vesselLengthM(text: string): number | null {
+  const m = /(\d{1,3}(?:[.,]\d)?)\s*(?:m|meter|metre)\b/i.exec(text);
+  if (!m) return null;
+  const n = Number(m[1].replace(',', '.'));
+  return Number.isFinite(n) && n > 0 && n <= 400 ? n : null;
+}
+
+function vesselObjectN4(lenM: number): MarineObjectN4 | null {
+  if (lenM <= 5) return 'boat-lt5m';
+  if (lenM <= 9) return 'boat-7m';
+  if (lenM <= 18) return 'boat-12m';
+  return 'boat-24m';
+}
+
+function airObjectN56(cap: number | null, lenM: number | null, isPiw: boolean, isSail: boolean): AirObjectN56 | null {
+  if (isPiw) return 'piw';
+  if (cap !== null) return `liferaft-${nearest(cap, N56_RAFT_CAPS)}` as AirObjectN56;
+  if (lenM !== null) {
+    if (isSail) return lenM <= 5 ? 'sail-boat-5m' : lenM <= 8 ? 'sail-boat-8m' : lenM <= 12 ? 'sail-boat-12m' : 'sail-boat-15m';
+    return lenM <= 5 ? 'power-boat-lt5m' : lenM <= 6 ? 'power-boat-6m' : lenM <= 10 ? 'power-boat-10m' : lenM <= 16 ? 'power-boat-16m' : 'power-boat-24m';
+  }
+  return null;
+}
+
+/**
+ * Susun ZtaLookupRequest dari data worksheet — FAIL-CLOSED: bila platform,
+ * objek, atau visibilitas tidak dapat ditentukan → null (tanpa tebakan;
+ * kotak tetap diisi manual oleh operator). Nilai manual di kolom tetap
+ * menang — engine hanya memakai lookup untuk baris yang kosong.
+ */
+export function classifyZtaLookupRequest(input: ZtaLookupClassifyInput): ZtaLookupRequest | null {
+  if (input.visibilityNm === null || !Number.isFinite(input.visibilityNm) || input.visibilityNm <= 0) return null;
+  const text = `${input.assetType ?? ''} ${input.facilityText} ${input.designationText}`;
+  // 1) Platform: tipe alut lembar Alokasi Aset menang; sisanya kata kunci.
+  let platform: ZtaLookupPlatform | null = null;
+  const t = (input.assetType ?? '').toLowerCase();
+  if (t === 'fixed-wing-aircraft') platform = 'fixed_wing';
+  else if (t === 'helicopter') platform = 'helicopter';
+  else if (t === 'rescue-vessel' || t === 'patrol-boat' || t === 'rib' || t === 'sea-rider') platform = 'merchant_vessel';
+  else if (/tim\s?(sar|darat)|land\s?team|tim\s?rescue/i.test(text)) platform = 'land_visual';
+  else if (/heli/i.test(text)) platform = 'helicopter';
+  else if (/fixed.?wing|pesawat|aircraft|c-?130|cn-?235|b7\d\d|boeing|airbus|king\s?air|beech/i.test(text)) platform = 'fixed_wing';
+  else if (/kapal|vessel|boat|km\.?\s|kn\.?\s|patroli|rib|sea.?rider|trisula|perahu|feri|ferry|tug/i.test(text)) platform = 'merchant_vessel';
+  if (!platform) return null;
+
+  // 2) Objek: teks gabungan id.searchObject + lw.entry.
+  const obj = input.objectText.toLowerCase();
+  const isPiw = /piw|person\s?in\s?water|orang\s?di\s?air|man\s?overboard|penumpang\s?di\s?air/i.test(obj);
+  const isSail = /sail|yacht|layar/i.test(obj);
+  const cap = raftCapacity(obj);
+  const lenM = vesselLengthM(obj);
+
+  if (platform === 'merchant_vessel') {
+    let object: MarineObjectN4 | null = null;
+    if (isPiw) object = 'piw';
+    else if (cap !== null) object = `liferaft-${nearest(cap, N4_RAFT_CAPS)}` as MarineObjectN4;
+    else if (lenM !== null) object = vesselObjectN4(lenM);
+    if (!object) return null; // kapal generik tanpa panjang → fail-closed
+    return {
+      platform,
+      object,
+      visibilityNm: input.visibilityNm,
+      weatherBand: input.weatherBand ?? 'calm',
+      objectClassN7: isPiw || cap !== null || (lenM !== null && lenM <= 9) ? 'piw-raft-small-boat' : 'other',
+    };
+  }
+
+  if (platform === 'helicopter' || platform === 'fixed_wing') {
+    const object = airObjectN56(cap, lenM, isPiw, isSail);
+    if (!object) return null;
+    // Table N-8 butuh objectClass + band kecepatan eksplisit — snap ke band
+    // terdekat dari V cari (konvensi aplikasi: kolom N-8 terdekat V).
+    const objectClassN8: ObjectClassN8 | undefined =
+      isPiw ? 'piw' : cap !== null && cap <= 4 ? 'raft-1-4' : cap !== null ? 'raft-6-25' : lenM !== null && lenM < 8 ? 'power-boat-lt8m' : undefined;
+    const speedBandN8 =
+      input.searchSpeedKts !== null && input.searchSpeedKts > 0
+        ? platform === 'fixed_wing'
+          ? nearest(input.searchSpeedKts, N8_FW_BANDS)
+          : nearest(input.searchSpeedKts, N8_HELI_BANDS)
+        : undefined;
+    return {
+      platform,
+      object,
+      visibilityNm: input.visibilityNm,
+      altitudeFt: input.altitudeFt ?? undefined,
+      weatherBand: input.weatherBand ?? 'calm',
+      objectClassN7: isPiw || cap !== null || (lenM !== null && lenM <= 9) ? 'piw-raft-small-boat' : 'other',
+      objectClassN8,
+      speedBandN8: speedBandN8 as ZtaLookupRequest['speedBandN8'],
+    };
+  }
+
+  // land_visual — objek darat tidak dipetakan dari teks umum → fail-closed.
+  return null;
 }

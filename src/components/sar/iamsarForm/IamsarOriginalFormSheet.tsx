@@ -290,6 +290,9 @@ export default function IamsarOriginalFormSheet({
                     {/* Item terhitung yang sudah bernilai */}
                     {pageItems.map((it) => {
                       if (it.kind === 'text' && it.role === 'derived') {
+                        // Kotak sedang disunting (input fokus) → sembunyikan
+                        // teks derivasi agar tidak menumpuk teks ketikan.
+                        if (focusedId === it.fieldId) return null;
                         const field = fieldById.get(it.fieldId);
                         const curated = CURATED_FORMULA[`${form.id}::${it.fieldId}`];
                         const derivedTooltip = curated
@@ -420,13 +423,22 @@ export default function IamsarOriginalFormSheet({
                       const it = pageItems.find((item) => item.kind === 'text' && item.fieldId === field.id);
                       const size = it && it.kind === 'text' ? it.size : 10;
                       const css = fillInputBoxCss(pageSizeDef.h, fillInputBoxPt(field.line, size), scale);
+                      // Item role 'derived' JANGAN ditampilkan di dalam input —
+                      // SVG overlay sudah menggambarnya; menampilkan dua-duanya
+                      // membuat teks berbayang (kasus nyata: pasca ekstraksi AI
+                      // kotak derivasi '01'/tanggal/Search plan tergambar
+                      // ganda). Input hanya menampilkan nilai store sungguhan.
+                      const derivedItem =
+                        it && it.kind === 'text' && it.role === 'derived' ? it : null;
                       const value = focusedId === field.id
                         ? getEditText(field.id)
-                        : (it && it.kind === 'text' ? it.text : getEditText(field.id));
+                        : (it && it.kind === 'text' && !derivedItem ? it.text : getEditText(field.id));
                       const isAiFilled = field.storeKey ? Boolean(aiFilled?.[field.storeKey]) : false;
                       const isEmpty = !value || value.trim() === '' || value === '-';
                       const isCoord = isCoordinateField(field);
-                      const inputTooltip = isEmpty
+                      const inputTooltip = derivedItem
+                        ? `⚙️ Hasil Derivasi — ${field.note} · Nilai: ${derivedItem.text}\n(Store masih kosong — ketik di sini untuk menimpa derivasi)`
+                        : isEmpty
                         ? `⚠️ Belum Terisi — Apa yang harus diisi: ${field.note}${field.storeKey ? ` (kunci: ${field.storeKey})` : ''}\n(Klik di sini untuk mengisi nilai${isCoord ? ' — popup Derajat/Menit/Detik' : ' langsung'})`
                         : isAiFilled
                           ? `📋 Dari Soal — ${field.note} · Nilai: ${value}`

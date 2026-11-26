@@ -211,7 +211,9 @@ describe('K-13 Datum — header worksheet terlampir (hlm 355)', () => {
       if (c.source.kind === 'decision') expect(c.source.storeKey).toBe('id.searchPlan');
       expect(c.page).toBe(355);
     }
-    const store = defaultIamsarFormStore();
+    // Kasus diekstraksi (pristine false): lingkaran mengikuti DERIVASI "A"
+    // walau store belum mengisi id.searchPlan (fallback lingkaran).
+    const store = { ...defaultIamsarFormStore(), pristine: false };
     const { items } = computeOverlayItems(
       IAMSAR_K13_FORM,
       store,

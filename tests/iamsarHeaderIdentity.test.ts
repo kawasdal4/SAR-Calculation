@@ -5,8 +5,12 @@
  *     lingkaran Search plan A/B/C = decision `id.searchPlan`. ADW memakai
  *     kunci yang SAMA dengan AWA → worksheet terlampir otomatis mengikuti
  *     setiap perubahan data editable worksheet AWA (mirror satu store).
- *  2. Default editable dari seed store: Case number/Datum number "01",
- *     Search plan "A" (teks tergambar + lingkaran A saja).
+ *  2. Default editable lahir dari DERIVASI (bukan seed statis — instruksi
+ *     operator "nilai default muncul saat soal kasus di ekstraksi, jangan
+ *     nilai statis"): Case number/Datum number "01", Search plan "A",
+ *     Date tanggal saat input — teks + lingkaran A tergambar begitu store
+ *     tersentuh (pristine false, pola extractedStore()); kondisi bersih
+ *     pasca-login tetap tanpa gambar apa pun.
  *  3. Date = TANGGAL SAAT INPUT (hari ini, MMDD Basarnas — instruksi
  *     operator "tanggal di-input nilainya"); ketikan id.date operator/AI
  *     tetap menang (aturan b.2); tanggal kasus TIDAK dipakai kotak Date
@@ -71,6 +75,15 @@ function resolveAwa(id: string, store: IamsarFormStore): string {
   return resolveAwaFieldValue(field, { store, results: resultsWithDatum(null) });
 }
 
+/**
+ * Store "kasus diekstraksi/disentuh" (pristine false) — kondisi tempat
+ * derivasi default dan lingkaran digambar overlay. Kondisi bersih
+ * (defaultIamsarFormStore, pristine true) menggambar TIDAK ADA-nya.
+ */
+function extractedStore(): IamsarFormStore {
+  return { ...defaultIamsarFormStore(), pristine: false };
+}
+
 describe('L-7 header — registry & default editable', () => {
   test('6 kotak header terikat kunci id.* (input dua arah)', () => {
     const headers = IAMSAR_L7_FORM.fields.filter((f) => f.id.startsWith('header-'));
@@ -101,11 +114,13 @@ describe('L-7 header — registry & default editable', () => {
     }
   });
 
-  test('seed store: Case number/Datum number "01", Search plan "A"', () => {
-    const store = defaultIamsarFormStore();
-    expect(store.values['id.caseNumber']).toBe('01');
-    expect(store.values['id.datumNumber']).toBe('01');
-    expect(store.values['id.searchPlan']).toBe('A');
+  test('store TIDAK di-seed statis — default lahir dari derivasi resolver', () => {
+    const store = extractedStore();
+    // Ketentuan (instruksi operator): tanpa nilai statis di store — default
+    // "01"/"A" lahir dari DERIVASI ketika kasus diekstraksi (pristine false).
+    expect(store.values['id.caseNumber']).toBeUndefined();
+    expect(store.values['id.datumNumber']).toBeUndefined();
+    expect(store.values['id.searchPlan']).toBeUndefined();
     expect(resolve('header-case-number', store)).toBe('01');
     expect(resolve('header-datum-number', store)).toBe('01');
     expect(resolve('header-search-plan', store)).toBe('A');
@@ -117,7 +132,9 @@ describe('L-7 header — registry & default editable', () => {
   });
 
   test('overlay: default "01"/"01"/"A" tergambar + lingkaran A saja', () => {
-    const store = defaultIamsarFormStore();
+    // Kasus diekstraksi (pristine false) — derivasi default digambar overlay
+    // DAN lingkaran Search plan mengikuti derivasi "A" (fallback lingkaran).
+    const store = extractedStore();
     const { items } = computeOverlayItems(IAMSAR_L7_FORM, store, resultsWithDatum(null), resolveL7FieldValue);
     const texts = items.filter((it) => it.kind === 'text');
     const byField = new Map(texts.map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]));
@@ -131,7 +148,7 @@ describe('L-7 header — registry & default editable', () => {
   });
 
   test('operator mengubah Search plan "B" → lingkaran pindah ke B', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     store.values['id.searchPlan'] = 'B';
     const { items } = computeOverlayItems(IAMSAR_L7_FORM, store, resultsWithDatum(null), resolveL7FieldValue);
     const circles = items
@@ -247,7 +264,7 @@ describe('Datum left/right — otomatis G.1/G.2 worksheet Datum', () => {
   });
 
   test('overlay: G.1/G.2 tergambar sebagai item derived (layar = ekspor)', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     const { items } = computeOverlayItems(
       IAMSAR_L7_FORM,
       store,
@@ -369,7 +386,7 @@ describe('AWA K-10 header — registry & default editable', () => {
   });
 
   test('overlay: teks default + lingkaran A saja (halaman K-10)', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     const { items } = computeOverlayItems(IAMSAR_AWA_FORM, store, resultsWithDatum(null), resolveAwaFieldValue);
     const byField = new Map(
       items.filter((it) => it.kind === 'text').map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]),
@@ -402,7 +419,7 @@ describe('AWA K-10 header — isian operator/AI & derivasi Date', () => {
   });
 
   test('Search plan "B" → lingkaran pindah ke B (halaman K-10)', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     store.values['id.searchPlan'] = 'B';
     const { items } = computeOverlayItems(IAMSAR_AWA_FORM, store, resultsWithDatum(null), resolveAwaFieldValue);
     const circles = items
@@ -491,7 +508,7 @@ describe('ADW K-6 header — registry terikat kunci yang SAMA dengan worksheet A
   });
 
   test('overlay: default + lingkaran A tergambar di halaman K-6 (layar = ekspor)', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     const { items } = computeOverlayItems(IAMSAR_ADW_FORM, store, resultsWithDatum(null), resolveAdwFieldValue);
     const byField = new Map(
       items.filter((it) => it.kind === 'text').map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]),
@@ -526,7 +543,7 @@ describe('ADW K-6 header — mirror otomatis dari worksheet AWA', () => {
   });
 
   test('Search plan "B" di AWA → lingkaran pindah ke B di ADW (halaman K-6)', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     store.values['id.searchPlan'] = 'B';
     const { items } = computeOverlayItems(IAMSAR_ADW_FORM, store, resultsWithDatum(null), resolveAdwFieldValue);
     const circles = items
@@ -628,7 +645,7 @@ describe('ASW K-19 header (worksheet terlampir) — registry terikat kunci id.*'
   });
 
   test('overlay: default + lingkaran A tergambar di halaman K-19 (layar = ekspor)', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     const { items } = computeOverlayItems(IAMSAR_ASW_FORM, store, resultsWithDatum(null), resolveAswFieldValue);
     const byField = new Map(
       items.filter((it) => it.kind === 'text').map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]),
@@ -644,7 +661,7 @@ describe('ASW K-19 header (worksheet terlampir) — registry terikat kunci id.*'
   });
 
   test('Search plan "B" → lingkaran pindah ke B (halaman K-19)', () => {
-    const store = defaultIamsarFormStore();
+    const store = extractedStore();
     store.values['id.searchPlan'] = 'B';
     const { items } = computeOverlayItems(IAMSAR_ASW_FORM, store, resultsWithDatum(null), resolveAswFieldValue);
     const circles = items
@@ -684,7 +701,9 @@ describe('Seluruh worksheet ber-header IAMSAR — kontrak identitas seragam', ()
   });
 
   test('search plan default "A" dilingkari di setiap halaman ber-kotak Search plan', () => {
-    const store = defaultIamsarFormStore();
+    // Kasus diekstraksi (pristine false): lingkaran mengikuti derivasi "A"
+    // walau store belum mengisi id.searchPlan (fallback lingkaran).
+    const store = extractedStore();
     for (const formId of HEADER_FORM_IDS) {
       const reg = IAMSAR_FORM_REGISTRY[formId];
       const circles = (reg.def.circles ?? []).filter((c) => c.id.startsWith('header-plan-'));

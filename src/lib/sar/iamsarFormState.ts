@@ -29,6 +29,8 @@ import { computeIamsarWc, type IamsarWcResult } from '@/methods/iamsar/engine/wc
 import { computeIamsarAdwC, computeIamsarAdwPass, type IamsarAdwCResult, type IamsarAdwPassResult } from '@/methods/iamsar/engine/adwK6';
 import { computeIamsarLw, type IamsarLwResult } from '@/methods/iamsar/engine/lwK28';
 import { computeIamsarZta, type IamsarZtaAllocationDerivation, type IamsarZtaInput, type IamsarZtaResult } from '@/methods/iamsar/engine/ztaL1';
+import { classifyZtaLookupRequest } from '@/methods/iamsar/ztaLookup';
+import { formatBasarnasDateMmdd } from '@/methods/aussar/aswTime';
 import { computeIamsarWdd, type IamsarWddResult } from '@/methods/iamsar/engine/wddL4';
 import { computeIamsarEa, type IamsarEaInput, type IamsarEaResult, type IamsarEaDatumKind } from '@/methods/iamsar/engine/eaL7';
 import { computeIamsarEaGeneralized, type IamsarEgInput, type IamsarEgResult } from '@/methods/iamsar/engine/eaL18';
@@ -604,8 +606,7 @@ function matchAssetAllocation(
   snapshot: IamsarAssetAllocSnapshot | null,
   facility: string,
   designation: string,
-): IamsarZtaAllocationDerivation | null {
-  if (!snapshot) return null;
+): IamsarZtaAllocationDerivation | null {  if (!snapshot) return null;
   const fac = facility.trim().toLowerCase();
   const desig = designation.trim().toLowerCase();
   for (const domain of ['udara', 'laut'] as const) {
@@ -638,9 +639,36 @@ function matchAssetAllocation(
       transitGoH: calc.transitGoHours > 0 ? calc.transitGoHours : null,
       depTime,
       assignedSubArea: matched.assignedSubArea ?? '',
+      // Tipe alut + S rencana — wiring tabel Appendix N (platform lookup)
+      // dan fallback kolom S worksheet EA (aturan b.2: manual menang).
+      assetType: matched.type,
+      sweepWidthNm: matched.sweepWidthNm > 0 ? matched.sweepWidthNm : null,
     };
   }
   return null;
+}
+
+/**
+ * Band cuaca N-7 sah dari kunci keputusan `zta.weather` (keputusan operator/
+ * AI — pakai yang lebih buruk dari angin/laut). Null bila tidak sah → modul
+ * lookup memakai konvensi 'calm' yang terdokumentasi.
+ */
+function weatherBandOf(raw: string): 'calm' | 'moderate' | 'severe' | null {
+  const s = raw.trim().toLowerCase();
+  return s === 'calm' || s === 'moderate' || s === 'severe' ? s : null;
+}
+
+/**
+ * Normalisasi waktu keberangkatan kolom L-1 ke "HH:MM" (kanonik parser ETA):
+ * "0100" padat Basarnas / "1.00" / "01:00" → "01:00". Parser ETA
+ * (parseHmToMinutes) hanya menerima HH:MM/HH.MM — tanpa ini format padat
+ * "0100" membuat ETA/Sunset/daylight/T/Z seluruhnya kosong.
+ */
+function normalizeHmInput(raw: string): string {
+  const s = raw.trim();
+  if (/^\d{4}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2)}`;
+  if (/^\d{1,2}[.:]\d{2}$/.test(s)) return s.replace('.', ':');
+  return s;
 }
 
 /** Tanggal hari ini (lokal) ISO YYYY-MM-DD — fallback tanggal operasi sunset
@@ -692,7 +720,13 @@ export function deriveZtaOpDate(store: IamsarFormStore): {
   datumTimeText: string;
 } {
   const manual = lookupValue(store, 'zta.opDate').trim();
-  if (manual !== '') return { opDate: manual, source: 'manual', datumTimeText: '' };
+  if (manual !== '') {
+    // Tanggal operasi manual dinormalkan ke ISO YYYY-MM-DD — format apa pun
+    // dari AI/operator ("19 November 2026", "19/11/2026", ISO) diterima;
+    // tanpa ini sunset gagal (addDaysIso/computeSunsetLocal butuh ISO).
+    const iso = opDateToIso(manual);
+    if (iso) return { opDate: iso, source: 'manual', datumTimeText: '' };
+  }
   for (const key of ['id.dateTime', 'asw.datumTime']) {
     const raw = lookupValue(store, key).trim();
     if (!raw) continue;
@@ -704,6 +738,22 @@ export function deriveZtaOpDate(store: IamsarFormStore): {
     if (parseIsoDateSafe(iso)) return { opDate: iso, source: 'datum-time', datumTimeText: raw };
   }
   return { opDate: todayIsoLocal(), source: 'today', datumTimeText: '' };
+}
+
+/**
+ * Tanggal operasi format apa pun → ISO YYYY-MM-DD (null bila tak terparse):
+ * ISO lewat, "19 November 2026"/"19/11/2026" lewat parser Basarnas MMDD
+ * (tahun dari teks bila disebut, bila tidak = tahun berjalan).
+ */
+function opDateToIso(raw: string): string | null {
+  const s = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseIsoDateSafe(s);
+  const mmdd = formatBasarnasDateMmdd(s);
+  if (!mmdd) return null;
+  const ym = /(\d{4})/.exec(s);
+  const year = ym ? Number(ym[1]) : new Date().getFullYear();
+  const iso = `${year}-${mmdd.slice(0, 2)}-${mmdd.slice(2, 4)}`;
+  return parseIsoDateSafe(iso);
 }
 
 /** Validasi ringan tanggal ISO hasil derivasi (YYYY-MM-DD nyata). */
@@ -786,13 +836,32 @@ function ztaColumnInputs(
     const designation = lookupValue(store, `zta.c${c}.r1`);
     const facility = lookupValue(store, `zta.c${c}.r2`);
     const allocation = matchAssetAllocation(ctx.assetAlloc, facility, designation);
+    const altitude = lookupValue(store, `zta.c${c}.r7`);
+    const vCol = lookupValue(store, `zta.c${c}.r3`);
+    // LOOKUP Appendix N (§5.2/§9 — wiring tabel/kurva yang kosong, permintaan
+    // operator): request disusun dari data worksheet — visibilitas aktual
+    // (zta.visNm), band cuaca N-7 (zta.weather), objek pencarian
+    // (id.searchObject + lw.entry), platform dari lembar Alokasi Aset atau
+    // kata kunci fasilitas. FAIL-CLOSED: parameter kunci tidak ada → tanpa
+    // lookup (kotak tetap isian manual); baris 8/9/10 yang sudah diisi
+    // manual TETAP menang (aturan b.2 — engine hanya mengisi yang kosong).
+    const lookup = classifyZtaLookupRequest({
+      facilityText: facility,
+      designationText: designation,
+      assetType: allocation?.assetType,
+      objectText: `${lookupValue(store, 'id.searchObject')} ${lookupValue(store, 'lw.entry')}`,
+      visibilityNm: num(lookupValue(store, 'zta.visNm')),
+      altitudeFt: num(altitude),
+      weatherBand: weatherBandOf(lookupValue(store, 'zta.weather')),
+      searchSpeedKts: num(vCol),
+    });
     // ETA per kolom dengan FUNGSI RESOLUSI YANG SAMA dengan engine (addendum
     // §2.2) — tanggal kedatangan = opDate + floor(eta/24) (addendum §3.1:
     // sunset dihitung untuk tanggal kalender lokal saat fasilitas TIBA,
     // bukan selalu tanggal Datum Time).
     const eta = resolveZtaColumnEta({
       etaH: lookupValue(store, `zta.c${c}.eta`),
-      depTime: lookupValue(store, `zta.c${c}.dep`),
+      depTime: normalizeHmInput(lookupValue(store, `zta.c${c}.dep`)),
       transitGoHours: lookupValue(store, `zta.c${c}.transitGo`),
       allocation: allocation ?? undefined,
     });
@@ -805,21 +874,21 @@ function ztaColumnInputs(
     cols.push({
       designation,
       facility,
-      v: lookupValue(store, `zta.c${c}.r3`),
+      v: vCol,
       endurance: lookupValue(store, `zta.c${c}.r4`),
       daylight: lookupValue(store, `zta.c${c}.r5`),
-      altitude: lookupValue(store, `zta.c${c}.r7`),
+      altitude,
       wu: lookupValue(store, `zta.c${c}.r8`),
       fw: lookupValue(store, `zta.c${c}.r9`),
       fv: lookupValue(store, `zta.c${c}.r10`),
       ff: lookupValue(store, `zta.c${c}.r11`),
-      depTime: lookupValue(store, `zta.c${c}.dep`),
+      depTime: normalizeHmInput(lookupValue(store, `zta.c${c}.dep`)),
       transitGoHours: lookupValue(store, `zta.c${c}.transitGo`),
       etaH: lookupValue(store, `zta.c${c}.eta`),
       sunsetH: sunsetRaw,
       allocation: allocation ?? undefined,
-    });
-  }
+      lookup: lookup ?? undefined,
+    });  }
   return cols;
 }
 
@@ -1114,7 +1183,19 @@ export function buildIamsarResults(
     ddNm: datum ? String(datum.ddNm) : lookupValue(store, 'ea.dd'),
     datumKind: (lookupValue(store, 'ea.datumKind') as IamsarEaDatumKind | '') || '',
     fsMode: (lookupValue(store, 'ea.fsMode') as IamsarEaInput['fsMode']) || '',
-    columns: Array.from({ length: ZTA_COLS }, (_, i) => ({ s: lookupValue(store, `ea.c${i + 1}.s`) })),
+    columns: Array.from({ length: ZTA_COLS }, (_, i) => {
+      const sRaw = lookupValue(store, `ea.c${i + 1}.s`).trim();
+      if (sRaw !== '') return { s: sRaw };
+      // Fallback kolom S worksheet EA (aturan b.2 — manual menang): S rencana
+      // pencarian alut pada lembar Alokasi Aset (sweepWidthNm) yang cocok
+      // dengan kolom Zta tersebut.
+      const colAlloc = matchAssetAllocation(
+        assetAlloc ?? null,
+        lookupValue(store, `zta.c${i + 1}.r2`),
+        lookupValue(store, `zta.c${i + 1}.r1`),
+      );
+      return { s: colAlloc?.sweepWidthNm != null ? String(colAlloc.sweepWidthNm) : '' };
+    }),
     wByColumn: eaW,
     vByColumn: eaVCol,
     tByColumn: eaTCol,
@@ -1149,14 +1230,39 @@ export function buildIamsarResults(
     initialDistPercent: readIamsarChainDist(store),
   });
   const feed = iamsarChainFeed(store, chainPass1);
-  const ev = computeIamsarEvaluation({
-    columns: Array.from({ length: ZTA_COLS }, (_, i) => ({
-      designation: lookupValue(store, `ev.c${i + 1}.desig`),
-      facility: lookupValue(store, `ev.c${i + 1}.fac`),
-      w: lookupValue(store, `ev.c${i + 1}.w`),
-      s: lookupValue(store, `ev.c${i + 1}.s`),
+  // 12) Evaluation (L-28) — kolom W/S MIRROR worksheet hulu (aturan b.2,
+  // permintaan operator "wiring antar worksheet"): kotak W kolom evaluasi
+  // mengikuti W kolom Zta dengan fasilitas yang sama (nama cocok, atau indeks
+  // sama bila identitas kolom kosong); kotak S mengikuti So hasil EA. Kotak
+  // yang sudah diisi manual TIDAK disentuh.
+  const evColumns = Array.from({ length: ZTA_COLS }, (_, i) => {
+    const desig = lookupValue(store, `ev.c${i + 1}.desig`).trim();
+    const fac = lookupValue(store, `ev.c${i + 1}.fac`).trim();
+    const wManual = lookupValue(store, `ev.c${i + 1}.w`).trim();
+    const sManual = lookupValue(store, `ev.c${i + 1}.s`).trim();
+    const ztaIdx = zta.columns.findIndex((_, zi) => {
+      const zd = lookupValue(store, `zta.c${zi + 1}.r1`).trim().toLowerCase();
+      const zf = lookupValue(store, `zta.c${zi + 1}.r2`).trim().toLowerCase();
+      if (desig !== '' && zd === desig.toLowerCase()) return true;
+      if (fac !== '' && zf === fac.toLowerCase()) return true;
+      return desig === '' && fac === '' && zi === i;
+    });
+    const w =
+      wManual !== '' || ztaIdx < 0 || zta.columns[ztaIdx].wNm === null
+        ? wManual
+        : String(zta.columns[ztaIdx].wNm);
+    const so = ztaIdx >= 0 ? ea.soByColumn[ztaIdx] ?? null : null;
+    const s = sManual !== '' || so === null ? sManual : String(so);
+    return {
+      designation: desig,
+      facility: fac,
+      w,
+      s,
       podMode: (lookupValue(store, `ev.c${i + 1}.mode`) as 'I' | 'P' | '') || '',
-    })),
+    };
+  });
+  const ev = computeIamsarEvaluation({
+    columns: evColumns,
     mapId: lookupValue(store, 'ev.mapId'),
     cellW: lookupValue(store, 'ev.cellW'),
     cellH: lookupValue(store, 'ev.cellH'),

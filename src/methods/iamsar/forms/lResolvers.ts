@@ -55,7 +55,13 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
     // SAJA — ketikan operator/AI selalu menang (aturan b.2).
     // Baris 5 (daylight hours remaining) = Sunset − ETA on-scene (§8) bila
     // keduanya tersedia — nilai manual baris 5 selalu menang.
-    const colMatch = field.storeKey?.match(/^zta\.c(\d+)\.r([345])$/);
+    // Baris 8/9/10 (Wu/fw/fv) — WIRING TABEL APPENDIX N (permintaan operator
+    // "wiring untuk mengambil nilai pada table atau kurva"): kotak kosong
+    // menampilkan hasil lookup tabel N-4/N-5/N-6 + N-7/N-8 yang sudah
+    // dijalankan engine per kolom (provenance lookupSources). Nilai efektif
+    // = manual ?? lookup — kotak kosong berarti lookup yang tampil; ketikan
+    // operator/AI tetap menang (aturan b.2, dicek manual di atas).
+    const colMatch = field.storeKey?.match(/^zta\.c(\d+)\.r([345]|8|9|10)$/);
     if (colMatch && results.zta) {
       const col = results.zta.columns[parseInt(colMatch[1], 10) - 1];
       if (col) {
@@ -67,6 +73,17 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
         }
         if (colMatch[2] === '5' && col.daylightDerivedH !== null) {
           return fmt(col.daylightDerivedH, 2);
+        }
+        // Tabel Appendix N — hanya bila ada lookup yang berhasil (fail-closed:
+        // tanpa visibilitas/platform/objek yang jelas, kotak tetap kosong).
+        if (colMatch[2] === '8' && col.wuNm !== null && col.lookupSources.some((s) => s.includes('N-4') || s.includes('N-5') || s.includes('N-6') || s.includes('N-9'))) {
+          return fmt(col.wuNm, 1);
+        }
+        if (colMatch[2] === '9' && col.fwNm !== null && col.lookupSources.some((s) => s.includes('N-7') || s.includes('N-10'))) {
+          return fmt(col.fwNm, 2);
+        }
+        if (colMatch[2] === '10' && col.fvNm !== null && col.lookupSources.length > 0) {
+          return fmt(col.fvNm, 2);
         }
       }
     }

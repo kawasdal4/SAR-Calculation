@@ -120,6 +120,10 @@ export interface IamsarZtaAllocationDerivation {
   depTime: string;
   /** Sub-area yang ditugaskan pada lembar alokasi (identitas kedua). */
   assignedSubArea: string;
+  /** Tipe alut (SruType) — pemilih platform tabel Appendix N (N-4/N-5/N-6). */
+  assetType: string;
+  /** S (NM) rencana pencarian alut — fallback kolom S worksheet EA. */
+  sweepWidthNm: number | null;
 }
 
 export interface IamsarZtaColumnResult {
@@ -131,6 +135,14 @@ export interface IamsarZtaColumnResult {
   wRawNm: number | null;
   /** baris 13 — Z. */
   zNm2: number | null;
+  /**
+   * baris 8/9/10 — Wu/fw/fv EFEKTIF (manual ?? lookup Appendix N) — wiring
+   * tabel yang tampil di kotak worksheet L-1 (manual tetap menang; null bila
+   * keduanya tidak ada — fail-closed, tanpa angka rekaan).
+   */
+  wuNm: number | null;
+  fwNm: number | null;
+  fvNm: number | null;
   valid: boolean;
   /** Provenance lookup Appendix N (kosong bila murni manual). */
   lookupSources: string[];
@@ -354,6 +366,10 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
       wNm: w,
       wRawNm: wRaw,
       zNm2: z,
+      // Baris 8/9/10 efektif (manual ?? lookup) — tampil di kotak worksheet.
+      wuNm: wu,
+      fwNm: fw,
+      fvNm: fv,
       valid: z !== null,
       lookupSources,
       lookupErrors,

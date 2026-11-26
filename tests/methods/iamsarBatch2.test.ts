@@ -350,21 +350,28 @@ describe('B2 — registry form asli L (halaman & jumlah field terkunci)', () => 
   });
 
   test('lingkaran decision: hanya tergambar bila nilai kunci = opsi (C.2 + keputusan tercatat)', () => {
+    // Lingkaran identitas Search plan (header-plan-*) mengikuti derivasi
+    // "A" pada store tersentuh — disaring agar asersi fokus ke kunci keputusan.
+    const onlyDecision = (ids: string[]) => ids.filter((id) => !id.startsWith('header-plan-'));
     // L-4 path a/b — kotak huruf asli
     const storeA = formStoreFromValues({ 'wdd.path': 'a' });
     const itemsA = computeOverlayItems(IAMSAR_L4_FORM, storeA, resultsWithDatum(null), IAMSAR_FORM_REGISTRY['iamsar-wdd'].resolve);
-    expect(itemsA.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId)).toEqual(['path-a']);
+    expect(onlyDecision(itemsA.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId))).toEqual(['path-a']);
     const storeB = formStoreFromValues({ 'wdd.path': 'b' });
     const itemsB = computeOverlayItems(IAMSAR_L4_FORM, storeB, resultsWithDatum(null), IAMSAR_FORM_REGISTRY['iamsar-wdd'].resolve);
-    expect(itemsB.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId)).toEqual(['path-b']);
-    // tanpa keputusan → tidak ada lingkaran (tanpa default diam-diam)
+    expect(onlyDecision(itemsB.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId))).toEqual(['path-b']);
+    // tanpa keputusan → tidak ada lingkaran untuk kunci keputusan biasa
+    // (tanpa default diam-diam). KECUALI lingkaran identitas Search plan:
+    // mengikuti DERIVASI "A" pada store tersentuh dengan kotak id.searchPlan
+    // kosong (ketentuan default A dilingkari — lihat iamsarHeaderIdentity.test).
     const itemsNone = computeOverlayItems(IAMSAR_L4_FORM, formStoreFromValues({}), resultsWithDatum(null), IAMSAR_FORM_REGISTRY['iamsar-wdd'].resolve);
-    expect(itemsNone.items.filter((it) => it.kind === 'circle').length).toBe(0);
-    // L-1 satuan feet; L-18 best trial; L-28 I/P kolom
+    const noneIds = itemsNone.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId);
+    expect(noneIds).toEqual(['header-plan-A']);
+    // L-1 satuan feet; L-28 I/P kolom
     const itemsZta = computeOverlayItems(IAMSAR_L1_FORM, formStoreFromValues({ 'zta.unit': 'feet' }), resultsWithDatum(null), IAMSAR_FORM_REGISTRY['iamsar-zta'].resolve);
-    expect(itemsZta.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId)).toEqual(['unit-feet']);
+    expect(onlyDecision(itemsZta.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId))).toEqual(['unit-feet']);
     const itemsEval = computeOverlayItems(IAMSAR_L28_FORM, formStoreFromValues({ 'ev.c1.mode': 'I', 'ev.c3.mode': 'P' }), resultsWithDatum(null), IAMSAR_FORM_REGISTRY['iamsar-eval'].resolve);
-    expect(itemsEval.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId).sort()).toEqual(['c1-I', 'c3-P']);
+    expect(onlyDecision(itemsEval.items.filter((it) => it.kind === 'circle').map((it) => (it as { fieldId: string }).fieldId).sort())).toEqual(['c1-I', 'c3-P']);
   });
 
   test('staleness: perubahan Zta menandai WDD/EA stale; snapshot per form', () => {

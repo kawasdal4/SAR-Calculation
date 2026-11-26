@@ -35,10 +35,22 @@ export const IAMSAR_SEARCH_OBJECT_KEY = 'id.searchObject';
  * tidak boleh menolak seluruh ekstraksi. id.dateTime (kotak Date/time
  * L-1/L-4/L-7 — tanggal-jam DATUM format Basarnas "MMDD.HHMM Z") di-rute
  * splitIamsarFieldsCall ke form pemiliknya (iamsar-zta/wdd/ea).
+ *
+ * SELURUH kunci id.* bersifat BERSAMA satu store (semua worksheet ber-header
+ * membaca nilai yang sama) — kasus nyata: id.caseTitle/id.searchPlan yang
+ * dikirim AI pada form tanpa kotak fisik header (iamsar-eval/iamsar-sap/
+ * iamsar-mpm-*) DITOLAK validasi per-form → judul kasus kosong + lingkaran
+ * Search plan tidak muncul. Semua kunci identitas kini sah di form mana pun.
  */
 const IAMSAR_SHARED_IDENTITY_KEYS: ReadonlySet<string> = new Set([
   IAMSAR_SEARCH_OBJECT_KEY,
   IAMSAR_DATUM_DATE_TIME_KEY,
+  'id.caseTitle',
+  'id.caseNumber',
+  'id.date',
+  'id.datumNumber',
+  'id.planner',
+  'id.searchPlan',
 ]);
 
 /**
@@ -107,6 +119,10 @@ export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
     'zta.tzOffset',
     'zta.sunsetLat',
     'zta.sunsetLng',
+    // Kunci lookup tabel Appendix N (wiring tabel/kurva L-1): visibilitas
+    // aktual (NM) + band cuaca N-7 — menentukan kolom tabel Wu/fw.
+    'zta.visNm',
+    'zta.weather',
     ...Array.from({ length: IAMSAR_L1_MAX_SHEETS * 5 }, (_, i) => `zta.c${i + 1}.dep`),
   ],
   // Continuation sheet L-1 (addendum §1 — lembar 2..6): keputusan dep kolom
@@ -346,7 +362,7 @@ export function iamsarFormKeysSummary(): string {
 
 /** Deskripsi tool set_iamsar_fields — dibangun dari registry, bukan hardcode. */
 export function setIamsarFieldsToolDescription(): string {
-  return `Isi field form IAMSAR (form asli App. K/L/M — IAMSAR Manual 2022) — SATU form per panggilan. ATURAN: formId wajib salah satu dari ${IAMSAR_FORM_IDS.join(', ')}; values = objek {storeKey: nilai string} — HANYA storeKey terdaftar di bawah. Angka ditulis apa adanya tanpa satuan bila kolomnya sudah bersatuan (mis. "250", "14", "0.8"); arah angin/arus dalam derajat True. KOORDINAT (kunci berakhiran -lat/-lng atau lat/lng) WAJIB menyertakan huruf belahan (N/S untuk latitude, E/W untuk longitude) atau derajat desimal bertanda (S/W negatif) — contoh benar: "06° 30' 50\" S", "-6.513889"; contoh SALAH: "06° 30' 50\"" tanpa belahan (belahan worksheet dilingkari otomatis dari nilai ini, jadi belahan wajib ada). TANGGAL kunci *-date = format apa pun dari soal (mis. "18 November 2026"); JAM kunci *-time = format apa pun dari soal (zona apa pun dikonversi aplikasi ke UTC). JAM OBSERVASI baris ASW (asw.A.1-r{n}-time) = format apa pun dari soal dan WAJIB menyertakan tanggal bila soal memberinya (mis. "18 November 2026 00.00 WIB") — worksheet menormalkan sendiri ke JAM observasi HHMM pada kolom "Time of observation" (contoh "0000", "0600" — kolom ini BUKAN tanggal, persis contoh pengisian profil AusSAR) dan interval HHMM. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu) — isi semua baris yang datanya ada di soal, JANGAN mengarang baris kosong. RANTAI DATUM (baris Datum worksheet lampiran L — titik G.1/G.2, Time, Total probable error E/H.2 — DIHITUNG ENGINE dari worksheet hulu): agar kotak itu terisi, soal kasus WAJIB memanggil rantai lengkap termasuk iamsar-twc (K-22 — arus laut: twc.path "computed" + twc.B.2b-dir/twc.B.2b-spd dari soal; tanpa arus di soal JANGAN mengarang — sebutkan datanya kurang) dan iamsar-lw (K-28 — lw.entry jenis objek: life raft/PIW/kapal dari soal); melewatkan salah satunya membuat seluruh baris Datum kosong. IDENTITAS HEADER (SEMUA form ber-header iamsar — id.caseTitle/id.date/id.caseNumber/id.datumNumber/id.planner/id.searchPlan/id.searchObject = kunci BERSAMA satu store seluruh worksheet, cukup diisi pada SATU panggilan form mana pun — WAJIB diisi dari analisis soal): id.caseTitle = JUDUL KASUS RINGKAS hasil analisismu atas soal (penanda kasus + jenis kejadian, contoh "PK-TAL Lost Contact", "KM Sinar Jaya Terbakar" — BUKAN kutipan panjang soal); id.date = JANGAN dikirim dari analisis soal (kotak Date otomatis terisi TANGGAL SAAT INPUT hari ini — format Basarnas MMDD; kirim hanya bila operator eksplisit meminta tanggal tertentu — format apa pun dikonversi ke MMDD Basarnas); id.caseNumber & id.datumNumber = nomor kasus/datum (default "01" — isi bila soal menyebut); id.planner = nama perencana HANYA bila soal menyebut (kosongkan = otomatis nama akun); id.searchPlan = huruf search plan A/B/C (default "A" — dilingkari otomatis); id.searchObject = OBJEK PENCARIAN hasil analisis soal (mis. "PK-TAL B737-500", "Person in water — 3 orang", "KM Sinar Jaya + 12 crew") — WAJIB dikirim (usulanmu TAMPIL sebagai kartu KONFIRMASI PILIHAN OBJEK di kolom chat dan baru diterapkan setelah operator memilih, jadi usulkan objek yang paling tepat dari soal, JANGAN mengarang). id.dateTime = tanggal-jam DATUM hasil analisis soal (kotak "Date/time" worksheet lampiran L — WAKTU DATUM, bukan waktu distress; contoh "18 November 2026 14.00 UTC") — format apa pun, aplikasi mengonversi ke Basarnas "MMDD.HHMM Z"; cukup SEKALI pada salah satu panggilan (kotak Date/time L-1/L-4/L-7 terisi serentak; operator juga bisa menggantinya lewat kartu PILIHAN DATUM TIME di kolom chat). Satu kasus dengan beberapa form → panggil tool SEKALI PER FORM, semua panggilan dalam satu respons. Daftar form & kunci:\n${iamsarFormKeysSummary()}`;
+  return `Isi field form IAMSAR (form asli App. K/L/M — IAMSAR Manual 2022) — SATU form per panggilan. ATURAN: formId wajib salah satu dari ${IAMSAR_FORM_IDS.join(', ')}; values = objek {storeKey: nilai string} — HANYA storeKey terdaftar di bawah. Angka ditulis apa adanya tanpa satuan bila kolomnya sudah bersatuan (mis. "250", "14", "0.8"); arah angin/arus dalam derajat True. KOORDINAT (kunci berakhiran -lat/-lng atau lat/lng) WAJIB menyertakan huruf belahan (N/S untuk latitude, E/W untuk longitude) atau derajat desimal bertanda (S/W negatif) — contoh benar: "06° 30' 50\" S", "-6.513889"; contoh SALAH: "06° 30' 50\"" tanpa belahan (belahan worksheet dilingkari otomatis dari nilai ini, jadi belahan wajib ada). TANGGAL kunci *-date = format apa pun dari soal (mis. "18 November 2026"); JAM kunci *-time = format apa pun dari soal (zona apa pun dikonversi aplikasi ke UTC). JAM OBSERVASI baris ASW (asw.A.1-r{n}-time) = format apa pun dari soal dan WAJIB menyertakan tanggal bila soal memberinya (mis. "18 November 2026 00.00 WIB") — worksheet menormalkan sendiri ke JAM observasi HHMM pada kolom "Time of observation" (contoh "0000", "0600" — kolom ini BUKAN tanggal, persis contoh pengisian profil AusSAR) dan interval HHMM. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu) — isi semua baris yang datanya ada di soal, JANGAN mengarang baris kosong. RANTAI DATUM (baris Datum worksheet lampiran L — titik G.1/G.2, Time, Total probable error E/H.2 — DIHITUNG ENGINE dari worksheet hulu): agar kotak itu terisi, soal kasus WAJIB memanggil rantai lengkap termasuk iamsar-twc (K-22 — arus laut: twc.path "computed" + twc.B.2b-dir/twc.B.2b-spd dari soal; tanpa arus di soal JANGAN mengarang — sebutkan datanya kurang) dan iamsar-lw (K-28 — lw.entry jenis objek: life raft/PIW/kapal dari soal); melewatkan salah satunya membuat seluruh baris Datum kosong. IDENTITAS HEADER (SEMUA form ber-header iamsar — id.caseTitle/id.date/id.caseNumber/id.datumNumber/id.planner/id.searchPlan/id.searchObject = kunci BERSAMA satu store seluruh worksheet, cukup diisi pada SATU panggilan form mana pun — WAJIB diisi dari analisis soal): id.caseTitle = JUDUL KASUS RINGKAS hasil analisismu atas soal (penanda kasus + jenis kejadian, contoh "PK-TAL Lost Contact", "KM Sinar Jaya Terbakar" — BUKAN kutipan panjang soal); id.date = JANGAN dikirim dari analisis soal (kotak Date otomatis terisi TANGGAL SAAT INPUT hari ini — format Basarnas MMDD; kirim hanya bila operator eksplisit meminta tanggal tertentu — format apa pun dikonversi ke MMDD Basarnas); id.caseNumber & id.datumNumber = nomor kasus/datum (default "01" — isi bila soal menyebut); id.planner = nama perencana HANYA bila soal menyebut (kosongkan = otomatis nama akun); id.searchPlan = huruf search plan A/B/C (default "A" — dilingkari otomatis); id.searchObject = OBJEK PENCARIAN hasil analisis soal (mis. "PK-TAL B737-500", "Person in water — 3 orang", "KM Sinar Jaya + 12 crew") — WAJIB dikirim (usulanmu TAMPIL sebagai kartu KONFIRMASI PILIHAN OBJEK di kolom chat dan baru diterapkan setelah operator memilih, jadi usulkan objek yang paling tepat dari soal, JANGAN mengarang). id.dateTime = tanggal-jam DATUM hasil analisis soal (kotak "Date/time" worksheet lampiran L — WAKTU DATUM, bukan waktu distress; contoh "18 November 2026 14.00 UTC") — format apa pun, aplikasi mengonversi ke Basarnas "MMDD.HHMM Z"; cukup SEKALI pada salah satu panggilan (kotak Date/time L-1/L-4/L-7 terisi serentak; operator juga bisa menggantinya lewat kartu PILIHAN DATUM TIME di kolom chat). LOOKUP TABEL APPENDIX N (wiring tabel/kurva worksheet L-1 — baris Wu/fw/fv diambil dari Table N-4/N-5/N-6/N-7/N-8 bila kolomnya kosong): zta.visNm = VISIBILITAS aktual (NM) dari soal/operasi (isi bila soal menyebut visibilitas, jangan mengarang — tanpa ini tabel Wu tidak bisa diambil) dan zta.weather = band cuaca Table N-7 "calm"/"moderate"/"severe" (pakai yang lebih buruk dari angin/laut di soal; default "calm" bila soal tidak menyebut cuaca berarti). Satu kasus dengan beberapa form → panggil tool SEKALI PER FORM, semua panggilan dalam satu respons. Daftar form & kunci:\n${iamsarFormKeysSummary()}`;
 }
 
 /** Parameter JSON Schema (subset OpenAPI — tipe UPPERCASE, dinormalisasi server). */
@@ -376,7 +392,12 @@ export interface IamsarFieldsApplied {
 }
 
 export type IamsarFieldsParseResult =
-  | { ok: true; applied: IamsarFieldsApplied }
+  | {
+      ok: true;
+      applied: IamsarFieldsApplied;
+      /** storeKey asing yang dibuang (tidak menggagalkan panggilan). */
+      ignored: string[];
+    }
   | { ok: false; errors: string[] };
 
 /**
@@ -478,6 +499,11 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
     errors.push(`values berisi ${entries.length} storeKey — maksimal ${MAX_FIELDS_PER_CALL} per panggilan; pecah ke beberapa panggilan per form.`);
   }
   const values: Record<string, string> = {};
+  // Kunci asing TIDAK lagi menggagalkan seluruh panggilan (kasus nyata:
+  // satu storeKey rekaan model membuat SELURUH ekstraksi form itu kosong —
+  // "isi worksheet masih banyak yang kosong"). Kunci tidak terdaftar
+  // dibuang dan dilaporkan; sisanya tetap diterapkan.
+  const ignoredKeys: string[] = [];
   // Validasi PER FORM: field input form aktif + kunci keputusan rantainya.
   const formEntry = FORM_INDEX.find((f) => f.formId === formId);
   const validKeys = new Set([
@@ -488,13 +514,14 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
     let key = rawKey.trim();
     // Normalisasi bila model/riwayat menghasilkan format double-r (mis. awa.A.1-rr1-dir -> awa.A.1-r1-dir)
     key = key.replace(/-rr(\d+)-/, '-r$1-');
-    // Kunci bersama identitas (id.searchObject, id.dateTime) sah untuk FORM
-    // MANA PUN (instruksi AI: identitas header cukup SEKALI pada salah satu
-    // panggilan — form tanpa kotak fisik itu tidak menolak seluruh panggilan;
-    // id.searchObject ditahan client sebagai usulan kartu konfirmasi,
-    // id.dateTime di-rute splitIamsarFieldsCall ke form pemiliknya).
+    // Kunci bersama identitas (id.searchObject, id.caseTitle, id.searchPlan,
+    // …) sah untuk FORM MANA PUN (instruksi AI: identitas header cukup
+    // SEKALI pada salah satu panggilan — form tanpa kotak fisik itu tidak
+    // menolak seluruh panggilan; id.searchObject ditahan client sebagai
+    // usulan kartu konfirmasi, id.dateTime di-rute splitIamsarFieldsCall
+    // ke form pemiliknya).
     if (!validKeys.has(key) && !IAMSAR_SHARED_IDENTITY_KEYS.has(key)) {
-      errors.push(`storeKey "${key}" tidak terdaftar — gunakan daftar kunci pada deskripsi tool (formId ${formId}).`);
+      ignoredKeys.push(key);
       continue;
     }
     const value = typeof raw === 'string'
@@ -527,14 +554,56 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
       normalized = isBasarnasTimePhrase(trimmedValue)
         ? (basarnasClockZ(trimmedValue) ?? toBasarnasDtgZ(trimmedValue))
         : (toBasarnasDtgZ(trimmedValue) ?? basarnasClockZ(trimmedValue));
+    } else if (key === 'id.searchPlan') {
+      // Lingkaran Search plan membandingkan huruf persis "A"/"B"/"C" —
+      // toleransi varian LLM ("plan A", "a", "Search plan B") → huruf tunggal.
+      const letter = /([ABC])/.exec(trimmedValue.toUpperCase())?.[1] ?? null;
+      if (letter) normalized = letter;
+    } else if (key === 'zta.visNm') {
+      // Visibilitas aktual (NM) — "5 NM" / "5,5" / "vis 10" → angka desimal.
+      const m = /(\d{1,3}(?:[.,]\d+)?)/.exec(trimmedValue);
+      if (m) normalized = m[1].replace(',', '.');
+    } else if (key === 'zta.weather') {
+      // Band cuaca Table N-7 — toleransi varian LLM (Indonesia/Inggris).
+      const s = trimmedValue.toLowerCase();
+      if (/calm|tenang|cerah|nett/.test(s)) normalized = 'calm';
+      else if (/moderate|sedang/.test(s)) normalized = 'moderate';
+      else if (/severe|berat|buruk|kasar|badai|storm/.test(s)) normalized = 'severe';
+    } else if (key === 'ea.datumKind') {
+      // Jenis datum worksheet EA — toleransi varian LLM ('single'/'titik'
+      // → 'point', 'garis' → 'line') agar rumus Ao/Co/So menyala.
+      const s = trimmedValue.toLowerCase();
+      if (/point|single|titik|tunggal/.test(s)) normalized = 'point';
+      else if (/leeway|divergen/.test(s)) normalized = 'leeway';
+      else if (/line|garis/.test(s)) normalized = 'line';
+    } else if (/^zta\.c\d+\.dep$/.test(key)) {
+      // Waktu keberangkatan kolom L-1 → kanonik "HH:MM" (parser ETA hanya
+      // menerima HH:MM/HH.MM — format padat "0100" membuat ETA/Sunset/T/Z
+      // seluruhnya kosong).
+      const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(trimmedValue);
+      if (m) {
+        const hh = Number(m[1]);
+        const mm = Number(m[2]);
+        if (hh <= 23 && mm <= 59) normalized = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      }
     }
     values[key] = (normalized ?? trimmedValue).slice(0, MAX_VALUE_LENGTH);
   }
-  if (errors.length > 0) return { ok: false, errors };
   if (Object.keys(values).length === 0) {
+    // Tidak ada satu pun nilai valid — bila semuanya kunci asing, laporkan
+    // (ok:false) supaya model mendapat umpan balik; selain itu struktur args.
+    if (ignoredKeys.length > 0) {
+      return {
+        ok: false,
+        errors: [
+          `semua storeKey tidak terdaftar dan dibuang: ${ignoredKeys.slice(0, 8).join(', ')}${ignoredKeys.length > 8 ? ' …' : ''} — gunakan daftar kunci pada deskripsi tool (formId ${formId}).`,
+        ],
+      };
+    }
     return { ok: false, errors: ['tidak ada nilai valid untuk diterapkan.'] };
   }
-  return { ok: true, applied: { formId, values } };
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, applied: { formId, values }, ignored: ignoredKeys };
 }
 
 /** Nama tool profil IAMSAR (deklarasi = set_iamsar_fields +
@@ -667,4 +736,4 @@ export function extractIamsarProposalsFromCalls(
  * Instruksi paksa (jaring pengaman soal kasus tanpa panggilan tool) profil
  * IAMSAR — pasangan FORCED_RETRY_INSTRUCTION AusSAR.
  */
-export const IAMSAR_FORCED_RETRY_INSTRUCTION = 'PENTING: ini soal kasus perencanaan SAR metode IAMSAR. Panggil SEKARANG, pada respons ini, tool set_iamsar_fields untuk SETIAP form IAMSAR yang relevan dengan data dari soal — satu panggilan per form, SEMUA dalam SATU respons (mis. iamsar-awa untuk angin atas K-10, iamsar-adw untuk drift K-6/K-7, iamsar-asw untuk angin permukaan + Distress/Datum Time K-19, iamsar-twc untuk arus laut K-22 (twc.path "computed" + twc.B.2b-dir/twc.B.2b-spd dari soal), iamsar-lw untuk leeway jenis objek K-28 (lw.entry: life raft/PIW/kapal dari soal), iamsar-k13-datum untuk Datum K-13/K-14, iamsar-zta untuk usaha pencarian total L-2, iamsar-ea untuk alokasi usaha L-7/L-8, iamsar-total-e untuk Total probable error K-31 bila soal menyebut alat navigasi/GPS). ALOKASI ASET SRU: bila soal menyebut SRU/alut pencari, panggil JUGA tool set_iamsar_asset_allocation_case SEKALI UNTUK SETIAP SRU dengan sruName berbeda — 1 alut = 1 lembar, SEMUA dalam respons yang sama (mis. 1 fixed wing + 1 helikopter + 1 kapal = 3 panggilan → aplikasi membuat 3 lembar: 2 lembar Alokasi Aset Udara untuk fixed wing + helikopter dan 1 lembar Alokasi Aset Laut untuk kapal — begitu seterusnya sesuai jumlah SRU di soal). Klasifikasikan alut udara (fixed-wing-aircraft/helicopter) atau laut (rescue-vessel/patrol-boat/rib/sea-rider) dari jenis alut di soal; koordinat pangkalan yang TERCANTUM di soal WAJIB dipakai apa adanya sebagai homeBaseLat/homeBaseLng (DILARANG mengganti dengan bandara/dermaga terdekat); bila soal tidak memberi koordinat pangkalan, resolusikan nama bandara/dermaga pada peta ONC dan nyatakan sebagai asumsi; JANGAN kirim TAF/jenis mesin (profil IAMSAR tidak menghitung EST). Pada form ber-header mana pun yang kamu panggil (mis. iamsar-awa, iamsar-asw, iamsar-ea) isi JUGA identitas header dari analisis soal — cukup SEKALI pada salah satu panggilan (kunci id.* dibagi seluruh worksheet): id.caseTitle (judul kasus ringkas, mis. "PK-TAL Lost Contact"), id.date JANGAN dikirim (kotak Date otomatis TANGGAL SAAT INPUT — Basarnas MMDD), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut), id.searchPlan ("A" bila tidak menyebut), id.searchObject (objek pencarian hasil analisis soal — diterapkan aplikasi setelah operator konfirmasi pilihan di kartu chat, jadi kirim usulan terbaik dari soal) dan id.dateTime (tanggal-jam DATUM hasil analisis soal — kotak "Date/time" worksheet lampiran L, format apa pun dikonversi aplikasi ke Basarnas "MMDD.HHMM Z"). RANTAI DATUM: kotak Datum worksheet lampiran L (titik G.1/G.2, Time, Total probable error E) DIHITUNG ENGINE aplikasi dari worksheet hulu — melewatkan iamsar-twc ATAU iamsar-lw membuat seluruh baris Datum kosong, jadi WAJIB ikut dipanggil bila soal menyebut arus dan jenis objek; bila soal tidak menyebut arus, sebutkan datanya kurang (jangan mengarang). HANYA storeKey terdaftar yang boleh diisi. FAKTA soal yang wajib dan benar-benar tidak ada JANGAN dikarang: sebutkan di jawaban dan tanyakan via ask_for_case_data; form lain yang datanya lengkap tetap dipanggil. Pilihan planner (trial C, kurva POD, kondisi kurva fs) pakai default standar IAMSAR tanpa bertanya dan nyatakan sebagai asumsi.';
+export const IAMSAR_FORCED_RETRY_INSTRUCTION = 'PENTING: ini soal kasus perencanaan SAR metode IAMSAR. Panggil SEKARANG, pada respons ini, tool set_iamsar_fields untuk SETIAP form IAMSAR yang relevan dengan data dari soal — satu panggilan per form, SEMUA dalam SATU respons (mis. iamsar-awa untuk angin atas K-10, iamsar-adw untuk drift K-6/K-7, iamsar-asw untuk angin permukaan + Distress/Datum Time K-19, iamsar-twc untuk arus laut K-22 (twc.path "computed" + twc.B.2b-dir/twc.B.2b-spd dari soal), iamsar-lw untuk leeway jenis objek K-28 (lw.entry: life raft/PIW/kapal dari soal), iamsar-k13-datum untuk Datum K-13/K-14, iamsar-zta untuk usaha pencarian total L-2 (isi JUGA zta.visNm visibilitas NM dari soal bila menyebut + zta.weather band cuaca calm/moderate/severe — kunci lookup tabel Appendix N baris Wu/fw worksheet L-1), iamsar-ea untuk alokasi usaha L-7/L-8, iamsar-ea-gen untuk worksheet generalized L-18/L-19 bila soal memakai grid sel pencarian (ukuran sel eg.cellW/eg.cellH), iamsar-total-e untuk Total probable error K-31 bila soal menyebut alat navigasi/GPS). ALOKASI ASET SRU: bila soal menyebut SRU/alut pencari, panggil JUGA tool set_iamsar_asset_allocation_case SEKALI UNTUK SETIAP SRU dengan sruName berbeda — 1 alut = 1 lembar, SEMUA dalam respons yang sama (mis. 1 fixed wing + 1 helikopter + 1 kapal = 3 panggilan → aplikasi membuat 3 lembar: 2 lembar Alokasi Aset Udara untuk fixed wing + helikopter dan 1 lembar Alokasi Aset Laut untuk kapal — begitu seterusnya sesuai jumlah SRU di soal). Klasifikasikan alut udara (fixed-wing-aircraft/helicopter) atau laut (rescue-vessel/patrol-boat/rib/sea-rider) dari jenis alut di soal; koordinat pangkalan yang TERCANTUM di soal WAJIB dipakai apa adanya sebagai homeBaseLat/homeBaseLng (DILARANG mengganti dengan bandara/dermaga terdekat); bila soal tidak memberi koordinat pangkalan, resolusikan nama bandara/dermaga pada peta ONC dan nyatakan sebagai asumsi; JANGAN kirim TAF/jenis mesin (profil IAMSAR tidak menghitung EST). Pada form ber-header mana pun yang kamu panggil (mis. iamsar-awa, iamsar-asw, iamsar-ea) isi JUGA identitas header dari analisis soal — cukup SEKALI pada salah satu panggilan (kunci id.* dibagi seluruh worksheet): id.caseTitle (judul kasus ringkas, mis. "PK-TAL Lost Contact"), id.date JANGAN dikirim (kotak Date otomatis TANGGAL SAAT INPUT — Basarnas MMDD), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut), id.searchPlan ("A" bila tidak menyebut), id.searchObject (objek pencarian hasil analisis soal — diterapkan aplikasi setelah operator konfirmasi pilihan di kartu chat, jadi kirim usulan terbaik dari soal) dan id.dateTime (tanggal-jam DATUM hasil analisis soal — kotak "Date/time" worksheet lampiran L, format apa pun dikonversi aplikasi ke Basarnas "MMDD.HHMM Z"). RANTAI DATUM: kotak Datum worksheet lampiran L (titik G.1/G.2, Time, Total probable error E) DIHITUNG ENGINE aplikasi dari worksheet hulu — melewatkan iamsar-twc ATAU iamsar-lw membuat seluruh baris Datum kosong, jadi WAJIB ikut dipanggil bila soal menyebut arus dan jenis objek; bila soal tidak menyebut arus, sebutkan datanya kurang (jangan mengarang). HANYA storeKey terdaftar yang boleh diisi. FAKTA soal yang wajib dan benar-benar tidak ada JANGAN dikarang: sebutkan di jawaban dan tanyakan via ask_for_case_data; form lain yang datanya lengkap tetap dipanggil. Pilihan planner (trial C, kurva POD, kondisi kurva fs) pakai default standar IAMSAR tanpa bertanya dan nyatakan sebagai asumsi.';
