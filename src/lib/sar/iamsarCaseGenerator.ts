@@ -9,6 +9,13 @@
  * RENCANA ISIAN per worksheet (storeKey registry, src/methods/iamsar/forms/
  * registry) yang bisa diterapkan ke form asli lewat bridge IAMSAR.
  *
+ * BANK DATA ALUT (permintaan operator — copy dari profil AusSAR): komposisi
+ * SRU + pangkalan asal diambil dari bank alut udara & laut + bank bandara/
+ * pelabuhan/terminal-dermaga (src/lib/sar/iamsarAssetBank.ts — satu sumber
+ * dengan worksheet Alokasi Aset & layer peta) untuk keperluan generator soal,
+ * penentuan lokasi alut, dan layer di peta. Bank kecil hardcoded tinggal
+ * fallback.
+ *
  * ATURAN ANGKA (anti-mengarang):
  * - Angka langsung dari bank/rentang fisik (arah/kecepatan angin, arus, SRU)
  *   — bagian soal "Diketahui".
@@ -22,6 +29,11 @@
 
 import { hashSeedToNumber, mulberry32 } from './caseGenerator';
 import { formatBasarnasDateLabel } from '@/methods/aussar/aswTime';
+import {
+  IAMSAR_ALUT_BANK,
+  IAMSAR_TRANSPORT_BASES,
+  type IamsarBaseFacility,
+} from './iamsarAssetBank';
 
 // ============================================================================
 // Tipe & bank
@@ -84,6 +96,11 @@ interface SruBank {
   speedKts: number;
   enduranceH: number;
 }
+/**
+ * FALLBACK bank SRU — dipakai HANYA bila bank aset AusSAR (iamsarAssetBank)
+ * tidak menyediakan entri cukup. Data utama kini dari bank: armada ALUT
+ * Basarnas 80 kapal + katalog helikopter/pesawat (VERIFIED/SIMULATION).
+ */
 const SRU_MARINE: SruBank[] = [
   { type: 'helikopter SAR', speedKts: 120, enduranceH: 3 },
   { type: 'pesawat CN-235 MPA', speedKts: 180, enduranceH: 6 },
@@ -95,6 +112,68 @@ const SRU_AERO: SruBank[] = [
   { type: 'helikopter SAR', speedKts: 120, enduranceH: 3 },
   { type: 'pesawat fixed-wing SAR', speedKts: 160, enduranceH: 5 },
 ];
+
+/**
+ * Komposisi SRU dari BANK ASET AusSAR yang di-copy untuk IAMSAR
+ * (iamsarAssetBank — armada ALUT + katalog alut udara/laut): tipe alut,
+ * kecepatan cari, endurance, dan PANGKALAN ASAL (penentuan lokasi alut) dari
+ * bank bandara (alut udara) / pelabuhan-terminal/dermaga (alut laut).
+ * Deterministik ber-seed. Fallback ke bank lama bila bank aset kosong.
+ */
+function pickSruFromBank(
+  scenarioType: IamsarScenarioType,
+  count: number,
+  rand: () => number,
+): IamsarSruData[] {
+  const wantedDomain = scenarioType === 'aeronautical' ? 'udara' : 'laut';
+  // Urutan: entri VERIFIED (armada/katalog resmi) dulu, lalu SIMULASI latihan.
+  const pool = IAMSAR_ALUT_BANK
+    .filter((entry) => entry.domain === wantedDomain)
+    .sort((a, b) => (a.verification === 'VERIFIED' ? 0 : 1) - (b.verification === 'VERIFIED' ? 0 : 1));
+  // Pangkalan asal sesuai domain: bandara/helipad untuk udara, pelabuhan +
+  // terminal/dermaga untuk laut — seluruh data bandara/dermaga/pelabuhan
+  // bank (koordinat VERIFIED CSV pemilik diprioritaskan).
+  const baseCategories = wantedDomain === 'udara'
+    ? ['bandara', 'helipad']
+    : ['pelabuhan', 'terminal-dermaga'];
+  const bases = IAMSAR_TRANSPORT_BASES
+    .filter((base) => baseCategories.includes(base.category))
+    .sort((a, b) => (a.verification === 'VERIFIED' ? 0 : 1) - (b.verification === 'VERIFIED' ? 0 : 1));
+
+  const result: IamsarSruData[] = [];
+  const usedIdx = new Set<number>();
+  const usedBaseIdx = new Set<number>();
+  for (let i = 0; i < count && i < pool.length; i++) {
+    let idx = Math.floor(rand() * pool.length);
+    while (usedIdx.has(idx)) idx = (idx + 1) % pool.length;
+    usedIdx.add(idx);
+    const entry = pool[idx];
+    const enduranceH = entry.specs.enduranceHours
+      ?? (wantedDomain === 'udara' ? 3 : 24);
+    let base: IamsarBaseFacility | undefined;
+    if (bases.length > 0) {
+      let bIdx = Math.floor(rand() * bases.length);
+      while (usedBaseIdx.has(bIdx)) bIdx = (bIdx + 1) % bases.length;
+      usedBaseIdx.add(bIdx);
+      base = bases[bIdx];
+    }
+    result.push({
+      type: entry.hullNo?.trim() || entry.name,
+      speedKts: entry.specs.tasSearchKts ?? entry.specs.tasMaxKts
+        ?? (wantedDomain === 'udara' ? 120 : 18),
+      enduranceH,
+      daylightH: rangeInt(rand, 6, 10),
+      sruType: entry.sruType,
+      domain: wantedDomain,
+      baseName: base?.name ?? entry.homeBaseName?.trim() ?? '',
+      baseLat: base?.lat,
+      baseLng: base?.lng,
+      baseSource: base ? `${base.verification.toLowerCase()} (${base.source})` : undefined,
+      verification: entry.verification,
+    });
+  }
+  return result;
+}
 
 /** Figure N-1 (App. N) — wind current & divergence per band kecepatan angin.
  *  Nilai dikutip di naskah sebagai hasil baca figur (data soal). */
@@ -131,11 +210,25 @@ export interface IamsarWindRow {
 }
 
 export interface IamsarSruData {
+  /** Label jenis/nama alut — dari bank aset AusSAR (armada/katalog). */
   type: string;
+  /** Kecepatan pencarian (kts) — bank tasSearchKts/tasMaxKts atau default. */
   speedKts: number;
   enduranceH: number;
   /** Jam siang tersedia untuk pencarian. */
   daylightH: number;
+  /** Tipe SRU worksheet alokasi (klasifikasi udara/laut) — dari bank. */
+  sruType: 'rescue-vessel' | 'patrol-boat' | 'rib' | 'sea-rider' | 'helicopter' | 'fixed-wing-aircraft';
+  /** Domain alut — penentu tab Alokasi Aset (udara/laut). */
+  domain: 'udara' | 'laut';
+  /** Pangkalan asal alut — bank bandara/pelabuhan/dermaga (penentuan lokasi). */
+  baseName: string;
+  baseLat?: number;
+  baseLng?: number;
+  /** Provenance pangkalan (VERIFIED CSV / bank lokasi). */
+  baseSource?: string;
+  /** Provenance bank aset (VERIFIED/UNVERIFIED/SIMULATION). */
+  verification?: string;
 }
 
 export interface IamsarGeneratedCase {
@@ -302,16 +395,32 @@ export function generateIamsarCase(params: GenerateIamsarCaseParams): {
 
   const leeway = pick(rand, LEEWAY_BANK);
 
-  // SRU bank per skenario.
-  const bank = params.scenarioType === 'aeronautical' ? SRU_AERO : SRU_MARINE;
-  const sru: IamsarSruData[] = [];
-  const usedIdx = new Set<number>();
-  for (let i = 0; i < knob.sruCount && i < bank.length; i++) {
-    let idx = Math.floor(rand() * bank.length);
-    while (usedIdx.has(idx)) idx = (idx + 1) % bank.length;
-    usedIdx.add(idx);
-    const b = bank[idx];
-    sru.push({ type: b.type, speedKts: b.speedKts, enduranceH: b.enduranceH, daylightH: rangeInt(rand, 6, 10) });
+  // SRU dari BANK ASET AusSAR yang di-copy (alut udara/laut + pangkalan
+  // bandara/pelabuhan/dermaga); fallback ke bank kecil bila bank kosong.
+  let sru: IamsarSruData[] = pickSruFromBank(params.scenarioType, knob.sruCount, rand);
+  if (sru.length < knob.sruCount) {
+    const bank = params.scenarioType === 'aeronautical' ? SRU_AERO : SRU_MARINE;
+    const usedIdx = new Set<number>();
+    for (let i = sru.length; i < knob.sruCount && i < bank.length; i++) {
+      let idx = Math.floor(rand() * bank.length);
+      while (usedIdx.has(idx)) idx = (idx + 1) % bank.length;
+      usedIdx.add(idx);
+      const b = bank[idx];
+      sru.push({
+        type: b.type,
+        speedKts: b.speedKts,
+        enduranceH: b.enduranceH,
+        daylightH: rangeInt(rand, 6, 10),
+        sruType: params.scenarioType === 'aeronautical'
+          ? 'helicopter'
+          : 'rescue-vessel',
+        domain: params.scenarioType === 'aeronautical' ? 'udara' : 'laut',
+        baseName: '',
+      });
+    }
+    if (sru.length < knob.sruCount) {
+      warnings.push(`Bank aset SRU hanya menyediakan ${sru.length} entri lengkap — jumlah SRU dikurangi.`);
+    }
   }
 
   // Aeronautical: ditching — angin atas di 3000/6000/9000 ft (band ±1500 ft),
@@ -566,7 +675,7 @@ export function describeIamsarGeneratorCapabilities(): Record<string, unknown> {
     styles: IAMSAR_GEN_STYLES.map((s) => ({ id: s, label: IAMSAR_GEN_STYLE_LABELS[s] })),
     difficulties: IAMSAR_GEN_DIFFICULTIES,
     datumIntervals: [6, 12, 15, 18, 24],
-    banks: { lkp: LKP_BANK.length, leeway: LEEWAY_BANK.length, sruMarine: SRU_MARINE.length, sruAero: SRU_AERO.length },
+    banks: { lkp: LKP_BANK.length, leeway: LEEWAY_BANK.length, sruMarine: IAMSAR_ALUT_BANK.filter((e) => e.domain === 'laut').length, sruAero: IAMSAR_ALUT_BANK.filter((e) => e.domain === 'udara').length },
     note: 'Deterministik ber-seed (mulberry32) — tanpa LLM; nilai Figure N-1/Tabel N-14 dikutip sebagai data soal, bukan disimulasikan.',
   };
 }
@@ -608,7 +717,7 @@ function marineDataBlock(c: IamsarGeneratedCase): string[] {
     ...currents,
     `  • Wind current (baca Figure N-1 pada angin efektif ${c.n1WindKts} kts): ${c.n1.currentKts} kts, divergence ±${c.n1.divDeg}°`,
     `  • Probable error wind current (WCe): ${c.wcErrorKts} kts`,
-    `  • SRU: ${c.sru.map((s) => `${s.type} ${s.speedKts} kts (endurance ${s.enduranceH} j, daylight ${s.daylightH} j)`).join('; ')}`,
+    `  • SRU: ${c.sru.map((s) => `${s.type} ${s.speedKts} kts (endurance ${s.enduranceH} j, daylight ${s.daylightH} j${s.baseName ? `, pangkalan ${s.baseName}` : ''})`).join('; ')}`,
   ];
 }
 
@@ -623,7 +732,7 @@ function aeroDataBlock(c: IamsarGeneratedCase): string[] {
     `  • Pesawat: TAS ${a.tasKts} kts, glide ratio ${a.glideRatio}:1, heading ${a.headingDeg !== null ? `${a.headingDeg}°T` : 'TIDAK DIKETAHUI'}`,
     `  • Ketinggian: Altmax ${a.altmaxFt} ft, Altmin ${a.altminFt} ft (permukaan laut), altitude parasut terbuka ${a.parachuteAltFt} ft`,
     ...rows,
-    `  • SRU: ${c.sru.map((s) => `${s.type} ${s.speedKts} kts (endurance ${s.enduranceH} j)`).join('; ')}`,
+    `  • SRU: ${c.sru.map((s) => `${s.type} ${s.speedKts} kts (endurance ${s.enduranceH} j${s.baseName ? `, pangkalan ${s.baseName}` : ''})`).join('; ')}`,
   ];
 }
 

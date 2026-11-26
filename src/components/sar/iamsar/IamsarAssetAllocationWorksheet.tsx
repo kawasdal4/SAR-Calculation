@@ -45,7 +45,12 @@ import {
   assetDomain,
 } from '@/lib/sar/assetAllocation';
 import WorksheetSheetBar from '../worksheets/WorksheetSheetBar';
-import { SRU_BASES } from '@/lib/sar/sruBases';
+import {
+  IAMSAR_ALUT_BANK,
+  IAMSAR_BASE_CATEGORY_LABELS,
+  IAMSAR_TRANSPORT_BASES,
+  type IamsarAlutBankEntry,
+} from '@/lib/sar/iamsarAssetBank';
 import {
   calculateIamsarAssetAllocationSummary,
 } from '@/methods/iamsar/assetAllocation';
@@ -67,11 +72,12 @@ const SRU_TYPE_LABELS: Record<SruType, string> = {
   'fixed-wing-aircraft': 'Maritime Patrol Aircraft (Fixed-Wing)',
 };
 
-// Preset Pangkalan Basarnas — satu sumber kebenaran dengan AusSAR (sruBases.ts).
-const SRU_BASE_PRESETS: { name: string; pos: LatLng }[] = SRU_BASES.map((base) => ({
-  name: base.name,
-  pos: { lat: base.lat, lng: base.lng },
-}));
+// Bank pangkalan penuh (copy data AusSAR: bandara, pelabuhan, terminal/
+// dermaga + helipad + kantor SAR) — dikelompokkan per kategori untuk select.
+const SRU_BASE_PRESETS = IAMSAR_TRANSPORT_BASES;
+const BASE_CATEGORY_ORDER: ReadonlyArray<keyof typeof IAMSAR_BASE_CATEGORY_LABELS> = [
+  'bandara', 'pelabuhan', 'terminal-dermaga', 'helipad', 'kantor-sar', 'kantor-pusat',
+];
 
 interface IamsarAssetAllocationWorksheetProps {
   /** Domain tab pemanggil: membatasi tombol tambah aset & menegaskan judul. */
@@ -172,6 +178,34 @@ export default function IamsarAssetAllocationWorksheet({
     setAssets((prev) => [...prev, newAsset]);
     setActiveAssetId(newAsset.id);
   };
+
+  // Tambah lembar dari BANK ASET (copy data alut udara & laut AusSAR →
+  // IAMSAR): nama/callsign, tipe, pangkalan (teks bank + koordinat hasil
+  // resolusi bank lokasi), dan spesifikasi kecepatan/endurance terisi
+  // otomatis — operator tinggal melengkapi S (track spacing) & sub-area.
+  const addAssetFromBank = (entry: IamsarAlutBankEntry) => {
+    const newAsset: SruAssetInput = {
+      id: `sru-${Date.now()}`,
+      name: entry.hullNo?.trim() || entry.name,
+      type: entry.sruType,
+      homeBaseName: entry.homeBaseName?.trim() || '',
+      homeBasePos: entry.homeBasePos ? { ...entry.homeBasePos } : { lat: 0, lng: 0 },
+      transitSpeedKts: entry.specs.tasMaxKts ?? 0,
+      searchSpeedKts: entry.specs.tasSearchKts ?? 0,
+      enduranceHours: entry.specs.enduranceHours ?? 0,
+      sweepWidthNm: 0,
+      assignedSubArea: '-',
+    };
+    setAssets((prev) => [...prev, newAsset]);
+    setActiveAssetId(newAsset.id);
+  };
+
+  /** Bank alut per domain tab (urut VERIFIED dulu — pola generator). */
+  const bankAlut = useMemo(() => {
+    return IAMSAR_ALUT_BANK
+      .filter((entry) => entry.domain === domain)
+      .sort((a, b) => (a.verification === 'VERIFIED' ? 0 : 1) - (b.verification === 'VERIFIED' ? 0 : 1));
+  }, [domain]);
 
   const removeAsset = (id: string) => {
     if (assets.length <= 1) return;
@@ -321,6 +355,26 @@ export default function IamsarAssetAllocationWorksheet({
                     <Plus className="h-3 w-3" /> Alut Udara
                   </button>
                 )}
+                {/* Tambah lembar dari BANK DATA alut (copy AusSAR — armada
+                    KN SAR/RB + katalog helikopter/pesawat): spesifikasi &
+                    pangkalan terisi otomatis dari bank. */}
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const found = bankAlut.find((entry) => entry.id === e.target.value);
+                    if (found) addAssetFromBank(found);
+                    e.currentTarget.value = '';
+                  }}
+                  title="Tambah lembar dari bank data alut udara & laut (copy profil AusSAR)"
+                  className="text-[11px] font-semibold bg-white border border-slate-300 hover:border-slate-400 rounded-full px-2.5 py-1 max-w-52 truncate"
+                >
+                  <option value="">＋ Dari Bank ({bankAlut.length})…</option>
+                  {bankAlut.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.hullNo?.trim() || entry.name}
+                    </option>
+                  ))}
+                </select>
               </span>
             }
           />
@@ -389,22 +443,32 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Preset Pangkalan</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Preset Pangkalan (bank bandara/pelabuhan/dermaga)</label>
                   <select
                     value=""
                     onChange={(e) => {
                       const found = SRU_BASE_PRESETS.find((p) => p.name === e.target.value);
                       if (found) {
                         updateAsset(activeAsset.id, 'homeBaseName', found.name);
-                        updateAsset(activeAsset.id, 'homeBasePos', found.pos);
+                        updateAsset(activeAsset.id, 'homeBasePos', { lat: found.lat, lng: found.lng });
                       }
                     }}
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1.5"
                   >
-                    <option value="">Pilih preset Basarnas…</option>
-                    {SRU_BASE_PRESETS.map((p) => (
-                      <option key={p.name} value={p.name}>{p.name}</option>
-                    ))}
+                    <option value="">Pilih pangkalan dari bank ({SRU_BASE_PRESETS.length})…</option>
+                    {BASE_CATEGORY_ORDER.map((category) => {
+                      const group = SRU_BASE_PRESETS.filter((p) => p.category === category);
+                      if (group.length === 0) return null;
+                      return (
+                        <optgroup key={category} label={IAMSAR_BASE_CATEGORY_LABELS[category]}>
+                          {group.map((p) => (
+                            <option key={p.id} value={p.name}>
+                              {p.name}{p.code ? ` (${p.code})` : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
                   </select>
                 </div>
                 <div>

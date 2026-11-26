@@ -10,22 +10,23 @@
  * SEMUA worksheet terlampir ber-header (K-13 Datum, ADW, LW, L-1, L-4, L-7,
  * L-18, M-1, M-4) terisi serentak (mirror satu store) dan tetap editable.
  *
+ * PILIHAN STANDAR = TABEL SEARCH OBJECT IAMSAR MANUAL (permintaan operator):
+ * baris objek Table N-4 (merchant vessel), N-5/N-6 (fasilitas udara), dan
+ * N-9 (visual land search) — teks cetak manual, lihat
+ * src/methods/iamsar/searchObjectCatalog.ts. Usulan AI yang tidak cocok
+ * kategori tabel tetap dipertahankan sebagai mode "Lainnya".
+ *
  * Props murni presentational — penerapan lewat onConfirm dari AIChatPanel
  * (bridge emitIamsarAiFieldUpdate, handler halaman yang SAMA dengan apply).
  */
 
 import React, { useMemo, useState } from 'react';
 import { Check, Search, SkipForward } from 'lucide-react';
-
-/** Pilihan standar objek pencarian (istilah IAMSAR — kembali bahasa asli). */
-export const IAMSAR_SEARCH_OBJECT_OPTIONS: ReadonlyArray<string> = [
-  'Person in water (PIW)',
-  'Life raft',
-  'Skiff / boat',
-  'Vessel — sinking / adrift',
-  'Aircraft wreck / debris',
-  'Debris / floating objects',
-];
+import {
+  IAMSAR_SEARCH_OBJECT_GROUPS,
+  matchIamsarSearchObjectOption,
+  type IamsarSearchObjectOption,
+} from '@/methods/iamsar/searchObjectCatalog';
 
 export interface IamsarSearchObjectCardProps {
   /** Usulan objek dari analisis AI ('' bila AI tidak mengusulkan). */
@@ -45,17 +46,17 @@ export default function IamsarSearchObjectCard({
   onSkip,
 }: IamsarSearchObjectCardProps) {
   const proposed = (proposal ?? '').trim();
-  const matchOption = useMemo(
-    () =>
-      IAMSAR_SEARCH_OBJECT_OPTIONS.find(
-        (option) => option.toLowerCase() === proposed.toLowerCase(),
-      ) ?? null,
+  // Usulan AI dicocokkan ke baris Tabel N-4/N-5/N-6/N-9 (exact + alias raft/
+  // kapal/perahu + skor token); tanpa kecocokan meyakinkan → mode manual.
+  const matchOption = useMemo<IamsarSearchObjectOption | null>(
+    () => matchIamsarSearchObjectOption(proposed),
     [proposed],
   );
-  // Pilihan awal: usulan AI bila cocok opsi standar; bila tidak, mode manual
+  const matchLabel = matchOption?.label ?? null;
+  // Pilihan awal: usulan AI bila cocok baris tabel; bila tidak, mode manual
   // terisi usulan (atau kosong bila AI tidak mengusulkan apa pun).
-  const [selected, setSelected] = useState<string>(matchOption ?? 'custom');
-  const [custom, setCustom] = useState<string>(matchOption ? '' : proposed);
+  const [selected, setSelected] = useState<string>(matchLabel ?? 'custom');
+  const [custom, setCustom] = useState<string>(matchLabel ? '' : proposed);
 
   const chosen = selected === 'custom' ? custom.trim() : selected;
   const canConfirm = chosen.length > 0 && !busy;
@@ -77,33 +78,45 @@ export default function IamsarSearchObjectCard({
         {proposed && (
           <p className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-1">
             Usulan AI: <span className="font-bold">{proposed}</span>
+            {matchLabel && (
+              <span className="ml-1">→ cocok kategori tabel <span className="font-bold">{matchOption?.table}</span></span>
+            )}
           </p>
         )}
-        {IAMSAR_SEARCH_OBJECT_OPTIONS.map((option) => (
-          <label
-            key={option}
-            className={`flex items-center gap-2 rounded border px-2 py-1.5 text-[11px] cursor-pointer transition-colors ${
-              selected === option
-                ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
-                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-            }`}
-          >
-            <input
-              type="radio"
-              name="iamsar-search-object"
-              value={option}
-              checked={selected === option}
-              onChange={() => setSelected(option)}
-              className="accent-emerald-600 shrink-0"
-            />
-            <span className="font-semibold">{option}</span>
-            {option === matchOption && proposed && (
-              <span className="ml-auto text-[9px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-200 rounded px-1 py-0.5">
-                usulan AI
-              </span>
-            )}
-          </label>
-        ))}
+        <div className="max-h-64 overflow-y-auto rounded border border-slate-200 bg-white">
+          {IAMSAR_SEARCH_OBJECT_GROUPS.map((group) => (
+            <div key={group.table}>
+              <p className="sticky top-0 z-10 bg-slate-50 border-y border-slate-200 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-slate-500 first:border-t-0">
+                {group.title}
+              </p>
+              {group.options.map((option) => (
+                <label
+                  key={`${group.table}-${option.label}`}
+                  className={`flex items-center gap-2 px-2 py-1.5 text-[11px] cursor-pointer transition-colors border-b border-slate-50 last:border-b-0 ${
+                    selected === option.label
+                      ? 'bg-emerald-50 text-emerald-900'
+                      : 'bg-white hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="iamsar-search-object"
+                    value={option.label}
+                    checked={selected === option.label}
+                    onChange={() => setSelected(option.label)}
+                    className="accent-emerald-600 shrink-0"
+                  />
+                  <span className="font-semibold">{option.label}</span>
+                  {option.label === matchLabel && proposed && (
+                    <span className="ml-auto text-[9px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-200 rounded px-1 py-0.5">
+                      usulan AI
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+          ))}
+        </div>
         <label
           className={`flex items-center gap-2 rounded border px-2 py-1.5 text-[11px] cursor-pointer transition-colors ${
             selected === 'custom'

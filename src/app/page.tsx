@@ -194,6 +194,9 @@ import {
   mergeIamsarAssetAllocCase,
   writeIamsarAssetAllocPersist,
 } from '@/lib/sar/iamsarAssetAllocStore';
+// Pencocokan pangkalan bank penuh (copy data AusSAR: bandara/pelabuhan/
+// terminal-dermaga + kantor SAR) — fallback ke-3 setelah preset & CSV.
+import { matchIamsarBaseLocation as matchIamsarBankLocation } from '@/lib/sar/iamsarAssetBank';
 import {
   SAR_DOMAINS,
   SAR_DOMAIN_LABELS,
@@ -1916,18 +1919,23 @@ export default function Home() {
     // 1 lembar. Ekstraksi AI memanggil tool SEKALI PER SRU; lembar ditambah/
     // diperbarui pada INSTANSI domain alutnya (fixed wing/helikopter → tab
     // udara, kapal/perahu → tab laut) tanpa menyentuh state profil AusSAR
-    // (pemisahan profil §5b). Pangkalan diresolusi sama dengan jalur AusSAR:
-    // koordinat soal apa adanya → preset Basarnas → fasilitas CSV → 0,0.
+    // (pemisahan profil §5b). Pangkalan diresolusi bertingkat: koordinat soal
+    // apa adanya → preset Basarnas → fasilitas CSV → bank lokasi penuh
+    // (bandara/pelabuhan/dermaga/kantor SAR) → 0,0.
     const tab = iamsarAssetAllocationTab(data.sruType);
     if (tab === null) return; // alut darat belum punya lembar alokasi
     const hasCoords = Number.isFinite(data.homeBaseLat) && Number.isFinite(data.homeBaseLng)
       && (data.homeBaseLat !== 0 || data.homeBaseLng !== 0);
     const preset = SRU_BASE_PRESETS.find((p) => p.name.toLowerCase() === data.homeBaseName.trim().toLowerCase());
     const facilityMatch = preset ? null : matchSruBaseFacility(data.homeBaseName);
+    // Fallback ke-3: bank lokasi IAMSAR (bandara/pelabuhan/terminal-dermaga
+    // locations.json + kantor SAR audit) — nama pangkalan bebas dari soal/AI.
+    const bankBaseMatch = preset || facilityMatch ? null : matchIamsarBankLocation(data.homeBaseName);
     const basePos = hasCoords
       ? { lat: data.homeBaseLat ?? 0, lng: data.homeBaseLng ?? 0 }
       : preset?.pos
         ?? (facilityMatch ? { lat: facilityMatch.entry.lat, lng: facilityMatch.entry.lng } : null)
+        ?? (bankBaseMatch ? bankBaseMatch.pos : null)
         ?? { lat: 0, lng: 0 };
     const domain = assetDomain(data.sruType) === 'udara' ? 'udara' as const : 'laut' as const;
     const { persist, asset } = mergeIamsarAssetAllocCase(domain, data, basePos);

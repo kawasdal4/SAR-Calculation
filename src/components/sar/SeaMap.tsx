@@ -32,6 +32,7 @@ import {
   type TransportFacilityEntry,
 } from '@/lib/sar/transportFacilities';
 import { SRU_BASES, SRU_BASE_COLOR, sruBaseTooltip } from '@/lib/sar/sruBases';
+import { iamsarAssetBankMapPoints } from '@/lib/sar/iamsarAssetBank';
 import { formatDMS } from '@/lib/sar/coordFormat';
 
 // ============================================================================
@@ -1174,6 +1175,11 @@ export default function SeaMap({
     const facilitiesDefaultOn = loadLayerPref(mapScope, 'facilities');
     const sruBasesDefaultOn = loadLayerPref(mapScope, 'sru-bases');
     const kansarDefaultOn = loadLayerPref(mapScope, 'kansar');
+    // Aset SRU dari bank data (copy profil AusSAR → IAMSAR): alut udara &
+    // laut pada pangkalan sandarnya (koordinat HASIL RESOLUSI bank lokasi —
+    // tanpa titik rekaan). Default tampil seperti layer bank lainnya.
+    const assetBankPoints = iamsarAssetBankMapPoints();
+    const assetBankDefaultOn = loadLayerPref(mapScope, 'asset-bank');
     const LayerPanelControl = L.Control.extend({
       onAdd: () => {
         const div = L.DomUtil.create('div', 'sar-layer-controls');
@@ -1195,6 +1201,9 @@ export default function SeaMap({
           </div>
           <div class="layer-row">
             <label><input type="checkbox" id="${mapControlId(mapScope, 'sru-base')}" ${sruBasesDefaultOn ? 'checked' : ''} suppressHydrationWarning /> Pangkalan SRU Basarnas (${SRU_BASES.length})</label>
+          </div>
+          <div class="layer-row">
+            <label><input type="checkbox" id="${mapControlId(mapScope, 'asset-bank')}" ${assetBankDefaultOn ? 'checked' : ''} suppressHydrationWarning /> Aset SRU — bank data (${assetBankPoints.length})</label>
           </div>
           ${basemap !== 'onc' ? `<div class="layer-row">
             <label><input type="checkbox" id="${mapControlId(mapScope, 'depth')}" suppressHydrationWarning /> Angka kedalaman</label>
@@ -1415,6 +1424,44 @@ export default function SeaMap({
               if (!map.hasLayer(layer)) map.addLayer(layer);
             } else if (sruBaseLayer && map.hasLayer(sruBaseLayer)) {
               map.removeLayer(sruBaseLayer);
+            }
+          });
+        }
+
+        // Aset SRU — bank data (alut udara & laut, copy profil AusSAR →
+        // IAMSAR): marker pada pangkalan sandar hasil resolusi bank lokasi;
+        // warna per domain (udara ungu, laut biru laut), tooltip provenance.
+        const assetBankCb = document.getElementById(mapControlId(mapScope, 'asset-bank')) as HTMLInputElement | null;
+        let assetBankLayer: L.LayerGroup | null = null;
+        const ensureAssetBankLayer = (): L.LayerGroup => {
+          if (assetBankLayer) return assetBankLayer;
+          const group = L.layerGroup();
+          for (const point of assetBankPoints) {
+            const marker = L.circleMarker([point.pos.lat, point.pos.lng], {
+              radius: 4.5,
+              color: '#ffffff',
+              weight: 1,
+              fillColor: point.domain === 'udara' ? '#7c3aed' : '#0284c7',
+              fillOpacity: 0.85,
+            });
+            marker.bindTooltip(point.tooltip, { direction: 'top', offset: [0, -4] });
+            group.addLayer(marker);
+          }
+          assetBankLayer = group;
+          return group;
+        };
+        if (assetBankCb) {
+          if (assetBankCb.checked) {
+            const layer = ensureAssetBankLayer();
+            if (!map.hasLayer(layer)) map.addLayer(layer);
+          }
+          assetBankCb.addEventListener('change', () => {
+            saveLayerPref(mapScope, 'asset-bank', assetBankCb.checked);
+            if (assetBankCb.checked) {
+              const layer = ensureAssetBankLayer();
+              if (!map.hasLayer(layer)) map.addLayer(layer);
+            } else if (assetBankLayer && map.hasLayer(assetBankLayer)) {
+              map.removeLayer(assetBankLayer);
             }
           });
         }
