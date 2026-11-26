@@ -17,6 +17,7 @@
 import { IAMSAR_FORM_REGISTRY } from '@/methods/iamsar/forms/registry';
 import { IAMSAR_L1_MAX_SHEETS } from '@/methods/iamsar/forms/l1Sheets';
 import { IAMSAR_DATUM_DATE_TIME_KEY } from '@/methods/iamsar/forms/identityHeader';
+import { basarnasClockZ, isBasarnasTimePhrase } from '@/methods/iamsar/forms/datumAutoFill';
 import { addBasarnasDtgHours, toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 
 export const IAMSAR_SET_FIELDS_TOOL_NAME = 'set_iamsar_fields';
@@ -513,10 +514,21 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
     // nilai yang tidak bisa diparse diteruskan apa adanya (tidak dianggap
     // error — engine/tampilan yang memutuskan). Idempoten untuk nilai yang
     // sudah Basarnas.
-    const basarnas = key === 'asw.distressTime' || key === 'asw.datumTime' || key === IAMSAR_DATUM_DATE_TIME_KEY
-      ? toBasarnasDtgZ(value.trim())
-      : null;
-    values[key] = (basarnas ?? value.trim()).slice(0, MAX_VALUE_LENGTH);
+    // FRASA DDG (permintaan operator "isikan waktu saja"): "Datum time:
+    // TW 1115 0700 Z" → jam DATUM = HHMM TERAKHIR frasa ("0700 Z") — "TW
+    // 1115" adalah Time Word, BUKAN tanggal (parser DTG lama salah membaca
+    // "1115" sebagai MMDD). Kotak Time baris Datum L-18 (eg.time) = waktu
+    // saja "HHMM Z".
+    const trimmedValue = value.trim();
+    let normalized: string | null = null;
+    if (key === 'eg.time') {
+      normalized = basarnasClockZ(trimmedValue);
+    } else if (key === 'asw.distressTime' || key === 'asw.datumTime' || key === IAMSAR_DATUM_DATE_TIME_KEY) {
+      normalized = isBasarnasTimePhrase(trimmedValue)
+        ? (basarnasClockZ(trimmedValue) ?? toBasarnasDtgZ(trimmedValue))
+        : (toBasarnasDtgZ(trimmedValue) ?? basarnasClockZ(trimmedValue));
+    }
+    values[key] = (normalized ?? trimmedValue).slice(0, MAX_VALUE_LENGTH);
   }
   if (errors.length > 0) return { ok: false, errors };
   if (Object.keys(values).length === 0) {

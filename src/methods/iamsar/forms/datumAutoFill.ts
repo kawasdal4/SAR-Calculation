@@ -47,6 +47,12 @@ export interface DerivedDatumDateTime {
  * Teks Distress Time format Basarnas → komponen tanggal-jam kotak K-13.
  * Mengenali "1118.0656 Z", "1118 0656", "1118.0656" (tanggal+jam) dan
  * "0656" / "6.56" (jam saja — tanggal null). Null bila tidak sah.
+ *
+ * FRASA DDG (permintaan operator — "isikan waktu saja"): teks naratif
+ * "Datum time: TW 1115 0700 Z" / "TW 1115 0700 Z" → jam DATUM = HHMM
+ * TERAKHIR pada frasa ("0700") — "TW 1115" adalah Time Word (jam acuan
+ * DDG), BUKAN tanggal. Frasa multi-jam tidak punya tanggal → dateMmdd null
+ * (tanggal diambil derivasi hulu).
  */
 export function parseBasarnasDistressText(
   raw: string,
@@ -72,7 +78,72 @@ export function parseBasarnasDistressText(
       return { timeHhmm: `${timeOnly[1]!.padStart(2, '0')}${timeOnly[2]}`, dateMmdd: null };
     }
   }
+  const phraseClock = lastBasarnasClockHhmm(raw);
+  if (phraseClock) return { timeHhmm: phraseClock, dateMmdd: null };
   return null;
+}
+
+/** Semua kandidat jam HHMM (jam ≤ 23, menit ≤ 59) pada teks, urut posisi; withZ = diikuti huruf zona Z. */
+function basarnasClockCandidates(raw: string): Array<{ hhmm: string; withZ: boolean; end: number }> {
+  const out: Array<{ hhmm: string; withZ: boolean; end: number }> = [];
+  // Deret 4-6 digit berdiri sendiri: "0700Z", "0700", "180000Z" (DTG DDHHMM
+  // — jam = 4 digit TERAKHIR deret). (?<!\d) menjangkar run dari awal.
+  for (const m of raw.matchAll(/(?<!\d)(\d{4,6})\s*(Z)?/gi)) {
+    const digits = m[1]!;
+    const hhmm = digits.slice(-4);
+    const hh = parseInt(hhmm.slice(0, 2), 10);
+    const mm = parseInt(hhmm.slice(2), 10);
+    if (hh <= 23 && mm <= 59) {
+      out.push({ hhmm, withZ: (m[2] ?? '').toUpperCase() === 'Z', end: (m.index ?? 0) + m[0].length });
+    }
+  }
+  // "07.00", "07:00" — pemisah titik/titik-dua wajib.
+  for (const m of raw.matchAll(/(?<!\d)(\d{1,2})[.:](\d{2})(?!\d)/g)) {
+    const hh = parseInt(m[1]!, 10);
+    const mm = parseInt(m[2]!, 10);
+    if (hh <= 23 && mm <= 59) {
+      out.push({ hhmm: `${m[1]!.padStart(2, '0')}${m[2]}`, withZ: false, end: (m.index ?? 0) + m[0].length });
+    }
+  }
+  out.sort((a, b) => a.end - b.end);
+  return out;
+}
+
+/**
+ * Jam terakhir pada frasa (kandidat ber-Z diprioritaskan) → "HHMM" tanpa Z.
+ * "Datum time: TW 1115 0700 Z" → "0700"; "0700Z" → "0700"; "07:00" → "0700".
+ */
+export function lastBasarnasClockHhmm(raw: string): string | null {
+  const candidates = basarnasClockCandidates(raw);
+  if (candidates.length === 0) return null;
+  const withZ = candidates.filter((c) => c.withZ);
+  const chosen = withZ.length > 0 ? withZ[withZ.length - 1]! : candidates[candidates.length - 1]!;
+  return chosen.hhmm;
+}
+
+/**
+ * Jam DATUM dari frasa soal apa pun → "HHMM Z" (permintaan operator: kotak
+ * Time diisi WAKTU SAJA — "Datum time: TW 1115 0700 Z" berarti kotak berisi
+ * "0700 Z"). Null bila tidak ada jam sah pada teks.
+ */
+export function basarnasClockZ(raw: string): string | null {
+  const hhmm = lastBasarnasClockHhmm(raw);
+  return hhmm ? `${hhmm} Z` : null;
+}
+
+/** true bila teks adalah FRASA waktu DDG (ada penanda Time Word "TW", atau ≥2 kandidat jam di luar format Basarnas utuh "MMDD.HHMM Z") — bukan tanggal+jam tunggal. */
+export function isBasarnasTimePhrase(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return false;
+  if (/\bTW\b/i.test(s)) return true;
+  // Nilai Basarnas utuh "MMDD.HHMM Z" (tanggal + jam) BUKAN frasa — jam
+  // keduanya adalah komponen tanggal-waktu yang sah.
+  if (/^\d{4}[.\s]?\d{4}\s*(?:Z|UTC|GMT)?$/i.test(s)) return false;
+  // Narasi tanggal lengkap (nama bulan / tahun 4 digit / zona eksplisit)
+  // BUKAN frasa DDG — jalur konversi Basarnas (toBasarnasDtgZ) yang menangani.
+  if (/\b(?:januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|january|february|may|june|july|august|october|december|wib|wita|wit|utc|gmt)\b/i.test(s)) return false;
+  if (/\b(?:19|20)\d{2}\b/.test(s)) return false;
+  return basarnasClockCandidates(s).length >= 2;
 }
 
 /**

@@ -46,6 +46,12 @@ export default function IamsarSearchObjectCard({
   onSkip,
 }: IamsarSearchObjectCardProps) {
   const proposed = (proposal ?? '').trim();
+  // KATA KUNCI PENCARIAN (permintaan operator): kotak teks untuk MENYARING
+  // daftar objek Tabel N-4/N-5/N-6/N-9 yang panjang — ketik "raft", "piw",
+  // "vessel", dsb. → hanya baris yang cocok yang tampil. Isian bebas tetap
+  // lewat mode "Lainnya".
+  const [keyword, setKeyword] = useState('');
+  const kw = keyword.trim().toLowerCase();
   // Usulan AI dicocokkan ke baris Tabel N-4/N-5/N-6/N-9 (exact + alias raft/
   // kapal/perahu + skor token); tanpa kecocokan meyakinkan → mode manual.
   const matchOption = useMemo<IamsarSearchObjectOption | null>(
@@ -53,6 +59,16 @@ export default function IamsarSearchObjectCard({
     [proposed],
   );
   const matchLabel = matchOption?.label ?? null;
+  const visibleGroups = useMemo(
+    () =>
+      kw
+        ? IAMSAR_SEARCH_OBJECT_GROUPS.map((group) => ({
+            ...group,
+            options: group.options.filter((option) => option.label.toLowerCase().includes(kw)),
+          })).filter((group) => group.options.length > 0)
+        : IAMSAR_SEARCH_OBJECT_GROUPS,
+    [kw],
+  );
   // Pilihan awal: usulan AI bila cocok baris tabel; bila tidak, mode manual
   // terisi usulan (atau kosong bila AI tidak mengusulkan apa pun).
   const [selected, setSelected] = useState<string>(matchLabel ?? 'custom');
@@ -83,8 +99,24 @@ export default function IamsarSearchObjectCard({
             )}
           </p>
         )}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder="Kata kunci pencarian — mis. raft, PIW, vessel, aircraft"
+            className="w-full rounded border border-slate-300 bg-white pl-7 pr-2 py-1.5 text-[11px] focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            aria-label="Kata kunci pencarian objek"
+          />
+        </div>
         <div className="max-h-64 overflow-y-auto rounded border border-slate-200 bg-white">
-          {IAMSAR_SEARCH_OBJECT_GROUPS.map((group) => (
+          {visibleGroups.length === 0 && (
+            <p className="px-2 py-2 text-[10px] text-slate-500">
+              Tidak ada baris tabel yang cocok dengan kata kunci &quot;{keyword.trim()}&quot; — ketik objek langsung di kolom Lainnya di bawah.
+            </p>
+          )}
+          {visibleGroups.map((group) => (
             <div key={group.table}>
               <p className="sticky top-0 z-10 bg-slate-50 border-y border-slate-200 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-slate-500 first:border-t-0">
                 {group.title}

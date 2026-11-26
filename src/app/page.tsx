@@ -126,7 +126,7 @@ import AeronauticalDriftWorksheet from '@/components/sar/AeronauticalDriftWorksh
 import type { AeroDriftResult } from '@/lib/sar/aeroDriftCalculations';
 import type { SetFieldsApplied, SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
 import { emitIamsarAiFieldUpdate, emitIamsarFormStoreReplace } from '@/lib/sar/iamsarAiBridge';
-import { clearIamsarWorkspaceData, loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
+import { clearIamsarTabData, clearIamsarWorkspaceData, loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { isIamsarCaseState, parseIamsarStorePayload, readIamsarPatternPayload, writeIamsarPatternPayload } from '@/lib/sar/caseProfile';
 import type { CaseApplyStep } from '@/lib/ai/parseCase';
 import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
@@ -1386,6 +1386,19 @@ export default function Home() {
   }, [activeProfile.id, resetWorkspaceState]);
 
   const handleClearActiveTab = useCallback(() => {
+    // Profil IAMSAR: id tab ('awa','asw','aero','ws1','ws2',...) BERNAMA SAMA
+    // dengan tab AusSAR — tanpa cabang ini tombol "Bersihkan Tab Ini" yang
+    // dibuka di profil IAMSAR ikut menghapus state worksheet AusSAR
+    // (permintaan operator: pembersihan hanya profil yang sedang aktif).
+    if (activeProfile.id === 'iamsar') {
+      if (clearIamsarTabData(activeTab)) {
+        setProfileVersion((v) => v + 1); // remount tab → store bersih dimuat ulang
+        toast.success('Worksheet pada tab ini (profil IAMSAR) berhasil dikosongkan!');
+      } else {
+        toast.info('Tab ini tidak menyimpan worksheet terpisah — gunakan "Bersihkan Semua" untuk mengosongkan seluruh profil IAMSAR.');
+      }
+      return;
+    }
     if (activeTab === 'all-worksheets') {
       setIsClearConfirmOpen(true);
       return;
@@ -1503,7 +1516,7 @@ export default function Home() {
 
     setTabClearVersions((versions) => ({ ...versions, [activeTab]: (versions[activeTab] ?? 0) + 1 }));
     toast.success('Input pada tab aktif berhasil dibersihkan.');
-  }, [activeTab]);
+  }, [activeTab, activeProfile.id]);
 
   // AI Assistant Callbacks
   const handleApplyASW = useCallback((data: {
@@ -5190,8 +5203,8 @@ export default function Home() {
             </div>
             <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-200">
               {activeProfile.id === 'iamsar'
-                ? 'Tindakan ini akan mengosongkan SELURUH store form asli profil IAMSAR (ASW K-19, AWA K-10, ADW K-6/K-7, Datum K-13/K-14, WC, TWC, LW, Total E, MPM) beserta override, snapshot, dan penanda isian AI — peta/UPS profil IAMSAR ikut kosong. State profil AusSAR tidak tersentuh.'
-                : 'Tindakan ini akan mengosongkan seluruh data kalkulasi di semua tab (AWA, ADW/LKP, ASW, Worksheet 1 Datum, WS 2, WS 8, Alokasi Aset SRU, Pola Pencarian, Briefing, Renops, dll.) sehingga lembar kerja siap dan bersih untuk menyelesaikan soal latihan berikutnya.'}
+                ? 'Tindakan ini akan mengosongkan SELURUH store form asli profil IAMSAR (ASW K-19, AWA K-10, ADW K-6/K-7, Datum K-13/K-14, WC, TWC, LW, Total E, MPM) beserta override, snapshot, dan penanda isian AI — peta/UPS profil IAMSAR ikut kosong. HANYA profil yang sedang aktif yang dibersihkan — state profil AusSAR tidak tersentuh.'
+                : 'Tindakan ini akan mengosongkan seluruh data kalkulasi di semua tab profil AusSAR (AWA, ADW/LKP, ASW, Worksheet 1 Datum, WS 2, WS 8, Alokasi Aset SRU, Pola Pencarian, Briefing, Renops, dll.) sehingga lembar kerja siap dan bersih untuk menyelesaikan soal latihan berikutnya. HANYA profil yang sedang aktif yang dibersihkan — data profil IAMSAR tidak tersentuh.'}
             </p>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
               <button

@@ -23,9 +23,10 @@
  *  - Latitude/Longitude = koordinat titik G.1 worksheet Datum K-13
  *    (engine; halaman L-18 hanya memuat SATU pasang kotak Datum — dipakai
  *    titik G.1/datum kiri, pola kotak Datum left L-7);
- *  - Time = waktu DATUM DTG Basarnas "DDHHMM Z" dari kunci bersama
+ *  - Time = WAKTU SAJA DATUM format "HHMM Z" (permintaan operator — "Datum
+ *    time: TW 1115 0700 Z" berarti kotak berisi "0700 Z") dari kunci bersama
  *    id.dateTime (kartu Datum time kolom chat) / Datum Time ASW
- *    (deriveIamsarDatumTimeDtg — kotak sempit dikalibrasi B5 khusus DTG);
+ *    (deriveIamsarDatumTimeDtg — tidak lagi DTG 6 digit "DDHHMM Z");
  *  - Total probable error of position E = H.2 worksheet Datum K-13 (NM).
  *  Ketikan operator/AI selalu menang (aturan b.2).
  */
@@ -53,7 +54,7 @@ export const IAMSAR_L18_FORM = {
     // gap cetak kosong — terverifikasi hlm 404 tanpa kata/garis cetak pada
     // x 347.6..358 di baris datum (skrip batch5_calib.py); margin 4,1 pt ke
     // kotak E (362.12). DTG DDHHMM (6 digit) kini muat ≥ 8,5 pt floor.
-    { id: 'datum-time', page: 404, kind: 'input', storeKey: 'eg.time', line: { x0: 316.87, x1: 358.00, y: 715.53 }, note: 'Datum — Time: waktu DATUM format DTG Basarnas "DDHHMM Z" (kosong = derivasi Datum time kartu chat/ASW; kotak diperlebar keputusan B5; input)', noUnit: true },
+    { id: 'datum-time', page: 404, kind: 'input', storeKey: 'eg.time', line: { x0: 316.87, x1: 358.00, y: 715.53 }, note: 'Datum — Time: WAKTU SAJA format "HHMM Z" (permintaan operator: "Datum time: TW 1115 0700 Z" → kotak berisi "0700 Z"; kosong = derivasi Datum time kartu chat/ASW; kotak diperlebar keputusan B5; input)', noUnit: true },
     { id: 'datum-e', page: 404, kind: 'input', storeKey: 'eg.e', line: { x0: 362.12, x1: 552.76, y: 715.53 }, note: 'Datum — Total probable error of position E = H.2 worksheet Datum (NM; kosong = otomatis hasil engine Datum; input)' },
     { id: 'search-object', page: 404, kind: 'input', storeKey: 'id.searchObject', line: { x0: 350.89, x1: 519.76, y: 661.29 }, note: 'Search object (analisis AI asisten; diterapkan setelah operator konfirmasi pilihan di kartu kolom chat; kunci bersama seluruh worksheet ber-header; input)' },
     { id: '1-zta', page: 404, kind: 'computed', line: { x0: 453.79, x1: E, y: 637.24 }, note: '1 — Total available search effort Zta (baca-balik L-1 baris 14, read-only)' },

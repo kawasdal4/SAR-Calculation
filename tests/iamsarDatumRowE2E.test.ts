@@ -146,9 +146,9 @@ describe('baris Datum worksheet terlampir terisi utuh dari rencana kasus (E2E)',
     // belahan dilingkari template), persis kotak G.1 K-13.
     expect(resolve('datum-lat')).toBe(formatDmsDisplay(datum.datumLeft.lat, 'lat').text);
     expect(resolve('datum-lng')).toBe(formatDmsDisplay(datum.datumLeft.lng, 'lng').text);
-    // Time = waktu DATUM format Basarnas "DDHHMM Z" (kotak sempit L-18).
-    expect(resolve('datum-time')).toMatch(/^\d{6} Z$/);
-    expect(resolve('datum-time')).toBe('190700 Z');
+    // Time = waktu SAJA format "HHMM Z" (permintaan operator — bukan DTG 6 digit).
+    expect(resolve('datum-time')).toMatch(/^\d{4} Z$/);
+    expect(resolve('datum-time')).toBe('0700 Z');
     // Total probable error of position (E) = H.2 worksheet Datum K-13.
     expect(resolve('datum-e')).toBe(datum.e.E.toFixed(2));
   });

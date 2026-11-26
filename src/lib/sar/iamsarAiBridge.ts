@@ -14,6 +14,7 @@
  * "wiring" hanya di dalam profil IAMSAR (AI → form IAMSAR).
  */
 import { loadIamsarFormStore, saveIamsarFormStore, withIamsarStoreEdited, type IamsarFormStore } from './iamsarFormState';
+import { basarnasClockZ, isBasarnasTimePhrase } from '@/methods/iamsar/forms/datumAutoFill';
 import {
   aswNormalizeClockText,
   aswObsDisplay,
@@ -356,7 +357,13 @@ export function sanitizeIamsarAdwDateTime(
   // saja seperti kotak jam — kotak ini memuat tanggal + jam datum).
   const dtRaw = out['id.dateTime'];
   if (dtRaw !== undefined && dtRaw.trim() !== '') {
-    const dtg = toBasarnasDtgZ(dtRaw.trim());
+    // FRASA DDG (permintaan operator "isikan waktu saja"): "TW 1115 0700 Z"
+    // → "0700 Z" — "TW 1115" adalah Time Word, BUKAN tanggal (parser DTG
+    // lama salah membaca "1115" sebagai MMDD). Tanggal diambil derivasi
+    // worksheet hulu (deriveIamsarHeaderDateMmdd).
+    const dtg = isBasarnasTimePhrase(dtRaw.trim())
+      ? (basarnasClockZ(dtRaw.trim()) ?? toBasarnasDtgZ(dtRaw.trim()))
+      : toBasarnasDtgZ(dtRaw.trim());
     if (dtg) out['id.dateTime'] = dtg;
   }
   const timeKeys = [

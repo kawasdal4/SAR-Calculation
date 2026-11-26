@@ -139,6 +139,9 @@ const IAMSAR_STORE_DATA_CASE_EMPTY_KEYS: ReadonlyArray<keyof IamsarWs1Inputs> = 
  * tanggal hari ini, atau "Search plan A" yang muncul/dilingkari sendiri.
  * Aturan b.2 tetap berlaku: ketikan operator/AI menimpa. Kotak yang
  * DIKOSONGKAN operator kembali memicu derivasi resolver (aturan lama).
+ * PENGECUALIAN id.dateTime (kotak Date/time L-1/L-4/L-7): TETAP KOSONG —
+ * kotak itu target DERIVASI Datum Time ASW/kartu Datum time (data nyata,
+ * bukan label identitas); seed "-" akan memblokir pengisian otomatisnya.
  */
 export const IAMSAR_IDENTITY_DEFAULTS: Readonly<Record<string, string>> = {
   'id.caseTitle': '-',
@@ -146,7 +149,6 @@ export const IAMSAR_IDENTITY_DEFAULTS: Readonly<Record<string, string>> = {
   'id.date': '-',
   'id.planner': '-',
   'id.searchObject': '-',
-  'id.dateTime': '-',
   'id.datumNumber': '-',
   'id.searchPlan': '-',
 };
@@ -291,6 +293,87 @@ export function clearIamsarWorkspaceData(): void {
   window.dispatchEvent(new CustomEvent('sar:iamsar-store-changed'));
   window.dispatchEvent(new CustomEvent('sar:iamsar-assets-clear'));
   window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
+}
+
+/** Kunci store yang milik TAB tertentu (tombol "Bersihkan Tab Ini" profil IAMSAR). */
+const IAMSAR_TAB_PREFIX_KEYS: Readonly<Record<string, readonly string[]>> = {
+  awa: ['awa.'],
+  aero: ['adw.'], // tab aero = worksheet ADW (K-6/K-7)
+  asw: ['asw.'],
+  zta: ['zta.'],
+  wdd: ['wdd.'],
+  ea: ['ea.'],
+  'ea-gen': ['eg.'], // L-18/L-19 generalized
+  eval: ['ev.'], // L-28 evaluation
+  mpm: ['mpm.'],
+};
+
+/** Tab dengan persist mandiri (bukan di dalam forms.v2). */
+const IAMSAR_TAB_STORAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
+  ws2: ['sar.iamsar.ws2.v1'],
+  'search-pattern': ['sar.iamsar.pattern.v1'],
+  escort: ['sar.iamsar.escort.v1'],
+  'briefing-debrief': ['sar.iamsar.forms.v1'],
+  'asset-allocation-udara': [iamsarAssetAllocStorageKey('udara')],
+  'asset-allocation-laut': [iamsarAssetAllocStorageKey('laut')],
+};
+
+/**
+ * Bersihkan worksheet TAB AKTIF SAJA — tombol "Bersihkan Tab Ini" pada
+ * header profil IAMSAR (permintaan operator: pembersihan ter-scope profil
+ * aktif; id tab IAMSAR 'awa'/'asw'/'aero'/'ws1'/'ws2' BERNAMA SAMA dengan
+ * tab AusSAR — tanpa cabang ini tombol itu menghapus state AusSAR dari
+ * profil IAMSAR). Return true bila tab dikenal (termasuk tab tanpa persist
+ * sendiri — 'sap' — yang cukup di-remount). Kunci identitas bersama id.*
+ * TIDAK dihapus (milik semua worksheet ber-header).
+ */
+export function clearIamsarTabData(tabId: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const prefixes = IAMSAR_TAB_PREFIX_KEYS[tabId];
+  const storageKeys = IAMSAR_TAB_STORAGE_KEYS[tabId];
+  if (!prefixes && !storageKeys && tabId !== 'ws1' && tabId !== 'sap') return false;
+
+  if (tabId === 'ws1') {
+    // WS 1 = rantai Datum: panel legacy (ws1.v1) + kunci legacy W1 + baris
+    // TWC/WC/LW/Datum di store forms.v2.
+    try {
+      window.localStorage.removeItem('sar.iamsar.ws1.v1');
+    } catch {
+      /* storage diblokir — abaikan */
+    }
+    const store = loadIamsarFormStore();
+    const isTabKey = (k: string) =>
+      (IAMSAR_W1_KEYS as string[]).includes(k) || /^(twc\.|lw\.|wc\.|datum\.)/.test(k);
+    saveIamsarFormStore({
+      ...store,
+      values: Object.fromEntries(Object.entries(store.values).filter(([k]) => !isTabKey(k))),
+      aiFilled: Object.fromEntries(Object.entries(store.aiFilled ?? {}).filter(([k]) => !isTabKey(k))),
+    });
+    return true;
+  }
+  if (prefixes) {
+    const isTabKey = (k: string) => prefixes.some((p) => k.startsWith(p));
+    const store = loadIamsarFormStore();
+    saveIamsarFormStore({
+      ...store,
+      values: Object.fromEntries(Object.entries(store.values).filter(([k]) => !isTabKey(k))),
+      aiFilled: Object.fromEntries(Object.entries(store.aiFilled ?? {}).filter(([k]) => !isTabKey(k))),
+    });
+    return true;
+  }
+  if (storageKeys) {
+    for (const key of storageKeys) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        /* storage diblokir — abaikan */
+      }
+    }
+    if (tabId === 'search-pattern') window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
+    if (tabId.startsWith('asset-allocation')) window.dispatchEvent(new CustomEvent('sar:iamsar-assets-clear'));
+    return true;
+  }
+  return true; // 'sap' — state lokal, cukup di-remount
 }
 
 // ============================================================================

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { toBasarnasTimeFormat } from '@/lib/sar/aswTime';
+import { basarnasClockZ, isBasarnasTimePhrase } from '@/methods/iamsar/forms/datumAutoFill';
 import { buildChatPreviewContract, buildChatPreviewContracts, CHAT_NON_MUTATING_TOOLS, TARGET_LABELS } from '@/lib/sar/chatPreview';
 import { parseSetFieldsArgs, type SetFieldsApplied } from '@/lib/ai/tools/setFields';import { type AiBatchInfo } from '@/lib/ai/changeLog';
 import { nextWorkflowSteps, selectiveWorkspaceContext, workflowPlanText, type ContextEntry } from '@/lib/sar/workspaceContext';
@@ -1582,20 +1583,24 @@ export default function AIChatPanel({
       // Datum time → asw.datumTime (ujung jendela ASW; B.1 Datum otomatis
       // dari distress — konversi Basarnas MMDD.HHMM via modul Hitung Dasar
       // yang sama; worksheet terisi tanpa menunggu model).
+      // FRASA DDG (permintaan operator "isikan waktu saja"): "TW 1115 0700 Z"
+      // → jam DATUM = HHMM terakhir frasa ("0700 Z") — "TW 1115" Time Word,
+      // bukan tanggal.
+      const phraseClock = isBasarnasTimePhrase(value) ? basarnasClockZ(value) : null;
+      const norm = phraseClock ?? toBasarnasTimeFormat(value);
       if (profileId === 'iamsar') {
-        const norm = toBasarnasTimeFormat(value);
         if (norm && onApplyIamsarFields) {
-          const time = norm.slice(-4);
-          const date = norm.slice(0, 4);
+          const time = phraseClock ? phraseClock.slice(0, 4) : norm.slice(-4);
+          const date = phraseClock ? '' : norm.slice(0, 4);
           if (kind === 'incident') {
             onApplyIamsarFields({
               formId: 'iamsar-adw',
-              values: { 'adw.A.1-time': time, 'adw.A.1-date': date },
+              values: date ? { 'adw.A.1-time': time, 'adw.A.1-date': date } : { 'adw.A.1-time': time },
             });
           } else {
             onApplyIamsarFields({
               formId: 'iamsar-asw',
-              values: { 'asw.datumTime': `${norm} Z` },
+              values: { 'asw.datumTime': phraseClock ?? `${norm} Z` },
             });
           }
         }
@@ -1607,11 +1612,17 @@ export default function AIChatPanel({
           ? `Waktu kejadian (A.1) dikonfirmasi pengguna: ${value}${label ? ` (${label})` : ''}`
           : `Datum time dikonfirmasi pengguna: ${value}${label ? ` (${label})` : ''}`,
       );
-      void sendMessage(
-        kind === 'incident'
-          ? `Waktu kejadian (A.1) yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai tanggal & waktu kejadian point A.1 worksheet ADW saja (profil IAMSAR: nilai ini SUDAH ditulis aplikasi ke store — jangan menimpanya; A.2/B.1 Datum K-13 diisi OTOMATIS dari Distress Time worksheet ASW/ADW B.13, jangan tulis manual), lalu lanjutkan pengisian worksheet lain.`
-          : `Datum time yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai datum time worksheet ASW (profil IAMSAR: nilai ini SUDAH ditulis aplikasi ke store 'asw.datumTime' — jangan menimpanya; B.1 Datum K-13 diisi OTOMATIS dari Distress Time ASW, distress time dan data angin tetap dari soal), lalu lanjutkan pengisian worksheet.`,
-      );
+      // PERMINTAAN OPERATOR (profil IAMSAR): nilai SUDAH masuk worksheet —
+      // JANGAN minta asisten menganalisa ulang (analisa kedua menimpa isian
+      // dan mengunci kartu konfirmasi selama berjalan). Profil AusSAR tetap
+      // meneruskan ke model karena nilai di sana diterapkan lewat tool call.
+      if (profileId !== 'iamsar') {
+        void sendMessage(
+          kind === 'incident'
+            ? `Waktu kejadian (A.1) yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai tanggal & waktu kejadian point A.1 worksheet ADW saja (profil IAMSAR: nilai ini SUDAH ditulis aplikasi ke store — jangan menimpanya; A.2/B.1 Datum K-13 diisi OTOMATIS dari Distress Time worksheet ASW/ADW B.13, jangan tulis manual), lalu lanjutkan pengisian worksheet lain.`
+            : `Datum time yang benar: ${value}${label ? ` — ${label}` : ''}. Gunakan nilai ini sebagai datum time worksheet ASW (profil IAMSAR: nilai ini SUDAH ditulis aplikasi ke store 'asw.datumTime' — jangan menimpanya; B.1 Datum K-13 diisi OTOMATIS dari Distress Time ASW, distress time dan data angin tetap dari soal), lalu lanjutkan pengisian worksheet.`,
+        );
+      }
     },
     [sendMessage, onLogConversation, profileId, onApplyIamsarFields],
   );
@@ -1834,12 +1845,17 @@ export default function AIChatPanel({
   /** Konfirmasi Datum time dari kartu kolom chat (profil IAMSAR): nilai
    *  terpilih dinormalkan ke DTG Basarnas "MMDD.HHMM Z" lalu ditulis ke kunci
    *  bersama id.dateTime lewat handler halaman yang SAMA (bridge → store →
-   *  kotak Date/time L-1/L-4/L-7 terisi serentak). Satu klik = SATU batch. */
+   *  kotak Date/time L-1/L-4/L-7 terisi serentak). Satu klik = SATU batch.
+   *  FRASA DDG (permintaan operator "isikan waktu saja"): "TW 1115 0700 Z"
+   *  → "0700 Z" (jam terakhir frasa) — tanggal diambil derivasi worksheet
+   *  hulu, bukan dibaca dari "TW 1115" sebagai MMDD. */
   const handleConfirmIamsarDatumTime = useCallback(
     (msgIndex: number, value: string) => {
       const chosenRaw = value.trim();
       if (!chosenRaw) return;
-      const chosen = toBasarnasDtgZ(chosenRaw) ?? chosenRaw;
+      const chosen = isBasarnasTimePhrase(chosenRaw)
+        ? (basarnasClockZ(chosenRaw) ?? toBasarnasDtgZ(chosenRaw) ?? chosenRaw)
+        : (toBasarnasDtgZ(chosenRaw) ?? chosenRaw);
       onAiBatchStart?.();
       const ok = onApplyIamsarFields?.({ formId: 'iamsar-zta', values: { [IAMSAR_DATUM_DATE_TIME_KEY]: chosen } }) ?? false;
       onAiBatchEnd?.(['iamsar-date-time'], ok);
@@ -2352,7 +2368,6 @@ export default function AIChatPanel({
                   {msg.iamsarObjectProposal && !msg.iamsarObjectConfirmed && !msg.iamsarObjectSkipped && (
                     <IamsarSearchObjectCard
                       proposal={msg.iamsarObjectProposal.proposed}
-                      busy={isLoading}
                       onConfirm={(value) => handleConfirmIamsarObject(idx, msg.iamsarObjectProposal!.formId, value)}
                       onSkip={() => handleSkipIamsarObject(idx)}
                     />
@@ -2366,7 +2381,6 @@ export default function AIChatPanel({
                     <IamsarDatumTimeCard
                       proposal={msg.iamsarDatumTimeProposal.proposed}
                       distressPlus={msg.iamsarDatumTimeProposal.distressPlus}
-                      busy={isLoading}
                       onConfirm={(value) => handleConfirmIamsarDatumTime(idx, value)}
                       onSkip={() => handleSkipIamsarDatumTime(idx)}
                     />

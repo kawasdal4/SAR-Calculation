@@ -113,24 +113,31 @@ describe('Derivasi baris Datum L-18 — engine Datum K-13', () => {
 // Time baris Datum — DTG Basarnas "DDHHMM Z"
 // ---------------------------------------------------------------------------
 
-describe('Time baris Datum L-18 — DTG Basarnas "DDHHMM Z"', () => {
-  test('kunci bersama id.dateTime (pilihan kartu Datum time chat) → DTG', () => {
+describe('Time baris Datum L-18 — waktu saja "HHMM Z" (permintaan operator)', () => {
+  test('kunci bersama id.dateTime (pilihan kartu Datum time chat) → waktu saja', () => {
     const store = formStoreFromValues({ 'id.dateTime': '1119.0700 Z' });
-    expect(resolve('datum-time', store)).toBe('190700 Z');
-    expect(deriveIamsarDatumTimeDtg((k) => store.values[k] ?? '')).toBe('190700 Z');
+    expect(resolve('datum-time', store)).toBe('0700 Z');
+    expect(deriveIamsarDatumTimeDtg((k) => store.values[k] ?? '')).toBe('0700 Z');
   });
 
-  test('Datum Time ASW hasil analisis AI → DTG', () => {
+  test('Datum Time ASW hasil analisis AI → waktu saja', () => {
     const store = formStoreFromValues({ 'asw.datumTime': '1119.0700 Z' });
-    expect(resolve('datum-time', store)).toBe('190700 Z');
+    expect(resolve('datum-time', store)).toBe('0700 Z');
   });
 
-  test('jam saja → hari (DD) dari tanggal kasus worksheet hulu', () => {
+  test('frasa DDG soal "TW 1115 0700 Z" → jam terakhir frasa ("0700 Z")', () => {
+    // "TW 1115" adalah Time Word (jam acuan DDG), BUKAN tanggal — permintaan
+    // operator: yang diisikan kotak Time hanya waktunya.
+    const store = formStoreFromValues({ 'id.dateTime': 'Datum time: TW 1115 0700 Z' });
+    expect(resolve('datum-time', store)).toBe('0700 Z');
+  });
+
+  test('jam saja → tetap "HHMM Z" (tanpa hari DTG 6 digit)', () => {
     const store = formStoreFromValues({
       'asw.datumTime': '0700',
       'asw.distressTime': '1118.0656 Z',
     });
-    expect(resolve('datum-time', store)).toBe('180700 Z');
+    expect(resolve('datum-time', store)).toBe('0700 Z');
   });
 
   test('jam saja tanpa tanggal kasus → "HHMM Z" tanpa hari', () => {
@@ -162,10 +169,13 @@ describe('Overlay L-18 hlm 404 — baris Datum tergambar tanpa overflow', () => 
     const base = defaultIamsarFormStore();
     const store: IamsarFormStore = {
       ...base,
+      pristine: false, // kasus berjalan — derivasi & hasil engine digambar
       values: {
         ...base.values,
         'asw.datumTime': '1119.0700 Z',
         'id.caseTitle': 'PK-TAL Lost Contact',
+        'id.caseNumber': '01',
+        'id.date': '1119',
         'id.searchObject': 'Life raft (6 person capacity)',
       },
     };
@@ -189,12 +199,12 @@ describe('Overlay L-18 hlm 404 — baris Datum tergambar tanpa overflow', () => 
     expect(byField.get('datum-lng')).toBe(
       formatDmsDisplay(GOLDEN_DATUM.datumLeft.lng, 'lng').text,
     );
-    expect(byField.get('datum-time')).toBe('190700 Z');
+    expect(byField.get('datum-time')).toBe('0700 Z');
     expect(byField.get('datum-e')).toBe(GOLDEN_DATUM.e.E.toFixed(2));
     expect(warnings.filter((w) => w.kind === 'overflow').map((w) => w.fieldId)).toEqual([]);
   });
 
-  test('store kosong tanpa engine: hanya header default ("01"/Date) tergambar', () => {
+  test('store bersih pristine tanpa engine: TIDAK ada yang tergambar (tanpa default "01"/Date)', () => {
     const { items } = computeOverlayItems(
       IAMSAR_L18_FORM,
       defaultIamsarFormStore(),
@@ -206,7 +216,11 @@ describe('Overlay L-18 hlm 404 — baris Datum tergambar tanpa overflow', () => 
         .filter((it) => it.kind === 'text')
         .map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]),
     );
-    expect(byField.get('header-case-number')).toBe('01');
+    // Kondisi bersih (permintaan operator): store pristine → derivasi header
+    // ("01"/tanggal) dan hasil engine TIDAK digambar overlay; kotak teks
+    // berisi seed '-' saja (input store), kotak Datum kosong.
+    expect(byField.get('header-case-number')).toBe('-');
+    expect(byField.get('header-date')).toBe('-');
     expect(byField.get('datum-lat')).toBeUndefined();
     expect(byField.get('datum-lng')).toBeUndefined();
     expect(byField.get('datum-time')).toBeUndefined();
