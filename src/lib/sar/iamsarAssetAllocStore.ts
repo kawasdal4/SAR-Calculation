@@ -39,6 +39,13 @@ export interface IamsarAssetAllocPersist {
   csp: LatLng;
   exitPoint: LatLng;
   ao: number;
+  /**
+   * Waktu keberangkatan menuju area pencarian per lembar SRU (assetId →
+   * "HH:MM" lokal). Master prompt §5.1/§5.2/§7: ETA on-scene diturunkan dari
+   * data keberangkatan + transit satu arah (Tr Go); kosong = belum tersedia
+   * (tidak ada angka rekaan).
+   */
+  depTimeByAsset?: Record<string, string>;
 }
 
 export const IAMSAR_ASSET_ALLOC_EMPTY_POS: LatLng = { lat: 0, lng: 0 };

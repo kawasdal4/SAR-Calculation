@@ -45,6 +45,7 @@ import {
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
+import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
 import { adwActivePass } from '@/methods/iamsar/forms/adw';
 import {
   buildIamsarAswVectors,
@@ -143,6 +144,9 @@ export default function IamsarFormChainTab({
   const [store, setStore] = useState<IamsarFormStore>(loadSanitizedIamsarFormStore);
   const [activeFormId, setActiveFormId] = useState<string>(defaultFormId);
   const [activePass, setActivePass] = useState<'p1' | 'p2'>('p1');
+  // Snapshot Alokasi Aset Udara/Laut (master prompt §6): sumber OSE/ETA/V untuk
+  // L-1; disegarkan otomatis bila lembar alokasi berubah (§34 auto-update).
+  const assetAlloc = useIamsarAssetAllocSnapshot();
 
   // TARGET DALAM-TAB dari link peringatan (permintaan operator: "link-nya
   // supaya bisa langsung diklik dan di isi"). Link peringatan peta/UPS dapat
@@ -228,7 +232,7 @@ export default function IamsarFormChainTab({
     };
   }, []);
 
-  const results = useMemo(() => buildIamsarResults(store), [store]);
+  const results = useMemo(() => buildIamsarResults(store, assetAlloc), [store, assetAlloc]);
   const registered = IAMSAR_FORM_REGISTRY[activeFormId] ?? IAMSAR_FORM_REGISTRY[chain[0]];
   const form = registered.def;
   // Arah acuan kemiringan area/pola: dari LKP (worksheet Datum) menuju Titik

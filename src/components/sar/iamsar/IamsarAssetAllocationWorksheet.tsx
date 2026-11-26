@@ -93,6 +93,10 @@ export default function IamsarAssetAllocationWorksheet({
   const [csp, setCsp] = useState<LatLng>(IAMSAR_ASSET_ALLOC_EMPTY_POS);
   const [exitPoint, setExitPoint] = useState<LatLng>(IAMSAR_ASSET_ALLOC_EMPTY_POS);
   const [ao, setAo] = useState<number>(0);
+  // Waktu keberangkatan per lembar SRU (assetId → "HH:MM") — sumber ETA
+  // on-scene (master prompt §5.1/§5.2/§7: ETA = keberangkatan + transit satu
+  // arah Tr Go; disimpan di persist domain ini — bukan tipe bersama AusSAR).
+  const [depTimeByAsset, setDepTimeByAsset] = useState<Record<string, string>>({});
   // Tanda persist lokal sudah dimuat — mencegah save default menimpa data.
   const [hydrated, setHydrated] = useState(false);
 
@@ -103,14 +107,15 @@ export default function IamsarAssetAllocationWorksheet({
     if (saved.csp.lat !== 0 || saved.csp.lng !== 0) setCsp(saved.csp);
     if (saved.exitPoint.lat !== 0 || saved.exitPoint.lng !== 0) setExitPoint(saved.exitPoint);
     if (saved.ao > 0) setAo(saved.ao);
+    if (saved.depTimeByAsset) setDepTimeByAsset(saved.depTimeByAsset);
     setHydrated(true);
   }, [domain]);
 
   // Simpan setiap perubahan setelah hydration (instansi mandiri per domain).
   useEffect(() => {
     if (!hydrated) return;
-    writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao } satisfies IamsarAssetAllocPersist);
-  }, [domain, hydrated, assets, csp, exitPoint, ao]);
+    writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao, depTimeByAsset } satisfies IamsarAssetAllocPersist);
+  }, [domain, hydrated, assets, csp, exitPoint, ao, depTimeByAsset]);
 
   // "Bersihkan Semua" profil IAMSAR (page.tsx) menyiarkan event ini —
   // kosongkan instansi alokasi aset IAMSAR juga.
@@ -120,6 +125,7 @@ export default function IamsarAssetAllocationWorksheet({
       setCsp(IAMSAR_ASSET_ALLOC_EMPTY_POS);
       setExitPoint(IAMSAR_ASSET_ALLOC_EMPTY_POS);
       setAo(0);
+      setDepTimeByAsset({});
       setActiveAssetId('');
     };
     window.addEventListener('sar:iamsar-assets-clear', onClear);
@@ -533,6 +539,51 @@ export default function IamsarAssetAllocationWorksheet({
               </div>
 
               {/* Hasil hitung lembar ini — TANPA kotak EST (dihapus). */}
+              {/* ETA on-scene (master prompt §5.1/§5.2/§7): waktu keberangkatan +
+                  transit SATU ARAH (Tr Go — bukan TSF pergi+kembali). Nilainya
+                  diteruskan ke worksheet Zta L-1 (baris ETA/daylight) per Asset ID. */}
+              {activeAsset && (
+                <div className="flex flex-wrap items-end gap-2 rounded border border-sky-200 bg-sky-50/60 px-2.5 py-2">
+                  <label className="block">
+                    <span className="block text-[9px] font-bold uppercase tracking-wide text-sky-700">Keberangkatan (HH:MM)</span>
+                    <input
+                      type="time"
+                      value={depTimeByAsset[activeAsset.id] ?? ''}
+                      onChange={(e) =>
+                        setDepTimeByAsset((prev) => {
+                          const next = { ...prev };
+                          if (e.target.value) next[activeAsset.id] = e.target.value;
+                          else delete next[activeAsset.id];
+                          return next;
+                        })
+                      }
+                      className="mt-0.5 w-32 rounded border border-slate-300 bg-white px-1.5 py-1 text-xs font-mono focus:border-sky-500 focus:outline-none"
+                    />
+                  </label>
+                  <div className="rounded border border-slate-200 bg-white px-2 py-1.5">
+                    <span className="block text-[9px] font-bold uppercase tracking-wide text-slate-500">ETA On-scene</span>
+                    <span className="block font-mono font-bold text-slate-900">
+                      {(() => {
+                        const depRaw = depTimeByAsset[activeAsset.id] ?? '';
+                        if (depRaw === '' || !activeResult) return '—';
+                        const m = /^(\d{1,2})[:.](\d{2})$/.exec(depRaw.trim());
+                        if (!m || activeResult.transitGoHours <= 0) return '—';
+                        const depMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+                        const etaMin = depMin + activeResult.transitGoHours * 60;
+                        const nextDay = etaMin >= 24 * 60;
+                        const eff = ((Math.round(etaMin) % 1440) + 1440) % 1440;
+                        const hh = String(Math.floor(eff / 60)).padStart(2, '0');
+                        const mm = String(eff % 60).padStart(2, '0');
+                        return `${hh}:${mm}${nextDay ? ' (+1 hari)' : ''}`;
+                      })()}
+                    </span>
+                  </div>
+                  <p className="max-w-md text-[10px] text-slate-500">
+                    ETA on-scene = keberangkatan + transit satu arah (Tr Go). Kosong = belum tersedia —
+                    worksheet Zta (L-1) memakai nilai lembar ini bila kolom ETA-nya kosong.
+                  </p>
+                </div>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[11px]">
                 {[
                   { label: 'Transit Go', value: activeResult ? `${activeResult.transitGoDistanceNm.toFixed(1)} NM / ${activeResult.transitGoHours.toFixed(2)} jam` : '—' },

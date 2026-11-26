@@ -16,10 +16,14 @@ import {
   type IamsarFormStore,
 } from './iamsarFormState';
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from './iamsarAiBridge';
+import { useIamsarAssetAllocSnapshot } from './useIamsarAssetAllocSnapshot';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 
 export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: IamsarEngineResults } {
   const [store, setStore] = useState<IamsarFormStore>(loadSanitizedIamsarFormStore);
+  // Snapshot Alokasi Aset (master prompt §6) — OSE/V/ETA L-1 tetap mengikuti
+  // lembar alokasi terbaru juga di tab media/UPS (§34 auto-update).
+  const assetAlloc = useIamsarAssetAllocSnapshot();
 
   useEffect(() => {
     const unsub = onIamsarAiFieldUpdate((upd) => {
@@ -43,6 +47,6 @@ export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: Iam
     };
   }, []);
 
-  const results = useMemo(() => buildIamsarResults(store), [store]);
+  const results = useMemo(() => buildIamsarResults(store, assetAlloc), [store, assetAlloc]);
   return { store, results };
 }

@@ -5,8 +5,13 @@
  * Koordinat: path vektor halaman asli (r2cal2, terevalidasi 184/184 garis
  * registry). Tabel 5 kolom (kolom 1-5, x 421.10…576.10); baris 1-13 per
  * kolom; baris 14 (Zta) & 15 (SR) kotak lebar tunggal.
- * Rumus: T = 85% × lesser(4,5); W = Wu×fw×fv×ff (fv pesawat saja);
- * Z = V×T×W; Zta = ΣZ; SR = baca-balik Datum H.3; SR > 4 → worksheet L-4.
+ * Rumus: T = 85% × lesser(4,5); W = Wu×fw×fv×ff dibulatkan 1 desimal
+ * SEBELUM Z (aturan pembulatan contoh kerja Appendix Q — P-3 4.59→4.6,
+ * Zta 5193.5); Z = V×T×W; Zta = ΣZ; SR = baca-balik Datum H.3; SR > 4 →
+ * worksheet L-4. OSE (baris 4) & V (baris 3) diisi dari lembar Alokasi Aset
+ * Udara/Laut yang cocok; baris 5 daylight = Sunset − ETA on-scene (modul
+ * sunset NOAA + waktu keberangkatan + transit satu arah) — panel ETA/daylight
+ * di bawah worksheet; ketikan manual SELALU menang (aturan b.2).
  *
  * IDENTITAS HEADER (permintaan operator — tidak lagi menunggu store v2):
  * Case title/number, Date, Planner's name, Datum number dan Search plan
@@ -70,16 +75,16 @@ function ztaColumnFields(): IamsarFormField[] {
   const labels: Record<string, string> = {
     r1: 'Search sub-area designation (teks)',
     r2: 'Search facility assigned (teks)',
-    r3: 'Search facility speed V (kts)',
-    r4: 'On-scene endurance (jam)',
-    r5: 'Daylight hours remaining (jam)',
+    r3: 'Search facility speed V (kts) — kosong diisi dari lembar Alokasi Aset yang cocok',
+    r4: 'On-scene endurance OSE (jam) — kosong diisi OSE lembar Alokasi Aset yang cocok',
+    r5: 'Daylight hours remaining (jam) — kosong diisi Sunset − ETA on-scene (master prompt §8)',
     r6: 'Search endurance T = 85% × lesser(4,5) (engine)',
     r7: 'Search altitude',
     r8: 'Uncorrected sweep width Wu (NM)',
     r9: 'Weather/terrain correction fw/ft',
     r10: 'Velocity correction fv (pesawat saja)',
     r11: 'Fatigue correction ff',
-    r12: 'Corrected sweep width W (engine)',
+    r12: 'Corrected sweep width W (engine; dibulatkan 1 desimal sebelum Z — App. Q)',
     r13: 'Search effort Z = V×T×W (engine)',
   };
   const fields: IamsarFormField[] = [];

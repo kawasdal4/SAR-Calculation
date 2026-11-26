@@ -28,7 +28,7 @@ import { computeIamsarTwc, type IamsarTwcInput, type IamsarTwcResult } from '@/m
 import { computeIamsarWc, type IamsarWcResult } from '@/methods/iamsar/engine/wcK26';
 import { computeIamsarAdwC, computeIamsarAdwPass, type IamsarAdwCResult, type IamsarAdwPassResult } from '@/methods/iamsar/engine/adwK6';
 import { computeIamsarLw, type IamsarLwResult } from '@/methods/iamsar/engine/lwK28';
-import { computeIamsarZta, type IamsarZtaInput, type IamsarZtaResult } from '@/methods/iamsar/engine/ztaL1';
+import { computeIamsarZta, type IamsarZtaAllocationDerivation, type IamsarZtaInput, type IamsarZtaResult } from '@/methods/iamsar/engine/ztaL1';
 import { computeIamsarWdd, type IamsarWddResult } from '@/methods/iamsar/engine/wddL4';
 import { computeIamsarEa, type IamsarEaInput, type IamsarEaResult, type IamsarEaDatumKind } from '@/methods/iamsar/engine/eaL7';
 import { computeIamsarEaGeneralized, type IamsarEgInput, type IamsarEgResult } from '@/methods/iamsar/engine/eaL18';
@@ -49,6 +49,14 @@ import {
   datumIntervalHoursFromAsw,
   deriveDatumStartPos,
 } from '@/methods/iamsar/forms/datumAutoFill';
+import { computeSunsetLocal } from '@/methods/iamsar/sunset';
+import { calculateIamsarSruAsset } from '@/methods/iamsar/assetAllocation';
+import { type SruAssetInput } from '@/lib/sar/assetAllocation';
+import {
+  readIamsarAssetAllocPersist,
+  type IamsarAssetAllocDomain,
+  type IamsarAssetAllocPersist,
+} from '@/lib/sar/iamsarAssetAllocStore';
 
 // ============================================================================
 // State & persistensi
@@ -373,12 +381,149 @@ function twcComponent(store: IamsarFormStore, dirKey: string, spdKey: string, er
 
 const ZTA_COLS = 5;
 
-function ztaColumnInputs(store: IamsarFormStore): IamsarZtaInput['columns'] {
+/**
+ * Snapshot instansi Alokasi Aset IAMSAR (kedua domain) — dibaca pemanggil UI
+ * dari localStorage (fungsi reader di bawah); tests menyuntikkan fixture.
+ * buildIamsarResults TETAP MURNI (tidak menyentuh window) — snapshot dilewat
+ * sebagai argumen opsional.
+ */
+export interface IamsarAssetAllocSnapshot {
+  udara: IamsarAssetAllocPersist | null;
+  laut: IamsarAssetAllocPersist | null;
+}
+
+/** Baca kedua instansi alokasi aset dari localStorage (client-side saja). */
+export function readIamsarAssetAllocSnapshot(): IamsarAssetAllocSnapshot {
+  const read = (domain: IamsarAssetAllocDomain): IamsarAssetAllocPersist | null => {
+    try {
+      const persist = readIamsarAssetAllocPersist(domain);
+      return persist.assets.length || persist.csp.lat || persist.csp.lng ? persist : null;
+    } catch {
+      return null;
+    }
+  };
+  return { udara: read('udara'), laut: read('laut') };
+}
+
+/**
+ * Pencocokan identitas fasilitas L-1 (baris 2) ↔ lembar Alokasi Aset
+ * (Asset ID stabil — master prompt §3: BUKAN indeks baris):
+ *  1. nama fasilitas = nama alut (case-insensitive, persis);
+ *  2. nama fasilitas memuat / dimuat nama alut;
+ *  3. sub-area designation (baris 1) = assignedSubArea lembar alokasi.
+ * Tanpa match → null (tanpa derivasi — fail-closed).
+ */
+function matchAssetAllocation(
+  snapshot: IamsarAssetAllocSnapshot | null,
+  facility: string,
+  designation: string,
+): IamsarZtaAllocationDerivation | null {
+  if (!snapshot) return null;
+  const fac = facility.trim().toLowerCase();
+  const desig = designation.trim().toLowerCase();
+  for (const domain of ['udara', 'laut'] as const) {
+    const persist = snapshot[domain];
+    if (!persist?.assets?.length) continue;
+    let matched: SruAssetInput | undefined;
+    let depTime = '';
+    if (fac !== '') {
+      matched = persist.assets.find((a) => a.name.trim().toLowerCase() === fac);
+      if (!matched) {
+        matched = persist.assets.find(
+          (a) =>
+            a.name.trim().length > 2 &&
+            (fac.includes(a.name.trim().toLowerCase()) || a.name.trim().toLowerCase().includes(fac)),
+        );
+      }
+    }
+    if (!matched && desig !== '') {
+      matched = persist.assets.find((a) => (a.assignedSubArea ?? '').trim().toLowerCase() === desig);
+    }
+    if (!matched) continue;
+    depTime = (persist.depTimeByAsset?.[matched.id] ?? '').trim();
+    const calc = calculateIamsarSruAsset(matched, persist.csp, persist.exitPoint);
+    return {
+      assetName: matched.name,
+      domain,
+      oseH: calc.oseMinutes !== null && calc.oseMinutes > 0 ? calc.oseMinutes / 60 : null,
+      vKts: matched.searchSpeedKts > 0 ? matched.searchSpeedKts : null,
+      transitGoH: calc.transitGoHours > 0 ? calc.transitGoHours : null,
+      depTime,
+      assignedSubArea: matched.assignedSubArea ?? '',
+    };
+  }
+  return null;
+}
+
+/** Tanggal hari ini (lokal) ISO YYYY-MM-DD — fallback tanggal operasi sunset
+ *  (konvensi aplikasi "Date = tanggal saat input" — tampil di panel Zta). */
+function todayIsoLocal(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+export interface IamsarZtaSunsetInfo {
+  /** Sunset lokal (jam desimal) — null bila tidak dapat dihitung (fail-closed). */
+  sunsetH: number | null;
+  /** Tanggal operasi terpakai. */
+  opDate: string;
+  /** Koordinat lokasi pencarian terpakai (null = belum tersedia). */
+  lat: number | null;
+  lng: number | null;
+  /** Offset zona waktu terpakai (jam; default +7 WIB — dapat diubah operator). */
+  tzOffsetHours: number;
+  /** Catatan sumber (transparansi §36). */
+  note: string;
+}
+
+/**
+ * Sunset di lokasi pencarian (master prompt §8.1) — tanggal operasi
+ * (`zta.opDate`; fallback tanggal saat input), koordinat (`zta.sunsetLat/Lng`;
+ * fallback koordinat Datum G.1 worksheet Datum — lokasi area pencarian), zona
+ * waktu (`zta.tzOffset`; default +7 WIB). Bila data belum lengkap → null
+ * (kolom daylight tetap kosong, TIDAK ada nilai rekaan).
+ */
+export function resolveZtaSunset(store: IamsarFormStore, datumLeft: { lat: number; lng: number } | null): IamsarZtaSunsetInfo {
+  const getVal = (key: string): string => lookupValue(store, key);
+  const opDateRaw = getVal('zta.opDate').trim();
+  const opDate = opDateRaw !== '' ? opDateRaw : todayIsoLocal();
+  const latRaw = parseFloat(getVal('zta.sunsetLat').trim());
+  const lngRaw = parseFloat(getVal('zta.sunsetLng').trim());
+  const lat = Number.isFinite(latRaw) ? latRaw : datumLeft ? datumLeft.lat : null;
+  const lng = Number.isFinite(lngRaw) ? lngRaw : datumLeft ? datumLeft.lng : null;
+  const tzRaw = parseFloat(getVal('zta.tzOffset').trim());
+  const tzOffsetHours = Number.isFinite(tzRaw) ? tzRaw : 7;
+  let sunsetH: number | null = null;
+  let note = '';
+  if (lat === null || lng === null) {
+    note = 'Koordinat lokasi pencarian belum tersedia — isi zta.sunsetLat/Lng atau lengkapi Datum worksheet.';
+  } else {
+    const res = computeSunsetLocal(opDate, lat, lng, tzOffsetHours);
+    if (res.localHours === null) note = res.reason;
+    else {
+      sunsetH = res.localHours;
+      note = `Sunset (NOAA) ${opDate} @ ${lat.toFixed(3)}, ${lng.toFixed(3)} UTC+${tzOffsetHours}`;
+    }
+  }
+  return { sunsetH, opDate, lat, lng, tzOffsetHours, note };
+}
+
+function ztaColumnInputs(
+  store: IamsarFormStore,
+  ctx: { datumLeft: { lat: number; lng: number } | null; assetAlloc: IamsarAssetAllocSnapshot | null },
+): IamsarZtaInput['columns'] {
+  const sunset = resolveZtaSunset(store, ctx.datumLeft);
+  const sunsetRaw = sunset.sunsetH !== null ? String(Number(sunset.sunsetH.toFixed(5))) : '';
   const cols: IamsarZtaInput['columns'] = [];
   for (let c = 1; c <= ZTA_COLS; c++) {
+    const designation = lookupValue(store, `zta.c${c}.r1`);
+    const facility = lookupValue(store, `zta.c${c}.r2`);
+    const allocation = matchAssetAllocation(ctx.assetAlloc, facility, designation);
     cols.push({
-      designation: lookupValue(store, `zta.c${c}.r1`),
-      facility: lookupValue(store, `zta.c${c}.r2`),
+      designation,
+      facility,
       v: lookupValue(store, `zta.c${c}.r3`),
       endurance: lookupValue(store, `zta.c${c}.r4`),
       daylight: lookupValue(store, `zta.c${c}.r5`),
@@ -387,6 +532,11 @@ function ztaColumnInputs(store: IamsarFormStore): IamsarZtaInput['columns'] {
       fw: lookupValue(store, `zta.c${c}.r9`),
       fv: lookupValue(store, `zta.c${c}.r10`),
       ff: lookupValue(store, `zta.c${c}.r11`),
+      depTime: lookupValue(store, `zta.c${c}.dep`),
+      transitGoHours: lookupValue(store, `zta.c${c}.transitGo`),
+      etaH: lookupValue(store, `zta.c${c}.eta`),
+      sunsetH: sunsetRaw,
+      allocation: allocation ?? undefined,
     });
   }
   return cols;
@@ -497,7 +647,16 @@ export function iamsarChainFeed(
 }
 
 /** Hasil engine lengkap — panggilan murni, tanpa state global. */
-export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults {  // 1) ASW (K-19)
+export function buildIamsarResults(
+  store: IamsarFormStore,
+  /**
+   * Snapshot instansi Alokasi Aset (udara/laut) — opsional. UI membaca
+   * localStorage via readIamsarAssetAllocSnapshot() dan meneruskannya ke sini;
+   * bila null/undefined → tanpa derivasi OSE/V/ETA (fail-closed — perilaku
+   * lama). Sumber OSE tetap Air/Sea Asset Allocation (master prompt §6).
+   */
+  assetAlloc?: IamsarAssetAllocSnapshot | null,
+): IamsarEngineResults {  // 1) ASW (K-19)
   const asw = computeIamsarAsw({
     rows: aswRowInputs(store),
     asweKts: lookupValue(store, 'asw.B.1'),
@@ -591,9 +750,17 @@ export function buildIamsarResults(store: IamsarFormStore): IamsarEngineResults 
   const datumInput = buildDatumEngineInput(store, { asw, twc, lw, adwPass1, adwPass2, adwC });
   const datum = datumInput ? computeMarineDatum(datumInput) : null;
 
-  // 8) Zta (L-1) — SR baca-balik Datum H.3
+  // 8) Zta (L-1) — SR baca-balik Datum H.3; OSE/V/transit/ETA/sunset dari
+  //    Alokasi Aset + modul sunset bila snapshot disediakan (master prompt
+  //    §6/§7/§8); ketikan manual pada baris L-1 selalu menang (b.2).
   const zta = computeIamsarZta(
-    { columns: ztaColumnInputs(store), unit: (lookupValue(store, 'zta.unit') as 'metres' | 'feet' | '') || '' },
+    {
+      columns: ztaColumnInputs(store, {
+        datumLeft: datum ? datum.datumLeft : null,
+        assetAlloc: assetAlloc ?? null,
+      }),
+      unit: (lookupValue(store, 'zta.unit') as 'metres' | 'feet' | '') || '',
+    },
     datum ? datum.sr : null,
   );
 

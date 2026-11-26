@@ -21,6 +21,7 @@ import IamsarSapTab from './iamsarForm/IamsarSapTab';
 import IamsarAreaMapPanel from './iamsarForm/IamsarAreaMapPanel';
 import IamsarPoscChainPanel from './iamsarForm/IamsarPoscChainPanel';
 import IamsarMapPrepPanel from './iamsarForm/IamsarMapPrepPanel';
+import IamsarZtaEtaPanel, { IamsarWddValidationPanel } from './iamsarForm/IamsarZtaEtaPanel';
 import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
@@ -131,12 +132,13 @@ const PANELS: Record<string, () => JSX.Element> = {
       statusBarTitle="IAMSAR · 7. Zta"
       chain={['iamsar-zta']}
       defaultFormId="iamsar-zta"
+      extraPanel={(ctx) => <IamsarZtaEtaPanel store={ctx.store} results={ctx.results} setStore={ctx.setStore} />}
       applicability={{
         level: 'WAJIB',
         condition:
-          'Wajib sebelum alokasi usaha — total available search effort Zta dari seluruh fasilitas (baris 14 → L-4/EA; SR baris 15 → SR > 4 ke worksheet L-4).',
+          'Wajib sebelum alokasi usaha — total available search effort Zta dari seluruh fasilitas (baris 14 → L-4/EA; SR baris 15 → SR > 4 ke worksheet L-4). OSE baris 4 & V baris 3 diisi dari lembar Alokasi Aset Udara/Laut yang cocok; baris 5 daylight = Sunset − ETA on-scene (panel di bawah worksheet).',
       }}
-      provenanceSource="engine L-2 (T = 85%, W koreksi, Z = V×T×W)"
+      provenanceSource="engine L-2 (T = 85%, W koreksi dibulatkan 1 desimal App. Q, Z = V×T×W, sunset NOAA)"
     />
   ),
   wdd: () => (
@@ -144,6 +146,7 @@ const PANELS: Record<string, () => JSX.Element> = {
       statusBarTitle="IAMSAR · 8. Datums Diverging"
       chain={['iamsar-wdd']}
       defaultFormId="iamsar-wdd"
+      extraPanel={(ctx) => <IamsarWddValidationPanel store={ctx.store} results={ctx.results} />}
       applicability={{
         level: 'KONDISIONAL',
         condition:

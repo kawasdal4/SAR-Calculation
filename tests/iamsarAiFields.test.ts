@@ -105,10 +105,11 @@ describe('set_iamsar_fields (profil IAMSAR)', () => {
     }
   });
 
-  it('deklarasi tool profil IAMSAR = set_iamsar_fields + ask_for_case_data', () => {
+  it('deklarasi tool profil IAMSAR = set_iamsar_fields + set_iamsar_asset_allocation_case + ask_for_case_data', () => {
     expect(IAMSAR_TOOL_NAMES).toContain('set_iamsar_fields');
+    expect(IAMSAR_TOOL_NAMES).toContain('set_iamsar_asset_allocation_case');
     expect(IAMSAR_TOOL_NAMES).toContain('ask_for_case_data');
-    expect(IAMSAR_TOOL_NAMES.length).toBe(2);
+    expect(IAMSAR_TOOL_NAMES.length).toBe(3);
   });
 
   it('autoEnrichIamsarAwaIntervals mengisi interval midpoint dan kft otomatis dari baris altitude', () => {

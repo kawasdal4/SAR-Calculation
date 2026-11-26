@@ -92,11 +92,12 @@ describe('computeIamsarZta dengan lookup (manual menang)', () => {
       }),
       null,
     );
-    // W = 0.5 × 0.5 × 1 × 1 = 0.25 NM; T = 0.85×5 = 4.25; Z = 120×4.25×0.25 = 127.5.
-    expect(r.columns[0].wNm).toBeCloseTo(0.25, 10);
-    expect(r.columns[0].zNm2).toBeCloseTo(127.5, 10);
+    // W mentah = 0.5 × 0.5 × 1 × 1 = 0.25 NM → dibulatkan 1 desimal = 0.3
+    // (aturan pembulatan App. Q sebelum Z); T = 0.85×5 = 4.25; Z = 120×4.25×0.3 = 153.0.
+    expect(r.columns[0].wNm).toBeCloseTo(0.3, 10);
+    expect(r.columns[0].zNm2).toBeCloseTo(153, 10);
     expect(r.columns[0].lookupSources.length).toBe(3);
-    expect(r.ztaNm2).toBeCloseTo(127.5, 10);
+    expect(r.ztaNm2).toBeCloseTo(153, 10);
   });
 
   test('nilai manual menang atas lookup (tidak ada overwrite diam-diam)', () => {

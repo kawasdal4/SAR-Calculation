@@ -93,7 +93,23 @@ export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
   // cara pemotongan baris distress→datum (6 jendela × 6 jam vs 8 jendela
   // × 3 jam per hari) sehingga Σ jam (D) tetap = durasi distress→datum.
   'iamsar-asw': ['asw.distressTime', 'asw.datumTime', 'asw.obsIntervalMode'],
-  'iamsar-zta': ['zta.unit'],
+  // Master prompt §7/§8 — data kasus untuk ETA on-scene & sunset (BUKAN
+  // kalkulasi AI: transit satu arah/ETA/sunset tetap dihitung engine dari
+  // Alokasi Aset + modul sunset NOAA; AI hanya mengusulkan waktu keberangkatan
+  // yang TERTULIS di soal, tanggal operasi, koordinat area pencarian, dan
+  // zona waktu lokasi pencarian).
+  'iamsar-zta': [
+    'zta.unit',
+    'zta.opDate',
+    'zta.tzOffset',
+    'zta.sunsetLat',
+    'zta.sunsetLng',
+    'zta.c1.dep',
+    'zta.c2.dep',
+    'zta.c3.dep',
+    'zta.c4.dep',
+    'zta.c5.dep',
+  ],
   'iamsar-wdd': ['wdd.path'],
   'iamsar-ea': [
     'ea.source',

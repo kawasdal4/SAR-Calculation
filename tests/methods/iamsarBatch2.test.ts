@@ -84,8 +84,8 @@ function lStore(): IamsarFormStore {
   v['zta.c2.r3'] = '12'; v['zta.c2.r4'] = '10'; v['zta.c2.r5'] = '5';
   v['zta.c2.r8'] = '2'; v['zta.c2.r9'] = '0.7';
   v['zta.unit'] = 'feet';
-  // WDD: pemecahan usaha = Zta (c1 892.296 + c2 71.4)
-  v['wdd.5a'] = '892.296';
+  // WDD: pemecahan usaha = Zta (c1 872.1 (W 1.944→1.9, App. Q) + c2 71.4)
+  v['wdd.5a'] = '872.1';
   v['wdd.5b'] = '71.4';
   v['wdd.path'] = 'a';
   // EA (L-7/L-8): Lb + kolom S agar kedua halaman ber-item
@@ -110,17 +110,20 @@ function lStore(): IamsarFormStore {
 
 describe('B2 — engine Zta (L-1, rumus L-2)', () => {
   const results = buildIamsarResults(lStore());
-  test('T = 85% × lesser(endurance, daylight); W = Wu×fw×fv×ff; Z = V×T×W', () => {
+  test('T = 85% × lesser(endurance, daylight); W = Wu×fw×fv×ff dibulatkan 1 desimal (App. Q) sebelum Z', () => {
     expect(close(results.zta!.columns[0].tH, 5.1, 1e-9)).toBe(true);
-    expect(close(results.zta!.columns[0].wNm, 1.944, 1e-9)).toBe(true);
-    expect(close(results.zta!.columns[0].zNm2, 892.296, 1e-3)).toBe(true);
+    // W mentah 3×0.8×0.9×0.9 = 1.944 → dibulatkan 1 desimal = 1.9 (aturan
+    // pembulatan contoh kerja Appendix Q — master prompt §20).
+    expect(close(results.zta!.columns[0].wRawNm, 1.944, 1e-9)).toBe(true);
+    expect(close(results.zta!.columns[0].wNm, 1.9, 1e-9)).toBe(true);
+    expect(close(results.zta!.columns[0].zNm2, 90 * 5.1 * 1.9, 1e-3)).toBe(true);
     expect(close(results.zta!.columns[1].tH, 4.25, 1e-9)).toBe(true);
-    // fv pesawat saja — kolom tanpa fv = 1
+    // fv pesawat saja — kolom tanpa fv = 1; W = 1.4 (pembulatan 1 desimal sama)
     expect(close(results.zta!.columns[1].wNm, 1.4, 1e-9)).toBe(true);
     expect(close(results.zta!.columns[1].zNm2, 71.4, 1e-3)).toBe(true);
   });
   test('Zta = ΣZ; SR = readback Datum H.3 (golden App. Q 1.18); arah SR > 4', () => {
-    expect(close(results.zta!.ztaNm2, 963.696, 1e-3)).toBe(true);
+    expect(close(results.zta!.ztaNm2, 90 * 5.1 * 1.9 + 71.4, 1e-3)).toBe(true);
     expect(close(results.zta!.sr, GOLDEN_DATUM.sr!, 1e-6)).toBe(true);
     expect(results.zta!.srOver4).toBe(false);
   });
@@ -128,21 +131,43 @@ describe('B2 — engine Zta (L-1, rumus L-2)', () => {
     const r = buildIamsarResults(formStoreFromValues({ ...IAMSAR_WS1_DEFAULTS }));
     expect(r.zta!.ztaNm2).toBeNull();
   });
+  // REGRESI Appendix Q (master prompt §20): C-130 + P-3 → Zta 5193.5 NM².
+  test('regresi Appendix Q: C-130 & P-3 → Zta 5193.5 (pembulatan W sebelum Z)', () => {
+    const r = computeIamsarZta({ unit: '', columns: [
+      { v: '180', endurance: '3.0', daylight: '7.5', wu: '5.0', fw: '0.9', fv: '1.0', ff: '1.0' },
+      { v: '200', endurance: '4.0', daylight: '7.5', wu: '5.1', fw: '0.9', fv: '1.0', ff: '1.0' },
+    ] }, null);
+    expect(close(r.columns[0].tH, 2.55, 1e-9)).toBe(true);
+    expect(close(r.columns[0].wNm, 4.5, 1e-9)).toBe(true);
+    expect(close(r.columns[0].zNm2, 2065.5, 1e-3)).toBe(true);
+    expect(close(r.columns[1].tH, 3.4, 1e-9)).toBe(true);
+    expect(close(r.columns[1].wRawNm, 4.59, 1e-9)).toBe(true);
+    expect(close(r.columns[1].wNm, 4.6, 1e-9)).toBe(true);
+    expect(close(r.columns[1].zNm2, 3128, 1e-3)).toBe(true);
+    expect(close(r.ztaNm2, 5193.5, 1e-3)).toBe(true);
+  });
 });
 
 describe('B2 — engine Widely diverging datums (L-4)', () => {
   const results = buildIamsarResults(lStore());
+  const ZTA_B2 = 90 * 5.1 * 1.9 + 71.4; // 943.5 — pembulatan W App. Q
   test('readback 1/2/3 = Zta, Datum G.3, Datum H.2; 5.c = 5.a + 5.b = baris 1', () => {
-    expect(close(results.wdd!.ztaReadback, 963.696, 1e-3)).toBe(true);
+    expect(close(results.wdd!.ztaReadback, ZTA_B2, 1e-3)).toBe(true);
     expect(close(results.wdd!.ddReadback, GOLDEN_DATUM.ddNm, 1e-6)).toBe(true);
     expect(close(results.wdd!.eReadback, GOLDEN_DATUM.e.E, 1e-6)).toBe(true);
-    expect(close(results.wdd!.zaSplitTotal, 963.696, 1e-3)).toBe(true);
+    expect(close(results.wdd!.zaSplitTotal, ZTA_B2, 1e-3)).toBe(true);
     expect(results.wdd!.splitMismatch).toBe(false);
+    // Validasi baru §23: golden App. Q BERSR ≈ 1.18 (DD ≤ 4×E) — kondisi
+    // widely diverging TIDAK terpenuhi → peringatan + arahan kembali ke EA.
+    expect(results.wdd!.divergenceConditionMet).toBe(false);
+    expect(results.wdd!.divergenceConditionUnmet).toBe(true);
+    expect(results.wdd!.warnings.length).toBeGreaterThan(0);
+    expect(results.wdd!.zaOutOfRange).toBe(false);
   });
   test('6.a L = DD + 2 × E (rumus tercetak); mismatch terdeteksi', () => {
     const w = computeIamsarWdd(
       { path: 'b', zaLeft: '100', zaRight: '200' },
-      { zta: 963.696, dd: 40, e: 30 },
+      { zta: ZTA_B2, dd: 40, e: 30 },
     );
     expect(close(w.lineLengthNm, 100, 1e-9)).toBe(true);
     expect(w.splitMismatch).toBe(true);
@@ -159,9 +184,9 @@ describe('B2 — engine Effort allocation (L-7/L-8)', () => {
   const results = buildIamsarResults(store);
   test('fZ (leeway) = E²; Zr = Za/fZ; Zrc kumulatif', () => {
     expect(close(results.ea!.fZNm2, GOLDEN_DATUM.e.E ** 2, 1e-6)).toBe(true);
-    expect(close(results.ea!.zaNm2, 963.696, 1e-3)).toBe(true);
-    expect(close(results.ea!.zr, 963.696 / (GOLDEN_DATUM.e.E ** 2), 1e-3)).toBe(true);
-    expect(close(results.ea!.zrc, 963.696 / (GOLDEN_DATUM.e.E ** 2), 1e-3)).toBe(true);
+    expect(close(results.ea!.zaNm2, 90 * 5.1 * 1.9 + 71.4, 1e-3)).toBe(true);
+    expect(close(results.ea!.zr, (90 * 5.1 * 1.9 + 71.4) / (GOLDEN_DATUM.e.E ** 2), 1e-3)).toBe(true);
+    expect(close(results.ea!.zrc, (90 * 5.1 * 1.9 + 71.4) / (GOLDEN_DATUM.e.E ** 2), 1e-3)).toBe(true);
   });
   test('fs Ideal/Normal dari Figure N-5/N-6 (APPROX) + fs terpilih sesuai keputusan', () => {
     expect(results.ea!.fsNormal).not.toBeNull();
@@ -172,9 +197,9 @@ describe('B2 — engine Effort allocation (L-7/L-8)', () => {
     const dd = GOLDEN_DATUM.ddNm;
     expect(close(results.ea!.aoNm2!, 4 * ro * ro + 2 * ro * dd, 1e-6)).toBe(true);
   });
-  test('kolom: So = W/Co (W dari Zta baris 12); A = V×T×S; At = ΣA', () => {
+  test('kolom: So = W/Co (W dari Zta baris 12 — dibulatkan 1 desimal); A = V×T×S; At = ΣA', () => {
     const co = results.ea!.co!;
-    expect(close(results.ea!.soByColumn[0]!, 1.944 / co, 1e-6)).toBe(true);
+    expect(close(results.ea!.soByColumn[0]!, 1.9 / co, 1e-6)).toBe(true);
     expect(close(results.ea!.soByColumn[1]!, 1.4 / co, 1e-6)).toBe(true);
     expect(close(results.ea!.columns[0].aNm2!, 90 * 5.1 * 2, 1e-6)).toBe(true);
     expect(close(results.ea!.columns[1].aNm2!, 12 * 4.25 * 2.5, 1e-6)).toBe(true);

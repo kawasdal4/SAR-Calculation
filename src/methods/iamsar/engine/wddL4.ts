@@ -10,6 +10,14 @@
  *  5.a/5.b Za kiri/kanan (input); 5.c = 5.a + 5.b (engine; wajib = baris 1);
  *  6.a L = DD + (2 × E) — rumus tercetak pada form.
  *  6.b → Effort allocation worksheet (instruksi garis datum).
+ *
+ * VALIDASI (master prompt §22/§23/§24):
+ *  - Worksheet ini hanya berlaku bila kondisi SR > 4 terpenuhi, yaitu
+ *    DD > 4 × E (konsistensi dengan instruksi Manual) — bila tidak, planner
+ *    diarahkan kembali ke Effort Allocation Worksheet.
+ *  - Rentang alokasi: 0 ≤ Za(left) ≤ Zta dan 0 ≤ Za(right) ≤ Zta.
+ *  - Keputusan jalur a/b TIDAK diambil otomatis oleh engine — hanya
+ *    dilingkarkan sesuai pilihan operator.
  */
 export interface IamsarWddInput {
   path: 'a' | 'b' | '';
@@ -30,6 +38,14 @@ export interface IamsarWddResult {
   splitMismatch: boolean;
   /** 6.a — panjang garis datum L = DD + 2E. */
   lineLengthNm: number | null;
+  /** true bila readback DD & E tersedia dan DD ≤ 4 × E (kondisi SR > 4 TIDAK terpenuhi). */
+  divergenceConditionUnmet: boolean;
+  /** true bila DD > 4 × E (pemicu sah worksheet ini — SR > 4). */
+  divergenceConditionMet: boolean;
+  /** true bila ada alokasi di luar rentang 0 ≤ Za ≤ Zta (butuh Zta readback). */
+  zaOutOfRange: boolean;
+  /** Peringatan validasi (master prompt §37). */
+  warnings: string[];
 }
 
 const num = (raw: string): number | null => {
@@ -51,6 +67,34 @@ export function computeIamsarWdd(
     Math.abs(zaSplitTotal - readbacks.zta) > 1e-9;
   const lineLength =
     readbacks.dd !== null && readbacks.e !== null ? readbacks.dd + 2 * readbacks.e : null;
+  const divergenceConditionMet =
+    readbacks.dd !== null && readbacks.e !== null && readbacks.dd > 4 * readbacks.e;
+  const divergenceConditionUnmet =
+    readbacks.dd !== null && readbacks.e !== null && !divergenceConditionMet;
+  const zaOutOfRange =
+    readbacks.zta !== null &&
+    ((zaLeft !== null && (zaLeft < 0 || zaLeft > readbacks.zta)) ||
+      (zaRight !== null && (zaRight < 0 || zaRight > readbacks.zta)));
+
+  const warnings: string[] = [];
+  if (divergenceConditionUnmet) {
+    warnings.push(
+      `Kondisi widely diverging datums TIDAK terpenuhi (DD ${readbacks.dd?.toFixed(2)} NM ≤ 4 × E ${readbacks.e?.toFixed(2)} NM) — lanjutkan ke Effort Allocation Worksheet sesuai instruksi Manual.`,
+    );
+  }
+  if (zaOutOfRange) {
+    warnings.push('Alokasi Za di luar rentang 0 ≤ Za ≤ Zta — periksa kembali pembagian usaha pencarian.');
+  }
+  if (splitMismatch) {
+    warnings.push('5.c (Za kiri + Za kanan) harus sama dengan baris 1 (Zta) — nilai saat ini tidak sama.');
+  }
+  if (input.path === 'a' && readbacks.zta !== null && zaSplitTotal === null) {
+    warnings.push('Jalur a (dua titik datum terpisah) dipilih — isi 5.a/5.b: Za(left) + Za(right) = Zta; Effort Allocation dibuat untuk masing-masing datum.');
+  }
+  if (input.path === 'b') {
+    warnings.push('Jalur b (line datum) dipilih — gunakan SATU Effort Allocation dengan Za = Zta penuh dan Length of datum line L = DD + (2 × E).');
+  }
+
   return {
     ztaReadback: readbacks.zta,
     ddReadback: readbacks.dd,
@@ -58,5 +102,9 @@ export function computeIamsarWdd(
     zaSplitTotal,
     splitMismatch,
     lineLengthNm: lineLength,
+    divergenceConditionUnmet,
+    divergenceConditionMet,
+    zaOutOfRange,
+    warnings,
   };
 }

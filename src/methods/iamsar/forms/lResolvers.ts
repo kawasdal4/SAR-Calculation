@@ -43,6 +43,27 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
     // tanpa rekaan.
     const identity = deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));
     if (identity !== '') return identity;
+    // INTEGRASI ALOKASI ASET → Zta (master prompt §6): baris 3 (V cari) &
+    // baris 4 (OSE) diisi dari lembar Alokasi Aset Udara/Laut yang cocok
+    // (pencocokan nama fasilitas/sub-area di buildIamsarResults) KOTAK KOSONG
+    // SAJA — ketikan operator/AI selalu menang (aturan b.2).
+    // Baris 5 (daylight hours remaining) = Sunset − ETA on-scene (§8) bila
+    // keduanya tersedia — nilai manual baris 5 selalu menang.
+    const colMatch = field.storeKey?.match(/^zta\.c([1-5])\.r([345])$/);
+    if (colMatch && results.zta) {
+      const col = results.zta.columns[parseInt(colMatch[1], 10) - 1];
+      if (col) {
+        if (colMatch[2] === '3' && col.vSource === 'allocation' && col.allocation) {
+          return fmt(col.allocation.vKts, 1);
+        }
+        if (colMatch[2] === '4' && col.oseSource === 'allocation' && col.allocation) {
+          return fmt(col.allocation.oseH, 2);
+        }
+        if (colMatch[2] === '5' && col.daylightDerivedH !== null) {
+          return fmt(col.daylightDerivedH, 2);
+        }
+      }
+    }
     // Datum left/right (L-1) = koordinat G.1/G.2 worksheet Datum K-13
     // (hasil engine) — DMS tanpa huruf belahan (belahan dilingkari template).
     switch (field.id) {
@@ -66,7 +87,7 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
     const c = zta.columns[col];
     if (!c) return '';
     const engine =
-      row === 'r6' ? fmt(c.tH) : row === 'r12' ? fmt(c.wNm, 2) : row === 'r13' ? fmt(c.zNm2) : '';
+      row === 'r6' ? fmt(c.tH) : row === 'r12' ? fmt(c.wNm, 1) : row === 'r13' ? fmt(c.zNm2) : '';
     return lookupComputed(store, `zta.${field.id}`, engine);
   }
   if (field.id === '14-zta') return lookupComputed(store, 'zta.14', fmt(zta.ztaNm2));
