@@ -216,11 +216,12 @@ describe('Overlay L-18 hlm 404 — baris Datum tergambar tanpa overflow', () => 
         .filter((it) => it.kind === 'text')
         .map((it) => [(it as { fieldId: string }).fieldId, (it as { text: string }).text]),
     );
-    // Kondisi bersih (permintaan operator): store pristine → derivasi header
-    // ("01"/tanggal) dan hasil engine TIDAK digambar overlay; kotak teks
-    // berisi seed '-' saja (input store), kotak Datum kosong.
-    expect(byField.get('header-case-number')).toBe('-');
-    expect(byField.get('header-date')).toBe('-');
+    // Kondisi bersih (permintaan operator): store pristine → TIDAK ada yang
+    // tergambar — tanpa default '01'/tanggal, tanpa seed statis, tanpa hasil
+    // engine. Ketentuan derivasi kembali begitu kasus diekstraksi (pristine
+    // false).
+    expect(byField.get('header-case-number')).toBeUndefined();
+    expect(byField.get('header-date')).toBeUndefined();
     expect(byField.get('datum-lat')).toBeUndefined();
     expect(byField.get('datum-lng')).toBeUndefined();
     expect(byField.get('datum-time')).toBeUndefined();

@@ -133,35 +133,42 @@ const IAMSAR_STORE_DATA_CASE_EMPTY_KEYS: ReadonlyArray<keyof IamsarWs1Inputs> = 
 ];
 
 /**
- * Kunci identitas kasus header worksheet (L-7 dkk.) — seed store kondisi
- * BERSIH (permintaan operator: setelah login semua worksheet bersih, input
- * teks = "-"): SEMUA kunci id.* diisi "-" supaya tidak ada default "01",
- * tanggal hari ini, atau "Search plan A" yang muncul/dilingkari sendiri.
- * Aturan b.2 tetap berlaku: ketikan operator/AI menimpa. Kotak yang
- * DIKOSONGKAN operator kembali memicu derivasi resolver (aturan lama).
- * PENGECUALIAN id.dateTime (kotak Date/time L-1/L-4/L-7): TETAP KOSONG —
- * kotak itu target DERIVASI Datum Time ASW/kartu Datum time (data nyata,
- * bukan label identitas); seed "-" akan memblokir pengisian otomatisnya.
+ * KETENTUAN LAMA DIPULIHKAN (permintaan operator: "jangan di-'-' kan —
+ * nilai default muncul saat soal kasus di ekstraksi, jangan statis"):
+ * kunci identitas id.* TIDAK di-seed apa pun — store kondisi bersih kosong.
+ * Overlay kondisi bersih (store pristine) menyembunyikan derivasi resolver
+ * ('01', tanggal hari ini, "Search plan A", seed planner) sehingga worksheet
+ * pasca-login tetap bersih; begitu kasus diekstraksi/disentuh (pristine
+ * false) ketentuan derivasi lama kembali berlaku. Aturan b.2 tetap: ketikan
+ * operator/AI menimpa; kotak yang DIKOSONGKAN kembali memicu derivasi.
  */
-export const IAMSAR_IDENTITY_DEFAULTS: Readonly<Record<string, string>> = {
-  'id.caseTitle': '-',
-  'id.caseNumber': '-',
-  'id.date': '-',
-  'id.planner': '-',
-  'id.searchObject': '-',
-  'id.datumNumber': '-',
-  'id.searchPlan': '-',
-};
 
-/** Nilai store awal: bentuk kunci legacy W1 dengan data kasus KOSONG + seed identitas header. */
+/** Nilai store awal: bentuk kunci legacy W1 dengan data kasus KOSONG. */
 function storeValuesFromDefaults(): Record<string, string> {
-  const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS, ...IAMSAR_IDENTITY_DEFAULTS };
+  const values: Record<string, string> = { ...IAMSAR_WS1_DEFAULTS };
   for (const key of IAMSAR_STORE_DATA_CASE_EMPTY_KEYS) values[key] = '';
   // ASWDVe bukan data kasus — kondisi bersih = '0' (permintaan operator:
   // angka kosong ditampilkan 0, bukan contoh instruksi 0.3).
   values.aswdVeKts = '0';
   return values;
 }
+
+/**
+ * Kunci identitas yang pernah di-seed '-' oleh kondisi bersih versi lama
+ * (sudah dicabut — ketentuan derivasi dipulihkan): nilai tersimpan yang
+ * PERSIS '-' dianggap seed, BUKAN ketikan operator → dibuang saat memuat
+ * supaya store lama otomatis kembali ke ketentuan derivasi.
+ */
+const IAMSAR_LEGACY_DASH_SEED_KEYS: ReadonlySet<string> = new Set([
+  'id.caseTitle',
+  'id.caseNumber',
+  'id.date',
+  'id.planner',
+  'id.searchObject',
+  'id.dateTime',
+  'id.datumNumber',
+  'id.searchPlan',
+]);
 
 /**
  * Gabungkan nilai tersimpan (v2 / migrasi v1) di atas seed kosong — kunci
@@ -175,6 +182,9 @@ function mergeStoredValues(stored: Record<string, string> | undefined): Record<s
   const emptyKeys = IAMSAR_STORE_DATA_CASE_EMPTY_KEYS as ReadonlyArray<string>;
   for (const [key, val] of Object.entries(stored)) {
     if (val === undefined) continue;
+    // Seed '-' versi lama pada kunci identitas = belum diisi → kembali kosong
+    // (ketentuan derivasi '01'/tanggal/planner berlaku lagi).
+    if (IAMSAR_LEGACY_DASH_SEED_KEYS.has(key) && val === '-') continue;
     const untouchedExample =
       emptyKeys.includes(key) && val === String(IAMSAR_WS1_DEFAULTS[key as keyof IamsarWs1Inputs] ?? '');
     if (!untouchedExample) values[key] = val;
