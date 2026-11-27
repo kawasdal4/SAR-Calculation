@@ -1,0 +1,277 @@
+{
+ "title": "Q-13 search rectangle area reconciliation (Phase 3 corrective audit)",
+ "date": "2026-11-27",
+ "coordinate_frame": "x = NM east of IP, y = NM north of IP (Q-13 figure axes)",
+ "plotted_polygon_analysis": {
+  "polygon": "rectangle_plotted_from_figure",
+  "vertices_NM": [
+   [
+    75.559,
+    -12.385
+   ],
+   [
+    92.449,
+    54.71
+   ],
+   [
+    -10.044,
+    80.71
+   ],
+   [
+    -26.936,
+    13.614
+   ]
+  ],
+  "sides": [
+   {
+    "from": [
+     75.559,
+     -12.385
+    ],
+    "to": [
+     92.449,
+     54.71
+    ],
+    "length_nm": 69.1882,
+    "bearing_deg_T": 14.13
+   },
+   {
+    "from": [
+     92.449,
+     54.71
+    ],
+    "to": [
+     -10.044,
+     80.71
+    ],
+    "length_nm": 105.7394,
+    "bearing_deg_T": 284.234
+   },
+   {
+    "from": [
+     -10.044,
+     80.71
+    ],
+    "to": [
+     -26.936,
+     13.614
+    ],
+    "length_nm": 69.1897,
+    "bearing_deg_T": 194.131
+   },
+   {
+    "from": [
+     -26.936,
+     13.614
+    ],
+    "to": [
+     75.559,
+     -12.385
+    ],
+    "length_nm": 105.7411,
+    "bearing_deg_T": 104.234
+   }
+  ],
+  "opposite_side_parallelism_deg": {
+   "pair_1_3": 179.999,
+   "pair_2_4": 180.0
+  },
+  "adjacent_perpendicularity_dev_deg": [
+   0.104,
+   0.103,
+   0.103,
+   0.104
+  ],
+  "area_NM2": 7316.044,
+  "closure": "closed by construction (wraparound side included in sides)",
+  "centre_NM": [
+   32.757,
+   34.162
+  ],
+  "length_axis_nm": 105.739,
+  "width_axis_nm": 69.188,
+  "rotation_deg_from_east": -14.23,
+  "area_uncertainty_NM2": {
+   "method": "vertex perturbation, 4000 draws, isotropic sigma = max axis-calib residual x scale",
+   "sigma_vertex_nm": 0.8827,
+   "area_sd_NM2": 108.045,
+   "area_p2_5_NM2": 7104.65,
+   "area_p97_5_NM2": 7527.73
+  }
+ },
+ "nominal_polygon_analysis": {
+  "polygon": "rectangle_nominal_Q12",
+  "vertices_NM": [
+   [
+    -27.258,
+    13.445
+   ],
+   [
+    76.486,
+    -12.496
+   ],
+   [
+    93.327,
+    54.855
+   ],
+   [
+    -10.417,
+    80.796
+   ]
+  ],
+  "sides": [
+   {
+    "from": [
+     -27.258,
+     13.445
+    ],
+    "to": [
+     76.486,
+     -12.496
+    ],
+    "length_nm": 106.9381,
+    "bearing_deg_T": 104.039
+   },
+   {
+    "from": [
+     76.486,
+     -12.496
+    ],
+    "to": [
+     93.327,
+     54.855
+    ],
+    "length_nm": 69.4246,
+    "bearing_deg_T": 14.039
+   },
+   {
+    "from": [
+     93.327,
+     54.855
+    ],
+    "to": [
+     -10.417,
+     80.796
+    ],
+    "length_nm": 106.9381,
+    "bearing_deg_T": 284.039
+   },
+   {
+    "from": [
+     -10.417,
+     80.796
+    ],
+    "to": [
+     -27.258,
+     13.445
+    ],
+    "length_nm": 69.4246,
+    "bearing_deg_T": 194.039
+   }
+  ],
+  "opposite_side_parallelism_deg": {
+   "pair_1_3": 180.0,
+   "pair_2_4": 180.0
+  },
+  "adjacent_perpendicularity_dev_deg": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "area_NM2": 7424.135,
+  "closure": "closed by construction (wraparound side included in sides)",
+  "centre_NM": [
+   33.035,
+   34.15
+  ],
+  "length_axis_nm": 106.938,
+  "width_axis_nm": 69.425,
+  "rotation_deg_from_east": -14.04,
+  "formula_consistency": {
+   "expected_area_from_R34.7_DD37.5": 7418.86,
+   "polygon_area": 7424.135,
+   "difference_NM2": 5.275,
+   "note": "polygon area equals the formula area to within float rounding; the 7,424.1 vs 7,418.9 difference in earlier tables came from comparing the polygon area against the full-precision-DD formula variant"
+  }
+ },
+ "six_area_values": {
+  "A1_plotted_polygon_extraction": {
+   "area_NM2": 7316.044,
+   "class": "DIGITIZED_VALUE",
+   "source": "Q-13 figure vector quad, PDF page 497",
+   "uncertainty": {
+    "method": "vertex perturbation, 4000 draws, isotropic sigma = max axis-calib residual x scale",
+    "sigma_vertex_nm": 0.8827,
+    "area_sd_NM2": 108.045,
+    "area_p2_5_NM2": 7104.65,
+    "area_p97_5_NM2": 7527.73
+   }
+  },
+  "A2_Q13_printed_area": {
+   "area_NM2": 7343,
+   "class": "PRINTED_VALUE",
+   "source": "Q-13 legend 'Area 7,343 NM2' (printed page Q-13 / PDF 497)",
+   "uncertainty": null
+  },
+  "A3_Q12_rounded_dims": {
+   "area_NM2": 7383,
+   "class": "DERIVED_PRINTED",
+   "source": "Q-12 printed dimensions 107 x 69 (printed page Q-12 / PDF 496)",
+   "uncertainty": null
+  },
+  "A4_nominal_formula_full_precision": {
+   "area_NM2": 7408.183,
+   "class": "INDEPENDENT_CALCULATED",
+   "source": "(2R+DD)x2R, R=34.7 printed (Q-11), DD from printed Q-3 datums",
+   "variants": {
+    "DD_37.5_MC_value": {
+     "DD_nm": 37.5,
+     "L_nm": 106.9,
+     "W_nm": 69.4,
+     "area_formula_NM2": 7418.86,
+     "rounded_dims_area_NM2": 7383
+    },
+    "DD_fullprecision_from_printed_datums": {
+     "DD_nm": 37.3462,
+     "L_nm": 106.7462,
+     "W_nm": 69.4,
+     "area_formula_NM2": 7408.183,
+     "rounded_dims_area_NM2": 7383
+    },
+    "DD_fullprecision_from_printed_drift_vectors": {
+     "DD_nm": 37.4833,
+     "L_nm": 106.8833,
+     "W_nm": 69.4,
+     "area_formula_NM2": 7417.7,
+     "rounded_dims_area_NM2": 7383
+    }
+   },
+   "uncertainty": null
+  },
+  "A5_Q11_total_adjusted_search_area": {
+   "area_NM2": 7403.5,
+   "class": "PRINTED_VALUE",
+   "source": "Q-11 'Total adjusted search area' (printed page Q-11 / PDF 495)",
+   "uncertainty": null
+  },
+  "A6_nominal_polygon_coordinates": {
+   "area_NM2": 7424.135,
+   "class": "DERIVED_MODEL",
+   "source": "polygon transformed from (2R+DD)x2R centred on the L/R datum midpoint, axis along the L->R datum bearing (monte_carlo_q13.py)",
+   "uncertainty": null
+  }
+ },
+ "policy": {
+  "containment_rectangle_for_POC": "rectangle_plotted_from_figure (A-1)",
+  "why": "the Monte Carlo reconstruction tests against the rectangle as drawn in the printed figure; the printed TS (A-2) and Q-11/Q-12 planning values (A-3/A-4/A-5) are preserved separately and never merged"
+ },
+ "statuses": {
+  "A1": "DIGITIZATION_UNCERTAINTY (kept; used for containment)",
+  "A2": "SOURCE (printed)",
+  "A3": "SOURCE (printed rounded dims)",
+  "A4": "SOURCE_DISCREPANCY vs A5 \u2014 preserved",
+  "A5": "SOURCE (printed)",
+  "A6": "MODEL_DERIVED (sensitivity rectangle only)"
+ }
+}

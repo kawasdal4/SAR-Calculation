@@ -730,5 +730,3001 @@
     "calibration_error_pt": -0.025
    }
   ]
+ },
+ "curve_mapping_audit": {
+  "audit_version": "2.0-corrective",
+  "date": "2026-11-27",
+  "source_pdf_sha256": "5dae33ffbe22142e25cbe9d1c861fb7eabff0662ff3d6689a641559416e3bd4b",
+  "physical_pdf_page": 445,
+  "printed_page": "N-3",
+  "axis_calibration_residual_kt": {
+   "wind": 0.008,
+   "leeway": 0.001
+  },
+  "n_dash_items_raw": 326,
+  "n_dash_segments_used": 326,
+  "duplicate_dash_segments": [],
+  "decontamination": {
+   "initial_clusters": 20,
+   "ransac_split_clusters": null,
+   "final_lines": 13,
+   "pool_after_reassignment": 0
+  },
+  "lines": [
+   {
+    "canonical_id": "L01",
+    "old_ids_folded": [
+     "C1"
+    ],
+    "n_dashes": 35,
+    "residual_max_pt": 0.066,
+    "wind_range_kt": [
+     0.003,
+     34.998
+    ],
+    "slope_kt_per_kt": 0.03,
+    "slope_pct": 2.999,
+    "intercept_kt": 0.0,
+    "leeway_at_31.72_kt": 0.952,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L02",
+    "old_ids_folded": [
+     "C3"
+    ],
+    "n_dashes": 35,
+    "residual_max_pt": 0.603,
+    "wind_range_kt": [
+     -0.006,
+     34.993
+    ],
+    "slope_kt_per_kt": 0.04,
+    "slope_pct": 4.026,
+    "intercept_kt": 0.004,
+    "leeway_at_31.72_kt": 1.281,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L03",
+    "old_ids_folded": [
+     "C7",
+     "C12",
+     "C15"
+    ],
+    "n_dashes": 35,
+    "residual_max_pt": 0.114,
+    "wind_range_kt": [
+     0.002,
+     35.0
+    ],
+    "slope_kt_per_kt": 0.017,
+    "slope_pct": 1.699,
+    "intercept_kt": 0.0,
+    "leeway_at_31.72_kt": 0.539,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L04",
+    "old_ids_folded": [
+     "C4"
+    ],
+    "n_dashes": 29,
+    "residual_max_pt": 0.086,
+    "wind_range_kt": [
+     6.001,
+     35.0
+    ],
+    "slope_kt_per_kt": 0.03,
+    "slope_pct": 3.0,
+    "intercept_kt": 0.08,
+    "leeway_at_31.72_kt": 1.032,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L05",
+    "old_ids_folded": [
+     "C2"
+    ],
+    "n_dashes": 29,
+    "residual_max_pt": 0.11,
+    "wind_range_kt": [
+     6.004,
+     34.999
+    ],
+    "slope_kt_per_kt": 0.034,
+    "slope_pct": 3.4,
+    "intercept_kt": 0.04,
+    "leeway_at_31.72_kt": 1.119,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L06",
+    "old_ids_folded": [
+     "C6"
+    ],
+    "n_dashes": 29,
+    "residual_max_pt": 0.132,
+    "wind_range_kt": [
+     6.004,
+     35.002
+    ],
+    "slope_kt_per_kt": 0.079,
+    "slope_pct": 7.901,
+    "intercept_kt": -0.17,
+    "leeway_at_31.72_kt": 2.336,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L07",
+    "old_ids_folded": [
+     "C5",
+     "C14"
+    ],
+    "n_dashes": 29,
+    "residual_max_pt": 0.097,
+    "wind_range_kt": [
+     6.002,
+     34.998
+    ],
+    "slope_kt_per_kt": 0.069,
+    "slope_pct": 6.9,
+    "intercept_kt": -0.08,
+    "leeway_at_31.72_kt": 2.109,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L08",
+    "old_ids_folded": [
+     "C8",
+     "C16"
+    ],
+    "n_dashes": 29,
+    "residual_max_pt": 0.121,
+    "wind_range_kt": [
+     6.004,
+     34.999
+    ],
+    "slope_kt_per_kt": 0.023,
+    "slope_pct": 2.301,
+    "intercept_kt": 0.1,
+    "leeway_at_31.72_kt": 0.83,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L09",
+    "old_ids_folded": [
+     "C10",
+     "C13"
+    ],
+    "n_dashes": 29,
+    "residual_max_pt": 0.07,
+    "wind_range_kt": [
+     6.002,
+     34.997
+    ],
+    "slope_kt_per_kt": 0.06,
+    "slope_pct": 6.0,
+    "intercept_kt": -0.09,
+    "leeway_at_31.72_kt": 1.813,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L10",
+    "old_ids_folded": [
+     "C9",
+     "C11"
+    ],
+    "n_dashes": 29,
+    "residual_max_pt": 0.095,
+    "wind_range_kt": [
+     6.002,
+     35.0
+    ],
+    "slope_kt_per_kt": 0.015,
+    "slope_pct": 1.5,
+    "intercept_kt": 0.17,
+    "leeway_at_31.72_kt": 0.646,
+    "stub_status": null,
+    "continues_into": null,
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L11",
+    "old_ids_folded": [],
+    "n_dashes": 6,
+    "residual_max_pt": 0.056,
+    "wind_range_kt": [
+     0.001,
+     6.003
+    ],
+    "slope_kt_per_kt": 0.051,
+    "slope_pct": 5.059,
+    "intercept_kt": 0.001,
+    "leeway_at_31.72_kt": 1.605,
+    "stub_status": "BENT_LOW_WIND_CONTINUATION",
+    "continues_into": "L06",
+    "junction_candidates": null
+   },
+   {
+    "canonical_id": "L12",
+    "old_ids_folded": [],
+    "n_dashes": 6,
+    "residual_max_pt": 0.089,
+    "wind_range_kt": [
+     0.001,
+     6.0
+    ],
+    "slope_kt_per_kt": 0.043,
+    "slope_pct": 4.322,
+    "intercept_kt": 0.001,
+    "leeway_at_31.72_kt": 1.372,
+    "stub_status": "UNASSIGNED_CURVE_SEGMENT_LOW_WIND",
+    "continues_into": null,
+    "junction_candidates": [
+     "L04",
+     "L09",
+     "L10"
+    ]
+   },
+   {
+    "canonical_id": "L13",
+    "old_ids_folded": [],
+    "n_dashes": 6,
+    "residual_max_pt": 0.093,
+    "wind_range_kt": [
+     0.005,
+     5.999
+    ],
+    "slope_kt_per_kt": 0.056,
+    "slope_pct": 5.587,
+    "intercept_kt": -0.0,
+    "leeway_at_31.72_kt": 1.772,
+    "stub_status": "BENT_LOW_WIND_CONTINUATION",
+    "continues_into": "L07",
+    "junction_candidates": null
+   }
+  ],
+  "arrowheads": [
+   {
+    "path": 12,
+    "vertices": [
+     [
+      350.13,
+      344.41
+     ],
+     [
+      353.27,
+      340.91
+     ],
+     [
+      354.48,
+      346.58
+     ]
+    ],
+    "apex": [
+     354.48,
+     346.58
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 0.239,
+      "clamped": false
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 7.815,
+      "clamped": true
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 9.985,
+      "clamped": false
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 22.542,
+      "clamped": true
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 27.366,
+      "clamped": false
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 43.914,
+      "clamped": true
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 54.124,
+      "clamped": true
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 79.602,
+      "clamped": false
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 105.363,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 123.118,
+      "clamped": false
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 349.876,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 350.563,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 351.696,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 0.514,
+    "nearest_dash_index": 72,
+    "assigned_line": "L04",
+    "assignment_margin_pt": 7.576,
+    "assigned_dist_pt": 0.239,
+    "ambiguous": false,
+    "base_mid": [
+     352.627,
+     343.967
+    ]
+   },
+   {
+    "path": 14,
+    "vertices": [
+     [
+      376.69,
+      347.55
+     ],
+     [
+      379.83,
+      343.2
+     ],
+     [
+      381.4,
+      347.91
+     ]
+    ],
+    "apex": [
+     379.83,
+     343.2
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 4.13,
+      "clamped": true
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 17.741,
+      "clamped": false
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 18.804,
+      "clamped": true
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 25.624,
+      "clamped": false
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 28.93,
+      "clamped": true
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 35.258,
+      "clamped": false
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 52.416,
+      "clamped": false
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 103.656,
+      "clamped": false
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 128.859,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 145.949,
+      "clamped": false
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 348.258,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 348.722,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 349.536,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 4.1,
+    "nearest_dash_index": 165,
+    "assigned_line": "L08",
+    "assignment_margin_pt": 13.611,
+    "assigned_dist_pt": 4.13,
+    "ambiguous": false,
+    "base_mid": [
+     379.307,
+     346.22
+    ]
+   },
+   {
+    "path": 16,
+    "vertices": [
+     [
+      338.42,
+      344.89
+     ],
+     [
+      341.2,
+      341.15
+     ],
+     [
+      342.89,
+      346.58
+     ]
+    ],
+    "apex": [
+     342.89,
+     346.58
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 1.134,
+      "clamped": false
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 11.254,
+      "clamped": true
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 16.422,
+      "clamped": false
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 19.4,
+      "clamped": true
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 34.131,
+      "clamped": true
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 55.503,
+      "clamped": true
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 65.714,
+      "clamped": true
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 69.317,
+      "clamped": false
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 95.414,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 113.552,
+      "clamped": false
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 352.725,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 353.508,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 354.779,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 1.142,
+    "nearest_dash_index": 101,
+    "assigned_line": "L05",
+    "assignment_margin_pt": 10.12,
+    "assigned_dist_pt": 1.134,
+    "ambiguous": false,
+    "base_mid": [
+     340.837,
+     344.207
+    ]
+   },
+   {
+    "path": 20,
+    "vertices": [
+     [
+      228.43,
+      345.86
+     ],
+     [
+      231.21,
+      342.12
+     ],
+     [
+      232.9,
+      347.55
+     ]
+    ],
+    "apex": [
+     232.9,
+     347.55
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 0.492,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 22.222,
+      "clamped": false
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 31.73,
+      "clamped": true
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 92.508,
+      "clamped": true
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 111.074,
+      "clamped": true
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 121.245,
+      "clamped": true
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 129.394,
+      "clamped": true
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 144.125,
+      "clamped": true
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 165.497,
+      "clamped": true
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 175.708,
+      "clamped": true
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 395.127,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 396.69,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 399.065,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 1.882,
+    "nearest_dash_index": 2,
+    "assigned_line": "L07",
+    "assignment_margin_pt": 21.73,
+    "assigned_dist_pt": 0.492,
+    "ambiguous": false,
+    "base_mid": [
+     230.847,
+     345.177
+    ]
+   },
+   {
+    "path": 22,
+    "vertices": [
+     [
+      321.28,
+      347.55
+     ],
+     [
+      322.6,
+      342.6
+     ],
+     [
+      325.86,
+      346.58
+     ]
+    ],
+    "apex": [
+     322.6,
+     342.6
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 4.638,
+      "clamped": true
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 21.671,
+      "clamped": true
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 31.744,
+      "clamped": true
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 39.853,
+      "clamped": true
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 53.146,
+      "clamped": false
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 54.54,
+      "clamped": true
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 75.878,
+      "clamped": true
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 80.036,
+      "clamped": false
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 86.079,
+      "clamped": true
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 99.052,
+      "clamped": false
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 362.343,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 363.279,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 364.766,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 4.715,
+    "nearest_dash_index": 270,
+    "assigned_line": "L02",
+    "assignment_margin_pt": 17.033,
+    "assigned_dist_pt": 4.638,
+    "ambiguous": false,
+    "base_mid": [
+     323.247,
+     345.577
+    ]
+   },
+   {
+    "path": 24,
+    "vertices": [
+     [
+      201.87,
+      344.29
+     ],
+     [
+      205.49,
+      341.75
+     ],
+     [
+      205.73,
+      347.55
+     ]
+    ],
+    "apex": [
+     205.73,
+     347.55
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 0.204,
+      "clamped": false
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 25.844,
+      "clamped": true
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 58.887,
+      "clamped": true
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 119.677,
+      "clamped": true
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 138.242,
+      "clamped": true
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 148.414,
+      "clamped": true
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 156.563,
+      "clamped": true
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 171.294,
+      "clamped": true
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 192.667,
+      "clamped": true
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 202.877,
+      "clamped": true
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 409.693,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 411.406,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 413.991,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 1.514,
+    "nearest_dash_index": 200,
+    "assigned_line": "L06",
+    "assignment_margin_pt": 25.64,
+    "assigned_dist_pt": 0.204,
+    "ambiguous": false,
+    "base_mid": [
+     204.363,
+     344.53
+    ]
+   },
+   {
+    "path": 26,
+    "vertices": [
+     [
+      361.84,
+      347.55
+     ],
+     [
+      363.89,
+      342.36
+     ],
+     [
+      366.31,
+      346.46
+     ]
+    ],
+    "apex": [
+     363.89,
+     342.36
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 4.188,
+      "clamped": true
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 10.486,
+      "clamped": true
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 13.686,
+      "clamped": true
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 20.203,
+      "clamped": false
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 34.716,
+      "clamped": true
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 37.641,
+      "clamped": false
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 44.879,
+      "clamped": true
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 89.898,
+      "clamped": false
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 115.606,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 133.267,
+      "clamped": false
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 351.961,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 352.561,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 353.568,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 4.163,
+    "nearest_dash_index": 130,
+    "assigned_line": "L01",
+    "assignment_margin_pt": 6.298,
+    "assigned_dist_pt": 4.188,
+    "ambiguous": false,
+    "base_mid": [
+     364.013,
+     345.457
+    ]
+   },
+   {
+    "path": 29,
+    "vertices": [
+     [
+      410.02,
+      347.55
+     ],
+     [
+      413.64,
+      343.81
+     ],
+     [
+      414.48,
+      348.88
+     ]
+    ],
+    "apex": [
+     413.64,
+     343.81
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 5.581,
+      "clamped": true
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 15.435,
+      "clamped": true
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 36.387,
+      "clamped": false
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 50.312,
+      "clamped": false
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 58.195,
+      "clamped": false
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 67.52,
+      "clamped": false
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 84.141,
+      "clamped": false
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 133.378,
+      "clamped": false
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 157.571,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 173.511,
+      "clamped": false
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 343.91,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 344.075,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 344.458,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 5.617,
+    "nearest_dash_index": 37,
+    "assigned_line": "L03",
+    "assignment_margin_pt": 9.854,
+    "assigned_dist_pt": 5.581,
+    "ambiguous": false,
+    "base_mid": [
+     412.713,
+     346.747
+    ]
+   },
+   {
+    "path": 33,
+    "vertices": [
+     [
+      398.06,
+      346.58
+     ],
+     [
+      401.44,
+      342.48
+     ],
+     [
+      402.77,
+      347.43
+     ]
+    ],
+    "apex": [
+     401.44,
+     342.48
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 4.815,
+      "clamped": true
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 8.077,
+      "clamped": true
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 24.682,
+      "clamped": false
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 38.838,
+      "clamped": false
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 46.722,
+      "clamped": false
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 56.192,
+      "clamped": false
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 73.059,
+      "clamped": false
+     },
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 123.165,
+      "clamped": false
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 147.78,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 164.192,
+      "clamped": false
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 346.208,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 346.481,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 347.02,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 4.88,
+    "nearest_dash_index": 235,
+    "assigned_line": "L10",
+    "assignment_margin_pt": 3.262,
+    "assigned_dist_pt": 4.815,
+    "ambiguous": true,
+    "base_mid": [
+     400.757,
+     345.497
+    ]
+   },
+   {
+    "path": 35,
+    "vertices": [
+     [
+      261.75,
+      346.94
+     ],
+     [
+      263.93,
+      342.6
+     ],
+     [
+      266.46,
+      347.55
+     ]
+    ],
+    "apex": [
+     263.93,
+     342.6
+    ],
+    "line_evidence": [
+     {
+      "line_id": "L09",
+      "apex_to_line_pt": 3.706,
+      "clamped": true
+     },
+     {
+      "line_id": "L07",
+      "apex_to_line_pt": 29.669,
+      "clamped": false
+     },
+     {
+      "line_id": "L06",
+      "apex_to_line_pt": 50.628,
+      "clamped": false
+     },
+     {
+      "line_id": "L02",
+      "apex_to_line_pt": 61.581,
+      "clamped": true
+     },
+     {
+      "line_id": "L05",
+      "apex_to_line_pt": 80.118,
+      "clamped": true
+     },
+     {
+      "line_id": "L04",
+      "apex_to_line_pt": 90.28,
+      "clamped": true
+     },
+     {
+      "line_id": "L01",
+      "apex_to_line_pt": 98.424,
+      "clamped": true
+     },
+     {
+      "line_id": "L08",
+      "apex_to_line_pt": 113.147,
+      "clamped": true
+     },
+     {
+      "line_id": "L10",
+      "apex_to_line_pt": 134.51,
+      "clamped": true
+     },
+     {
+      "line_id": "L03",
+      "apex_to_line_pt": 144.718,
+      "clamped": true
+     },
+     {
+      "line_id": "L13",
+      "apex_to_line_pt": 384.615,
+      "clamped": true
+     },
+     {
+      "line_id": "L11",
+      "apex_to_line_pt": 385.97,
+      "clamped": true
+     },
+     {
+      "line_id": "L12",
+      "apex_to_line_pt": 388.051,
+      "clamped": true
+     }
+    ],
+    "nearest_dash_dist_pt": 3.69,
+    "nearest_dash_index": 299,
+    "assigned_line": "L09",
+    "assignment_margin_pt": 25.963,
+    "assigned_dist_pt": 3.706,
+    "ambiguous": false,
+    "base_mid": [
+     264.047,
+     345.697
+    ]
+   }
+  ],
+  "leaders": [
+   {
+    "chain_strokes": [
+     [
+      11,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      342.767,
+      330.521
+     ],
+     [
+      351.82,
+      343.081
+     ]
+    ],
+    "arrowhead_path": 12,
+    "arrow_base_mid": [
+     352.627,
+     343.967
+    ],
+    "chain_to_base_dist_pt": 1.198,
+    "brace_path": 8,
+    "brace_dist_pt": 0.967,
+    "n_top_ends": 1,
+    "assigned_line": "L04",
+    "arrow_margin_pt": 7.576
+   },
+   {
+    "chain_strokes": [
+     [
+      13,
+      0
+     ],
+     [
+      36,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      404.704,
+      333.783
+     ],
+     [
+      380.193,
+      345.618
+     ],
+     [
+      404.704,
+      328.088
+     ]
+    ],
+    "arrowhead_path": 14,
+    "arrow_base_mid": [
+     379.307,
+     346.22
+    ],
+    "chain_to_base_dist_pt": 1.071,
+    "brace_path": null,
+    "brace_dist_pt": null,
+    "n_top_ends": 2,
+    "assigned_line": "L08",
+    "arrow_margin_pt": 13.611
+   },
+   {
+    "chain_strokes": [
+     [
+      15,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      326.225,
+      327.503
+     ],
+     [
+      339.989,
+      343.324
+     ]
+    ],
+    "arrowhead_path": 16,
+    "arrow_base_mid": [
+     340.837,
+     344.207
+    ],
+    "chain_to_base_dist_pt": 1.224,
+    "brace_path": null,
+    "brace_dist_pt": null,
+    "n_top_ends": 1,
+    "assigned_line": "L05",
+    "arrow_margin_pt": 10.12
+   },
+   {
+    "chain_strokes": [
+     [
+      19,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      217.925,
+      330.521
+     ],
+     [
+      229.999,
+      344.286
+     ]
+    ],
+    "arrowhead_path": 20,
+    "arrow_base_mid": [
+     230.847,
+     345.177
+    ],
+    "chain_to_base_dist_pt": 1.23,
+    "brace_path": 31,
+    "brace_dist_pt": 0.047,
+    "n_top_ends": 1,
+    "assigned_line": "L07",
+    "arrow_margin_pt": 21.73
+   },
+   {
+    "chain_strokes": [
+     [
+      21,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      285.417,
+      331.727
+     ],
+     [
+      322.119,
+      345.132
+     ]
+    ],
+    "arrowhead_path": 22,
+    "arrow_base_mid": [
+     323.247,
+     345.577
+    ],
+    "chain_to_base_dist_pt": 1.212,
+    "brace_path": 7,
+    "brace_dist_pt": 0.242,
+    "n_top_ends": 1,
+    "assigned_line": "L02",
+    "arrow_margin_pt": 17.033
+   },
+   {
+    "chain_strokes": [
+     [
+      23,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      197.641,
+      330.159
+     ],
+     [
+      203.919,
+      343.441
+     ]
+    ],
+    "arrowhead_path": 24,
+    "arrow_base_mid": [
+     204.363,
+     344.53
+    ],
+    "chain_to_base_dist_pt": 1.176,
+    "brace_path": null,
+    "brace_dist_pt": null,
+    "n_top_ends": 1,
+    "assigned_line": "L06",
+    "arrow_margin_pt": 25.64
+   },
+   {
+    "chain_strokes": [
+     [
+      25,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      380.075,
+      330.521
+     ],
+     [
+      364.862,
+      344.772
+     ]
+    ],
+    "arrowhead_path": 26,
+    "arrow_base_mid": [
+     364.013,
+     345.457
+    ],
+    "chain_to_base_dist_pt": 1.091,
+    "brace_path": 9,
+    "brace_dist_pt": 1.087,
+    "n_top_ends": 1,
+    "assigned_line": "L01",
+    "arrow_margin_pt": 6.298
+   },
+   {
+    "chain_strokes": [
+     [
+      28,
+      0
+     ],
+     [
+      34,
+      1
+     ]
+    ],
+    "ends": [
+     [
+      469.418,
+      331.727
+     ],
+     [
+      413.758,
+      346.46
+     ],
+     [
+      469.418,
+      328.107
+     ]
+    ],
+    "arrowhead_path": 29,
+    "arrow_base_mid": [
+     412.713,
+     346.747
+    ],
+    "chain_to_base_dist_pt": 1.084,
+    "brace_path": null,
+    "brace_dist_pt": null,
+    "n_top_ends": 2,
+    "assigned_line": "L03",
+    "arrow_margin_pt": 9.854
+   },
+   {
+    "chain_strokes": [
+     [
+      32,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      438.593,
+      330.597
+     ],
+     [
+      401.798,
+      344.997
+     ]
+    ],
+    "arrowhead_path": 33,
+    "arrow_base_mid": [
+     400.757,
+     345.497
+    ],
+    "chain_to_base_dist_pt": 1.155,
+    "brace_path": 10,
+    "brace_dist_pt": 0.358,
+    "n_top_ends": 1,
+    "assigned_line": "L10",
+    "arrow_margin_pt": 3.262
+   },
+   {
+    "chain_strokes": [
+     [
+      34,
+      0
+     ]
+    ],
+    "ends": [
+     [
+      243.521,
+      330.521
+     ],
+     [
+      263.08,
+      345.132
+     ]
+    ],
+    "arrowhead_path": 35,
+    "arrow_base_mid": [
+     264.047,
+     345.697
+    ],
+    "chain_to_base_dist_pt": 1.119,
+    "brace_path": 30,
+    "brace_dist_pt": 1.136,
+    "n_top_ends": 1,
+    "assigned_line": "L09",
+    "arrow_margin_pt": 25.963
+   }
+  ],
+  "braces": [
+   {
+    "path": 7,
+    "x_range": [
+     258.734,
+     310.168
+    ],
+    "y_range": [
+     327.743,
+     331.969
+    ]
+   },
+   {
+    "path": 8,
+    "x_range": [
+     334.315,
+     354.843
+    ],
+    "y_range": [
+     328.226,
+     331.488
+    ]
+   },
+   {
+    "path": 9,
+    "x_range": [
+     357.738,
+     400.115
+    ],
+    "y_range": [
+     326.658,
+     331.609
+    ]
+   },
+   {
+    "path": 10,
+    "x_range": [
+     413.324,
+     465.861
+    ],
+    "y_range": [
+     326.367,
+     330.955
+    ]
+   },
+   {
+    "path": 30,
+    "x_range": [
+     233.167,
+     255.301
+    ],
+    "y_range": [
+     325.644,
+     329.386
+    ]
+   },
+   {
+    "path": 31,
+    "x_range": [
+     203.799,
+     230.255
+    ],
+    "y_range": [
+     327.212,
+     330.474
+    ]
+   }
+  ],
+  "label_rows": [
+   {
+    "label_id": "LBL01",
+    "label": "Raft (2 inner tubes with frame) with sail",
+    "keyword": "with sail",
+    "printed_divergence_deg": "35",
+    "printed_probable_error_kt": "0.15",
+    "matched_line": {
+     "x0": 190.25,
+     "x1": 205.013,
+     "y0": 124.249,
+     "y1": 326.54,
+     "norm": "Raft (2 inner tubes with frame) with sail (+/-35deg) [0.15 kts]",
+     "block_x0": 190.25,
+     "block_x1": 205.013,
+     "block_n_lines": 1
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL02",
+    "label": "Sport boats (4.5-8.5 m) cuddy/side console",
+    "keyword": "Sport boats",
+    "printed_divergence_deg": "20",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 208.647,
+     "x1": 218.275,
+     "y0": 124.336,
+     "y1": 326.904,
+     "norm": "Sport boats (4.5-8.5 m, 2-3 m beam) with cuddy cabin",
+     "block_x0": 208.647,
+     "block_x1": 231.026,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL03",
+    "label": "Sport fisher (5-30 m) center console/walk-around",
+    "keyword": "5-30 m",
+    "printed_divergence_deg": "20",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 232.219,
+     "x1": 241.847,
+     "y0": 141.069,
+     "y1": 326.913,
+     "norm": "Sport fisher (5-30 m, beam width up to 7.3 m) with",
+     "block_x0": 232.219,
+     "block_x1": 254.598,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL04a",
+    "label": "Commercial fishing vessels: Trollers/sampans/longliners",
+    "keyword": "Trollers",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "matched_line": {
+     "x0": 263.059,
+     "x1": 277.822,
+     "y0": 150.06,
+     "y1": 326.896,
+     "norm": "Trollers/sampans/longliners (+/-50deg) [0.25 kts]",
+     "block_x0": 255.442,
+     "block_x1": 296.072,
+     "block_n_lines": 4
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL04b",
+    "label": "Commercial fishing vessels: Gill-netters",
+    "keyword": "Gill",
+    "printed_divergence_deg": "35",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 272.184,
+     "x1": 286.947,
+     "y0": 217.13,
+     "y1": 326.896,
+     "norm": "Gill-netters (+/-35deg) [0.1 kts]",
+     "block_x0": 255.442,
+     "block_x1": 296.072,
+     "block_n_lines": 4
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL04c",
+    "label": "Commercial fishing vessels: Unknown type",
+    "keyword": "Unknown type",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.35",
+    "matched_line": {
+     "x0": 281.31,
+     "x1": 296.072,
+     "y0": 199.018,
+     "y1": 326.888,
+     "norm": "Unknown type (+/-50deg) [0.35 kts]",
+     "block_x0": 255.442,
+     "block_x1": 296.072,
+     "block_n_lines": 4
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL05",
+    "label": "Sailing vessels with fin keel, shoal draft",
+    "keyword": "Sailing vessels with",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "matched_line": {
+     "x0": 293.339,
+     "x1": 308.102,
+     "y0": 134.883,
+     "y1": 326.896,
+     "norm": "Sailing vessels with fin keel, shoal draft (< 9 m, sails",
+     "block_x0": 293.339,
+     "block_x1": 317.227,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL06",
+    "label": "Skiff, flat-bottom (<6 m)",
+    "keyword": "flat-bottom",
+    "printed_divergence_deg": "20",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 318.363,
+     "x1": 333.126,
+     "y0": 183.224,
+     "y1": 327.018,
+     "norm": "Skiff, flat-bottom (<6 m) (+/-20deg) [0.1 kts]",
+     "block_x0": 318.363,
+     "block_x1": 333.126,
+     "block_n_lines": 1
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL07",
+    "label": "Skiff, V-hull (<6 m)",
+    "keyword": "V-hull (<6 m)",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 332.631,
+     "x1": 347.394,
+     "y0": 203.851,
+     "y1": 326.102,
+     "norm": "Skiff, V-hull (<6 m) (+/-15deg) [0.1 kts]",
+     "block_x0": 332.631,
+     "block_x1": 369.06,
+     "block_n_lines": 3
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL08",
+    "label": "Coastal fishing vessel (12.5 m, western Pacific)",
+    "keyword": "12.5 m",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 368.411,
+     "x1": 378.039,
+     "y0": 134.935,
+     "y1": 327.261,
+     "norm": "Coastal fishing vessel (12.5 m, typical in the western",
+     "block_x0": 368.411,
+     "block_x1": 390.79,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL09",
+    "label": "Windsurfer",
+    "keyword": "Windsurfer",
+    "printed_divergence_deg": "10",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 399.786,
+     "x1": 414.549,
+     "y0": 232.761,
+     "y1": 327.764,
+     "norm": "Windsurfer (+/-10deg) [0.1 kts]",
+     "block_x0": 399.786,
+     "block_x1": 414.549,
+     "block_n_lines": 1
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL10",
+    "label": "Bait/wharf box, full (365 kg) or unknown loading",
+    "keyword": "365 kg",
+    "printed_divergence_deg": "35",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 432.824,
+     "x1": 447.587,
+     "y0": 168.68,
+     "y1": 327.229,
+     "norm": "Bait/wharf box, full (365 kg) (+/-35deg) [0.1 kts]",
+     "block_x0": 432.824,
+     "block_x1": 456.713,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL11",
+    "label": "Skiff, V-hull, swamped",
+    "keyword": "swamped",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 463.064,
+     "x1": 477.827,
+     "y0": 191.043,
+     "y1": 327.748,
+     "norm": "Skiff, V-hull, swamped (+/-15deg) [0.1 kts]",
+     "block_x0": 451.456,
+     "block_x1": 477.827,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL12",
+    "label": "Raft (2 inner tubes with frame) no sail",
+    "keyword": "no sail",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 451.456,
+     "x1": 466.219,
+     "y0": 135.876,
+     "y1": 327.042,
+     "norm": "Raft (2 inner tubes with frame) no sail (+/-15deg) [0.1 kts]",
+     "block_x0": 451.456,
+     "block_x1": 477.827,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL13",
+    "label": "Bait/wharf box lightly loaded (90 kg)",
+    "keyword": "lightly loaded",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 342.478,
+     "x1": 357.241,
+     "y0": 111.462,
+     "y1": 327.148,
+     "norm": "Bait/wharf box lightly loaded (90 kg) (< 6 m) (+/-15deg) [0.1 kts]",
+     "block_x0": 332.631,
+     "block_x1": 369.06,
+     "block_n_lines": 3
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL14",
+    "label": "Coastal freighter (<=30 m)",
+    "keyword": "freighter",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "matched_line": {
+     "x0": 354.297,
+     "x1": 369.06,
+     "y0": 173.624,
+     "y1": 326.97,
+     "norm": "Coastal freighter (<=30 m) (+/-50deg) [0.25 kts]",
+     "block_x0": 332.631,
+     "block_x1": 369.06,
+     "block_n_lines": 3
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL15",
+    "label": "Surfboard",
+    "keyword": "Surfboard",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.25",
+    "matched_line": {
+     "x0": 413.227,
+     "x1": 427.99,
+     "y0": 126.637,
+     "y1": 326.337,
+     "norm": "Surfboard (+/-15deg) [0.25 kts] or sea kayak (+/-15deg) [0.1 kts]",
+     "block_x0": 413.227,
+     "block_x1": 437.999,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL16",
+    "label": "Sea kayak",
+    "keyword": "kayak",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "matched_line": {
+     "x0": 413.227,
+     "x1": 427.99,
+     "y0": 126.637,
+     "y1": 326.337,
+     "norm": "Surfboard (+/-15deg) [0.25 kts] or sea kayak (+/-15deg) [0.1 kts]",
+     "block_x0": 413.227,
+     "block_x1": 437.999,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL17",
+    "label": "F/V debris",
+    "keyword": "debris",
+    "printed_divergence_deg": "10",
+    "printed_probable_error_kt": "0.25",
+    "matched_line": {
+     "x0": 423.236,
+     "x1": 437.999,
+     "y0": 228.992,
+     "y1": 326.669,
+     "norm": "F/V debris (+/-10deg) [0.25 kts]",
+     "block_x0": 413.227,
+     "block_x1": 437.999,
+     "block_n_lines": 2
+    },
+    "n_hits": 1
+   },
+   {
+    "label_id": "LBL18",
+    "label": "Sailing vessel, full keel, deep draft (<9 m)",
+    "keyword": "full keel",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "matched_line": {
+     "x0": 387.019,
+     "x1": 401.781,
+     "y0": 111.61,
+     "y1": 326.864,
+     "norm": "Sailing vessel, full keel, deep draft (< 9 m) (+/-50deg) [0.25 kts]",
+     "block_x0": 387.019,
+     "block_x1": 401.781,
+     "block_n_lines": 1
+    },
+    "n_hits": 1
+   }
+  ],
+  "label_lines_all": [
+   {
+    "x0": 154.2023162841797,
+    "x1": 163.83065795898438,
+    "y0": 173.47427368164062,
+    "y1": 314.44500732421875,
+    "norm": "Numbers in parentheses ( ) are leeway"
+   },
+   {
+    "x0": 163.3277587890625,
+    "x1": 172.9561004638672,
+    "y0": 160.32142639160156,
+    "y1": 314.44500732421875,
+    "norm": "angles in degrees; numbers in brackets [ ]"
+   },
+   {
+    "x0": 172.4532012939453,
+    "x1": 182.08154296875,
+    "y0": 181.99713134765625,
+    "y1": 314.44500732421875,
+    "norm": "are probable leeway errors in knots."
+   },
+   {
+    "x0": 208.64671325683594,
+    "x1": 218.27505493164062,
+    "y0": 124.33558654785156,
+    "y1": 326.904296875,
+    "norm": "Sport boats (4.5-8.5 m, 2-3 m beam) with cuddy cabin"
+   },
+   {
+    "x0": 216.26341247558594,
+    "x1": 231.02633666992188,
+    "y0": 141.3926544189453,
+    "y1": 326.904296875,
+    "norm": "or side console, modified V-hull (+/-20deg) [0.1 kts]"
+   },
+   {
+    "x0": 293.3388977050781,
+    "x1": 308.101806640625,
+    "y0": 134.88308715820312,
+    "y1": 326.89617919921875,
+    "norm": "Sailing vessels with fin keel, shoal draft (< 9 m, sails"
+   },
+   {
+    "x0": 302.4643249511719,
+    "x1": 317.22723388671875,
+    "y0": 230.21839904785156,
+    "y1": 326.89617919921875,
+    "norm": "down) (+/-50deg) [0.25 kts]"
+   },
+   {
+    "x0": 432.8242492675781,
+    "x1": 447.587158203125,
+    "y0": 168.67974853515625,
+    "y1": 327.228759765625,
+    "norm": "Bait/wharf box, full (365 kg) (+/-35deg) [0.1 kts]"
+   },
+   {
+    "x0": 441.9496765136719,
+    "x1": 456.71258544921875,
+    "y0": 181.72718811035156,
+    "y1": 327.2369384765625,
+    "norm": "or unknown loading (+/-35deg) [0.15 kts]"
+   },
+   {
+    "x0": 232.21873474121094,
+    "x1": 241.84707641601562,
+    "y0": 141.06898498535156,
+    "y1": 326.91253662109375,
+    "norm": "Sport fisher (5-30 m, beam width up to 7.3 m) with"
+   },
+   {
+    "x0": 239.83543395996094,
+    "x1": 254.59835815429688,
+    "y0": 122.78340148925781,
+    "y1": 326.91253662109375,
+    "norm": "center console or walk-around cabin (+/-20deg) [0.1 kts]"
+   },
+   {
+    "x0": 368.41082763671875,
+    "x1": 378.0391845703125,
+    "y0": 134.9348907470703,
+    "y1": 327.2613525390625,
+    "norm": "Coastal fishing vessel (12.5 m, typical in the western"
+   },
+   {
+    "x0": 376.02752685546875,
+    "x1": 390.7904357910156,
+    "y0": 206.9483184814453,
+    "y1": 327.2613525390625,
+    "norm": "Pacific Ocean (+/-50deg) [0.1 kts]"
+   },
+   {
+    "x0": 255.44195556640625,
+    "x1": 265.0703125,
+    "y0": 185.92791748046875,
+    "y1": 326.8963623046875,
+    "norm": "Commercial fishing vessels (14-30 m):"
+   },
+   {
+    "x0": 263.05865478515625,
+    "x1": 277.8215637207031,
+    "y0": 150.05995178222656,
+    "y1": 326.8963623046875,
+    "norm": "Trollers/sampans/longliners (+/-50deg) [0.25 kts]"
+   },
+   {
+    "x0": 272.18408203125,
+    "x1": 286.9469909667969,
+    "y0": 217.1299591064453,
+    "y1": 326.8963623046875,
+    "norm": "Gill-netters (+/-35deg) [0.1 kts]"
+   },
+   {
+    "x0": 281.30950927734375,
+    "x1": 296.0724182128906,
+    "y0": 199.01783752441406,
+    "y1": 326.8883056640625,
+    "norm": "Unknown type (+/-50deg) [0.35 kts]"
+   },
+   {
+    "x0": 190.2498016357422,
+    "x1": 205.01272583007812,
+    "y0": 124.24928283691406,
+    "y1": 326.53955078125,
+    "norm": "Raft (2 inner tubes with frame) with sail (+/-35deg) [0.15 kts]"
+   },
+   {
+    "x0": 318.3628234863281,
+    "x1": 333.125732421875,
+    "y0": 183.2239532470703,
+    "y1": 327.0181884765625,
+    "norm": "Skiff, flat-bottom (<6 m) (+/-20deg) [0.1 kts]"
+   },
+   {
+    "x0": 451.4563293457031,
+    "x1": 466.21923828125,
+    "y0": 135.87550354003906,
+    "y1": 327.04248046875,
+    "norm": "Raft (2 inner tubes with frame) no sail (+/-15deg) [0.1 kts]"
+   },
+   {
+    "x0": 463.0638732910156,
+    "x1": 477.8267822265625,
+    "y0": 191.04347229003906,
+    "y1": 327.74822998046875,
+    "norm": "Skiff, V-hull, swamped (+/-15deg) [0.1 kts]"
+   },
+   {
+    "x0": 332.6309509277344,
+    "x1": 347.39385986328125,
+    "y0": 203.85145568847656,
+    "y1": 326.1015625,
+    "norm": "Skiff, V-hull (<6 m) (+/-15deg) [0.1 kts]"
+   },
+   {
+    "x0": 342.4783020019531,
+    "x1": 357.2412109375,
+    "y0": 111.46156311035156,
+    "y1": 327.14794921875,
+    "norm": "Bait/wharf box lightly loaded (90 kg) (< 6 m) (+/-15deg) [0.1 kts]"
+   },
+   {
+    "x0": 354.2967529296875,
+    "x1": 369.0596618652344,
+    "y0": 173.62403869628906,
+    "y1": 326.96954345703125,
+    "norm": "Coastal freighter (<=30 m) (+/-50deg) [0.25 kts]"
+   },
+   {
+    "x0": 387.0185546875,
+    "x1": 401.7814636230469,
+    "y0": 111.60993957519531,
+    "y1": 326.86407470703125,
+    "norm": "Sailing vessel, full keel, deep draft (< 9 m) (+/-50deg) [0.25 kts]"
+   },
+   {
+    "x0": 399.7860412597656,
+    "x1": 414.5489501953125,
+    "y0": 232.7609405517578,
+    "y1": 327.764404296875,
+    "norm": "Windsurfer (+/-10deg) [0.1 kts]"
+   },
+   {
+    "x0": 413.226806640625,
+    "x1": 427.9897155761719,
+    "y0": 126.63655090332031,
+    "y1": 326.33685302734375,
+    "norm": "Surfboard (+/-15deg) [0.25 kts] or sea kayak (+/-15deg) [0.1 kts]"
+   },
+   {
+    "x0": 423.23638916015625,
+    "x1": 437.9992980957031,
+    "y0": 228.9916534423828,
+    "y1": 326.66943359375,
+    "norm": "F/V debris (+/-10deg) [0.25 kts]"
+   }
+  ],
+  "label_curve_relations": [
+   {
+    "label_id": "LBL01",
+    "label": "Raft (2 inner tubes with frame) with sail",
+    "printed_divergence_deg": "35",
+    "printed_probable_error_kt": "0.15",
+    "line_text_snippet": "Raft (2 inner tubes with frame) with sail (+/-35deg) [0.15 kts]",
+    "line_x_range": [
+     190.25,
+     205.013
+    ],
+    "block_x_range": [
+     190.25,
+     205.013
+    ],
+    "block_n_lines": 1,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        23,
+        0
+       ]
+      ],
+      "arrowhead_path": 24,
+      "assigned_line": "L06",
+      "apex_to_line_pt": 0.204,
+      "margin_pt": 25.64,
+      "brace_path": null
+     }
+    ],
+    "curve_ids": [
+     "L06"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL02",
+    "label": "Sport boats (4.5-8.5 m) cuddy/side console",
+    "printed_divergence_deg": "20",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Sport boats (4.5-8.5 m, 2-3 m beam) with cuddy cabin",
+    "line_x_range": [
+     208.647,
+     218.275
+    ],
+    "block_x_range": [
+     208.647,
+     231.026
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        19,
+        0
+       ]
+      ],
+      "arrowhead_path": 20,
+      "assigned_line": "L07",
+      "apex_to_line_pt": 0.492,
+      "margin_pt": 21.73,
+      "brace_path": 31
+     }
+    ],
+    "curve_ids": [
+     "L07"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL03",
+    "label": "Sport fisher (5-30 m) center console/walk-around",
+    "printed_divergence_deg": "20",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Sport fisher (5-30 m, beam width up to 7.3 m) with",
+    "line_x_range": [
+     232.219,
+     241.847
+    ],
+    "block_x_range": [
+     232.219,
+     254.598
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        34,
+        0
+       ]
+      ],
+      "arrowhead_path": 35,
+      "assigned_line": "L09",
+      "apex_to_line_pt": 3.706,
+      "margin_pt": 25.963,
+      "brace_path": 30
+     }
+    ],
+    "curve_ids": [
+     "L09"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL04a",
+    "label": "Commercial fishing vessels: Trollers/sampans/longliners",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "line_text_snippet": "Trollers/sampans/longliners (+/-50deg) [0.25 kts]",
+    "line_x_range": [
+     263.059,
+     277.822
+    ],
+    "block_x_range": [
+     255.442,
+     296.072
+    ],
+    "block_n_lines": 4,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        21,
+        0
+       ]
+      ],
+      "arrowhead_path": 22,
+      "assigned_line": "L02",
+      "apex_to_line_pt": 4.638,
+      "margin_pt": 17.033,
+      "brace_path": 7
+     }
+    ],
+    "curve_ids": [
+     "L02"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL04b",
+    "label": "Commercial fishing vessels: Gill-netters",
+    "printed_divergence_deg": "35",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Gill-netters (+/-35deg) [0.1 kts]",
+    "line_x_range": [
+     272.184,
+     286.947
+    ],
+    "block_x_range": [
+     255.442,
+     296.072
+    ],
+    "block_n_lines": 4,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        21,
+        0
+       ]
+      ],
+      "arrowhead_path": 22,
+      "assigned_line": "L02",
+      "apex_to_line_pt": 4.638,
+      "margin_pt": 17.033,
+      "brace_path": 7
+     }
+    ],
+    "curve_ids": [
+     "L02"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL04c",
+    "label": "Commercial fishing vessels: Unknown type",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.35",
+    "line_text_snippet": "Unknown type (+/-50deg) [0.35 kts]",
+    "line_x_range": [
+     281.31,
+     296.072
+    ],
+    "block_x_range": [
+     255.442,
+     296.072
+    ],
+    "block_n_lines": 4,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        21,
+        0
+       ]
+      ],
+      "arrowhead_path": 22,
+      "assigned_line": "L02",
+      "apex_to_line_pt": 4.638,
+      "margin_pt": 17.033,
+      "brace_path": 7
+     }
+    ],
+    "curve_ids": [
+     "L02"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL05",
+    "label": "Sailing vessels with fin keel, shoal draft",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "line_text_snippet": "Sailing vessels with fin keel, shoal draft (< 9 m, sails",
+    "line_x_range": [
+     293.339,
+     308.102
+    ],
+    "block_x_range": [
+     293.339,
+     317.227
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        21,
+        0
+       ]
+      ],
+      "arrowhead_path": 22,
+      "assigned_line": "L02",
+      "apex_to_line_pt": 4.638,
+      "margin_pt": 17.033,
+      "brace_path": 7
+     }
+    ],
+    "curve_ids": [
+     "L02"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL06",
+    "label": "Skiff, flat-bottom (<6 m)",
+    "printed_divergence_deg": "20",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Skiff, flat-bottom (<6 m) (+/-20deg) [0.1 kts]",
+    "line_x_range": [
+     318.363,
+     333.126
+    ],
+    "block_x_range": [
+     318.363,
+     333.126
+    ],
+    "block_n_lines": 1,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        15,
+        0
+       ]
+      ],
+      "arrowhead_path": 16,
+      "assigned_line": "L05",
+      "apex_to_line_pt": 1.134,
+      "margin_pt": 10.12,
+      "brace_path": null
+     }
+    ],
+    "curve_ids": [
+     "L05"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL07",
+    "label": "Skiff, V-hull (<6 m)",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Skiff, V-hull (<6 m) (+/-15deg) [0.1 kts]",
+    "line_x_range": [
+     332.631,
+     347.394
+    ],
+    "block_x_range": [
+     332.631,
+     369.06
+    ],
+    "block_n_lines": 3,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        11,
+        0
+       ]
+      ],
+      "arrowhead_path": 12,
+      "assigned_line": "L04",
+      "apex_to_line_pt": 0.239,
+      "margin_pt": 7.576,
+      "brace_path": 8
+     }
+    ],
+    "curve_ids": [
+     "L04"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL08",
+    "label": "Coastal fishing vessel (12.5 m, western Pacific)",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Coastal fishing vessel (12.5 m, typical in the western",
+    "line_x_range": [
+     368.411,
+     378.039
+    ],
+    "block_x_range": [
+     368.411,
+     390.79
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        25,
+        0
+       ]
+      ],
+      "arrowhead_path": 26,
+      "assigned_line": "L01",
+      "apex_to_line_pt": 4.188,
+      "margin_pt": 6.298,
+      "brace_path": 9
+     }
+    ],
+    "curve_ids": [
+     "L01"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL09",
+    "label": "Windsurfer",
+    "printed_divergence_deg": "10",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Windsurfer (+/-10deg) [0.1 kts]",
+    "line_x_range": [
+     399.786,
+     414.549
+    ],
+    "block_x_range": [
+     399.786,
+     414.549
+    ],
+    "block_n_lines": 1,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        13,
+        0
+       ],
+       [
+        36,
+        0
+       ]
+      ],
+      "arrowhead_path": 14,
+      "assigned_line": "L08",
+      "apex_to_line_pt": 4.13,
+      "margin_pt": 13.611,
+      "brace_path": null
+     }
+    ],
+    "curve_ids": [
+     "L08"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL10",
+    "label": "Bait/wharf box, full (365 kg) or unknown loading",
+    "printed_divergence_deg": "35",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Bait/wharf box, full (365 kg) (+/-35deg) [0.1 kts]",
+    "line_x_range": [
+     432.824,
+     447.587
+    ],
+    "block_x_range": [
+     432.824,
+     456.713
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        32,
+        0
+       ]
+      ],
+      "arrowhead_path": 33,
+      "assigned_line": "L10",
+      "apex_to_line_pt": 4.815,
+      "margin_pt": 3.262,
+      "brace_path": 10
+     }
+    ],
+    "curve_ids": [
+     "L10"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL11",
+    "label": "Skiff, V-hull, swamped",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Skiff, V-hull, swamped (+/-15deg) [0.1 kts]",
+    "line_x_range": [
+     463.064,
+     477.827
+    ],
+    "block_x_range": [
+     451.456,
+     477.827
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        28,
+        0
+       ],
+       [
+        34,
+        1
+       ]
+      ],
+      "arrowhead_path": 29,
+      "assigned_line": "L03",
+      "apex_to_line_pt": 5.581,
+      "margin_pt": 9.854,
+      "brace_path": null
+     }
+    ],
+    "curve_ids": [
+     "L03"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL12",
+    "label": "Raft (2 inner tubes with frame) no sail",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Raft (2 inner tubes with frame) no sail (+/-15deg) [0.1 kts]",
+    "line_x_range": [
+     451.456,
+     466.219
+    ],
+    "block_x_range": [
+     451.456,
+     477.827
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        32,
+        0
+       ]
+      ],
+      "arrowhead_path": 33,
+      "assigned_line": "L10",
+      "apex_to_line_pt": 4.815,
+      "margin_pt": 3.262,
+      "brace_path": 10
+     }
+    ],
+    "curve_ids": [
+     "L10"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL13",
+    "label": "Bait/wharf box lightly loaded (90 kg)",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Bait/wharf box lightly loaded (90 kg) (< 6 m) (+/-15deg) [0.1 kts]",
+    "line_x_range": [
+     342.478,
+     357.241
+    ],
+    "block_x_range": [
+     332.631,
+     369.06
+    ],
+    "block_n_lines": 3,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        11,
+        0
+       ]
+      ],
+      "arrowhead_path": 12,
+      "assigned_line": "L04",
+      "apex_to_line_pt": 0.239,
+      "margin_pt": 7.576,
+      "brace_path": 8
+     }
+    ],
+    "curve_ids": [
+     "L04"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL14",
+    "label": "Coastal freighter (<=30 m)",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "line_text_snippet": "Coastal freighter (<=30 m) (+/-50deg) [0.25 kts]",
+    "line_x_range": [
+     354.297,
+     369.06
+    ],
+    "block_x_range": [
+     332.631,
+     369.06
+    ],
+    "block_n_lines": 3,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        25,
+        0
+       ]
+      ],
+      "arrowhead_path": 26,
+      "assigned_line": "L01",
+      "apex_to_line_pt": 4.188,
+      "margin_pt": 6.298,
+      "brace_path": 9
+     }
+    ],
+    "curve_ids": [
+     "L01"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL15",
+    "label": "Surfboard",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.25",
+    "line_text_snippet": "Surfboard (+/-15deg) [0.25 kts] or sea kayak (+/-15deg) [0.1 kts]",
+    "line_x_range": [
+     413.227,
+     427.99
+    ],
+    "block_x_range": [
+     413.227,
+     437.999
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        32,
+        0
+       ]
+      ],
+      "arrowhead_path": 33,
+      "assigned_line": "L10",
+      "apex_to_line_pt": 4.815,
+      "margin_pt": 3.262,
+      "brace_path": 10
+     }
+    ],
+    "curve_ids": [
+     "L10"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL16",
+    "label": "Sea kayak",
+    "printed_divergence_deg": "15",
+    "printed_probable_error_kt": "0.1",
+    "line_text_snippet": "Surfboard (+/-15deg) [0.25 kts] or sea kayak (+/-15deg) [0.1 kts]",
+    "line_x_range": [
+     413.227,
+     427.99
+    ],
+    "block_x_range": [
+     413.227,
+     437.999
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        32,
+        0
+       ]
+      ],
+      "arrowhead_path": 33,
+      "assigned_line": "L10",
+      "apex_to_line_pt": 4.815,
+      "margin_pt": 3.262,
+      "brace_path": 10
+     }
+    ],
+    "curve_ids": [
+     "L10"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   },
+   {
+    "label_id": "LBL17",
+    "label": "F/V debris",
+    "printed_divergence_deg": "10",
+    "printed_probable_error_kt": "0.25",
+    "line_text_snippet": "F/V debris (+/-10deg) [0.25 kts]",
+    "line_x_range": [
+     423.236,
+     437.999
+    ],
+    "block_x_range": [
+     413.227,
+     437.999
+    ],
+    "block_n_lines": 2,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        32,
+        0
+       ]
+      ],
+      "arrowhead_path": 33,
+      "assigned_line": "L10",
+      "apex_to_line_pt": 4.815,
+      "margin_pt": 3.262,
+      "brace_path": 10
+     }
+    ],
+    "curve_ids": [
+     "L10"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "own_column_leader"
+   },
+   {
+    "label_id": "LBL18",
+    "label": "Sailing vessel, full keel, deep draft (<9 m)",
+    "printed_divergence_deg": "50",
+    "printed_probable_error_kt": "0.25",
+    "line_text_snippet": "Sailing vessel, full keel, deep draft (< 9 m) (+/-50deg) [0.25 kts]",
+    "line_x_range": [
+     387.019,
+     401.781
+    ],
+    "block_x_range": [
+     387.019,
+     401.781
+    ],
+    "block_n_lines": 1,
+    "covering_braces": [],
+    "leaders": [
+     {
+      "chain_strokes": [
+       [
+        25,
+        0
+       ]
+      ],
+      "arrowhead_path": 26,
+      "assigned_line": "L01",
+      "apex_to_line_pt": 4.188,
+      "margin_pt": 6.298,
+      "brace_path": 9
+     }
+    ],
+    "curve_ids": [
+     "L01"
+    ],
+    "status": "MAPPED",
+    "leader_match_mode": "brace_containment_line"
+   }
+  ],
+  "unassigned_audit": [],
+  "unassigned_counts": {},
+  "validation_checks": [
+   {
+    "check": "V1_label_points_to_existing_curve",
+    "ok": true,
+    "violations": []
+   },
+   {
+    "check": "V2_conflicting_ids_flagged",
+    "ok": true,
+    "violations": []
+   },
+   {
+    "check": "V3_no_duplicate_curve_identity",
+    "ok": true,
+    "violations": []
+   },
+   {
+    "check": "V4_cfv_subcategories_share_one_curve",
+    "ok": true,
+    "detail": [
+     {
+      "LBL04a": [
+       "L02"
+      ]
+     },
+     {
+      "LBL04b": [
+       "L02"
+      ]
+     },
+     {
+      "LBL04c": [
+       "L02"
+      ]
+     }
+    ]
+   },
+   {
+    "check": "V5_arrow_assignments_unambiguous",
+    "status": "WARN",
+    "small_margin_arrows": [
+     33
+    ],
+    "resolution": {
+     "arrow33": "apex lateral offset: top_x L10=398.4 (dx 3.0pt) vs L03=408.6 (dx 7.2pt); dr[32] is the brace-10 group leader -> L10"
+    }
+   },
+   {
+    "check": "V6_chain_reaches_arrowhead_base",
+    "ok": true,
+    "violations": []
+   }
+  ]
  }
 }

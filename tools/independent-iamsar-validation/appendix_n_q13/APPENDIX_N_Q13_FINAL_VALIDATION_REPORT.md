@@ -279,3 +279,134 @@ No test uses the generic status `MATCH`.
 
 **Next step (per Phase 7):** await approval before any production Datum
 Worksheet / leewayN.ts change.
+
+---
+
+# CORRECTIVE VALIDATION ROUND — 2026-11-27 (Phases 1–8)
+
+Second-round corrective audit executed per the corrective validation prompt. Every
+original v1 record above is preserved; the findings below supersede the specifics they
+reference, never the printed manual values. **No production code was changed.**
+
+## C1. Figure N-3 C3/C4 mapping — RESOLVED (Phase 1)
+
+* Root causes found: (a) dash cross-contamination between the two converging parallel
+  lines (old residuals 5.2–8.1 pt; now ≤ 0.60 pt after RANSAC de-contamination);
+  (b) a **phantom leader**: old "long leader L34b" concatenated two unrelated strokes of
+  PDF path 34 (the Sport-fisher leader and a 3.5 pt vertical connector serving
+  "Skiff, V-hull, swamped").
+* Resolution: **Commercial Fishing Vessels (all 3 sub-categories) AND Sailing vessels
+  fin keel share speed line L02 (= old C3; slope 4.026 %/kt, leeway @31.72 kt = 1.2810 kt)**,
+  proven by brace 7 spanning both label blocks + leader dr[21] + arrow-22 apex
+  (4.64 pt from L02, margin 17.0 pt). The old `shared_line_labels` C4 entry was an
+  identification error (C4/L04 is the Skiff V-hull / bait-box-lightly line).
+* Full relational evidence (Label → Brace → Leader → Arrowhead → Curve, all coordinates)
+  and the canonical registry of 13 lines: `N3_CURVE_MAPPING_AUDIT.md`.
+* All 40 previously unassigned dash segments resolved (0 remain); one genuinely bent
+  low-wind stub (L12) kept as `UNASSIGNED_CURVE_SEGMENT_LOW_WIND` with candidates
+  documented (junction is the exact L04×L10 crossing).
+* Automated validation: V1–V4, V6 OK; V5 WARN (arrow-33 margin 3.3 pt, resolved with
+  corroborating evidence, not silently promoted).
+
+## C2. Production leeway audit (`leewayN.ts`) — Phase 2 (read-only)
+
+* 19 N-3 production entries audited against the canonical mapping: **5 consistent,
+  14 mis-wired** — while all 9 production line equations themselves match real figure
+  lines (parameter identity 9/9). Largest gap: the CFV family on the 6 % line instead of
+  the 4 % line (+0.5224 kt @ 31.72 kt, +41 % relative).
+* Full table incl. per-wind values: `LEEWAY_PRODUCTION_MAPPING_AUDIT.md`.
+* Behavioural findings: low-wind straight-line extrapolation unguarded for the three
+  curves that are drawn bent below 6 kt; 34 kt cap conservative and kept.
+* N-2 scope: 5 of 10 production line equations matched parametrically; the rest and the
+  N-2 entry→line table remain `NOT_VALIDATED`/`REVIEW_REQUIRED` (N-2 has no leader
+  extraction in this round).
+
+## C3. Q-13 rectangle — six values reconciled from coordinates (Phase 3)
+
+| ID | Value (NM²) | Class |
+|---|---:|---|
+| A-1 plotted polygon (drawn 105.74 × 69.19 NM, axis 104.23°T) | 7,316.04 ± 108 (SD; 95 % [7105, 7528]) | digitized |
+| A-2 Q-13 printed "Area" | 7,343 | printed |
+| A-3 Q-12 rounded dims 107 × 69 | 7,383 | printed-derived |
+| A-4 formula (2R+DD)×2R, R = 34.7 | 7,417.7 (DD 37.483 from printed drift vectors); 7,408.2 (DD 37.346 from 0.1′ datums); 7,418.9 (DD 37.5) | calculated |
+| A-5 Q-11 Total adjusted area | 7,403.5 | printed |
+| A-6 nominal polygon | 7,424.14 (= formula × (37.513/37.5)²; axis scale uses full-precision datum separation) | model-derived |
+
+Printed 7,343 lies inside A-1's digitization interval (+0.25 SD). The drawn rectangle is
+genuinely smaller than the Q-12 planning dimensions — an internal difference of the
+printed manual, preserved. Containment policy: A-1 only. Details:
+`Q13_RECTANGLE_AREA_RECONCILIATION.md`.
+
+## C4. Monte Carlo Model B corrected (Phase 4)
+
+* Legacy Model B omitted the search-facility error Y. Corrected model **B2** implements
+  the relative-position model of IAMSAR 4.5.1–4.5.3:
+  `relative = initial_error + drift_error − search_reference_error`, with X, De, Y each
+  sampled exactly once (Y = independent isotropic CN(0, σ_Y), sign convention declared;
+  zero-mean isotropic independence makes the sign immaterial to the distribution).
+* σ-consistency: √(σ_X²+σ_De²+σ_Y²) = 26.8946 NM = σ_E (combined-PE conversion) exactly.
+* Independence assumptions are labelled MODEL ASSUMPTIONS (not IAMSAR-printed); Model A
+  retained as the alternative sensitivity model (`MODEL_ASSUMPTION_SENSITIVITY`).
+* POC differences between models are NOT forced to agree (finite-sample Monte Carlo).
+
+## C5. POC boundary classification (Phase 5)
+
+Budget-derived threshold 0.876 NM (axis residuals, stroke widths; the 0.05 NM epsilon is
+retired). Result: DEFINITELY_INSIDE 686, BOUNDARY_INDETERMINATE 32, DEFINITELY_OUTSIDE 282
+→ strict POC 68.6 %, bounds **[68.6 %, 71.8 %]**; printed 70.8 % inside the interval.
+The one-dot claim (707/708) is superseded — the analysis does NOT support exactly one
+indeterminate point. Extraction integrity re-verified (500+500+500; datum symbols
+excluded; 7+4 identical-coordinate printed dots retained as distinct dots).
+`Q13_POC_BOUNDARY_UNCERTAINTY.md`.
+
+## C6. Figure N-10 POD uncertainty budget (Phase 6)
+
+Budget from axis-tick residuals + stroke half-width + interpolation curvature; 4,000-draw
+vertex-perturbation MC: Normal POD @ C = 0.70 = **50.46 % ± 0.16 (95 % [50.15, 50.78])**;
+Ideal = 62.04 ± 0.18. Printed 50.2 % inside the Normal interval →
+`PASS_WITHIN_CHART_PRECISION`. Curve selection per printed IAMSAR 4.6.14 from the Q-1
+environment (Normal — degraded conditions), not to match the printed value. The
+unbudgeted ±1.5 pct assumption is retired. `N10_POD_UNCERTAINTY_BUDGET.md`.
+
+## C7. 100-seed sensitivity with per-seed records (Phase 7)
+
+* 100 predeclared seeds (1–100) + primary seed 42, Models A and B2, one CSV row per seed
+  (`Q13_SEED_SENSITIVITY.csv`, 200 rows: seed, model version, PRNG, left/right/total
+  inside, POC, POD, POS, rectangle version, distribution model, source branch).
+* Model A: seed-42 POC 69.5 %; across-seed mean 71.756 %, SD 1.358, [69.147, 74.457].
+* Model B2: seed-42 POC 72.9 %; across-seed mean 71.912 %, SD 1.609, [69.243, 75.062].
+* Printed 70.8 % lies inside both across-seed intervals — **no seed tuning** (seeds were
+  declared before execution).
+* Three statistics kept strictly separate: within-run binomial (Clopper–Pearson), across-
+  seed variability (range), CI of the across-seed mean (Student-t, df 99): A [71.487,
+  72.025], B2 [71.593, 72.231].
+* Repeatability: same seed twice → identical outputs (PCG64, versioned environment).
+
+## C8. Regression and production control (Phase 8)
+
+* Master battery re-run end-to-end: 34 checks complete; statuses unchanged in kind
+  (PASS / explicit discrepancy / REVIEW_REQUIRED as listed in §6); no regression.
+* Production tree untouched by this round (`git diff` limited to
+  `tools/independent-iamsar-validation/`). `PROPOSED_LEEWAY_MAPPING_PATCH.md` lists the
+  14 proposed entry→lineId corrections, the two guards, the F/V Sample impact table
+  (datum shifts −7.97 NM left / −9.66 NM right; divergence 51.37→36.54 NM) and the
+  approval checklist. F/V Sample remains `OBJECT_CATEGORY_AMBIGUOUS` pending planner
+  confirmation; the Q-7 line 3 vs line 6 discrepancy stays open
+  (`WORKSHEET_INSTRUCTION_DISCREPANCY`, branches A/B/C preserved).
+
+## C9. Corrective-round status table (prompt §16.2 vocabulary)
+
+| Item | Status |
+|---|---|
+| N-3 C3/C4 mapping + label/leader/brace chain | `PASS_WITHIN_CHART_PRECISION` |
+| N-3 canonical registry & unassigned segments | `PASS` |
+| Production leeway mapping audit | `REVIEW_REQUIRED` (14 mis-wirings documented) |
+| Proposed leeway patch | `REVIEW_REQUIRED` (not applied) |
+| Q-13 six-area reconciliation | `SOURCE_DISCREPANCY` preserved (A-1 vs A-2 within digitization interval) |
+| Model B correction (Y relative reference) | `PASS` (σ-consistency exact; assumptions documented) |
+| POC boundary classification | `DIGITIZATION_UNCERTAINTY` ([68.6, 71.8] %, printed 70.8 inside) |
+| N-10 POD budget | `PASS_WITHIN_CHART_PRECISION` |
+| 100-seed sensitivity | `STATISTICAL_RECONSTRUCTION` (no tuning) |
+| POS 35.5 vs printed 35.6 | `SOURCE_PRECISION_DISCREPANCY` (unchanged, open) |
+| Q-7 line 3 vs line 6 | `WORKSHEET_INSTRUCTION_DISCREPANCY` (unchanged, open) |
+| F/V Sample sub-category | `OBJECT_CATEGORY_AMBIGUOUS` (planner decision pending) |

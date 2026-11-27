@@ -26,6 +26,19 @@ python3 scripts/test_n_q67_mc.py      # master battery: N1-N7, Q6-1..4, Q7-1..8,
 python3 scripts/build_registries.py   # registries (preserves printed values)
 ```
 
+Corrective round (2026-11-27, Phase 1-8):
+
+```
+python3 scripts/audit_n3_curve_mapping.py     # Phase 1: N-3 C3/C4 + leader/brace audit
+python3 scripts/audit_n3_visual_evidence.py   # Phase 1: brace tips + evidence crops
+python3 scripts/audit_production_leeway.py    # Phase 2: leewayN.ts audit (read-only)
+python3 scripts/audit_q13_rectangles.py       # Phase 3: six-area reconciliation
+python3 scripts/monte_carlo_q13_v2.py         # Phase 4+7: Model B2 + 100 seeds + CSV
+python3 scripts/poc_boundary_uncertainty.py   # Phase 5: budget + three-way classification
+python3 scripts/n10_pod_uncertainty.py        # Phase 6: N-10 POD budget
+python3 scripts/update_core_deliverables.py   # Phase 8: refresh core JSON deliverables
+```
+
 Production comparison (Phase 6) is executed OUTSIDE the independent harness by
 `scripts/production_compare*.ts` (bun, read-only imports from
 `src/methods/iamsar/`); its outputs are recorded in the registry

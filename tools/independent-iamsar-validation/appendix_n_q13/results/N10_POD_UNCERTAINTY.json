@@ -1,0 +1,103 @@
+{
+ "title": "Figure N-10 POD uncertainty budget (corrective Phase 6)",
+ "date": "2026-11-27",
+ "printed_page": "N-10",
+ "physical_pdf_page": 459,
+ "coverage_reference": 0.7,
+ "curves": {
+  "normal": {
+   "central_digitized_POD_pct": 50.46322535211267,
+   "budget_components": {
+    "B1_coverage_axis_calibration_sigma_C": 0.00196,
+    "B2_pod_axis_calibration_sigma_pct": 0.119,
+    "B3_stroke_half_width": {
+     "coverage": 0.00065,
+     "pod_pct": 0.0547
+    },
+    "B4_interpolation_curvature": {
+     "err_pct": 0.0184,
+     "second_derivative": -59.3953,
+     "h_left": 0.0497,
+     "h_right": 0.0498
+    },
+    "B5_tick_fit_residual": {
+     "x_max_pt": 0.7533248967422423,
+     "y_max_pt": 0.5439897017045041
+    },
+    "raw_sigmas": {
+     "sigma_C_value_space": 0.00207,
+     "sigma_POD_value_space_pct": 0.131
+    }
+   },
+   "sensitivity_dPOD_dC_pct_per_C": 51.549,
+   "coverage_uncertainty_contribution_pct": 0.1066,
+   "mc_propagation": {
+    "mean_pct": 50.466,
+    "sd_pct": 0.16,
+    "p2_5_pct": 50.15,
+    "p97_5_pct": 50.783,
+    "n_draws": 4000
+   },
+   "interval_pct": [
+    50.143,
+    50.783
+   ],
+   "method": "vertex perturbation MC (4000 draws, seed 20261127) + analytic budget",
+   "assumptions": "uniform max-residual calibration error; uniform stroke half-width; vertices independent; piecewise-linear curve"
+  },
+  "ideal": {
+   "central_digitized_POD_pct": 62.04177867203219,
+   "budget_components": {
+    "B1_coverage_axis_calibration_sigma_C": 0.00196,
+    "B2_pod_axis_calibration_sigma_pct": 0.119,
+    "B3_stroke_half_width": {
+     "coverage": 0.00065,
+     "pod_pct": 0.0547
+    },
+    "B4_interpolation_curvature": {
+     "err_pct": 0.0257,
+     "second_derivative": -82.7609,
+     "h_left": 0.0497,
+     "h_right": 0.0498
+    },
+    "B5_tick_fit_residual": {
+     "x_max_pt": 0.7533248967422423,
+     "y_max_pt": 0.5439897017045041
+    },
+    "raw_sigmas": {
+     "sigma_C_value_space": 0.00207,
+     "sigma_POD_value_space_pct": 0.131
+    }
+   },
+   "sensitivity_dPOD_dC_pct_per_C": 70.443,
+   "coverage_uncertainty_contribution_pct": 0.1457,
+   "mc_propagation": {
+    "mean_pct": 62.041,
+    "sd_pct": 0.183,
+    "p2_5_pct": 61.682,
+    "p97_5_pct": 62.396,
+    "n_draws": 4000
+   },
+   "interval_pct": [
+    61.676,
+    62.408
+   ],
+   "method": "vertex perturbation MC (4000 draws, seed 20261127) + analytic budget",
+   "assumptions": "uniform max-residual calibration error; uniform stroke half-width; vertices independent; piecewise-linear curve"
+  }
+ },
+ "curve_selection": {
+  "rule_source": "IAMSAR Ch 4.6.14 (printed): upper curve ideal conditions, lower curve normal conditions, intermediate when between",
+  "selected": "normal",
+  "basis": "Q-1 on-scene conditions: visibility 5 NM (< ideal ~10 NM), ceiling 1500 ft (< ideal ~3000 ft), wind 210T/35 kt, seas 3-5 ft, fixed-wing aircraft - degraded vs ideal",
+  "planner_note": "curve choice made from printed rule + environment only, NOT to match the printed 50.2%"
+ },
+ "comparison_with_printed": {
+  "printed_Q13_POD_pct": 50.2,
+  "digitized_normal_pct": 50.46322535211267,
+  "difference_pct": 0.263,
+  "within_budget": true,
+  "status": "PASS_WITHIN_CHART_PRECISION"
+ },
+ "retired_assumption": "the previous +/-1.5 pct chart-reading precision had no budget; superseded by this component budget"
+}

@@ -1,0 +1,135 @@
+{
+ "title": "Q-13 Monte Carlo corrective run \u2014 Model B corrected + 100-seed sensitivity",
+ "model_version": "2.0.0-corrective",
+ "date": "2026-11-27",
+ "status": "STATISTICAL_RECONSTRUCTION",
+ "model_B_correction": {
+  "issue": "legacy Model B omitted the search facility position error Y",
+  "reference": "IAMSAR Vol II 4.5.1-4.5.3: E^2 = X^2 + De^2 + Y^2",
+  "corrected_model": "relative = initial_error + drift_error - search_reference_error (B2); Y sampled as independent isotropic CN(0, sigma_Y), subtracted once; sign convention declared (distribution identical for + under zero-mean isotropic independence)",
+  "not_double_counted": "X, De, Y each sampled exactly once per final point; the rectangle position is NOT additionally perturbed",
+  "sigma_consistency_check_NM": {
+   "sigma_X": 25.1399,
+   "sigma_De": 9.5549,
+   "sigma_Y": 0.08493,
+   "sqrt_sum_sigma2_model_B2": 26.8946,
+   "sigma_E_from_combined_PE": 26.8946,
+   "difference_NM": 0.0,
+   "note": "difference is PE input rounding (E^2 printed 1002.7 vs computed 1002.7325)"
+  },
+  "independence_assumptions": {
+   "X_De_Y_independent": "MODEL ASSUMPTION (not printed in IAMSAR)",
+   "isotropic_normal_for_all": "MODEL ASSUMPTION",
+   "drift_error_isotropic": "MODEL ASSUMPTION (directional covariance unavailable)",
+   "left_right_equal_probability": "IAMSAR K-29 printed",
+   "initial_sample_paired_to_both_branches": "model choice (legacy B and B2)",
+   "sensitivity_model": "Model A provides the independent-error alternative; both retained as MODEL_ASSUMPTION_SENSITIVITY"
+  }
+ },
+ "repeatability_test": {
+  "same_seed_42_twice_identical": true,
+  "requirements": "same seed + PRNG + numpy/scipy/python versions + model version",
+  "environment": {
+   "numpy": "2.1.3",
+   "scipy": "1.14.1",
+   "python": "3.12.16",
+   "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.41"
+  }
+ },
+ "legacy_B_seed42_for_reference": {
+  "inside_total": 715,
+  "poc_pct": 71.5
+ },
+ "primary_run_seed42": {
+  "A": {
+   "seed": 42,
+   "model": "A",
+   "dist_model": "combined_E_once",
+   "inside_left": 347,
+   "inside_right": 348,
+   "inside_total": 695,
+   "poc_pct": 69.5
+  },
+  "B2": {
+   "seed": 42,
+   "model": "B2",
+   "dist_model": "X_plus_De_minus_Y_relative_reference",
+   "inside_left": 366,
+   "inside_right": 363,
+   "inside_total": 729,
+   "poc_pct": 72.9
+  }
+ },
+ "seed_statistics": {
+  "A": {
+   "n_seeds": 100,
+   "A_within_run_binomial_CI_seed42": {
+    "k": 695,
+    "n": 1000,
+    "poc_pct": 69.5,
+    "clopper_pearson_95_pct": [
+     66.542,
+     72.343
+    ],
+    "meaning": "uncertainty of ONE run with finite 1000 samples"
+   },
+   "B_across_seed_variability": {
+    "mean_pct": 71.756,
+    "std_pct": 1.358,
+    "median_pct": 71.9,
+    "p2_5_pct": 69.147,
+    "p97_5_pct": 74.457,
+    "min_pct": 68.8,
+    "max_pct": 74.7,
+    "meaning": "spread of independent simulation runs (prediction range, NOT a CI of the mean)"
+   },
+   "C_confidence_interval_of_across_seed_mean": {
+    "method": "Student-t, df=99, 95%",
+    "half_width_pct": 0.269,
+    "interval_pct": [
+     71.487,
+     72.025
+    ],
+    "meaning": "uncertainty of the MEAN over seeds, distinct from A and B"
+   },
+   "mean_distance_from_printed_70.8_pct_pts": 0.956,
+   "count_seeds_equal_70.8": 2
+  },
+  "B2": {
+   "n_seeds": 100,
+   "A_within_run_binomial_CI_seed42": {
+    "k": 729,
+    "n": 1000,
+    "poc_pct": 72.9,
+    "clopper_pearson_95_pct": [
+     70.03,
+     75.634
+    ],
+    "meaning": "uncertainty of ONE run with finite 1000 samples"
+   },
+   "B_across_seed_variability": {
+    "mean_pct": 71.912,
+    "std_pct": 1.609,
+    "median_pct": 71.95,
+    "p2_5_pct": 69.243,
+    "p97_5_pct": 75.062,
+    "min_pct": 66.7,
+    "max_pct": 75.9,
+    "meaning": "spread of independent simulation runs (prediction range, NOT a CI of the mean)"
+   },
+   "C_confidence_interval_of_across_seed_mean": {
+    "method": "Student-t, df=99, 95%",
+    "half_width_pct": 0.319,
+    "interval_pct": [
+     71.593,
+     72.231
+    ],
+    "meaning": "uncertainty of the MEAN over seeds, distinct from A and B"
+   },
+   "mean_distance_from_printed_70.8_pct_pts": 1.112,
+   "count_seeds_equal_70.8": 1
+  }
+ },
+ "seed_csv": "results/Q13_SEED_SENSITIVITY.csv",
+ "no_seed_tuning_statement": "seeds 1..100 predeclared before execution; seed 42 kept as primary reproduction; no seed was selected to reproduce printed 70.8% POC or 35.6% POS"
+}

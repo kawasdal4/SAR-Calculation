@@ -1,0 +1,864 @@
+{
+ "title": "Production leeway mapping audit (leewayN.ts) \u2014 Phase 2 corrective",
+ "date": "2026-11-27",
+ "production_code_changed": false,
+ "source_file": "src/methods/iamsar/leewayN.ts",
+ "entry_selection": "UI lw.entry operator decision (IamsarDecisionCenter / IamsarFormChainTab); engine lwK28.ts takes entryId as input",
+ "canonical_source": "N3_CURVE_MAPPING_AUDIT.md (Phase 1 vector audit, PDF page 445)",
+ "n3_entry_count": 19,
+ "n3_mapping_agree_count": 5,
+ "n3_mapping_disagree_count": 14,
+ "line_parameter_identity": [
+  {
+   "prod_line": "N3-M1",
+   "prod_slope_pct": 7.895,
+   "prod_intercept": -0.1823,
+   "nearest_canonical": "L06",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M2",
+   "prod_slope_pct": 6.904,
+   "prod_intercept": -0.0926,
+   "nearest_canonical": "L07",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M3",
+   "prod_slope_pct": 6.002,
+   "prod_intercept": -0.1004,
+   "nearest_canonical": "L09",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M4",
+   "prod_slope_pct": 4.001,
+   "prod_intercept": 0.0034,
+   "nearest_canonical": "L02",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M5",
+   "prod_slope_pct": 3.44,
+   "prod_intercept": 0.0234,
+   "nearest_canonical": "L05",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M6",
+   "prod_slope_pct": 3.017,
+   "prod_intercept": -0.0093,
+   "nearest_canonical": "L01",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M7",
+   "prod_slope_pct": 2.298,
+   "prod_intercept": 0.0975,
+   "nearest_canonical": "L08",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M8",
+   "prod_slope_pct": 1.521,
+   "prod_intercept": 0.1627,
+   "nearest_canonical": "L10",
+   "param_identity": true
+  },
+  {
+   "prod_line": "N3-M9",
+   "prod_slope_pct": 1.697,
+   "prod_intercept": -0.0009,
+   "nearest_canonical": "L03",
+   "param_identity": true
+  }
+ ],
+ "entries": [
+  {
+   "entry_id": "n2-no-ballast-no-canopy-no-drogue",
+   "figure": "N-2",
+   "label": "No ballast, no canopy, no drogue",
+   "divergence_deg": 25,
+   "leeway_error_kt": "0.25",
+   "production_line": "N2-L1",
+   "prod_slope_pct": 5.718,
+   "prod_intercept_kt": 0.2016,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-no-ballast-canopy-unknown",
+   "figure": "N-2",
+   "label": "No ballast; canopy unknown, drogue unknown",
+   "divergence_deg": 30,
+   "leeway_error_kt": "0.35",
+   "production_line": "N2-L2",
+   "prod_slope_pct": 4.21,
+   "prod_intercept_kt": 0.023,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-aviation-4-6-person-no-drogue",
+   "figure": "N-2",
+   "label": "Aviation (4\u20136 person) w/o drogue",
+   "divergence_deg": 25,
+   "leeway_error_kt": "0.1",
+   "production_line": "N2-L2",
+   "prod_slope_pct": 4.21,
+   "prod_intercept_kt": 0.023,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-life-capsule-enclosed",
+   "figure": "N-2",
+   "label": "Life capsule \u2013 fully enclosed",
+   "divergence_deg": 20,
+   "leeway_error_kt": "0.1",
+   "production_line": "N2-L3",
+   "prod_slope_pct": 3.806,
+   "prod_intercept_kt": -0.0866,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-deep-ballast",
+   "figure": "N-2",
+   "label": "Deep ballast",
+   "divergence_deg": 15,
+   "leeway_error_kt": "0.2",
+   "production_line": "N2-L4",
+   "prod_slope_pct": 3.005,
+   "prod_intercept_kt": 0.0143,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-shallow-ballast-no-or-unknown-drogue",
+   "figure": "N-2",
+   "label": "Shallow ballast with no drogue or unknown drogue",
+   "divergence_deg": 20,
+   "leeway_error_kt": "[{ label: 'no drogue', leewayErrorKts: 0.1 }, { label: 'unknown drogue', leewayErrorKts: 0.35 }]",
+   "production_line": "N2-L4",
+   "prod_slope_pct": 3.005,
+   "prod_intercept_kt": 0.0143,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-no-ballast-with-canopy-and-drogue",
+   "figure": "N-2",
+   "label": "No ballast, with canopy and drogue",
+   "divergence_deg": 30,
+   "leeway_error_kt": "0.35",
+   "production_line": "N2-L5",
+   "prod_slope_pct": 2.507,
+   "prod_intercept_kt": -0.0466,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-aviation-46-person-evac-slide",
+   "figure": "N-2",
+   "label": "Aviation (46-person) Evac/slide",
+   "divergence_deg": 15,
+   "leeway_error_kt": "0.1",
+   "production_line": "N2-L5",
+   "prod_slope_pct": 2.507,
+   "prod_intercept_kt": -0.0466,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-sea-rescue-kit",
+   "figure": "N-2",
+   "label": "Sea rescue kit",
+   "divergence_deg": 5,
+   "leeway_error_kt": "0.1",
+   "production_line": "N2-L5",
+   "prod_slope_pct": 2.507,
+   "prod_intercept_kt": -0.0466,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-shallow-ballast-with-drogue",
+   "figure": "N-2",
+   "label": "Shallow ballast with drogue",
+   "divergence_deg": 20,
+   "leeway_error_kt": "0.1",
+   "production_line": "N2-L5",
+   "prod_slope_pct": 2.507,
+   "prod_intercept_kt": -0.0466,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-shallow-ballast-capsized",
+   "figure": "N-2",
+   "label": "Shallow ballast, capsized",
+   "divergence_deg": 10,
+   "leeway_error_kt": "0.1",
+   "production_line": "N2-L6",
+   "prod_slope_pct": 1.698,
+   "prod_intercept_kt": -0.1038,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-piw-survival-suit-or-deceased",
+   "figure": "N-2",
+   "label": "PIW: Survival suit or deceased",
+   "divergence_deg": 30,
+   "leeway_error_kt": "[{ label: 'survival suit', leewayErrorKts: 0.1 }, { label: 'deceased', leewayErrorKts: 0.25 }]",
+   "production_line": "N2-L7",
+   "prod_slope_pct": 1.447,
+   "prod_intercept_kt": 0.0839,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-piw-position-gear-unknown",
+   "figure": "N-2",
+   "label": "PIW: Position/survival gear unknown",
+   "divergence_deg": 30,
+   "leeway_error_kt": "0.35",
+   "production_line": "N2-L9",
+   "prod_slope_pct": 1.128,
+   "prod_intercept_kt": 0.0558,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-deep-ballast-capsized-swamped",
+   "figure": "N-2",
+   "label": "Deep ballast, capsized/swamped",
+   "divergence_deg": 10,
+   "leeway_error_kt": "0.1",
+   "production_line": "N2-L8",
+   "prod_slope_pct": 0.908,
+   "prod_intercept_kt": -0.0065,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-piw-scuba-suit",
+   "figure": "N-2",
+   "label": "PIW: Scuba suit",
+   "divergence_deg": 30,
+   "leeway_error_kt": "0.15",
+   "production_line": "N2-L8",
+   "prod_slope_pct": 0.908,
+   "prod_intercept_kt": -0.0065,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n2-piw-vertical",
+   "figure": "N-2",
+   "label": "PIW: Vertical",
+   "divergence_deg": 20,
+   "leeway_error_kt": "0.25",
+   "production_line": "N2-L10",
+   "prod_slope_pct": 0.64,
+   "prod_intercept_kt": 0.0,
+   "n2_note": "N-2 entry \u2014 line parameters compared parametrically; entry->line mapping not re-audited geometrically (harness N-2 has no leader extraction)"
+  },
+  {
+   "entry_id": "n3-raft-with-sail",
+   "figure": "N-3",
+   "label": "Raft (2 inner tubes with frame) with sail",
+   "divergence_deg": 35,
+   "leeway_error_kt": "0.15",
+   "production_line": "N3-M1",
+   "prod_slope_pct": 7.895,
+   "prod_intercept_kt": -0.1823,
+   "canonical_line": "L06",
+   "canonical_slope_pct": 7.901,
+   "canonical_intercept_kt": -0.17,
+   "canonical_wind_min": 6.004,
+   "leader_evidence": "own_column_leader dr[23] -> a24 -> L06",
+   "prod_value_at": {
+    "10.0": 0.6072,
+    "20.0": 1.3967,
+    "31.72": 2.322
+   },
+   "independent_value_at": {
+    "10.0": 0.6201,
+    "20.0": 1.4102,
+    "31.72": 2.3362
+   },
+   "delta_at_31.72_kt": -0.0142,
+   "mapping_agrees": true
+  },
+  {
+   "entry_id": "n3-sport-boats-cuddy",
+   "figure": "N-3",
+   "label": "Sport boats (4.5\u20138.5 m, 2\u20133 m beam) with cuddy cabin or side console, modified V-hull",
+   "divergence_deg": 20,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M2",
+   "prod_slope_pct": 6.904,
+   "prod_intercept_kt": -0.0926,
+   "canonical_line": "L07",
+   "canonical_slope_pct": 6.9,
+   "canonical_intercept_kt": -0.08,
+   "canonical_wind_min": 6.002,
+   "leader_evidence": "own_column_leader dr[19] -> a20 -> L07",
+   "prod_value_at": {
+    "10.0": 0.5978,
+    "20.0": 1.2882,
+    "31.72": 2.0973
+   },
+   "independent_value_at": {
+    "10.0": 0.61,
+    "20.0": 1.3,
+    "31.72": 2.1087
+   },
+   "delta_at_31.72_kt": -0.0114,
+   "mapping_agrees": true
+  },
+  {
+   "entry_id": "n3-sport-fisher-center-console",
+   "figure": "N-3",
+   "label": "Sport fisher (5\u201330 m, beam width up to 7.3 m) with center console or walk-around cabin",
+   "divergence_deg": 20,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M2",
+   "prod_slope_pct": 6.904,
+   "prod_intercept_kt": -0.0926,
+   "canonical_line": "L09",
+   "canonical_slope_pct": 6.0,
+   "canonical_intercept_kt": -0.09,
+   "canonical_wind_min": 6.002,
+   "leader_evidence": "brace 30 -> dr[34]a -> a35 -> L09",
+   "prod_value_at": {
+    "10.0": 0.5978,
+    "20.0": 1.2882,
+    "31.72": 2.0973
+   },
+   "independent_value_at": {
+    "10.0": 0.51,
+    "20.0": 1.11,
+    "31.72": 1.8132
+   },
+   "delta_at_31.72_kt": 0.2841,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-cfv-trollers-sampans-longliners",
+   "figure": "N-3",
+   "label": "Commercial fishing vessels (14\u201330 m): Trollers/sampans/longliners",
+   "divergence_deg": 50,
+   "leeway_error_kt": "0.25",
+   "production_line": "N3-M3",
+   "prod_slope_pct": 6.002,
+   "prod_intercept_kt": -0.1004,
+   "canonical_line": "L02",
+   "canonical_slope_pct": 4.026,
+   "canonical_intercept_kt": 0.004,
+   "canonical_wind_min": -0.006,
+   "leader_evidence": "brace 7 -> dr[21] -> a22 -> L02",
+   "prod_value_at": {
+    "10.0": 0.4998,
+    "20.0": 1.1,
+    "31.72": 1.8034
+   },
+   "independent_value_at": {
+    "10.0": 0.4066,
+    "20.0": 0.8092,
+    "31.72": 1.281
+   },
+   "delta_at_31.72_kt": 0.5224,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-cfv-gill-netters",
+   "figure": "N-3",
+   "label": "Commercial fishing vessels (14\u201330 m): Gill-netters",
+   "divergence_deg": 35,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M3",
+   "prod_slope_pct": 6.002,
+   "prod_intercept_kt": -0.1004,
+   "canonical_line": "L02",
+   "canonical_slope_pct": 4.026,
+   "canonical_intercept_kt": 0.004,
+   "canonical_wind_min": -0.006,
+   "leader_evidence": "brace 7 -> dr[21] -> a22 -> L02",
+   "prod_value_at": {
+    "10.0": 0.4998,
+    "20.0": 1.1,
+    "31.72": 1.8034
+   },
+   "independent_value_at": {
+    "10.0": 0.4066,
+    "20.0": 0.8092,
+    "31.72": 1.281
+   },
+   "delta_at_31.72_kt": 0.5224,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-cfv-unknown-type",
+   "figure": "N-3",
+   "label": "Commercial fishing vessels (14\u201330 m): Unknown type",
+   "divergence_deg": 50,
+   "leeway_error_kt": "0.35",
+   "production_line": "N3-M3",
+   "prod_slope_pct": 6.002,
+   "prod_intercept_kt": -0.1004,
+   "canonical_line": "L02",
+   "canonical_slope_pct": 4.026,
+   "canonical_intercept_kt": 0.004,
+   "canonical_wind_min": -0.006,
+   "leader_evidence": "brace 7 -> dr[21] -> a22 -> L02",
+   "prod_value_at": {
+    "10.0": 0.4998,
+    "20.0": 1.1,
+    "31.72": 1.8034
+   },
+   "independent_value_at": {
+    "10.0": 0.4066,
+    "20.0": 0.8092,
+    "31.72": 1.281
+   },
+   "delta_at_31.72_kt": 0.5224,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-sailing-fin-keel-shoal-sails-down",
+   "figure": "N-3",
+   "label": "Sailing vessels with fin keel, shoal draft (< 9 m, sails down)",
+   "divergence_deg": 50,
+   "leeway_error_kt": "0.25",
+   "production_line": "N3-M4",
+   "prod_slope_pct": 4.001,
+   "prod_intercept_kt": 0.0034,
+   "canonical_line": "L02",
+   "canonical_slope_pct": 4.026,
+   "canonical_intercept_kt": 0.004,
+   "canonical_wind_min": -0.006,
+   "leader_evidence": "brace 7 (same leader as CFV) -> a22 -> L02",
+   "prod_value_at": {
+    "10.0": 0.4035,
+    "20.0": 0.8036,
+    "31.72": 1.2725
+   },
+   "independent_value_at": {
+    "10.0": 0.4066,
+    "20.0": 0.8092,
+    "31.72": 1.281
+   },
+   "delta_at_31.72_kt": -0.0085,
+   "mapping_agrees": true
+  },
+  {
+   "entry_id": "n3-skiff-flat-bottom",
+   "figure": "N-3",
+   "label": "Skiff, flat-bottom (<6 m)",
+   "divergence_deg": 20,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M4",
+   "prod_slope_pct": 4.001,
+   "prod_intercept_kt": 0.0034,
+   "canonical_line": "L05",
+   "canonical_slope_pct": 3.4,
+   "canonical_intercept_kt": 0.04,
+   "canonical_wind_min": 6.004,
+   "leader_evidence": "own_column_leader dr[15] -> a16 -> L05",
+   "prod_value_at": {
+    "10.0": 0.4035,
+    "20.0": 0.8036,
+    "31.72": 1.2725
+   },
+   "independent_value_at": {
+    "10.0": 0.38,
+    "20.0": 0.72,
+    "31.72": 1.1185
+   },
+   "delta_at_31.72_kt": 0.154,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-skiff-v-hull",
+   "figure": "N-3",
+   "label": "Skiff, V-hull (<6 m)",
+   "divergence_deg": 15,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M5",
+   "prod_slope_pct": 3.44,
+   "prod_intercept_kt": 0.0234,
+   "canonical_line": "L04",
+   "canonical_slope_pct": 3.0,
+   "canonical_intercept_kt": 0.08,
+   "canonical_wind_min": 6.001,
+   "leader_evidence": "own_column_leader dr[11] -> a12 -> L04",
+   "prod_value_at": {
+    "10.0": 0.3674,
+    "20.0": 0.7114,
+    "31.72": 1.1146
+   },
+   "independent_value_at": {
+    "10.0": 0.38,
+    "20.0": 0.68,
+    "31.72": 1.0316
+   },
+   "delta_at_31.72_kt": 0.083,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-bait-wharf-box-lightly-loaded",
+   "figure": "N-3",
+   "label": "Bait/wharf box lightly loaded (90 kg) (< 6 m)",
+   "divergence_deg": 15,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M5",
+   "prod_slope_pct": 3.44,
+   "prod_intercept_kt": 0.0234,
+   "canonical_line": "L04",
+   "canonical_slope_pct": 3.0,
+   "canonical_intercept_kt": 0.08,
+   "canonical_wind_min": 6.001,
+   "leader_evidence": "brace 8 group with Skiff V-hull -> a12 -> L04",
+   "prod_value_at": {
+    "10.0": 0.3674,
+    "20.0": 0.7114,
+    "31.72": 1.1146
+   },
+   "independent_value_at": {
+    "10.0": 0.38,
+    "20.0": 0.68,
+    "31.72": 1.0316
+   },
+   "delta_at_31.72_kt": 0.083,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-coastal-freighter",
+   "figure": "N-3",
+   "label": "Coastal freighter (\u226430 m)",
+   "divergence_deg": 50,
+   "leeway_error_kt": "0.25",
+   "production_line": "N3-M6",
+   "prod_slope_pct": 3.017,
+   "prod_intercept_kt": -0.0093,
+   "canonical_line": "L01",
+   "canonical_slope_pct": 2.999,
+   "canonical_intercept_kt": 0.0,
+   "canonical_wind_min": 0.003,
+   "leader_evidence": "brace 9 group -> dr[25] -> a26 -> L01",
+   "prod_value_at": {
+    "10.0": 0.2924,
+    "20.0": 0.5941,
+    "31.72": 0.9477
+   },
+   "independent_value_at": {
+    "10.0": 0.2999,
+    "20.0": 0.5998,
+    "31.72": 0.9513
+   },
+   "delta_at_31.72_kt": -0.0036,
+   "mapping_agrees": true
+  },
+  {
+   "entry_id": "n3-coastal-fishing-vessel-12-5m",
+   "figure": "N-3",
+   "label": "Coastal fishing vessel (12.5 m, typical in the western Pacific Ocean)",
+   "divergence_deg": 50,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M7",
+   "prod_slope_pct": 2.298,
+   "prod_intercept_kt": 0.0975,
+   "canonical_line": "L01",
+   "canonical_slope_pct": 2.999,
+   "canonical_intercept_kt": 0.0,
+   "canonical_wind_min": 0.003,
+   "leader_evidence": "brace 9 -> dr[25] -> a26 -> L01",
+   "prod_value_at": {
+    "10.0": 0.3273,
+    "20.0": 0.5571,
+    "31.72": 0.8264
+   },
+   "independent_value_at": {
+    "10.0": 0.2999,
+    "20.0": 0.5998,
+    "31.72": 0.9513
+   },
+   "delta_at_31.72_kt": -0.1249,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-sailing-full-keel-deep-draft",
+   "figure": "N-3",
+   "label": "Sailing vessel, full keel, deep draft (< 9 m)",
+   "divergence_deg": 50,
+   "leeway_error_kt": "0.25",
+   "production_line": "N3-M7",
+   "prod_slope_pct": 2.298,
+   "prod_intercept_kt": 0.0975,
+   "canonical_line": "L01",
+   "canonical_slope_pct": 2.999,
+   "canonical_intercept_kt": 0.0,
+   "canonical_wind_min": 0.003,
+   "leader_evidence": "brace 9 group -> dr[25] -> a26 -> L01",
+   "prod_value_at": {
+    "10.0": 0.3273,
+    "20.0": 0.5571,
+    "31.72": 0.8264
+   },
+   "independent_value_at": {
+    "10.0": 0.2999,
+    "20.0": 0.5998,
+    "31.72": 0.9513
+   },
+   "delta_at_31.72_kt": -0.1249,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-windsurfer",
+   "figure": "N-3",
+   "label": "Windsurfer",
+   "divergence_deg": 10,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M8",
+   "prod_slope_pct": 1.521,
+   "prod_intercept_kt": 0.1627,
+   "canonical_line": "L08",
+   "canonical_slope_pct": 2.301,
+   "canonical_intercept_kt": 0.1,
+   "canonical_wind_min": 6.004,
+   "leader_evidence": "own_column dr[36]+dr[13] -> a14 -> L08",
+   "prod_value_at": {
+    "10.0": 0.3148,
+    "20.0": 0.4669,
+    "31.72": 0.6452
+   },
+   "independent_value_at": {
+    "10.0": 0.3301,
+    "20.0": 0.5602,
+    "31.72": 0.8299
+   },
+   "delta_at_31.72_kt": -0.1847,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-surfboard-or-sea-kayak",
+   "figure": "N-3",
+   "label": "Surfboard or sea kayak",
+   "divergence_deg": 15,
+   "leeway_error_kt": "[{ label: 'surfboard', leewayErrorKts: 0.25 }, { label: 'sea kayak', leewayErrorKts: 0.1 }]",
+   "production_line": "N3-M9",
+   "prod_slope_pct": 1.697,
+   "prod_intercept_kt": -0.0009,
+   "canonical_line": "L10",
+   "canonical_slope_pct": 1.5,
+   "canonical_intercept_kt": 0.17,
+   "canonical_wind_min": 6.002,
+   "leader_evidence": "brace 10 group -> dr[32] -> a33 -> L10",
+   "prod_value_at": {
+    "10.0": 0.1688,
+    "20.0": 0.3385,
+    "31.72": 0.5374
+   },
+   "independent_value_at": {
+    "10.0": 0.32,
+    "20.0": 0.47,
+    "31.72": 0.6458
+   },
+   "delta_at_31.72_kt": -0.1084,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-fv-debris",
+   "figure": "N-3",
+   "label": "F/V debris",
+   "divergence_deg": 10,
+   "leeway_error_kt": "0.25",
+   "production_line": "N3-M9",
+   "prod_slope_pct": 1.697,
+   "prod_intercept_kt": -0.0009,
+   "canonical_line": "L10",
+   "canonical_slope_pct": 1.5,
+   "canonical_intercept_kt": 0.17,
+   "canonical_wind_min": 6.002,
+   "leader_evidence": "brace 10 group -> dr[32] -> a33 -> L10",
+   "prod_value_at": {
+    "10.0": 0.1688,
+    "20.0": 0.3385,
+    "31.72": 0.5374
+   },
+   "independent_value_at": {
+    "10.0": 0.32,
+    "20.0": 0.47,
+    "31.72": 0.6458
+   },
+   "delta_at_31.72_kt": -0.1084,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-bait-wharf-box-full",
+   "figure": "N-3",
+   "label": "Bait/wharf box, full (365 kg) or unknown loading",
+   "divergence_deg": 35,
+   "leeway_error_kt": "[{ label: 'full (365 kg)', leewayErrorKts: 0.1 }, { label: 'unknown loading', leewayErrorKts: 0.15 }]",
+   "production_line": "N3-M9",
+   "prod_slope_pct": 1.697,
+   "prod_intercept_kt": -0.0009,
+   "canonical_line": "L10",
+   "canonical_slope_pct": 1.5,
+   "canonical_intercept_kt": 0.17,
+   "canonical_wind_min": 6.002,
+   "leader_evidence": "own_column dr[32] -> a33 -> L10",
+   "prod_value_at": {
+    "10.0": 0.1688,
+    "20.0": 0.3385,
+    "31.72": 0.5374
+   },
+   "independent_value_at": {
+    "10.0": 0.32,
+    "20.0": 0.47,
+    "31.72": 0.6458
+   },
+   "delta_at_31.72_kt": -0.1084,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-raft-no-sail",
+   "figure": "N-3",
+   "label": "Raft (2 inner tubes with frame) no sail",
+   "divergence_deg": 15,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M9",
+   "prod_slope_pct": 1.697,
+   "prod_intercept_kt": -0.0009,
+   "canonical_line": "L10",
+   "canonical_slope_pct": 1.5,
+   "canonical_intercept_kt": 0.17,
+   "canonical_wind_min": 6.002,
+   "leader_evidence": "brace 10 group (phantom L34b debunked) -> a33 -> L10",
+   "prod_value_at": {
+    "10.0": 0.1688,
+    "20.0": 0.3385,
+    "31.72": 0.5374
+   },
+   "independent_value_at": {
+    "10.0": 0.32,
+    "20.0": 0.47,
+    "31.72": 0.6458
+   },
+   "delta_at_31.72_kt": -0.1084,
+   "mapping_agrees": false
+  },
+  {
+   "entry_id": "n3-skiff-v-hull-swamped",
+   "figure": "N-3",
+   "label": "Skiff, V-hull, swamped",
+   "divergence_deg": 15,
+   "leeway_error_kt": "0.1",
+   "production_line": "N3-M9",
+   "prod_slope_pct": 1.697,
+   "prod_intercept_kt": -0.0009,
+   "canonical_line": "L03",
+   "canonical_slope_pct": 1.699,
+   "canonical_intercept_kt": 0.0,
+   "canonical_wind_min": 0.002,
+   "leader_evidence": "own_column connector+dr[28] -> a29 -> L03",
+   "prod_value_at": {
+    "10.0": 0.1688,
+    "20.0": 0.3385,
+    "31.72": 0.5374
+   },
+   "independent_value_at": {
+    "10.0": 0.1699,
+    "20.0": 0.3398,
+    "31.72": 0.5389
+   },
+   "delta_at_31.72_kt": -0.0015,
+   "mapping_agrees": true
+  }
+ ],
+ "fv_sample_impact_scenarios": {
+  "printed_reference_Q3": {
+   "Q3_left": {
+    "dir": 21,
+    "speed": 2.21,
+    "DD": 41.49,
+    "datum": "37\u00b048.7'N 065\u00b026.3'W"
+   },
+   "Q3_right": {
+    "dir": 60,
+    "speed": 3.15,
+    "DD": 59.14,
+    "datum": "37\u00b039.6'N 064\u00b040.5'W"
+   },
+   "divergence_nm": 37.5
+  },
+  "S1_production_current_CFV_unknown_N3_M3": {
+   "leeway_speed_kt": 1.8034,
+   "left": {
+    "dir_deg_T": 11.43,
+    "speed_kt": 2.5221,
+    "DD_nm": 47.288,
+    "datum": "37\u00b056.4'N 65\u00b033.2'W",
+    "datum_lat": 37.93917,
+    "datum_lon": -65.55396
+   },
+   "right": {
+    "dir_deg_T": 60.45,
+    "speed_kt": 3.6566,
+    "DD_nm": 68.561,
+    "datum": "37\u00b043.8'N 64\u00b030.2'W",
+    "datum_lat": 37.73029,
+    "datum_lon": -64.50263
+   },
+   "divergence_nm": 51.37
+  },
+  "S2_canonical_L02_digitized": {
+   "leeway_speed_kt": 1.281,
+   "left": {
+    "dir_deg_T": 21.49,
+    "speed_kt": 2.2025,
+    "DD_nm": 41.298,
+    "datum": "37\u00b048.4'N 65\u00b026.0'W",
+    "datum_lat": 37.8071,
+    "datum_lon": -65.43354
+   },
+   "right": {
+    "dir_deg_T": 59.85,
+    "speed_kt": 3.1353,
+    "DD_nm": 58.788,
+    "datum": "37\u00b039.5'N 64\u00b041.2'W",
+    "datum_lat": 37.65872,
+    "datum_lon": -64.68676
+   },
+   "divergence_nm": 36.54
+  },
+  "S3_printed_Branch_A_Q7_line6": {
+   "leeway_speed_kt": 1.3,
+   "left": {
+    "dir_deg_T": 21.08,
+    "speed_kt": 2.2128,
+    "DD_nm": 41.49,
+    "datum": "37\u00b048.7'N 65\u00b026.3'W",
+    "datum_lat": 37.8119,
+    "datum_lon": -65.43792
+   },
+   "right": {
+    "dir_deg_T": 59.88,
+    "speed_kt": 3.1543,
+    "DD_nm": 59.143,
+    "datum": "37\u00b039.7'N 64\u00b040.8'W",
+    "datum_lat": 37.66133,
+    "datum_lon": -64.68006
+   },
+   "divergence_nm": 37.08
+  },
+  "S4_K_instruction_Branch_B_Q7_line3": {
+   "leeway_speed_kt": 1.13,
+   "left": {
+    "dir_deg_T": 24.93,
+    "speed_kt": 2.1252,
+    "DD_nm": 39.848,
+    "datum": "37\u00b046.1'N 65\u00b023.9'W",
+    "datum_lat": 37.76892,
+    "datum_lon": -65.39874
+   },
+   "right": {
+    "dir_deg_T": 59.64,
+    "speed_kt": 2.9848,
+    "DD_nm": 55.964,
+    "datum": "37\u00b038.3'N 64\u00b044.4'W",
+    "datum_lat": 37.63804,
+    "datum_lon": -64.73998
+   },
+   "divergence_nm": 32.24
+  }
+ }
+}

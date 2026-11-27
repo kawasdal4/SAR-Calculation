@@ -1655,6 +1655,1085 @@
       "calibration_error_pt": -0.025
      }
     ]
+   },
+   "corrective_mapping_audit": {
+    "audit_version": "2.0-corrective",
+    "c3_c4_conflict_resolution": {
+     "previous_leader_assignment": "C3",
+     "previous_shared_line_labels": "C4",
+     "resolved_canonical_line": "L02",
+     "resolved_previous_alias": "C3",
+     "slope_pct": 4.026,
+     "intercept_kt": 0.004,
+     "leeway_at_31.72_kt": 1.281,
+     "evidence": "brace 7 spans CFV block (text bbox 255.4-296.1) and Sailing fin keel (293.3-317.2); brace tip (284.5,332.0) touches leader dr[21] start (285.4,331.7) at 1.0 pt; arrow-22 apex 4.64 pt from L02 drawn extent with 17.0 pt margin; see N3_CURVE_MAPPING_AUDIT.md"
+    },
+    "canonical_lines": [
+     {
+      "canonical_id": "L01",
+      "old_ids_folded": [
+       "C1"
+      ],
+      "n_dashes": 35,
+      "residual_max_pt": 0.066,
+      "wind_range_kt": [
+       0.003,
+       34.998
+      ],
+      "slope_kt_per_kt": 0.03,
+      "slope_pct": 2.999,
+      "intercept_kt": 0.0,
+      "leeway_at_31.72_kt": 0.952,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L02",
+      "old_ids_folded": [
+       "C3"
+      ],
+      "n_dashes": 35,
+      "residual_max_pt": 0.603,
+      "wind_range_kt": [
+       -0.006,
+       34.993
+      ],
+      "slope_kt_per_kt": 0.04,
+      "slope_pct": 4.026,
+      "intercept_kt": 0.004,
+      "leeway_at_31.72_kt": 1.281,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L03",
+      "old_ids_folded": [
+       "C7",
+       "C12",
+       "C15"
+      ],
+      "n_dashes": 35,
+      "residual_max_pt": 0.114,
+      "wind_range_kt": [
+       0.002,
+       35.0
+      ],
+      "slope_kt_per_kt": 0.017,
+      "slope_pct": 1.699,
+      "intercept_kt": 0.0,
+      "leeway_at_31.72_kt": 0.539,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L04",
+      "old_ids_folded": [
+       "C4"
+      ],
+      "n_dashes": 29,
+      "residual_max_pt": 0.086,
+      "wind_range_kt": [
+       6.001,
+       35.0
+      ],
+      "slope_kt_per_kt": 0.03,
+      "slope_pct": 3.0,
+      "intercept_kt": 0.08,
+      "leeway_at_31.72_kt": 1.032,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L05",
+      "old_ids_folded": [
+       "C2"
+      ],
+      "n_dashes": 29,
+      "residual_max_pt": 0.11,
+      "wind_range_kt": [
+       6.004,
+       34.999
+      ],
+      "slope_kt_per_kt": 0.034,
+      "slope_pct": 3.4,
+      "intercept_kt": 0.04,
+      "leeway_at_31.72_kt": 1.119,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L06",
+      "old_ids_folded": [
+       "C6"
+      ],
+      "n_dashes": 29,
+      "residual_max_pt": 0.132,
+      "wind_range_kt": [
+       6.004,
+       35.002
+      ],
+      "slope_kt_per_kt": 0.079,
+      "slope_pct": 7.901,
+      "intercept_kt": -0.17,
+      "leeway_at_31.72_kt": 2.336,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L07",
+      "old_ids_folded": [
+       "C5",
+       "C14"
+      ],
+      "n_dashes": 29,
+      "residual_max_pt": 0.097,
+      "wind_range_kt": [
+       6.002,
+       34.998
+      ],
+      "slope_kt_per_kt": 0.069,
+      "slope_pct": 6.9,
+      "intercept_kt": -0.08,
+      "leeway_at_31.72_kt": 2.109,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L08",
+      "old_ids_folded": [
+       "C8",
+       "C16"
+      ],
+      "n_dashes": 29,
+      "residual_max_pt": 0.121,
+      "wind_range_kt": [
+       6.004,
+       34.999
+      ],
+      "slope_kt_per_kt": 0.023,
+      "slope_pct": 2.301,
+      "intercept_kt": 0.1,
+      "leeway_at_31.72_kt": 0.83,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L09",
+      "old_ids_folded": [
+       "C10",
+       "C13"
+      ],
+      "n_dashes": 29,
+      "residual_max_pt": 0.07,
+      "wind_range_kt": [
+       6.002,
+       34.997
+      ],
+      "slope_kt_per_kt": 0.06,
+      "slope_pct": 6.0,
+      "intercept_kt": -0.09,
+      "leeway_at_31.72_kt": 1.813,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L10",
+      "old_ids_folded": [
+       "C9",
+       "C11"
+      ],
+      "n_dashes": 29,
+      "residual_max_pt": 0.095,
+      "wind_range_kt": [
+       6.002,
+       35.0
+      ],
+      "slope_kt_per_kt": 0.015,
+      "slope_pct": 1.5,
+      "intercept_kt": 0.17,
+      "leeway_at_31.72_kt": 0.646,
+      "stub_status": null,
+      "continues_into": null,
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L11",
+      "old_ids_folded": [],
+      "n_dashes": 6,
+      "residual_max_pt": 0.056,
+      "wind_range_kt": [
+       0.001,
+       6.003
+      ],
+      "slope_kt_per_kt": 0.051,
+      "slope_pct": 5.059,
+      "intercept_kt": 0.001,
+      "leeway_at_31.72_kt": 1.605,
+      "stub_status": "BENT_LOW_WIND_CONTINUATION",
+      "continues_into": "L06",
+      "junction_candidates": null
+     },
+     {
+      "canonical_id": "L12",
+      "old_ids_folded": [],
+      "n_dashes": 6,
+      "residual_max_pt": 0.089,
+      "wind_range_kt": [
+       0.001,
+       6.0
+      ],
+      "slope_kt_per_kt": 0.043,
+      "slope_pct": 4.322,
+      "intercept_kt": 0.001,
+      "leeway_at_31.72_kt": 1.372,
+      "stub_status": "UNASSIGNED_CURVE_SEGMENT_LOW_WIND",
+      "continues_into": null,
+      "junction_candidates": [
+       "L04",
+       "L09",
+       "L10"
+      ]
+     },
+     {
+      "canonical_id": "L13",
+      "old_ids_folded": [],
+      "n_dashes": 6,
+      "residual_max_pt": 0.093,
+      "wind_range_kt": [
+       0.005,
+       5.999
+      ],
+      "slope_kt_per_kt": 0.056,
+      "slope_pct": 5.587,
+      "intercept_kt": -0.0,
+      "leeway_at_31.72_kt": 1.772,
+      "stub_status": "BENT_LOW_WIND_CONTINUATION",
+      "continues_into": "L07",
+      "junction_candidates": null
+     }
+    ],
+    "label_curve_relations": [
+     {
+      "label_id": "LBL01",
+      "label": "Raft (2 inner tubes with frame) with sail",
+      "printed_divergence_deg": "35",
+      "printed_probable_error_kt": "0.15",
+      "line_text_snippet": "Raft (2 inner tubes with frame) with sail (+/-35deg) [0.15 kts]",
+      "line_x_range": [
+       190.25,
+       205.013
+      ],
+      "block_x_range": [
+       190.25,
+       205.013
+      ],
+      "block_n_lines": 1,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          23,
+          0
+         ]
+        ],
+        "arrowhead_path": 24,
+        "assigned_line": "L06",
+        "apex_to_line_pt": 0.204,
+        "margin_pt": 25.64,
+        "brace_path": null
+       }
+      ],
+      "curve_ids": [
+       "L06"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL02",
+      "label": "Sport boats (4.5-8.5 m) cuddy/side console",
+      "printed_divergence_deg": "20",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Sport boats (4.5-8.5 m, 2-3 m beam) with cuddy cabin",
+      "line_x_range": [
+       208.647,
+       218.275
+      ],
+      "block_x_range": [
+       208.647,
+       231.026
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          19,
+          0
+         ]
+        ],
+        "arrowhead_path": 20,
+        "assigned_line": "L07",
+        "apex_to_line_pt": 0.492,
+        "margin_pt": 21.73,
+        "brace_path": 31
+       }
+      ],
+      "curve_ids": [
+       "L07"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL03",
+      "label": "Sport fisher (5-30 m) center console/walk-around",
+      "printed_divergence_deg": "20",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Sport fisher (5-30 m, beam width up to 7.3 m) with",
+      "line_x_range": [
+       232.219,
+       241.847
+      ],
+      "block_x_range": [
+       232.219,
+       254.598
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          34,
+          0
+         ]
+        ],
+        "arrowhead_path": 35,
+        "assigned_line": "L09",
+        "apex_to_line_pt": 3.706,
+        "margin_pt": 25.963,
+        "brace_path": 30
+       }
+      ],
+      "curve_ids": [
+       "L09"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL04a",
+      "label": "Commercial fishing vessels: Trollers/sampans/longliners",
+      "printed_divergence_deg": "50",
+      "printed_probable_error_kt": "0.25",
+      "line_text_snippet": "Trollers/sampans/longliners (+/-50deg) [0.25 kts]",
+      "line_x_range": [
+       263.059,
+       277.822
+      ],
+      "block_x_range": [
+       255.442,
+       296.072
+      ],
+      "block_n_lines": 4,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          21,
+          0
+         ]
+        ],
+        "arrowhead_path": 22,
+        "assigned_line": "L02",
+        "apex_to_line_pt": 4.638,
+        "margin_pt": 17.033,
+        "brace_path": 7
+       }
+      ],
+      "curve_ids": [
+       "L02"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL04b",
+      "label": "Commercial fishing vessels: Gill-netters",
+      "printed_divergence_deg": "35",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Gill-netters (+/-35deg) [0.1 kts]",
+      "line_x_range": [
+       272.184,
+       286.947
+      ],
+      "block_x_range": [
+       255.442,
+       296.072
+      ],
+      "block_n_lines": 4,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          21,
+          0
+         ]
+        ],
+        "arrowhead_path": 22,
+        "assigned_line": "L02",
+        "apex_to_line_pt": 4.638,
+        "margin_pt": 17.033,
+        "brace_path": 7
+       }
+      ],
+      "curve_ids": [
+       "L02"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL04c",
+      "label": "Commercial fishing vessels: Unknown type",
+      "printed_divergence_deg": "50",
+      "printed_probable_error_kt": "0.35",
+      "line_text_snippet": "Unknown type (+/-50deg) [0.35 kts]",
+      "line_x_range": [
+       281.31,
+       296.072
+      ],
+      "block_x_range": [
+       255.442,
+       296.072
+      ],
+      "block_n_lines": 4,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          21,
+          0
+         ]
+        ],
+        "arrowhead_path": 22,
+        "assigned_line": "L02",
+        "apex_to_line_pt": 4.638,
+        "margin_pt": 17.033,
+        "brace_path": 7
+       }
+      ],
+      "curve_ids": [
+       "L02"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL05",
+      "label": "Sailing vessels with fin keel, shoal draft",
+      "printed_divergence_deg": "50",
+      "printed_probable_error_kt": "0.25",
+      "line_text_snippet": "Sailing vessels with fin keel, shoal draft (< 9 m, sails",
+      "line_x_range": [
+       293.339,
+       308.102
+      ],
+      "block_x_range": [
+       293.339,
+       317.227
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          21,
+          0
+         ]
+        ],
+        "arrowhead_path": 22,
+        "assigned_line": "L02",
+        "apex_to_line_pt": 4.638,
+        "margin_pt": 17.033,
+        "brace_path": 7
+       }
+      ],
+      "curve_ids": [
+       "L02"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL06",
+      "label": "Skiff, flat-bottom (<6 m)",
+      "printed_divergence_deg": "20",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Skiff, flat-bottom (<6 m) (+/-20deg) [0.1 kts]",
+      "line_x_range": [
+       318.363,
+       333.126
+      ],
+      "block_x_range": [
+       318.363,
+       333.126
+      ],
+      "block_n_lines": 1,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          15,
+          0
+         ]
+        ],
+        "arrowhead_path": 16,
+        "assigned_line": "L05",
+        "apex_to_line_pt": 1.134,
+        "margin_pt": 10.12,
+        "brace_path": null
+       }
+      ],
+      "curve_ids": [
+       "L05"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL07",
+      "label": "Skiff, V-hull (<6 m)",
+      "printed_divergence_deg": "15",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Skiff, V-hull (<6 m) (+/-15deg) [0.1 kts]",
+      "line_x_range": [
+       332.631,
+       347.394
+      ],
+      "block_x_range": [
+       332.631,
+       369.06
+      ],
+      "block_n_lines": 3,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          11,
+          0
+         ]
+        ],
+        "arrowhead_path": 12,
+        "assigned_line": "L04",
+        "apex_to_line_pt": 0.239,
+        "margin_pt": 7.576,
+        "brace_path": 8
+       }
+      ],
+      "curve_ids": [
+       "L04"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL08",
+      "label": "Coastal fishing vessel (12.5 m, western Pacific)",
+      "printed_divergence_deg": "50",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Coastal fishing vessel (12.5 m, typical in the western",
+      "line_x_range": [
+       368.411,
+       378.039
+      ],
+      "block_x_range": [
+       368.411,
+       390.79
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          25,
+          0
+         ]
+        ],
+        "arrowhead_path": 26,
+        "assigned_line": "L01",
+        "apex_to_line_pt": 4.188,
+        "margin_pt": 6.298,
+        "brace_path": 9
+       }
+      ],
+      "curve_ids": [
+       "L01"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL09",
+      "label": "Windsurfer",
+      "printed_divergence_deg": "10",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Windsurfer (+/-10deg) [0.1 kts]",
+      "line_x_range": [
+       399.786,
+       414.549
+      ],
+      "block_x_range": [
+       399.786,
+       414.549
+      ],
+      "block_n_lines": 1,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          13,
+          0
+         ],
+         [
+          36,
+          0
+         ]
+        ],
+        "arrowhead_path": 14,
+        "assigned_line": "L08",
+        "apex_to_line_pt": 4.13,
+        "margin_pt": 13.611,
+        "brace_path": null
+       }
+      ],
+      "curve_ids": [
+       "L08"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL10",
+      "label": "Bait/wharf box, full (365 kg) or unknown loading",
+      "printed_divergence_deg": "35",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Bait/wharf box, full (365 kg) (+/-35deg) [0.1 kts]",
+      "line_x_range": [
+       432.824,
+       447.587
+      ],
+      "block_x_range": [
+       432.824,
+       456.713
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          32,
+          0
+         ]
+        ],
+        "arrowhead_path": 33,
+        "assigned_line": "L10",
+        "apex_to_line_pt": 4.815,
+        "margin_pt": 3.262,
+        "brace_path": 10
+       }
+      ],
+      "curve_ids": [
+       "L10"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL11",
+      "label": "Skiff, V-hull, swamped",
+      "printed_divergence_deg": "15",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Skiff, V-hull, swamped (+/-15deg) [0.1 kts]",
+      "line_x_range": [
+       463.064,
+       477.827
+      ],
+      "block_x_range": [
+       451.456,
+       477.827
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          28,
+          0
+         ],
+         [
+          34,
+          1
+         ]
+        ],
+        "arrowhead_path": 29,
+        "assigned_line": "L03",
+        "apex_to_line_pt": 5.581,
+        "margin_pt": 9.854,
+        "brace_path": null
+       }
+      ],
+      "curve_ids": [
+       "L03"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL12",
+      "label": "Raft (2 inner tubes with frame) no sail",
+      "printed_divergence_deg": "15",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Raft (2 inner tubes with frame) no sail (+/-15deg) [0.1 kts]",
+      "line_x_range": [
+       451.456,
+       466.219
+      ],
+      "block_x_range": [
+       451.456,
+       477.827
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          32,
+          0
+         ]
+        ],
+        "arrowhead_path": 33,
+        "assigned_line": "L10",
+        "apex_to_line_pt": 4.815,
+        "margin_pt": 3.262,
+        "brace_path": 10
+       }
+      ],
+      "curve_ids": [
+       "L10"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL13",
+      "label": "Bait/wharf box lightly loaded (90 kg)",
+      "printed_divergence_deg": "15",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Bait/wharf box lightly loaded (90 kg) (< 6 m) (+/-15deg) [0.1 kts]",
+      "line_x_range": [
+       342.478,
+       357.241
+      ],
+      "block_x_range": [
+       332.631,
+       369.06
+      ],
+      "block_n_lines": 3,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          11,
+          0
+         ]
+        ],
+        "arrowhead_path": 12,
+        "assigned_line": "L04",
+        "apex_to_line_pt": 0.239,
+        "margin_pt": 7.576,
+        "brace_path": 8
+       }
+      ],
+      "curve_ids": [
+       "L04"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL14",
+      "label": "Coastal freighter (<=30 m)",
+      "printed_divergence_deg": "50",
+      "printed_probable_error_kt": "0.25",
+      "line_text_snippet": "Coastal freighter (<=30 m) (+/-50deg) [0.25 kts]",
+      "line_x_range": [
+       354.297,
+       369.06
+      ],
+      "block_x_range": [
+       332.631,
+       369.06
+      ],
+      "block_n_lines": 3,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          25,
+          0
+         ]
+        ],
+        "arrowhead_path": 26,
+        "assigned_line": "L01",
+        "apex_to_line_pt": 4.188,
+        "margin_pt": 6.298,
+        "brace_path": 9
+       }
+      ],
+      "curve_ids": [
+       "L01"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL15",
+      "label": "Surfboard",
+      "printed_divergence_deg": "15",
+      "printed_probable_error_kt": "0.25",
+      "line_text_snippet": "Surfboard (+/-15deg) [0.25 kts] or sea kayak (+/-15deg) [0.1 kts]",
+      "line_x_range": [
+       413.227,
+       427.99
+      ],
+      "block_x_range": [
+       413.227,
+       437.999
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          32,
+          0
+         ]
+        ],
+        "arrowhead_path": 33,
+        "assigned_line": "L10",
+        "apex_to_line_pt": 4.815,
+        "margin_pt": 3.262,
+        "brace_path": 10
+       }
+      ],
+      "curve_ids": [
+       "L10"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL16",
+      "label": "Sea kayak",
+      "printed_divergence_deg": "15",
+      "printed_probable_error_kt": "0.1",
+      "line_text_snippet": "Surfboard (+/-15deg) [0.25 kts] or sea kayak (+/-15deg) [0.1 kts]",
+      "line_x_range": [
+       413.227,
+       427.99
+      ],
+      "block_x_range": [
+       413.227,
+       437.999
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          32,
+          0
+         ]
+        ],
+        "arrowhead_path": 33,
+        "assigned_line": "L10",
+        "apex_to_line_pt": 4.815,
+        "margin_pt": 3.262,
+        "brace_path": 10
+       }
+      ],
+      "curve_ids": [
+       "L10"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     },
+     {
+      "label_id": "LBL17",
+      "label": "F/V debris",
+      "printed_divergence_deg": "10",
+      "printed_probable_error_kt": "0.25",
+      "line_text_snippet": "F/V debris (+/-10deg) [0.25 kts]",
+      "line_x_range": [
+       423.236,
+       437.999
+      ],
+      "block_x_range": [
+       413.227,
+       437.999
+      ],
+      "block_n_lines": 2,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          32,
+          0
+         ]
+        ],
+        "arrowhead_path": 33,
+        "assigned_line": "L10",
+        "apex_to_line_pt": 4.815,
+        "margin_pt": 3.262,
+        "brace_path": 10
+       }
+      ],
+      "curve_ids": [
+       "L10"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "own_column_leader"
+     },
+     {
+      "label_id": "LBL18",
+      "label": "Sailing vessel, full keel, deep draft (<9 m)",
+      "printed_divergence_deg": "50",
+      "printed_probable_error_kt": "0.25",
+      "line_text_snippet": "Sailing vessel, full keel, deep draft (< 9 m) (+/-50deg) [0.25 kts]",
+      "line_x_range": [
+       387.019,
+       401.781
+      ],
+      "block_x_range": [
+       387.019,
+       401.781
+      ],
+      "block_n_lines": 1,
+      "covering_braces": [],
+      "leaders": [
+       {
+        "chain_strokes": [
+         [
+          25,
+          0
+         ]
+        ],
+        "arrowhead_path": 26,
+        "assigned_line": "L01",
+        "apex_to_line_pt": 4.188,
+        "margin_pt": 6.298,
+        "brace_path": 9
+       }
+      ],
+      "curve_ids": [
+       "L01"
+      ],
+      "status": "MAPPED",
+      "leader_match_mode": "brace_containment_line"
+     }
+    ],
+    "validation_checks": [
+     {
+      "check": "V1_label_points_to_existing_curve",
+      "ok": true,
+      "violations": []
+     },
+     {
+      "check": "V2_conflicting_ids_flagged",
+      "ok": true,
+      "violations": []
+     },
+     {
+      "check": "V3_no_duplicate_curve_identity",
+      "ok": true,
+      "violations": []
+     },
+     {
+      "check": "V4_cfv_subcategories_share_one_curve",
+      "ok": true,
+      "detail": [
+       {
+        "LBL04a": [
+         "L02"
+        ]
+       },
+       {
+        "LBL04b": [
+         "L02"
+        ]
+       },
+       {
+        "LBL04c": [
+         "L02"
+        ]
+       }
+      ]
+     },
+     {
+      "check": "V5_arrow_assignments_unambiguous",
+      "status": "WARN",
+      "small_margin_arrows": [
+       33
+      ],
+      "resolution": {
+       "arrow33": "apex lateral offset: top_x L10=398.4 (dx 3.0pt) vs L03=408.6 (dx 7.2pt); dr[32] is the brace-10 group leader -> L10"
+      }
+     },
+     {
+      "check": "V6_chain_reaches_arrowhead_base",
+      "ok": true,
+      "violations": []
+     }
+    ],
+    "unassigned_segments_resolved": {},
+    "decontamination_residuals_max_pt": 0.603,
+    "corrections_vs_previous_registry": {
+     "raft_no_sail": "C10 -> L10 (phantom leader L34b debunked: PDF path 34 holds two unrelated strokes; brace 10 + dr[32] serve the label)",
+     "coastal_freighter": "C7-adjacent -> L01 (brace 9 group)",
+     "sailing_full_keel": "unmapped -> L01 (brace 9 group)",
+     "fv_debris": "C8 -> L10 (brace 10 group)",
+     "surfboard_sea_kayak": "C8/C9 region -> L10 (brace 10 group)",
+     "bait_box_lightly_loaded": "C6-adjacent -> L04 (brace 8 group)"
+    }
    }
   },
   "N10": {
@@ -2356,6 +3435,109 @@
      "selected_curve": "normal"
     },
     "review_status": "PASS"
+   },
+   "uncertainty_budget": {
+    "title": "Figure N-10 POD uncertainty budget (corrective Phase 6)",
+    "date": "2026-11-27",
+    "printed_page": "N-10",
+    "physical_pdf_page": 459,
+    "coverage_reference": 0.7,
+    "curves": {
+     "normal": {
+      "central_digitized_POD_pct": 50.46322535211267,
+      "budget_components": {
+       "B1_coverage_axis_calibration_sigma_C": 0.00196,
+       "B2_pod_axis_calibration_sigma_pct": 0.119,
+       "B3_stroke_half_width": {
+        "coverage": 0.00065,
+        "pod_pct": 0.0547
+       },
+       "B4_interpolation_curvature": {
+        "err_pct": 0.0184,
+        "second_derivative": -59.3953,
+        "h_left": 0.0497,
+        "h_right": 0.0498
+       },
+       "B5_tick_fit_residual": {
+        "x_max_pt": 0.7533248967422423,
+        "y_max_pt": 0.5439897017045041
+       },
+       "raw_sigmas": {
+        "sigma_C_value_space": 0.00207,
+        "sigma_POD_value_space_pct": 0.131
+       }
+      },
+      "sensitivity_dPOD_dC_pct_per_C": 51.549,
+      "coverage_uncertainty_contribution_pct": 0.1066,
+      "mc_propagation": {
+       "mean_pct": 50.466,
+       "sd_pct": 0.16,
+       "p2_5_pct": 50.15,
+       "p97_5_pct": 50.783,
+       "n_draws": 4000
+      },
+      "interval_pct": [
+       50.143,
+       50.783
+      ],
+      "method": "vertex perturbation MC (4000 draws, seed 20261127) + analytic budget",
+      "assumptions": "uniform max-residual calibration error; uniform stroke half-width; vertices independent; piecewise-linear curve"
+     },
+     "ideal": {
+      "central_digitized_POD_pct": 62.04177867203219,
+      "budget_components": {
+       "B1_coverage_axis_calibration_sigma_C": 0.00196,
+       "B2_pod_axis_calibration_sigma_pct": 0.119,
+       "B3_stroke_half_width": {
+        "coverage": 0.00065,
+        "pod_pct": 0.0547
+       },
+       "B4_interpolation_curvature": {
+        "err_pct": 0.0257,
+        "second_derivative": -82.7609,
+        "h_left": 0.0497,
+        "h_right": 0.0498
+       },
+       "B5_tick_fit_residual": {
+        "x_max_pt": 0.7533248967422423,
+        "y_max_pt": 0.5439897017045041
+       },
+       "raw_sigmas": {
+        "sigma_C_value_space": 0.00207,
+        "sigma_POD_value_space_pct": 0.131
+       }
+      },
+      "sensitivity_dPOD_dC_pct_per_C": 70.443,
+      "coverage_uncertainty_contribution_pct": 0.1457,
+      "mc_propagation": {
+       "mean_pct": 62.041,
+       "sd_pct": 0.183,
+       "p2_5_pct": 61.682,
+       "p97_5_pct": 62.396,
+       "n_draws": 4000
+      },
+      "interval_pct": [
+       61.676,
+       62.408
+      ],
+      "method": "vertex perturbation MC (4000 draws, seed 20261127) + analytic budget",
+      "assumptions": "uniform max-residual calibration error; uniform stroke half-width; vertices independent; piecewise-linear curve"
+     }
+    },
+    "curve_selection": {
+     "rule_source": "IAMSAR Ch 4.6.14 (printed): upper curve ideal conditions, lower curve normal conditions, intermediate when between",
+     "selected": "normal",
+     "basis": "Q-1 on-scene conditions: visibility 5 NM (< ideal ~10 NM), ceiling 1500 ft (< ideal ~3000 ft), wind 210T/35 kt, seas 3-5 ft, fixed-wing aircraft - degraded vs ideal",
+     "planner_note": "curve choice made from printed rule + environment only, NOT to match the printed 50.2%"
+    },
+    "comparison_with_printed": {
+     "printed_Q13_POD_pct": 50.2,
+     "digitized_normal_pct": 50.46322535211267,
+     "difference_pct": 0.263,
+     "within_budget": true,
+     "status": "PASS_WITHIN_CHART_PRECISION"
+    },
+    "retired_assumption": "the previous +/-1.5 pct chart-reading precision had no budget; superseded by this component budget"
    }
   },
   "Q13_plot_extraction": {
@@ -9154,6 +10336,11 @@
     "note": "statistical sampling confidence only - distinct from digitization uncertainty of the plotted rectangle/axes"
    },
    "status": "REVIEW_REQUIRED"
+  },
+  "corrective_round_2026_11_27": {
+   "phase1_N3_mapping": "RESOLVED (C3/C4 conflict closed; 20/20 labels mapped; 0 unassigned segments; V1-V4, V6 OK, V5 WARN resolved)",
+   "phase6_N10_budget": "normal POD@0.70 = 50.46% +- 0.16 (MC SD); printed 50.2% inside interval -> PASS_WITHIN_CHART_PRECISION",
+   "production_change": "NONE (proposed patch only: PROPOSED_LEEWAY_MAPPING_PATCH.md)"
   }
  },
  "test_battery": {
