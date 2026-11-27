@@ -28,6 +28,8 @@ import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 export type GeometricCode = 'VS' | 'SS' | 'PS' | 'CS' | 'CSC';
 
 export interface IamsarPatternInputs {
+  /** SRU IAMSAR yang dipilih dari lembar alokasi aset untuk pola peta. */
+  assetRef?: string;
   /** Datum pencarian (terima desimal / derajat-menit + belahan). */
   lat: string;
   lng: string;
@@ -87,6 +89,7 @@ export const IAMSAR_PATTERN_DEFAULTS: IamsarPatternInputs = {
  * yang tergambar di worksheet/peta. IAMSAR_PATTERN_DEFAULTS TETAP fixture uji.
  */
 export const IAMSAR_PATTERN_CLEAN_INPUTS: IamsarPatternInputs = {
+  assetRef: '',
   lat: '-',
   lng: '-',
   mode: 'pattern',
@@ -107,6 +110,22 @@ export const IAMSAR_PATTERN_CLEAN_INPUTS: IamsarPatternInputs = {
   variant: '' as IamsarPatternInputs['variant'],
   side: '' as IamsarPatternInputs['side'],
 };
+
+export const IAMSAR_PATTERN_STORAGE_KEY = 'sar.iamsar.pattern.v1';
+
+export function applyIamsarPatternInputPatch(patch: Partial<IamsarPatternInputs>): IamsarPatternInputs {
+  if (typeof window === 'undefined') return { ...IAMSAR_PATTERN_CLEAN_INPUTS, ...patch };
+  let saved: { inputs?: Partial<IamsarPatternInputs>; [key: string]: unknown } = {};
+  try {
+    saved = JSON.parse(window.localStorage.getItem(IAMSAR_PATTERN_STORAGE_KEY) ?? '{}');
+  } catch {
+    saved = {};
+  }
+  const inputs = { ...IAMSAR_PATTERN_CLEAN_INPUTS, ...(saved.inputs ?? {}), ...patch };
+  window.localStorage.setItem(IAMSAR_PATTERN_STORAGE_KEY, JSON.stringify({ ...saved, inputs, snapshot: null }));
+  window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-input-updated', { detail: inputs }));
+  return inputs;
+}
 
 const num = (raw: string): number | null => {
   const v = parseFloat(raw.trim());

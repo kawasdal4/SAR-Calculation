@@ -81,6 +81,7 @@ import type { Ws1Derived, Ws1Measured } from '@/components/sar/worksheets/Worksh
 import CaseManager from '@/components/sar/CaseManager';
 import AusSarManualDialog from '@/components/sar/AusSarManualDialog';
 import IamsarManualDialog from '@/components/sar/IamsarManualDialog';
+import IamsarDecisionCenter from '@/components/sar/iamsarForm/IamsarDecisionCenter';
 import { TableRefContext, type TableRefRequest } from '@/components/sar/TableRefContext';
 import ExportButtons from '@/components/sar/ExportButtons';
 import CopyrightFooter from '@/components/sar/CopyrightFooter';
@@ -3463,14 +3464,17 @@ export default function Home() {
               {/* Tombol Manual referensi (per profil): AusSAR → Manual SAR AUS
                   (Combined + Appendix I/J/K); IAMSAR → Referensi IAMSAR Vol I–III (R2). */}
               {activeProfile.id === 'iamsar' ? (
-                <button
-                  type="button"
-                  onClick={() => setIsIamsarManualOpen(true)}
-                  title="Buka referensi IAMSAR Manual 2022 (Vol I Organisasi, Vol II Mission Coordination + App. N/L, Vol III Mobile Facilities + App. D/E/F)"
-                  className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-blue-400/40"
-                >
-                  <BookOpen className="h-3.5 w-3.5" /> Manual IAMSAR
-                </button>
+                <>
+                  <IamsarDecisionCenter onShowTab={setActiveTab} />
+                  <button
+                    type="button"
+                    onClick={() => setIsIamsarManualOpen(true)}
+                    title="Buka referensi IAMSAR Manual 2022 (Vol I Organisasi, Vol II Mission Coordination + App. N/L, Vol III Mobile Facilities + App. D/E/F)"
+                    className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-blue-400/40"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" /> Manual IAMSAR
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"

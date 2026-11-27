@@ -12,6 +12,7 @@ import { ClipboardCheck, Compass, RotateCcw } from 'lucide-react';
 import {
   computeIamsarPattern,
   iamsarLkpDatumBearing,
+  IAMSAR_PATTERN_STORAGE_KEY,
   IAMSAR_PATTERN_CLEAN_INPUTS,
   PATTERN_EDITION,
   type GeometricCode,
@@ -23,8 +24,6 @@ import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from './ProvenanceBadg
 import IamsarSceneSvg from './IamsarSceneSvg';
 import IamsarTabLink from './iamsar/IamsarTabLink';
 import { cn } from '@/lib/utils';
-
-const STORAGE_KEY = 'sar.iamsar.pattern.v1';
 
 // Kode pola memakai ISTILAH ASLI IAMSAR Manual Vol II §5.5 (tidak diterjemahkan).
 const CODE_LABELS: Record<GeometricCode, string> = {
@@ -45,7 +44,7 @@ interface PersistedState {
 function loadPersisted(): PersistedState {
   if (typeof window === 'undefined') return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(IAMSAR_PATTERN_STORAGE_KEY);
     if (!raw) return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (!parsed || typeof parsed !== 'object' || !parsed.inputs) {
@@ -68,7 +67,7 @@ export default function IamsarPatternWorksheet() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ inputs, snapshot }));
+      window.localStorage.setItem(IAMSAR_PATTERN_STORAGE_KEY, JSON.stringify({ inputs, snapshot }));
       // Broadcast untuk overlay pola pada kontainer media (Peta Laut/Darat/
       // ONC menggambar leg pola dari state yang SAMA — satu sumber).
       window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
@@ -76,6 +75,16 @@ export default function IamsarPatternWorksheet() {
       /* storage penuh / diblokir — panel tetap berjalan tanpa persist */
     }
   }, [inputs, snapshot]);
+
+  useEffect(() => {
+    const onDecisionUpdate = (event: Event) => {
+      const nextInputs = (event as CustomEvent<IamsarPatternInputs>).detail;
+      if (!nextInputs) return;
+      setState({ inputs: nextInputs, snapshot: null });
+    };
+    window.addEventListener('sar:iamsar-pattern-input-updated', onDecisionUpdate);
+    return () => window.removeEventListener('sar:iamsar-pattern-input-updated', onDecisionUpdate);
+  }, []);
 
   const inputsKey = useMemo(() => JSON.stringify(inputs), [inputs]);
   const computed = useMemo(() => computeIamsarPattern(inputs), [inputs]);
