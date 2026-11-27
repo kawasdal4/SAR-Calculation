@@ -30,6 +30,7 @@ import {
   composeBasarnasDtgText,
   computeAswFromRows,
   detectAswWindowMode,
+  serializeAswSourceWindData,
 } from '@/lib/sar/iamsarAswIntervals';
 import { computeASW } from '@/lib/sar/sarCalculations';
 import { normalizeAngle } from '@/lib/sar/geo';
@@ -599,6 +600,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
   let aswSpeed: number | null = null;
   if (surface.length >= 2) {
     const asw: Record<string, string> = {};
+    asw['asw.sourceWindData'] = serializeAswSourceWindData(surface);
     // Contoh pengisian profil AusSAR (AusSAR Manual §4.7.59 — rata-rata angin
     // per periode sinkoptik "or part thereof"): rentang distress→datum
     // dipotong per jendela observasi, baris pertama mulai tepat di jam

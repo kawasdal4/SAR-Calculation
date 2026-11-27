@@ -21,6 +21,7 @@ import {
   buildAswIntervals,
   buildAswWorksheetRows,
   detectAswWindowMode,
+  parseAswSourceWindData,
   toBasarnasDtgZ,
 } from './iamsarAswIntervals';
 import { parseDegText } from './iamsarWs1State';
@@ -280,6 +281,32 @@ export function sanitizeIamsarAswRows(
   aiFilled: Record<string, string> = {},
 ): Record<string, string> {
   const result = { ...inputValues };
+  const sourceKey = 'asw.sourceWindData';
+  const sourceRaw = result[sourceKey] ?? existingValues[sourceKey] ?? '';
+  if (sourceRaw) {
+    result[sourceKey] = sourceRaw;
+    const sourceRows = parseAswSourceWindData(sourceRaw);
+    const distress = result['asw.distressTime'] ?? existingValues['asw.distressTime'] ?? '';
+    const datum = result['asw.datumTime'] ?? existingValues['asw.datumTime'] ?? '';
+    const modeRaw = result['asw.obsIntervalMode'] ?? existingValues['asw.obsIntervalMode'];
+    const mode = modeRaw === '3h' || modeRaw === '6h' ? modeRaw : undefined;
+    const rebuilt = sourceRows.length >= 2 && distress && datum
+      ? buildAswWorksheetRows(sourceRows, distress, datum, mode)
+      : null;
+    if (rebuilt) {
+      for (let r = 1; r <= 8; r += 1) {
+        const row = rebuilt[r - 1];
+        result[`asw.A.1-r${r}-time`] = row?.timeObs ?? '';
+        result[`asw.A.1-r${r}-intFrom`] = row?.intFrom ?? '';
+        result[`asw.A.1-r${r}-intTo`] = row?.intTo ?? '';
+        result[`asw.A.1-r${r}-hours`] = row ? String(row.hours) : '';
+        result[`asw.A.1-r${r}-dir`] = row?.windDirFrom === null || row?.windDirFrom === undefined ? '' : String(row.windDirFrom);
+        result[`asw.A.1-r${r}-spd`] = row?.windSpeedKts === null || row?.windSpeedKts === undefined ? '' : String(row.windSpeedKts);
+      }
+      if (!modeRaw) result['asw.obsIntervalMode'] = detectAswWindowMode(sourceRows);
+      return result;
+    }
+  }
   for (let r = 1; r <= 8; r += 1) {
     const timeKey = `asw.A.1-r${r}-time`;
     const fromKey = `asw.A.1-r${r}-intFrom`;

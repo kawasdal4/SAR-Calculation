@@ -25,6 +25,7 @@ import {
   buildAswIntervals,
   buildAswWorksheetRows,
   detectAswWindowMode,
+  serializeAswSourceWindData,
 } from '../sar/iamsarAswIntervals';
 
 // ── Primitif teks ───────────────────────────────────────────────────────────
@@ -2133,6 +2134,11 @@ export function formatIamsarAswCaseDataAnchor(
       ? buildAswWorksheetRows(series, opts.distressText, opts.datumText)
       : null;
   const values: Record<string, string> = {};
+  // Retain the full date-qualified source series apart from the visible
+  // window rows. The UI may regenerate intervals later (mode/time edits),
+  // and must still be able to populate the first 0600 row and distinguish
+  // repeated midnight/0600 observations across dates.
+  values['asw.sourceWindData'] = serializeAswSourceWindData(series);
   if (winRows) {
     for (const row of winRows) {
       const r = row.r;

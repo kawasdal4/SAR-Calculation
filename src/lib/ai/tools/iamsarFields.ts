@@ -106,7 +106,9 @@ export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
   // BMKG: Per 6 Jam / Per 3 Jam" di panel perhitungan ASW) — mode mengubah
   // cara pemotongan baris distress→datum (6 jendela × 6 jam vs 8 jendela
   // × 3 jam per hari) sehingga Σ jam (D) tetap = durasi distress→datum.
-  'iamsar-asw': ['asw.distressTime', 'asw.datumTime', 'asw.obsIntervalMode'],
+  // Hidden source series keeps date-qualified observations distinct after
+  // worksheet rows are regenerated (e.g. 0600 on consecutive days).
+  'iamsar-asw': ['asw.distressTime', 'asw.datumTime', 'asw.obsIntervalMode', 'asw.sourceWindData'],
   // Master prompt §7/§8 — data kasus untuk ETA on-scene & sunset (BUKAN
   // kalkulasi AI: transit satu arah/ETA/sunset tetap dihitung engine dari
   // Alokasi Aset + modul sunset NOAA; AI hanya mengusulkan waktu keberangkatan
@@ -587,7 +589,8 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
         if (hh <= 23 && mm <= 59) normalized = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
       }
     }
-    values[key] = (normalized ?? trimmedValue).slice(0, MAX_VALUE_LENGTH);
+    const maxLength = key === 'asw.sourceWindData' ? 2000 : MAX_VALUE_LENGTH;
+    values[key] = (normalized ?? trimmedValue).slice(0, maxLength);
   }
   if (Object.keys(values).length === 0) {
     // Tidak ada satu pun nilai valid — bila semuanya kunci asing, laporkan

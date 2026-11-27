@@ -302,6 +302,36 @@ export interface AswWorksheetRow {
   matched: boolean;
 }
 
+/** Parse the AI/case source observations retained separately from the
+ * distress-to-datum worksheet rows. Keeping source dates here prevents
+ * repeated 0000/0600 observations on different days from collapsing into one
+ * worksheet clock label. */
+export function parseAswSourceWindData(raw: string): Array<{ obsTime: string; windDirFrom: number; windSpeedKts: number }> {
+  if (!raw.trim()) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const row = item as Record<string, unknown>;
+      const obsTime = typeof row.obsTime === 'string' ? row.obsTime.trim() : '';
+      const windDirFrom = Number(row.windDirFrom);
+      const windSpeedKts = Number(row.windSpeedKts);
+      if (!obsTime || !Number.isFinite(windDirFrom) || windDirFrom < 0 || windDirFrom > 360
+        || !Number.isFinite(windSpeedKts) || windSpeedKts < 0) return [];
+      return [{ obsTime, windDirFrom, windSpeedKts }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function serializeAswSourceWindData(
+  rows: ReadonlyArray<{ obsTime: string; windDirFrom: number; windSpeedKts: number }>,
+): string {
+  return JSON.stringify(rows.map(({ obsTime, windDirFrom, windSpeedKts }) => ({ obsTime, windDirFrom, windSpeedKts })));
+}
+
 /**
  * Baris worksheet ASW gaya profil AusSAR: rentang distress→datum dipotong per
  * jendela observasi sinkoptik; angin (B/C) dipasangkan dari deret soal per

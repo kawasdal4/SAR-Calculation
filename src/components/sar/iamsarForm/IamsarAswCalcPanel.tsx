@@ -23,7 +23,7 @@ import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import { lookupValue } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { generateAswObservationTimes } from '@/lib/sar/aswTime';
-import { aswNormalizeClockText, toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
+import { aswNormalizeClockText, buildAswWorksheetRows, parseAswSourceWindData, toBasarnasDtgZ } from '@/lib/sar/iamsarAswIntervals';
 import { deriveAswDistressFromAdwB13 } from '@/methods/iamsar/forms/aswDistress';
 
 const ROW_N = 8;
@@ -101,6 +101,10 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   const rows = Array.from({ length: ROW_N }, (_, i) => i + 1);
 
   const v = (key: string) => lookupValue(store, key);
+  const setManualWindValue = (key: string, value: string) => {
+    setValue('asw.sourceWindData', '');
+    setValue(key, value);
+  };
   const val = (key: string, fallback: string) => {
     const raw = v(key).trim();
     return raw === '' ? fallback : raw;
@@ -124,11 +128,31 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   // (±1,5 jam sekitar jam observasi, batas setengah jam seperti 22.30–01.30).
   const mode = (v('asw.obsIntervalMode').trim() === '3h' ? '3h' : '6h') as '6h' | '3h';
   const datumText = v('asw.datumTime').trim();
+  const sourceWindData = v('asw.sourceWindData');
 
   const regenerateRows = (nextMode: '6h' | '3h' = mode) => {
     const distress = distressText;
     const datum = datumText;
     if (!distress || !datum) return;
+    const sourceRows = parseAswSourceWindData(sourceWindData);
+    const rebuilt = sourceRows.length >= 2
+      ? buildAswWorksheetRows(sourceRows, distress, datum, nextMode)
+      : null;
+    if (rebuilt) {
+      rebuilt.forEach((row) => {
+        const r = row.r;
+        setValue(`asw.A.1-r${r}-time`, row.timeObs);
+        setValue(`asw.A.1-r${r}-intFrom`, row.intFrom);
+        setValue(`asw.A.1-r${r}-intTo`, row.intTo);
+        setValue(`asw.A.1-r${r}-hours`, String(row.hours));
+        setValue(`asw.A.1-r${r}-dir`, row.windDirFrom === null ? '' : String(row.windDirFrom));
+        setValue(`asw.A.1-r${r}-spd`, row.windSpeedKts === null ? '' : String(row.windSpeedKts));
+      });
+      for (let r = rebuilt.length + 1; r <= ROW_N; r += 1) {
+        ['time', 'intFrom', 'intTo', 'hours', 'dir', 'spd'].forEach((c) => setValue(`asw.A.1-r${r}-${c}`, ''));
+      }
+      return;
+    }
     const gen = generateAswObservationTimes(distress, datum, nextMode);
     if (gen.length === 0) return;
     // Angin lama diikat per JAM OBSERVASI ("0600") — jam obs 00/06/12/18 sama
@@ -175,11 +199,11 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
   const lastCutRef = useRef<string>('');
   useEffect(() => {
     if (!distressText || !datumText) return;
-    const key = `${distressText}|${datumText}|${mode}`;
+    const key = `${distressText}|${datumText}|${mode}|${sourceWindData}`;
     if (lastCutRef.current === key) return;
     lastCutRef.current = key;
     regenerateRows(mode);
-  }, [distressText, datumText, mode]);
+  }, [distressText, datumText, mode, sourceWindData]);
 
   const clearRows = () => {
     rows.forEach((r) => {
@@ -190,6 +214,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
     setValue('asw.distressTime', '');
     setValue('asw.datumTime', '');
     setValue('asw.obsIntervalMode', '6h');
+    setValue('asw.sourceWindData', '');
     lastCutRef.current = '';
   };
 
@@ -336,8 +361,8 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
                       inputMode="numeric"
                       value={v(`asw.A.1-r${r}-time`)}
                       placeholder="1800"
-                      onBlur={(e) => setValue(`asw.A.1-r${r}-time`, normHhmm(e.target.value))}
-                      onChange={(e) => setValue(`asw.A.1-r${r}-time`, e.target.value)}
+                      onBlur={(e) => setManualWindValue(`asw.A.1-r${r}-time`, normHhmm(e.target.value))}
+                      onChange={(e) => setManualWindValue(`asw.A.1-r${r}-time`, e.target.value)}
                       title={`A.1 baris ${r} — Time of observation (HHMM)`}
                       className={CELL_INPUT}
                     />
@@ -382,7 +407,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
                       inputMode="numeric"
                       value={v(`asw.A.1-r${r}-dir`)}
                       placeholder="000"
-                      onChange={(e) => setValue(`asw.A.1-r${r}-dir`, e.target.value)}
+                      onChange={(e) => setManualWindValue(`asw.A.1-r${r}-dir`, e.target.value)}
                       title={`A.1 baris ${r} — (B) arah angin FROM (°T)`}
                       className={CELL_INPUT}
                     />
@@ -393,7 +418,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
                       inputMode="decimal"
                       value={v(`asw.A.1-r${r}-spd`)}
                       placeholder="0"
-                      onChange={(e) => setValue(`asw.A.1-r${r}-spd`, e.target.value)}
+                      onChange={(e) => setManualWindValue(`asw.A.1-r${r}-spd`, e.target.value)}
                       title={`A.1 baris ${r} — (C) kecepatan angin (kts)`}
                       className={CELL_INPUT}
                     />

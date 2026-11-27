@@ -301,7 +301,15 @@ export default function IamsarFormChainTab({
     const key = passToggle && field.storeKey.startsWith('adw.pass.')
       ? field.storeKey.replace('adw.pass.', `adw.${activePass}.`)
       : field.storeKey;
-    set(key)(value);
+    setStore((prev) => {
+      const aiFilled = { ...(prev.aiFilled ?? {}) };
+      delete aiFilled[key];
+      const values = { ...prev.values, [key]: value };
+      // Wind source is only authoritative until a planner edits an ASW row.
+      // Clear the hidden source series so a later rebuild cannot overwrite it.
+      if (/^asw\.A\.1-r\d+-(?:time|dir|spd)$/.test(key)) values['asw.sourceWindData'] = '';
+      return withIamsarStoreEdited({ ...prev, values, aiFilled });
+    });
   };
 
   const getEditText = (fieldId: string) => {
