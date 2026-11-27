@@ -28,6 +28,9 @@ import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import type { LatLng } from '@/lib/sar/geo';
 import { distanceNm, bearingDeg } from '@/lib/sar/geo';
 import { upsDirect } from '@/lib/sar/upsGeodesic';
+import { readIamsarAssetAllocPersist } from './iamsarAssetAllocStore';
+import { computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrackSpacing } from '@/methods/iamsar/assetPattern';
+import { sanitizeIamsarOperationGroup, validateIamsarMultiUnit, IAMSAR_OPERATION_GROUP_KEY } from '@/methods/iamsar/multiUnit';
 import { parseDegText } from './iamsarWs1State';
 import type { IamsarAeroPlot } from '@/lib/ai/iamsarCasePlan';
 import {
@@ -675,6 +678,68 @@ export function buildIamsarMapOverlay(
   }
 
   const center = searchArea?.center ?? lkp ?? datumLeft ?? datumRight ?? null;
+
+  // Multi-unit overlay — use the same per-SRU pattern engine as allocation
+  // worksheets. The displayed track lines are planned ideal geometry, not
+  // actual flown/surfaced tracks.
+  if (typeof window !== 'undefined') {
+    const groupRaw = (() => { try { return JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null'); } catch { return null; } })();
+    const group = sanitizeIamsarOperationGroup(groupRaw);
+    const air = readIamsarAssetAllocPersist('udara');
+    const sea = readIamsarAssetAllocPersist('laut');
+    const units = [air, sea].flatMap((saved) => saved.assets.map((asset) => ({ asset, plan: saved.plansByAsset?.[asset.id] })));
+    if (group.mode === 'multi') {
+      const colors = ['#7c3aed', '#ea580c', '#0891b2', '#16a34a', '#db2777', '#4f46e5', '#ca8a04'];
+      units.forEach(({ asset, plan }, index) => {
+        if (!plan || !plan.code) return;
+        const color = colors[index % colors.length];
+        let eaValue = NaN;
+        if (plan.eaColumn > 0) {
+          try {
+            const form = JSON.parse(window.localStorage.getItem('sar.iamsar.forms.v2') ?? 'null') as { values?: Record<string, string> } | null;
+            eaValue = Number.parseFloat(form?.values?.[`ea.c${plan.eaColumn}.s`] ?? '');
+          } catch { eaValue = NaN; }
+        }
+        // Pattern plan may carry a preliminary S; final S is resolved from the
+        // live form store by worksheet consumers. Map falls back only to the
+        // explicit preliminary value when a final column snapshot is absent.
+        const eff = resolveEffectiveTrackSpacing(plan, Number.isFinite(eaValue) && eaValue > 0 ? eaValue : null);
+        const geometry = computeAssetPatternGeometry(plan, eff.sNm);
+        const points = effectivePlanPoints(plan, geometry, eff.sNm);
+        const label = `${plan.callSign || asset.name || asset.id} · ${plan.subAreaId} · ${plan.code}`;
+        if (points.csp) markers.push({ position: points.csp, label: `${label} · CSP`, showLabel: true, color, isStart: true, source: 'Alokasi Aset SRU · geometry engine IAMSAR' });
+        if (points.exit) markers.push({ position: points.exit, label: `${label} · Exit`, showLabel: true, color, source: 'Alokasi Aset SRU · waypoint akhir / override planner' });
+        geometry.result?.segments.forEach((segment) => lines.push({ from: segment.from, to: segment.to, color, weight: 2, label: `${label} · leg ${segment.legIndex}`, source: `Search Pattern ${plan.code} · S ${eff.sNm ?? '—'} NM` }));
+        if (plan.center && ['PS','CS','CSC'].includes(plan.code) && plan.lengthNm > 0 && plan.widthNm > 0) {
+          const hL = plan.lengthNm / 2; const hW = plan.widthNm / 2; const b = plan.orientationDeg;
+          const corners = [
+            upsDirect(upsDirect(plan.center, b, hL), b + 90, hW),
+            upsDirect(upsDirect(plan.center, b + 90, hW), b + 180, hL),
+            upsDirect(upsDirect(plan.center, b + 180, hL), b + 270, hW),
+            upsDirect(upsDirect(plan.center, b + 270, hW), b, hL),
+          ];
+          polygons.push({ points: corners, color, fillColor: color, fillOpacity: 0.06, label: `${label} · planned sub-area`, designation: plan.subAreaId, facility: asset.name, source: 'Search Pattern worksheet · dimensi/orientasi planner' });
+        }
+      });
+      if (group.method === 'csc') {
+        const aircraft = units.find(({ asset, plan }) => (asset.type === 'fixed-wing-aircraft' || asset.type === 'helicopter') && plan?.code === 'CS' && plan.center && plan.lengthNm > 0);
+        const vessel = units.find(({ asset }) => !['fixed-wing-aircraft','helicopter'].includes(asset.type));
+        if (aircraft?.plan?.center && vessel) {
+          const start = upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg + 180, aircraft.plan.lengthNm / 2);
+          const end = upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg, aircraft.plan.lengthNm / 2);
+          const color = '#0369a1';
+          lines.push({ from: start, to: end, color, weight: 3, arrow: true, label: `${vessel.asset.name || vessel.asset.id} · CSC surface track (planner review)`, source: 'Derivasi geometri dari major axis area CS; arah creep dan koordinasi akhir harus diverifikasi planner' });
+          markers.push({ position: start, label: `${vessel.plan?.callSign || vessel.asset.name || vessel.asset.id} · CSC track start`, color, showLabel: true, source: 'CSC · track pendamping derivasi geometri' });
+          markers.push({ position: end, label: `${vessel.plan?.callSign || vessel.asset.name || vessel.asset.id} · CSC track end`, color, showLabel: true, source: 'CSC · track pendamping derivasi geometri' });
+        } else {
+          warnings.push('Multi-unit CSC: lengkapi aircraft CS dengan pusat, panjang, dan orientation serta satu vessel agar track major-axis dapat diproyeksikan.');
+        }
+      }
+      const issues = validateIamsarMultiUnit(group, units.map(({ asset, plan }) => ({ id: asset.id, name: asset.name, type: asset.type, plan: plan ?? ({ assetId: asset.id, code: '', subAreaId: asset.assignedSubArea ?? '-', callSign: '', searchAltitudeM: 0, commenceTime: '', searchRole: '' } as never) })));
+      warnings.push(...issues.map((warning) => `Multi-unit: ${warning}`));
+      warnings.push('Garis pola adalah geometri rencana. Catat actual track dan area yang belum dicari secara terpisah setelah pelaksanaan.');
+    }
+  }
   return {
     center,
     lkp,

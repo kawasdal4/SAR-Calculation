@@ -208,7 +208,7 @@ export default function IamsarAssetPatternPanel({
 }: IamsarAssetPatternPanelProps) {
   const needsS = patternNeedsTrackSpacing(plan.code);
   const eaCol = plan.eaColumn >= 1 ? eaColumns.find((c) => c.col === plan.eaColumn) : undefined;
-  const csc = plan.code === 'CSC'
+  const csc = plan.code === 'CSC' && domain === 'udara'
     ? cscSurfaceSpeedKts(effS.sNm ?? 0, asset.searchSpeedKts, geometry.result?.segments[0]?.distanceNm ?? 0)
     : null;
   const sketch = useMemo(
@@ -294,6 +294,17 @@ export default function IamsarAssetPatternPanel({
             })}
           </select>
         </div>
+      </div>
+
+      {/* Identitas dan jadwal koordinasi per Search Unit (Appendix H/T). */}
+      <div className="grid grid-cols-2 gap-2 rounded border border-cyan-200 bg-cyan-50/70 p-2 md:grid-cols-5">
+        <div><label className={labelCls}>SRU Call Sign</label><input value={plan.callSign} onChange={(e) => onUpdate({ callSign: e.target.value })} className={inputCls} placeholder="Call sign"/></div>
+        <div><label className={labelCls}>Search Altitude (m)</label><input type="number" min="0" value={plan.searchAltitudeM || ''} onChange={(e) => onUpdate({ searchAltitudeM: Number(e.target.value) || 0 })} className={inputCls} placeholder="ditetapkan planner"/></div>
+        <div><label className={labelCls}>ETA On-scene</label><input type="time" value={plan.arrivalTime} onChange={(e) => onUpdate({ arrivalTime: e.target.value })} className={inputCls}/></div>
+        <div><label className={labelCls}>Commence Search</label><input type="time" value={plan.commenceTime} onChange={(e) => onUpdate({ commenceTime: e.target.value })} className={inputCls}/></div>
+        <div><label className={labelCls}>Urutan Search</label><input type="number" min="0" step="1" value={plan.searchSequence || ''} onChange={(e) => onUpdate({ searchSequence: Number(e.target.value) || 0 })} className={inputCls}/></div>
+        <div><label className={labelCls}>Peran / sensor</label><select value={plan.searchRole} onChange={(e) => onUpdate({ searchRole: (e.target.value || '') as IamsarAssetPatternPlan['searchRole'] })} className={inputCls}><option value="">— pilih —</option><option value="visual">Visual</option><option value="electronic">Electronic</option><option value="surface">Surface lookout</option></select></div>
+        <p className="col-span-2 self-end text-[9px] text-slate-600 md:col-span-4">Acuan ketinggian dan waktu ditetapkan planner/ACO. Kolom ini merekam koordinasi; tidak mengatur clearance operasi.</p>
       </div>
 
       {/* ================= Baris 2: track spacing ================= */}
@@ -549,7 +560,7 @@ export default function IamsarAssetPatternPanel({
       </div>
 
       {/* CSC — hubungan kecepatan koordinasi §5.5.13 (HANYA untuk CSC) */}
-      {plan.code === 'CSC' && (
+      {plan.code === 'CSC' && domain === 'udara' && (
         <div className="rounded border border-teal-300 bg-teal-50/70 px-2 py-1.5 text-[9px] text-teal-900">
           <b>Coordinated Creeping Line (§5.5.13):</b> Vs = (S × Va) / (L + S) = ({effS.sNm ?? '—'} × {asset.searchSpeedKts || '—'}) / ({geometry.result?.segments[0]?.distanceNm?.toFixed(1) ?? '—'} + {effS.sNm ?? '—'}) = <b>{csc != null ? `${csc.toFixed(2)} kt` : '— (S/Va/L belum lengkap)'}</b> — kecepatan kapal permukaan pendamping. Rumus ini HANYA untuk CSC, bukan pola lain.
         </div>

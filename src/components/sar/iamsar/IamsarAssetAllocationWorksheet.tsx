@@ -83,6 +83,7 @@ import {
 } from '@/methods/iamsar/assetPattern';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import IamsarAssetPatternPanel from './IamsarAssetPatternPanel';
+import IamsarMultiUnitPanel from './IamsarMultiUnitPanel';
 import {
   EST_TEMPLATE_PATH,
 } from '@/methods/iamsar/estWorksheet';
@@ -269,7 +270,6 @@ export default function IamsarAssetAllocationWorksheet({
       };
     }
     return { routes, blockedAssetIds };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assets, plansByAsset, formStore.values['ea.c1.s'], formStore.values['ea.c2.s'], formStore.values['ea.c3.s'], formStore.values['ea.c4.s'], formStore.values['ea.c5.s']]);
 
   const summary = useMemo(() => {
@@ -560,6 +560,7 @@ export default function IamsarAssetAllocationWorksheet({
 
   return (
     <div className="space-y-5">
+      <IamsarMultiUnitPanel domain={domain} assets={assets} plansByAsset={plansByAsset} />
       {/* Main Container Card */}
       <Card className="border-slate-300 shadow-sm bg-white overflow-hidden text-slate-800">
         <CardHeader className="bg-slate-100 border-b border-slate-300 py-3.5 px-4">

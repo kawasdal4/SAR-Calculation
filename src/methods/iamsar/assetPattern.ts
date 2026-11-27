@@ -197,6 +197,13 @@ export interface IamsarAssetPatternPlan {
   confirmedSig: string | null;
   maxIterations: number;
   history: IamsarAssetChainIteration[];
+  /** Koordinasi multi-unit; diisi planner, bukan diestimasi dari geometri. */
+  callSign: string;
+  searchAltitudeM: number;
+  arrivalTime: string;
+  commenceTime: string;
+  searchSequence: number;
+  searchRole: 'visual' | 'electronic' | 'surface' | '';
 }
 
 /** Rencana kosong (tanpa nilai rekaan — semua keputusan planner). */
@@ -231,6 +238,12 @@ export function emptyAssetPatternPlan(assetId: string): IamsarAssetPatternPlan {
     confirmedSig: null,
     maxIterations: 5,
     history: [],
+    callSign: '',
+    searchAltitudeM: 0,
+    arrivalTime: '',
+    commenceTime: '',
+    searchSequence: 0,
+    searchRole: '',
   };
 }
 
@@ -317,6 +330,12 @@ export function sanitizeAssetPatternPlan(raw: unknown, assetId: string): IamsarA
     confirmedSig: typeof p.confirmedSig === 'string' && p.confirmedSig !== '' ? p.confirmedSig : null,
     maxIterations: num(p.maxIterations) > 0 ? Math.round(num(p.maxIterations)) : 5,
     history: Array.isArray(p.history) ? p.history.slice(-48).map(normalizeHistoryEntry) : [],
+    callSign: typeof p.callSign === 'string' ? p.callSign : '',
+    searchAltitudeM: num(p.searchAltitudeM),
+    arrivalTime: typeof p.arrivalTime === 'string' ? p.arrivalTime : '',
+    commenceTime: typeof p.commenceTime === 'string' ? p.commenceTime : '',
+    searchSequence: Math.max(0, Math.round(num(p.searchSequence))),
+    searchRole: p.searchRole === 'visual' || p.searchRole === 'electronic' || p.searchRole === 'surface' ? p.searchRole : '',
   };
 }
 

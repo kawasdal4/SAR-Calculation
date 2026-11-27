@@ -46,6 +46,7 @@ import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { buildIamsarMapOverlay, iamsarWarningLink, type IamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import { IAMSAR_ASSET_ALLOC_CHANGED_EVENT } from '@/lib/sar/iamsarAssetAllocStore';
 import { resolveIamsarMapDomainPlan, iamsarOverlayMediaForDomain } from '@/lib/sar/iamsarMapDomain';
 import { detectLkpEnvironment } from '@/lib/sar/iamsarLandDetect';
 import IamsarTabLink from './IamsarTabLink';
@@ -238,9 +239,16 @@ export default function IamsarWorksheetMedia({
   const live = useIamsarFormStoreLive();
   const effectiveStore = storeProp ?? live.store;
   const effectiveResults = resultsProp ?? live.results;
+  const [assetOverlayRevision, setAssetOverlayRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setAssetOverlayRevision((value) => value + 1);
+    window.addEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => { window.removeEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh); window.removeEventListener('storage', refresh); };
+  }, []);
   const overlay = useMemo(
     () => buildIamsarMapOverlay(effectiveStore, effectiveResults),
-    [effectiveStore, effectiveResults],
+    [effectiveStore, effectiveResults, assetOverlayRevision],
   );
   // PEMILIHAN PETA BERDASARKAN LKP (prompt §2): keputusan operator map.domain
   // menentukan urutan media (utama dulu) — TIDAK dari jenis SRU. Bila keputusan

@@ -75,6 +75,7 @@ export const iamsarAssetAllocStorageKey = (domain: IamsarAssetAllocDomain): stri
 
 /** Event live-sync instansi worksheet yang sedang ter-mount (tab domain itu aktif). */
 export const IAMSAR_ASSET_CASE_EVENT = 'sar:iamsar-assets-case';
+export const IAMSAR_ASSET_ALLOC_CHANGED_EVENT = 'sar:iamsar-asset-alloc-changed';
 
 export interface IamsarAssetCaseEventDetail {
   domain: IamsarAssetAllocDomain;
@@ -112,6 +113,7 @@ export function writeIamsarAssetAllocPersist(domain: IamsarAssetAllocDomain, per
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(iamsarAssetAllocStorageKey(domain), JSON.stringify(persist));
+    window.dispatchEvent(new CustomEvent(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, { detail: { domain } }));
   } catch {
     // kuota/pribadi mode — abaikan, UI tetap jalan.
   }
