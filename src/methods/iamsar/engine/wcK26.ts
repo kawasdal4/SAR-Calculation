@@ -12,12 +12,43 @@
  *  7. WCe (kts) — INPUT estimasi (bukan hasil engine).
  *  8. Menuang ke TWC B.3.
  *
- * Hemisfer = KEPUTUSAN OPERATOR ('north'|'south'), tidak dipilih diam-diam;
- * UI menyarankan hemisfer dari latitudo datum (saran, tetap dipilih operator).
+ * Hemisfer = OTOMATIS dari lintang Search Object (posisi awal worksheet
+ * Datum A.3 / fallback ADW A.2) per Figure N-1 (IAMSAR Vol II 2022):
+ *   - di utara 10°N           → hemisfer utara   (divergence 30° ke kanan/right)
+ *   - di selatan 10°S         → hemisfer selatan (divergence 30° ke kiri/left)
+ *   - pita ekuator 10°N–10°S  → divergence 0°
+ * Bukan pilihan operator; nilai store 'wc.hemi' hanya fallback bila
+ * koordinat Search Object belum tersedia (fail-closed, tanpa karangan).
  */
+
 import { normalizeAngle } from '@/lib/sar/geo';
 
 export type IamsarHemisphere = 'north' | 'south' | '';
+
+/** Hasil derivasi otomatis Figure N-1 — null bila lintang tidak tersedia. */
+export type IamsarAutoHemisphere = 'north' | 'south' | 'equator' | null;
+
+/**
+ * Figure N-1 (IAMSAR Vol II 2022) — hemisfer/divergence dari lintang Search
+ * Object: utara 10°N → 'north'; selatan 10°S → 'south'; pita 10°N–10°S →
+ * 'equator' (divergence 0°). Lintang invalid → null (jangan menebak).
+ */
+export function iamsarHemisphereFromLatitude(lat: number | null | undefined): IamsarAutoHemisphere {
+  if (typeof lat !== 'number' || !Number.isFinite(lat)) return null;
+  if (lat >= 10) return 'north';
+  if (lat <= -10) return 'south';
+  return 'equator';
+}
+
+/**
+ * Divergence default Figure N-1 dari hemisfer otomatis: 30° di luar pita
+ * ekuator (utara = kanan/right, selatan = kiri/left), 0° di pita 10°N–10°S.
+ * Kosong ('') bila hemisfer tidak dapat diturunkan — tanpa nilai karangan.
+ */
+export function iamsarAutoDivergenceDeg(hemisphere: IamsarAutoHemisphere): string {
+  if (hemisphere === null) return '';
+  return hemisphere === 'equator' ? '0' : '30';
+}
 
 export interface IamsarWcInput {
   /** Baris 1 — readback ASW (null bila worksheet ASW belum lengkap). */
@@ -27,7 +58,9 @@ export interface IamsarWcInput {
   driftKts: string;
   /** Baris 4 — divergence (±°, figure N-1). */
   divergenceDeg: string;
-  /** Keputusan operator: hemisfer untuk aturan ± divergence baris 5. */
+  /** Hemisfer untuk aturan ± divergence baris 5 — OTOMATIS dari lintang
+   *  Search Object (iamsarHemisphereFromLatitude); pita ekuator dikirim
+   *  sebagai 'north' dengan divergence 0° (hasil set = downwind). */
   hemisphere: IamsarHemisphere;
 }
 

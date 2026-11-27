@@ -38,6 +38,7 @@ import {
   buildIamsarResults,
   clearIamsarFormSnapshot,
   iamsarFormStaleness,
+  iamsarSearchObjectLatText,
   lookupValue,
   removeOverride,
   saveIamsarFormStore,
@@ -45,6 +46,8 @@ import {
   withIamsarStoreEdited,
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
+import { iamsarAutoDivergenceDeg, iamsarHemisphereFromLatitude } from '@/methods/iamsar/engine/wcK26';
+import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
 import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
 import { adwActivePass } from '@/methods/iamsar/forms/adw';
@@ -683,18 +686,30 @@ export default function IamsarFormChainTab({
                 </select>
               </label>
             )}
-            <label className="block">
-              <span className="text-[10px] font-semibold text-slate-500">WC — hemisphere (divergence ± rule)</span>
-              <select
-                value={lookupValue(store, 'wc.hemi')}
-                onChange={(e) => setDecision('wc.hemi', e.target.value)}
-                className={selectCls}
-              >
-                <option value="">— pilih hemisfer —</option>
-                <option value="north">North</option>
-                <option value="south">South</option>
-              </select>
-            </label>
+            {/* Belahan bumi OTOMATIS dari lintang Search Object (Datum
+                worksheet A.3 / fallback ADW A.2) per Figure N-1 — bukan
+                pilihan operator; tidak ada select manual. */}
+            <div className="block rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
+              <span className="text-[10px] font-semibold text-slate-500">WC — Belahan Bumi (Otomatis)</span>
+              {(() => {
+                const latText = iamsarSearchObjectLatText(store);
+                const hemi = iamsarHemisphereFromLatitude(parseDegText(latText));
+                const label = hemi === 'north' ? 'Utara (divergence 30° ke kanan/right)'
+                  : hemi === 'south' ? 'Selatan (divergence 30° ke kiri/left)'
+                  : hemi === 'equator' ? 'Pita ekuator 10°N–10°S (divergence 0°)'
+                  : 'Belum dapat ditentukan';
+                return (
+                  <>
+                    <div className="mt-0.5 text-xs font-bold text-slate-800">{label}</div>
+                    <span className="mt-0.5 block text-[9px] text-slate-400">
+                      {hemi !== null
+                        ? `Dari lintang Search Object ${latText} (Figure N-1) — divergence default ${iamsarAutoDivergenceDeg(hemi)}°; nilai wc.4 yang terisi tetap menang.`
+                        : `Lintang Search Object belum ada (A.3 / ADW A.2); koordinat SRU/perangkat tidak dipakai.${lookupValue(store, 'wc.hemi') ? ` Fallback manual tercatat: ${lookupValue(store, 'wc.hemi')}.` : ''}`}
+                    </span>
+                  </>
+                );
+              })()}
+            </div>
             <label className="block">
               <span className="text-[10px] font-semibold text-slate-500">TWC — path to Datum D</span>
               <select

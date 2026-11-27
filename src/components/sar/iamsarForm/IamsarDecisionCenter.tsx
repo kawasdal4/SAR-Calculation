@@ -14,17 +14,21 @@ import { emitIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
 import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 import {
   buildIamsarResults,
+  iamsarSearchObjectLatText,
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
+import { parseDegText } from '@/lib/sar/iamsarWs1State';
+import { bearingDeg } from '@/lib/sar/geo';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
 import {
   applyIamsarPatternInputPatch,
+  iamsarLkpDatumBearing,
   IAMSAR_PATTERN_CLEAN_INPUTS,
   type GeometricCode,
   type IamsarPatternInputs,
 } from '@/lib/sar/iamsarPatternState';
-import { IAMSAR_LEEWAY_ENTRIES } from '@/methods/iamsar/leewayN';
+import { iamsarHemisphereFromLatitude } from '@/methods/iamsar/engine/wcK26';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import { toast } from 'sonner';
 import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, proposeCoordinationZone, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarOperationalZone, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
@@ -33,14 +37,9 @@ import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 
 const FIELD_LABELS: Record<string, string> = {
-  'wc.hemi': 'Pilih belahan bumi untuk koreksi angin',
-  'twc.path': 'Pakai arus terhitung atau pengamatan langsung?',
-  'lw.entry': 'Objek apa yang sedang dicari?',
-  'lw.errSub': 'Pilih kondisi objek yang paling sesuai',
   'ea.datumKind': 'Jenis sebaran posisi korban',
   'ea.fsMode': 'Kondisi pencarian yang diperkirakan',
-  'ea.c1.s': 'Jarak antar lintasan pencarian (NM)',
-  'ea.orientation': 'Arah kotak area pencarian (°T)',
+  'ea.orientation': 'Orientasi Area Pencarian (°T)',
   'ea.areaShape': 'Bentuk kotak untuk posisi yang menyebar',
   'ea.ext': 'Perpanjangan garis datum',
   'ea.extEnd': 'Ujung garis yang diperpanjang',
@@ -48,9 +47,14 @@ const FIELD_LABELS: Record<string, string> = {
   'pattern-code': 'Pilih bentuk pola pencarian',
 };
 
+// Keputusan yang BENAR-BENAR milik dialog ini. Field tertaut tidak masuk
+// daftar (permintaan operator — hapus keputusan yang tidak perlu):
+//  - lw.entry / lw.errSub → dipilih di card AI Asisten (objek dicari);
+//  - wc.hemi → otomatis dari lintang Search Object (Figure N-1, Datum worksheet);
+//  - twc.path → default 'computed' (gunakan hasil hitung);
+//  - ea.c1.s → Track Spacing (S) ditentukan di EA Worksheet Appendix L-7 Line 10.
 const WORKSHEET_DECISION_KEYS = [
-  'wc.hemi', 'twc.path', 'lw.entry', 'lw.errSub', 'ea.datumKind', 'ea.fsMode',
-  'ea.c1.s', 'ea.orientation', 'ea.areaShape', 'ea.ext', 'ea.extEnd', 'map.domain',
+  'ea.datumKind', 'ea.fsMode', 'ea.orientation', 'ea.areaShape', 'ea.ext', 'ea.extEnd', 'map.domain',
 ];
 
 const INPUT_CLASS = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100';
@@ -139,6 +143,10 @@ export default function IamsarDecisionCenter() {
   const [zoneDisposition, setZoneDisposition] = useState<IamsarOperationalZone['disposition']>('');
   const [zoneConfirmed, setZoneConfirmed] = useState(false);
   const [unitEdits, setUnitEdits] = useState<Record<string, Pick<IamsarAssetPatternPlan, 'callSign' | 'searchAltitudeM' | 'arrivalTime' | 'commenceTime' | 'searchSequence' | 'searchRole'>>>({});
+  // Koreksi manual orientasi area — hanya aktif dengan alasan tercatat
+  // (permintaan operator: otomatis per jenis datum, manual harus ber-alasan).
+  const [orientationOverride, setOrientationOverride] = useState(false);
+  const [orientationReason, setOrientationReason] = useState('');
 
   const sruOptions = useMemo(() => ([
     ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ domain: 'udara' as const, asset })),
@@ -164,9 +172,12 @@ export default function IamsarDecisionCenter() {
     const values: Record<string, string> = {};
     for (const key of WORKSHEET_DECISION_KEYS) values[key] = store.values[key] ?? '';
     values['ea.areaShapeConfirmed'] = store.values['ea.areaShapeConfirmed'] ?? '';
-    values['ea.c1.s'] ||= '';
-    if (currentPattern.trackSpacingNm === '0' && values['ea.c1.s']) currentPattern.trackSpacingNm = values['ea.c1.s'];
-    if (currentPattern.orientationDeg === '0' && values['ea.orientation']) currentPattern.orientationDeg = values['ea.orientation'];
+    // Track spacing pola mengikuti S worksheet EA (Appendix L-7, Line 10) —
+    // bukan keputusan dialog. Kecepatan tetap dari SRU/worksheet alokasi.
+    if (Number(store.values['ea.c1.s']) > 0) currentPattern.trackSpacingNm = store.values['ea.c1.s'];
+    if ((currentPattern.orientationDeg === '0' || currentPattern.orientationDeg === '') && store.values['ea.orientation']) {
+      currentPattern.orientationDeg = store.values['ea.orientation'];
+    }
     setDraft(values);
     setPatternDraft(currentPattern);
     try { setMultiGroup(sanitizeIamsarOperationGroup(JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null'))); }
@@ -178,6 +189,7 @@ export default function IamsarDecisionCenter() {
     setZoneCoordinates(''); setZoneWidth(''); setZoneSubAreas([]); setZoneSruIds([]); setZoneReason('');
     setZoneActiveFrom(''); setZoneActiveUntil(''); setZoneEntry(''); setZoneComms(''); setZoneExit('');
     setZoneDisposition(''); setZoneConfirmed(false); setZoneType('coordination');
+    setOrientationOverride(false); setOrientationReason('');
     setAssetSelection(sruOptions.some(({ domain, asset }) => assetKey(domain, asset) === currentPattern.assetRef)
       ? currentPattern.assetRef ?? ''
       : '');
@@ -210,6 +222,11 @@ export default function IamsarDecisionCenter() {
     const items: UserActionNotification[] = [];
     if (!store.values['id.searchObject']?.trim()) items.push({
       id: 'search-object:unresolved', question: 'Tentukan objek yang dicari.',
+    });
+    // Objek leeway dipilih di card AI Asisten (bukan input dialog) — dialog
+    // hanya mengingatkan bila pilihan itu belum ada (permintaan operator).
+    if (!store.values['lw.entry']?.trim()) items.push({
+      id: 'leeway-object:unresolved', question: 'Pilih jenis objek pencarian (leeway) pada card AI Asisten.',
     });
     for (const { domain, asset } of [
       ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ domain: 'udara' as const, asset })),
@@ -293,17 +310,79 @@ export default function IamsarDecisionCenter() {
     setZoneCoordinates(polygon.map((point) => `${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`).join('\n'));
     setStatus('Usulan zona mengikuti shared boundary. Periksa koordinat, lebar, dan konfirmasi planner sebelum menambahkannya.');
   };
-  const selectedLeeway = IAMSAR_LEEWAY_ENTRIES.find((entry) => entry.id === draft['lw.entry']);
-  const leewaySubcases = Array.isArray(selectedLeeway?.leewayErrorKts) ? selectedLeeway.leewayErrorKts : [];
-  const orientationDeg = Number(draft['ea.orientation']);
+  // === BELAHAN BUMI (OTOMATIS) — Figure N-1, IAMSAR Vol II 2022 ===
+  // Sumber: lintang Search Object pada Datum Worksheet (A.3, fallback ADW
+  // A.2) — BUKAN koordinat SRU atau lokasi perangkat pengguna.
+  const soLatText = iamsarSearchObjectLatText(store);
+  const autoHemi = iamsarHemisphereFromLatitude(parseDegText(soLatText));
+  const hemiInfo = (() => {
+    if (autoHemi === 'north') return {
+      label: 'Utara',
+      note: `Divergence 30° ke kanan (right) — ditambahkan ke arah downwind. Lintang Search Object: ${soLatText} (Datum Worksheet, Figure N-1).`,
+    };
+    if (autoHemi === 'south') return {
+      label: 'Selatan',
+      note: `Divergence 30° ke kiri (left) — dikurangkan dari arah downwind. Lintang Search Object: ${soLatText} (Datum Worksheet, Figure N-1).`,
+    };
+    if (autoHemi === 'equator') return {
+      label: 'Pita ekuator (10°N–10°S)',
+      note: `Divergence 0°. Lintang Search Object: ${soLatText} (Datum Worksheet, Figure N-1).`,
+    };
+    return {
+      label: 'Belum dapat ditentukan',
+      note: 'Koordinat Search Object belum ada pada Datum Worksheet — isi posisi A.3 (atau ADW A.2). Koordinat SRU/lokasi perangkat tidak dipakai.',
+    };
+  })();
+
+  // === ORIENTASI AREA PENCARIAN (°T) — otomatis per jenis datum ===
+  // (IAMSAR Vol II 2022, Appendix L-12/L-13):
+  //  - Single Point → arah drift prediksi (LKP → Titik Datum);
+  //  - Leeway Divergence → arah drift prediksi datum kiri/kanan (F.1);
+  //  - Line → geometri datum line A → B (base line + extension).
+  // Tanpa data pendukung → kosong (tanpa asumsi); koreksi manual oleh Search
+  // Planner wajib menyertai alasan.
+  const orientationAuto = useMemo<{ value: number; source: string } | null>(() => {
+    if (datumKind === 'point') {
+      const bearing = iamsarLkpDatumBearing(store, results).bearingDegT;
+      return bearing !== null ? { value: bearing, source: 'arah drift LKP → Titik Datum (worksheet Datum)' } : null;
+    }
+    if (datumKind === 'leeway') {
+      const branches = [
+        results.datum?.drift.left.dirDegT ?? null,
+        results.datum?.drift.right.dirDegT ?? null,
+      ].filter((value): value is number => value !== null);
+      if (branches.length === 0) return null;
+      // Rata-rata vektor cabang kiri/kanan downwind — satu nilai orientasi
+      // untuk area; perbedaan per kotak tetap dapat dikoreksi manual.
+      const x = branches.reduce((sum, d) => sum + Math.cos((d * Math.PI) / 180), 0);
+      const y = branches.reduce((sum, d) => sum + Math.sin((d * Math.PI) / 180), 0);
+      return { value: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360, source: 'rata-rata arah drift datum kiri/kanan (Datum F.1)' };
+    }
+    if (datumKind === 'line') {
+      const a = results.datum?.datumLeft ?? null;
+      const b = results.datum?.datumRight ?? null;
+      if (!a || !b) return null;
+      return { value: ((bearingDeg(a, b) % 360) + 360) % 360, source: 'geometri datum line A → B (Appendix L-12)' };
+    }
+    return null;
+  }, [datumKind, store, results]);
+  const formatDeg = (value: number) => value.toFixed(1).replace(/\.0$/, '');
+  // Orientasi efektif: hasil otomatis, atau koreksi manual ber-alasan.
+  const orientationDeg = orientationOverride
+    ? Number(draft['ea.orientation'])
+    : orientationAuto?.value ?? NaN;
+  const sNm = Number(store.values['ea.c1.s']);
+  const trackSpacingDisplay = Number(patternDraft.trackSpacingNm) > 0
+    ? patternDraft.trackSpacingNm
+    : (sNm > 0 ? store.values['ea.c1.s'] : '');
   const areaRequiredMissing = !datumKind
     || !draft['ea.fsMode']
-    || !(Number(draft['ea.c1.s']) > 0)
+    || !(sNm > 0)
     || !Number.isFinite(orientationDeg) || orientationDeg < 0 || orientationDeg >= 360
     || (datumKind === 'leeway' && (!draft['ea.areaShape'] || draft['ea.areaShapeConfirmed'] !== 'ya'))
     || (datumKind === 'line' && !draft['ea.ext']);
   const patternMissing = !patternDraft.code
-    || !(Number(Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : draft['ea.c1.s']) > 0)
+    || !(Number(Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : store.values['ea.c1.s']) > 0)
     || !(Number(patternDraft.speedKts) > 0)
     || !assetSelection
     || !Number.isFinite(Number(patternDraft.orientationDeg)) || Number(patternDraft.orientationDeg) < 0 || Number(patternDraft.orientationDeg) >= 360
@@ -367,6 +446,22 @@ export default function IamsarDecisionCenter() {
       setStatus('Pilih ujung A atau B untuk satu perpanjangan garis.');
       return;
     }
+    // Orientasi area: nilai otomatis per jenis datum ditulis tercatat;
+    // koreksi manual wajib menyertai alasan (permintaan operator — IAMSAR
+    // Appendix L-12/L-13, tanpa asumsi yang tidak didukung data).
+    if (orientationOverride) {
+      if ((values['ea.orientation'] ?? '').trim() === '') {
+        setStatus('Isi nilai koreksi orientasi (°T) atau matikan koreksi manual.');
+        return;
+      }
+      if (orientationReason.trim() === '') {
+        setStatus('Koreksi manual orientasi wajib disertai alasan perubahan.');
+        return;
+      }
+      values['ea.orientation.reason'] = orientationReason.trim();
+    } else if (orientationAuto) {
+      values['ea.orientation'] = formatDeg(orientationAuto.value);
+    }
 
     emitIamsarAiFieldUpdate({ formId: 'iamsar-ea', values });
     const nextStore: IamsarFormStore = { ...store, values: { ...store.values, ...values } };
@@ -379,7 +474,7 @@ export default function IamsarDecisionCenter() {
         code: patternDraft.code as GeometricCode,
         lat: String(area.center.lat),
         lng: String(area.center.lng),
-        trackSpacingNm: Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : values['ea.c1.s'] || '',
+        trackSpacingNm: Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : store.values['ea.c1.s'] || '',
         speedKts: patternDraft.speedKts,
         orientationDeg: patternDraft.orientationDeg || values['ea.orientation'] || '',
         lengthNm: String(area.lengthNm),
@@ -435,8 +530,11 @@ export default function IamsarDecisionCenter() {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] max-w-3xl overflow-hidden p-0">
-          <DialogHeader className="border-b border-slate-200 bg-slate-50 px-5 py-4 pr-12">
+        {/* Flex kolom + footer shrink-0: footer (Tutup/Simpan) tidak lagi
+            terpotong overflow-hidden — grid+gap bawaan membuat tinggi total
+            melebihi max-h sehingga tombol simpan tak terlihat. */}
+        <DialogContent className="flex max-h-[90vh] w-full max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="shrink-0 border-b border-slate-200 bg-slate-50 px-5 py-4 pr-12">
             <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
               <MapPinned className="h-5 w-5 text-emerald-700" /> Keputusan pencarian IAMSAR
             </DialogTitle>
@@ -444,7 +542,7 @@ export default function IamsarDecisionCenter() {
               Tinjau dan isi keputusan yang masih diperlukan, lalu simpan.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[calc(90vh-150px)] space-y-5 overflow-y-auto px-5 py-4">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
             {actionNotifications.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-3">
               <h3 className="text-sm font-bold text-amber-950">Keputusan yang masih diperlukan</h3>
               <ul className="mt-2 space-y-1">{actionNotifications.map((item) => <li key={item.id} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900">
@@ -457,26 +555,55 @@ export default function IamsarDecisionCenter() {
                 <p className="text-[11px] text-slate-500">Pilihan ini melengkapi perhitungan datum dan kotak search area.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                {fieldRow('lw.entry', IAMSAR_LEEWAY_ENTRIES.map((entry) => ({ value: entry.id, label: `${entry.figure} · ${entry.label}` })))}
-                {leewaySubcases.length > 0 && fieldRow('lw.errSub', leewaySubcases.map((subcase) => ({ value: subcase.label, label: `${subcase.label} · ${subcase.leewayErrorKts} kt` })))}
-                {fieldRow('wc.hemi', [{ value: 'north', label: 'Utara' }, { value: 'south', label: 'Selatan' }])}
-                {fieldRow('twc.path', [{ value: 'computed', label: 'Gunakan hasil hitung (disarankan bila data tersedia)' }, { value: 'observed', label: 'Gunakan arus/vektor pengamatan langsung' }])}
-                {fieldRow('ea.datumKind', [{ value: 'point', label: 'Titik — satu perkiraan posisi' }, { value: 'leeway', label: 'Menyebar — dipengaruhi arah angin (leeway)' }, { value: 'line', label: 'Garis — posisi menyebar sepanjang garis' }])}
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-semibold text-slate-700">Belahan Bumi (Otomatis)</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{hemiInfo.label}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{hemiInfo.note}</p>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-semibold text-slate-700">Arah perhitungan arus</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">Gunakan hasil hitung (default)</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Jalur computed worksheet TWC (K-22) dipakai otomatis; pengamatan langsung hanya bila diatur pada worksheet TWC.</p>
+                </div>
+                <SelectField label={FIELD_LABELS['ea.datumKind']} value={draft['ea.datumKind'] ?? ''} onChange={(value) => {
+                  updateDraft('ea.datumKind', value);
+                  // Orientasi bergantung jenis datum — reset koreksi manual.
+                  updateDraft('ea.orientation', '');
+                  setOrientationOverride(false);
+                  setOrientationReason('');
+                }} options={[{ value: 'point', label: 'Titik — satu perkiraan posisi' }, { value: 'leeway', label: 'Menyebar — dipengaruhi arah angin (leeway)' }, { value: 'line', label: 'Garis — posisi menyebar sepanjang garis' }]} />
                 {fieldRow('ea.fsMode', [{ value: 'ideal', label: 'Kondisi ideal' }, { value: 'normal', label: 'Kondisi normal' }], 'Pilih kondisi pencarian yang paling sesuai dengan keadaan operasi.')}
                 {fieldRow('map.domain', [{ value: 'laut', label: 'Peta laut' }, { value: 'darat', label: 'Peta darat' }])}
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <NumberField label={FIELD_LABELS['ea.c1.s']} value={draft['ea.c1.s'] ?? ''} onChange={(value) => {
-                    updateDraft('ea.c1.s', value);
-                    if (Number(patternDraft.trackSpacingNm) <= 0) updatePattern('trackSpacingNm', value);
-                  }} />
-                  <p className="mt-1 text-[11px] text-slate-500">Masukkan nilai S yang dipilih dari worksheet alokasi usaha/track spacing.</p>
+                  <p className="text-xs font-semibold text-slate-700">Track Spacing (S) — EA Worksheet (Appendix L-7, Line 10)</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{sNm > 0 ? `${store.values['ea.c1.s']} NM` : 'Belum ditentukan'}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{sNm > 0 ? 'Nilai S dibaca dari worksheet Effort Allocation — tidak diubah pada dialog ini.' : 'Tentukan S pada worksheet Effort Allocation (Appendix L-7, Line 10) agar area dapat dihitung.'}</p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <NumberField label={FIELD_LABELS['ea.orientation']} value={draft['ea.orientation'] ?? ''} onChange={(value) => {
-                    updateDraft('ea.orientation', value);
-                    if (patternDraft.orientationDeg === '0') updatePattern('orientationDeg', value);
-                  }} />
-                  <p className="mt-1 text-[11px] text-slate-500">Arah utara sejati (°T). Bisa memakai arah LKP ke datum dari worksheet Datum.</p>
+                <div className="rounded-lg border border-slate-200 bg-white p-3 sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-700">Orientasi Area Pencarian (°T)</p>
+                    {!orientationOverride && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Otomatis</span>}
+                    {orientationOverride && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Koreksi manual</span>}
+                  </div>
+                  {!orientationOverride ? (
+                    <p className="mt-1 text-sm font-bold text-slate-900">{orientationAuto ? `${formatDeg(orientationAuto.value)}°T` : 'Belum dapat dihitung'}</p>
+                  ) : (
+                    <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                      <NumberField label="Nilai koreksi (°T)" value={draft['ea.orientation'] ?? ''} onChange={(value) => updateDraft('ea.orientation', value)} />
+                      <label className="block text-xs font-semibold text-slate-700">Alasan koreksi (wajib)
+                        <input className={INPUT_CLASS} value={orientationReason} onChange={(event) => setOrientationReason(event.target.value)} placeholder="Misal: drift aktual berbeda dari prediksi engine" />
+                      </label>
+                    </div>
+                  )}
+                  <p className="mt-1 text-[11px] text-slate-500">{orientationAuto ? `Sumber otomatis: ${orientationAuto.source}. Search legs dibuat sejajar arah pergerakan Search Object (IAMSAR Vol II, Appendix L-13); orientasi kotak tidak selalu sama dengan arah lintasan pencarian.` : 'Data drift/datum belum cukup — hitung worksheet Datum, atau gunakan koreksi manual dengan alasan (tanpa asumsi yang tidak didukung data).'}</p>
+                  <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-700">
+                    <input type="checkbox" checked={orientationOverride} onChange={(event) => {
+                      setOrientationOverride(event.target.checked);
+                      if (event.target.checked) updateDraft('ea.orientation', store.values['ea.orientation'] ?? '');
+                      else { setOrientationReason(''); updateDraft('ea.orientation', ''); }
+                    }} />
+                    Koreksi manual oleh Search Planner (wajib menyertai alasan)
+                  </label>
                 </div>
                 {datumKind === 'leeway' && <>
                   {fieldRow('ea.areaShape', [{ value: 'rectangle', label: 'Satu kotak panjang' }, { value: 'squares', label: 'Dua kotak' }], 'Pilih bentuk area berdasarkan perbandingan DD dan 4×E yang ditampilkan di worksheet EA.')}
@@ -514,12 +641,14 @@ export default function IamsarDecisionCenter() {
                   {sruOptions.length === 0 && <span className="mt-1 block font-normal text-amber-800">Tambahkan SRU pada worksheet Alokasi Aset terlebih dahulu.</span>}
                 </label>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <NumberField label="Jarak antar lintasan (NM)" value={patternDraft.trackSpacingNm} onChange={(value) => updatePattern('trackSpacingNm', value)} />
-                  <p className="mt-1 text-[11px] text-slate-500">Gunakan S yang sudah dipilih pada worksheet EA.</p>
+                  <p className="text-xs font-semibold text-slate-700">Jarak antar lintasan (NM)</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{trackSpacingDisplay !== '' ? `${trackSpacingDisplay} NM` : 'Belum tersedia'}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Mengikuti Track Spacing (S) yang dipilih pada worksheet EA (Appendix L-7, Line 10) — bukan keputusan dialog.</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <NumberField label="Kecepatan mencari (kt)" value={patternDraft.speedKts} onChange={(value) => updatePattern('speedKts', value)} />
-                  <p className="mt-1 text-[11px] text-slate-500">Terisi otomatis saat SRU dipilih, atau masukkan nilai dari worksheet alokasi.</p>
+                  <p className="text-xs font-semibold text-slate-700">Kecepatan mencari (kt)</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{Number(patternDraft.speedKts) > 0 ? patternDraft.speedKts : '—'}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Terisi otomatis saat SRU dipilih, atau dari worksheet alokasi usaha — bukan keputusan dialog.</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <NumberField label="Arah pola (°T)" value={patternDraft.orientationDeg} onChange={(value) => updatePattern('orientationDeg', value)} />
@@ -619,7 +748,7 @@ export default function IamsarDecisionCenter() {
 
             {status && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{status}</p>}
           </div>
-          <DialogFooter className="border-t border-slate-200 bg-white px-5 py-3">
+          <DialogFooter className="shrink-0 border-t border-slate-200 bg-white px-5 py-3">
             <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tutup</button>
             <button type="button" onClick={applyDecisions} className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">
               <Check className="h-3.5 w-3.5" /> Simpan keputusan

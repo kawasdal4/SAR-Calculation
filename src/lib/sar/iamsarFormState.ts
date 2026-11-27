@@ -25,7 +25,7 @@ import { computeMarineDatum, type MarineDatumResult } from '@/methods/iamsar/dat
 import { computeIamsarAsw, type IamsarAswInput, type IamsarAswResult } from '@/methods/iamsar/engine/aswK19';
 import { computeIamsarAwa, type IamsarAwaInput, type IamsarAwaResult } from '@/methods/iamsar/engine/awaK10';
 import { computeIamsarTwc, type IamsarTwcInput, type IamsarTwcResult } from '@/methods/iamsar/engine/twcK22';
-import { computeIamsarWc, type IamsarWcResult } from '@/methods/iamsar/engine/wcK26';
+import { computeIamsarWc, iamsarAutoDivergenceDeg, iamsarHemisphereFromLatitude, type IamsarWcResult } from '@/methods/iamsar/engine/wcK26';
 import { computeIamsarAdwC, computeIamsarAdwPass, type IamsarAdwCResult, type IamsarAdwPassResult } from '@/methods/iamsar/engine/adwK6';
 import { computeIamsarLw, type IamsarLwResult } from '@/methods/iamsar/engine/lwK28';
 import { computeIamsarZta, type IamsarZtaAllocationDerivation, type IamsarZtaInput, type IamsarZtaResult } from '@/methods/iamsar/engine/ztaL1';
@@ -1135,6 +1135,17 @@ export function iamsarChainFeed(
   return { pocOld, prevPosc };
 }
 
+/**
+ * Teks lintang Search Object (posisi awal worksheet Datum A.3, fallback
+ * posisi insiden ADW A.2) — sumber belahan bumi otomatis Figure N-1.
+ * Kosong bila kedua sumber belum diisi (jangan pakai koordinat SRU/perangkat).
+ */
+export function iamsarSearchObjectLatText(store: IamsarFormStore): string {
+  const lat = lookupValue(store, 'lat').trim();
+  if (lat !== '') return lat;
+  return lookupValue(store, 'adw.A.2-lat').trim();
+}
+
 /** Hasil engine lengkap — panggilan murni, tanpa state global. */
 export function buildIamsarResults(
   store: IamsarFormStore,
@@ -1155,15 +1166,24 @@ export function buildIamsarResults(
   // 2) AWA (K-10)
   const awa = computeIamsarAwa({ rows: awaRowInputs(store) });
 
-  // 3) WC (K-26) — readback ASW (override > engine)
+  // 3) WC (K-26) — readback ASW (override > engine). Hemisfer OTOMATIS dari
+  //    lintang Search Object (Datum worksheet A.3, fallback ADW A.2) per
+  //    Figure N-1 — bukan keputusan operator; 'wc.hemi' manual hanya fallback
+  //    bila koordinat belum ada. Divergence: nilai terisi operator menang
+  //    (readback Figure N-1), kosong → default otomatis 30°/0° pita ekuator.
   const wcAswDirRaw = lookupComputed(store, 'wc.1-dir', asw.aswDirDegT !== null ? String(asw.aswDirDegT) : '');
   const wcAswSpdRaw = lookupComputed(store, 'wc.1-spd', asw.aswSpeedKts !== null ? String(asw.aswSpeedKts) : '');
+  const wcSoLat = parseDegText(lookupValue(store, 'lat')) ?? parseDegText(lookupValue(store, 'adw.A.2-lat'));
+  const wcAutoHemi = iamsarHemisphereFromLatitude(wcSoLat);
+  const wcDivergenceRaw = lookupValue(store, 'wc.4');
   const wc = computeIamsarWc({
     aswDirDegT: num(wcAswDirRaw),
     aswSpeedKts: num(wcAswSpdRaw),
     driftKts: lookupValue(store, 'wc.3'),
-    divergenceDeg: lookupValue(store, 'wc.4'),
-    hemisphere: (lookupValue(store, 'wc.hemi') as 'north' | 'south' | '') || '',
+    divergenceDeg: wcDivergenceRaw.trim() !== '' ? wcDivergenceRaw : iamsarAutoDivergenceDeg(wcAutoHemi),
+    // Pita ekuator (10°N–10°S): divergence otomatis 0° → tanda hemisfer tak
+    // berpengaruh; kirim 'north' agar engine tidak menandai hemisfer hilang.
+    hemisphere: wcAutoHemi === 'equator' ? 'north' : wcAutoHemi ?? ((lookupValue(store, 'wc.hemi') as 'north' | 'south' | '') || ''),
   });
 
   // 4) TWC (K-22) — komponen B.3a dari hasil WC (override > engine)
