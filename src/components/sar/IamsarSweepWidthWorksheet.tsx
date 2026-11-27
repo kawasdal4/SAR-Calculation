@@ -15,14 +15,25 @@ import {
   type IamsarWs2Inputs,
   type Ws2FatigueAssessment,
 } from '@/lib/sar/iamsarWs2State';
+import {
+  assignmentSubAreaOf,
+  readWs2SruSheets,
+  ws2AssignmentKeyOf,
+  ws2CardStatus,
+  ws2SourceSignature,
+  WS2_CARD_STATUS_LABELS,
+  WS2_CARD_STATUS_NOTES,
+  type Ws2CardStatus,
+  type Ws2SruSheet,
+} from '@/lib/sar/iamsarWs2Cards';
 import type { MarineObjectN4, WeatherBandN7 } from '@/methods/iamsar/sweepWidthN';
 import { IamsarEditionLine, ProvenanceBadge } from './ProvenanceBadges';
 import { cn } from '@/lib/utils';
 import { loadIamsarFormStore, saveIamsarFormStore, withIamsarStoreEdited } from '@/lib/sar/iamsarFormState';
-import { IAMSAR_WS2_CASE_EVENT, IAMSAR_WS2_ROSTER_KEY, IAMSAR_WS2_STORAGE_KEY, mapIamsarSearchObjectToWs2, type Ws2Platform } from '@/lib/sar/iamsarWs2State';
+import { IAMSAR_WS2_CASE_EVENT, IAMSAR_WS2_STORAGE_KEY, mapIamsarSearchObjectToWs2, type Ws2Platform } from '@/lib/sar/iamsarWs2State';
 import {
-  IAMSAR_ASSET_ALLOC_CHANGED_EVENT,
   IAMSAR_ASSET_CASE_EVENT,
+  IAMSAR_ASSET_ALLOC_CHANGED_EVENT,
   readIamsarAssetAllocPersist,
   writeIamsarAssetAllocPersist,
 } from '@/lib/sar/iamsarAssetAllocStore';
@@ -31,68 +42,18 @@ import type { Worksheet2InitialState } from './worksheets/Worksheet2';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import IamsarTabLink from './iamsar/IamsarTabLink';
 
-interface Ws2SruSheet {
-  key: string;
-  label: string;
-  asset: SruAssetInput | null;
-}
-
-interface Ws2CaseRosterEntry {
-  key: string;
-  label: string;
-  platform: Ws2Platform;
+/** Keputusan planner + hasil kalkulasi terakhir yang dipersist per kartu WS2. */
+interface Ws2CardPersistState {
+  inputs: IamsarWs2Inputs;
+  /** Rekam kalkulasi terakhir — dasar deteksi Outdated dan W draft antar-reload. */
+  calculated?: { w: number; signature: string; caseRef: string; at: string };
 }
 
 const normalizedSruName = (name: string) => name.trim().toLowerCase();
-const ws2CaseStorageKey = (name: string) => `${IAMSAR_WS2_STORAGE_KEY}.case.${encodeURIComponent(normalizedSruName(name))}`;
 
-function readWs2CaseRoster(): Ws2CaseRosterEntry[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(IAMSAR_WS2_ROSTER_KEY) ?? '[]') as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw.filter((entry): entry is Ws2CaseRosterEntry => !!entry && typeof entry === 'object'
-      && typeof (entry as Ws2CaseRosterEntry).key === 'string'
-      && typeof (entry as Ws2CaseRosterEntry).label === 'string'
-      && ['marine', 'helicopter', 'fixed-wing'].includes((entry as Ws2CaseRosterEntry).platform));
-  } catch { return []; }
-}
-
-function readWs2SruSheets(): Ws2SruSheet[] {
-  const assets = [
-    ...readIamsarAssetAllocPersist('udara').assets,
-    ...readIamsarAssetAllocPersist('laut').assets,
-  ];
-  const unique = assets.filter((asset, index) => assets.findIndex((candidate) => candidate.id === asset.id) === index)
-    .filter((asset) => !!asset.assignedSubArea?.trim() && !['-', 'unassigned', 'not assigned'].includes(asset.assignedSubArea.trim().toLowerCase()));
-  const cases = readWs2CaseRoster();
-  const assetSheets = unique.map((asset) => {
-    const matchedCase = cases.find((entry) => normalizedSruName(entry.label) === normalizedSruName(asset.name));
-    const subArea = asset.assignedSubArea?.trim() ?? '';
-    const assignmentKey = `${asset.id}@${normalizedSruName(subArea)}`;
-    const assetKey = `${IAMSAR_WS2_STORAGE_KEY}.sru.${encodeURIComponent(assignmentKey)}`;
-    try {
-      const legacyKey = matchedCase ? ws2CaseStorageKey(matchedCase.label) : null;
-      const oldAssetKey = `${IAMSAR_WS2_STORAGE_KEY}.sru.${encodeURIComponent(asset.id)}`;
-      const savedCase = legacyKey ? window.localStorage.getItem(legacyKey) : null;
-      const legacyAssetState = window.localStorage.getItem(oldAssetKey);
-      if (savedCase && !window.localStorage.getItem(assetKey)) window.localStorage.setItem(assetKey, savedCase);
-      else if (legacyAssetState && !window.localStorage.getItem(assetKey)) window.localStorage.setItem(assetKey, legacyAssetState);
-    } catch { /* best-effort state migration */ }
-    return {
-      key: `${asset.id}@${normalizedSruName(subArea)}`,
-      label: `${asset.name.trim() || `SRU ${asset.id}`} · ${subArea}`,
-      asset,
-    };
-  });
-  // Legacy AI-only pseudo-sheets without an actual SRU Assignment are ignored;
-  // values are migrated only when they match an active assigned asset.
-  return assetSheets;
-}
-
+/** Kartu WS2 selalu ber-asset: draft → key aset, assignment → key Assignment ID. */
 function ws2StorageKey(sheet: Ws2SruSheet): string {
-  if (sheet.asset) return `${IAMSAR_WS2_STORAGE_KEY}.sru.${encodeURIComponent(sheet.key)}`;
-  return sheet.key === 'default' ? IAMSAR_WS2_STORAGE_KEY : ws2CaseStorageKey(sheet.label);
+  return `${IAMSAR_WS2_STORAGE_KEY}.sru.${encodeURIComponent(sheet.key)}`;
 }
 
 function platformForSheet(sheet: Ws2SruSheet): Ws2Platform {
@@ -212,13 +173,26 @@ const LEGACY_W2_OBJECT_LABELS: Record<string, string> = {
   ship46: 'Ship 46–91 (150–300)', shipOver91: 'Ship > 91 (300)',
 };
 
+const WS2_STATUS_BADGE: Record<Ws2CardStatus, string> = {
+  draft: 'border-slate-400 bg-slate-100 text-slate-800',
+  ready: 'border-sky-300 bg-sky-100 text-sky-900',
+  calculated: 'border-violet-300 bg-violet-100 text-violet-900',
+  linked: 'border-emerald-300 bg-emerald-100 text-emerald-900',
+  'needs-data': 'border-amber-300 bg-amber-100 text-amber-950',
+  outdated: 'border-rose-300 bg-rose-100 text-rose-950',
+};
+
 function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const storageKey = ws2StorageKey(sheet);
   const platform = platformForSheet(sheet);
   const { store: formStore, results: iamsarResults } = useIamsarFormStoreLive();
-  const assignmentColumnIndex = sheet.asset
+  // PERBAIKAN BUG: kartu dibuat untuk SEMUA SRU Asset Allocation. Draft = belum
+  // ada Search Sub-area (tanpa Assignment ID) — Linked tidak menjadi syarat kartu.
+  const assignmentSubArea = assignmentSubAreaOf(sheet.asset);
+  const hasAssignment = !!assignmentSubArea;
+  const assignmentColumnIndex = hasAssignment && sheet.asset
     ? iamsarResults.zta?.columns.findIndex((column) => !!column.allocation && column.allocation.assetId === sheet.asset?.id
-      && normalizedSruName(column.allocation.assignedSubArea) === normalizedSruName(sheet.asset?.assignedSubArea ?? '')) ?? -1
+      && normalizedSruName(column.allocation.assignedSubArea) === normalizedSruName(assignmentSubArea)) ?? -1
     : -1;
   const sruZta = assignmentColumnIndex >= 0 ? iamsarResults.zta?.columns[assignmentColumnIndex] ?? null : null;
   const linkedValues = formStore.values;
@@ -235,14 +209,23 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const n7Candidate = n7BandFromWindSea(windKts, seaM);
   const weatherSignature = `${linkedValues['zta.windSpeedKts'] ?? ''}|${linkedValues['zta.seaStateM'] ?? ''}`;
   const altitudeFt = assignmentColumnIndex >= 0 ? linkedValues[`zta.c${assignmentColumnIndex + 1}.r7`] ?? '' : '';
-  const linkedSpeed = sruZta?.allocation?.vKts
+  // DATA LINEAGE search speed: kolom Zta assignment (sumber utama) → untuk kartu
+  // DRAFT fallback ke searchSpeedKts SRU di Asset Allocation (sudah tersedia —
+  // tidak diminta ulang). Kartu linked mempertahankan perilaku sumber lama.
+  const linkedSpeedBase = sruZta?.allocation?.vKts
     ?? (assignmentColumnIndex >= 0 ? Number(linkedValues[`zta.c${assignmentColumnIndex + 1}.r3`]) : NaN);
+  const draftSpeedKts = !hasAssignment && Number(sheet.asset?.searchSpeedKts ?? 0) > 0
+    ? Number(sheet.asset?.searchSpeedKts) : NaN;
+  const linkedSpeed = Number.isFinite(linkedSpeedBase) && linkedSpeedBase > 0
+    ? linkedSpeedBase
+    : (Number.isFinite(draftSpeedKts) ? draftSpeedKts : linkedSpeedBase);
 
-  const [{ inputs }, setState] = useState<{ inputs: IamsarWs2Inputs }>(() => {
+  const [{ inputs, calculated }, setState] = useState<Ws2CardPersistState>(() => {
     let inputs = IAMSAR_WS2_CLEAN_INPUTS;
+    let calculated: Ws2CardPersistState['calculated'];
     if (typeof window !== 'undefined') {
       try {
-        const parsed = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null') as { inputs?: Partial<IamsarWs2Inputs> } | null;
+        const parsed = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null') as { inputs?: Partial<IamsarWs2Inputs>; calculated?: { w?: unknown; signature?: unknown; caseRef?: unknown; at?: unknown } } | null;
         if (parsed?.inputs) {
           const old = parsed.inputs as Partial<IamsarWs2Inputs> & { fatigue?: boolean };
           const classificationConfirmed = old.surfaceN4ClassificationConfirmed === true && !!old.surfaceN4ClassificationRationale?.trim();
@@ -259,9 +242,19 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
             visibilityPolicyRationale: old.visibilityPolicyRationale ?? '',
           };
         }
+        // Rekam kalkulasi terakhir (reload-safe): W draft tetap tampil, signature
+        // menjadi dasar status Outdated. Nilai tidak valid diabaikan (fail-safe).
+        if (parsed?.calculated && Number.isFinite(parsed.calculated.w) && Number(parsed.calculated.w) > 0
+          && typeof parsed.calculated.signature === 'string' && parsed.calculated.signature
+          && typeof parsed.calculated.caseRef === 'string' && typeof parsed.calculated.at === 'string') {
+          calculated = {
+            w: Number(parsed.calculated.w), signature: parsed.calculated.signature,
+            caseRef: parsed.calculated.caseRef, at: parsed.calculated.at,
+          };
+        }
       } catch { /* invalid legacy state falls back to clean values */ }
     }
-    return { inputs };
+    return { inputs, calculated };
   });
   const linkedWeatherPolicy = inputs.weatherPolicyApprovedForSignature === weatherSignature
     && !!inputs.weatherPolicyRationale.trim() && inputs.weatherPolicyBand !== 'not-selected'
@@ -270,9 +263,9 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const weatherBand = weather;
 
   useEffect(() => {
-    try { window.localStorage.setItem(storageKey, JSON.stringify({ inputs })); }
+    try { window.localStorage.setItem(storageKey, JSON.stringify({ inputs, calculated })); }
     catch { /* storage unavailable; live calculation remains available */ }
-  }, [inputs, storageKey]);
+  }, [inputs, calculated, storageKey]);
 
   const resolution = useMemo(() => resolveWs2SweepWidth({
     platform,
@@ -290,17 +283,55 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     visibilityPolicyRationale: inputs.visibilityPolicyRationale,
   }), [platform, linkedObject, searchEnvironment, altitudeFt, visibilityNm, weatherBand, linkedSpeed, inputs.fatigueAssessment, inputs.surfaceN4ClassificationConfirmed, inputs.surfaceN4ClassificationRationale, inputs.visibilityPolicy, inputs.visibilityPolicyApprovedForNm, inputs.visibilityPolicyRationale]);
 
-  const assignmentWKey = sheet.asset ? iamsarWs2WStoreKey(sheet.asset.id, sheet.asset.assignedSubArea ?? '') : '';
+  // Konteks operasi (Case + Search Plan) — masuk ke signature sehingga perubahan
+  // Case/Search Plan membatalkan validitas kalkulasi lama (bug fix butir 7).
+  // Nilai linkage dihitung ulang DI SINIA (setelah memo resolution) — binding
+  // pre-memo tidak boleh melintasi batas manual memo di luar deps-nya
+  // (react-hooks/preserve-manual-memoization).
+  const assignmentArea = assignmentSubAreaOf(sheet.asset);
+  const isLinked = !!assignmentArea;
+  const assignmentId = isLinked ? ws2AssignmentKeyOf(sheet.asset.id, assignmentArea) : '';
+  const caseRef = `${linkedValues['id.caseNumber'] ?? ''}|${linkedValues['id.searchPlan'] ?? ''}`;
+  const sourceSignature = ws2SourceSignature({
+    platform,
+    searchEnvironment,
+    object: linkedObject ?? '',
+    altitudeFt: altitudeFt || '',
+    visibilityNm,
+    weather: weatherBand || '',
+    speedKts: Number.isFinite(linkedSpeed) && linkedSpeed > 0 ? String(linkedSpeed) : '',
+    caseRef,
+  });
+  const storedW = isLinked
+    ? linkedValues[iamsarWs2WStoreKey(sheet.asset.id, assignmentArea)] ?? ''
+    : calculated ? String(calculated.w) : '';
+  const signatureChanged = !!calculated && calculated.signature !== sourceSignature;
+  const cardStatus: Ws2CardStatus = ws2CardStatus({
+    resolutionStatus: resolution.status, hasAssignment: isLinked, hasStoredW: !!storedW, signatureChanged,
+  });
+
+  // Rekam kalkulasi terakhir pada state kartu (reload-safe; dasar status Outdated).
   useEffect(() => {
-    if (!assignmentWKey) return;
+    if (resolution.status !== 'ready') return;
+    const next = { w: resolution.output.correctedSweepWidthNm, signature: sourceSignature, caseRef, at: new Date().toISOString() };
+    setState((prev) => prev.calculated && prev.calculated.w === next.w
+      && prev.calculated.signature === next.signature && prev.calculated.caseRef === next.caseRef
+      ? prev : { ...prev, calculated: next });
+  }, [resolution, sourceSignature, caseRef]);
+
+  // Corrected Sweep Width W diteruskan ke kunci bersama Zta/L-1 HANYA setelah
+  // kartu tertaut ke SRU Assignment (Linked). Kartu Draft menyimpan W pada
+  // state kartunya sendiri — tidak ada tulisan ke Zta tanpa assignment.
+  const assignmentWKey = isLinked ? iamsarWs2WStoreKey(sheet.asset.id, assignmentArea) : '';
+  useEffect(() => {
+    if (!assignmentWKey || !isLinked) return;
     const current = loadIamsarFormStore();
     const values = { ...current.values };
     const nextW = resolution.status === 'ready' ? String(resolution.output.correctedSweepWidthNm) : '';
-    const assignment = sheet.asset;
-    const metaKey = assignment ? iamsarWs2MetaStoreKey(assignment.id, assignment.assignedSubArea ?? '') : '';
-    const metadata = resolution.status === 'ready' && assignment ? JSON.stringify({
-      calculationId: `maritime:${assignment.id}:${encodeURIComponent(assignment.assignedSubArea ?? '')}:${resolution.output.table}:${nextW}`,
-      source: 'MARITIME_WS2', assignmentId: `${assignment.id}@${normalizedSruName(assignment.assignedSubArea ?? '')}`,
+    const metaKey = iamsarWs2MetaStoreKey(sheet.asset.id, assignmentArea);
+    const metadata = resolution.status === 'ready' ? JSON.stringify({
+      calculationId: `maritime:${sheet.asset.id}:${encodeURIComponent(assignmentArea)}:${resolution.output.table}:${nextW}`,
+      source: 'MARITIME_WS2', assignmentId: `${sheet.asset.id}@${normalizedSruName(assignmentArea)}`,
       tableWu: resolution.output.table, tableWeather: 'N-7', tableVelocity: resolution.output.speedReference ? 'N-8' : null,
       wuNm: resolution.output.wuNm, fw: resolution.output.weatherFactor, fv: resolution.output.velocityFactor,
       ff: resolution.output.fatigueFactor, correctedWNm: resolution.output.correctedSweepWidthNm, version: 1,
@@ -311,7 +342,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     if (metaKey && metadata) values[metaKey] = metadata;
     else if (metaKey) delete values[metaKey];
     saveIamsarFormStore(withIamsarStoreEdited({ ...current, values }));
-  }, [assignmentWKey, resolution, sheet.asset]);
+  }, [assignmentWKey, resolution, sheet.asset, isLinked, assignmentArea]);
 
   const setInput = <K extends keyof IamsarWs2Inputs>(field: K, value: IamsarWs2Inputs[K]) => {
     setState((prev) => ({ ...prev, inputs: { ...prev.inputs, [field]: value } }));
@@ -401,18 +432,24 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white">IAMSAR · WS 2</span>
           <span className="text-[10px] font-bold text-slate-800">Sweep Width — {sheet.label}</span>
+          <span title={WS2_CARD_STATUS_NOTES[cardStatus]} className={cn('rounded-md border px-2 py-1 text-[10px] font-extrabold uppercase', WS2_STATUS_BADGE[cardStatus])}>
+            {WS2_CARD_STATUS_LABELS[cardStatus]}
+          </span>
         </div>
         <IamsarEditionLine source="Vol II 2022 · Appendix N / L-3" />
       </div>
+      <p className="border-b border-slate-100 bg-white px-4 py-1.5 text-[10px] text-slate-600">{WS2_CARD_STATUS_NOTES[cardStatus]}</p>
 
       <div className="grid gap-3 p-4 md:grid-cols-2">
         <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-          <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">Linked SRU Assignment</h3>
+          <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">SRU Assignment / Calculation Card</h3>
           <dl className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-x-3 gap-y-1 text-xs">
             <dt className="text-slate-500">Call sign / SRU</dt><dd className="font-semibold text-slate-800">{sheet.asset?.name ?? sheet.label}</dd>
             <dt className="text-slate-500">Asset ID</dt><dd className="font-mono text-slate-800">{sheet.asset?.id ?? '—'}</dd>
             <dt className="text-slate-500">Facility type</dt><dd className="text-slate-800">{platform === 'marine' ? sheet.asset?.type ?? 'Surface facility' : platform}</dd>
-            <dt className="text-slate-500">Search sub-area</dt><dd className="text-slate-800">{sheet.asset?.assignedSubArea ?? '—'}</dd>
+            <dt className="text-slate-500">Search sub-area</dt><dd className="text-slate-800">{assignmentArea || '— (belum ditetapkan)'}</dd>
+            <dt className="text-slate-500">Assignment ID</dt><dd className="font-mono text-slate-800">{assignmentId || '— (Draft — belum tertaut ke SRU Assignment)'}</dd>
+            <dt className="text-slate-500">Konteks operasi</dt><dd className="text-slate-800">{linkedValues['id.caseNumber'] || 'Case belum terisi'} · {linkedValues['id.searchPlan'] || 'Search Plan belum terisi'}</dd>
             <dt className="text-slate-500">Search environment</dt><dd>
               <select aria-label="Search environment for this assignment" className="h-7 rounded border border-slate-300 bg-white px-2 text-xs" value={searchEnvironment}
                 onChange={(event) => setSearchEnvironment(event.target.value as 'maritime' | 'land' | '')}>
@@ -464,7 +501,14 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
             <div className="rounded border border-slate-200 bg-white p-2 text-xs"><div className="text-[10px] text-slate-500">Selected table / reference</div><div className="font-semibold">{resolution.status === 'ready' ? resolution.output.table : platform === 'marine' ? 'N-4 candidate' : platform === 'helicopter' ? 'N-5' : 'N-6'} · {visibilityNm ? `visibility ${visibilityNm} NM` : 'visibility unavailable'}</div>{altitudeFt && <div>Altitude {altitudeFt} ft</div>}</div>
             <div className="rounded border border-slate-200 bg-white p-2 text-xs"><div className="text-[10px] text-slate-500">Uncorrected sweep width (Wu)</div><div className="font-mono font-bold">{resolution.status === 'ready' ? `${resolution.output.wuNm.toFixed(2)} NM` : '—'}</div></div>
             <div className="rounded border border-slate-200 bg-white p-2 text-xs"><div className="text-[10px] text-slate-500">fw / ft · fv · ff</div><div className="font-mono font-bold">{resolution.status === 'ready' ? `${resolution.output.correctionFactor.toFixed(2)} · ${resolution.output.velocityFactor.toFixed(2)} · ${resolution.output.fatigueFactor.toFixed(2)}` : '—'}</div></div>
-            <div className="rounded border border-emerald-300 bg-emerald-50 p-2 text-xs"><div className="text-[10px] text-emerald-800">Corrected Sweep Width (W)</div><div className="font-mono text-base font-extrabold text-emerald-900">{resolution.status === 'ready' ? `${resolution.output.correctedSweepWidthNm.toFixed(2)} NM` : 'Pending'}</div></div>
+            <div className={cn('rounded border p-2 text-xs', resolution.status === 'ready' ? 'border-emerald-300 bg-emerald-50' : storedW && cardStatus === 'outdated' ? 'border-rose-300 bg-rose-50' : 'border-emerald-200 bg-emerald-50/50')}>
+              <div className="text-[10px] text-emerald-800">Corrected Sweep Width (W)</div>
+              {resolution.status === 'ready'
+                ? <div className="font-mono text-base font-extrabold text-emerald-900">{resolution.output.correctedSweepWidthNm.toFixed(2)} NM</div>
+                : cardStatus === 'outdated'
+                  ? <div className="font-mono text-base font-extrabold text-rose-900" title="Data sumber berubah sejak perhitungan terakhir — kalkulasi ulang diperlukan">{storedW} NM · Outdated</div>
+                  : <div className="font-mono text-base font-extrabold text-emerald-900/60">Pending</div>}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2 text-[10px]">
@@ -523,7 +567,7 @@ export default function IamsarSweepWidthWorksheet() {
       const sruName = data.sruName?.trim().toLowerCase() ?? '';
       const exact = sruName ? roster.find((sheet) => (sheet.asset?.name ?? sheet.label).trim().toLowerCase() === sruName) : undefined;
       if (exact) setActiveKey(exact.key);
-      else window.alert(`Nilai kasus diarahkan ke sumber bersama. WS2 belum membuat kartu untuk “${data.sruName || 'SRU tanpa nama'}” karena belum ada SRU Assignment aktif. Tetapkan SRU dan Search Sub-area pada Asset Allocation terlebih dahulu.`);
+      else window.alert(`Nilai kasus diarahkan ke sumber bersama. WS2 belum membuat kartu untuk “${data.sruName || 'SRU tanpa nama'}” karena SRU tersebut belum terdaftar pada Asset Allocation. Tambahkan SRU pada Asset Allocation terlebih dahulu — kartu draft dibuat otomatis tanpa menunggu Search Sub-area.`);
       setSheets(roster);
     };
     window.addEventListener(IAMSAR_WS2_CASE_EVENT, applyCase);
@@ -549,11 +593,18 @@ export default function IamsarSweepWidthWorksheet() {
       )}
       {active && <IamsarSweepWidthSheet key={active.key} sheet={active} />}
       {!active && (
+        // Bug fix butir 8: kartu kosong hanya bila BENAR-BENAR belum ada SRU pada
+        // Asset Allocation (draft kartu dibuat otomatis untuk setiap SRU yang ada).
         <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">
-          Belum ada SRU Assignment aktif. Tetapkan Search Sub-area pada Asset Allocation untuk membuat calculation card WS 2.
+          <p className="font-bold text-slate-800">Belum ada SRU yang dapat diproses menjadi calculation card WS 2.</p>
+          <p className="mt-1">Asset Allocation untuk Case dan Search Plan aktif belum memuat SRU. Pilih/tambahkan SRU pada Asset Allocation (udara atau laut) — calculation card WS 2 dibuat otomatis sebagai <b>Draft</b> tanpa menunggu Search Sub-area, dan menjadi <b>Linked</b> ketika SRU Assignment terbentuk.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <IamsarTabLink tab="asset-allocation-udara" label="Asset Allocation — Udara" />
+            <IamsarTabLink tab="asset-allocation-laut" label="Asset Allocation — Laut" />
+          </div>
         </div>
       )}
-      <p className="px-1 text-[10px] text-slate-500">Satu calculation card mengikuti setiap SRU Assignment aktif; assignment berbeda untuk aset yang sama memiliki state terpisah.</p>
+      <p className="px-1 text-[10px] text-slate-500">Calculation card dibuat otomatis (Draft) untuk setiap SRU pada Asset Allocation — tanpa menunggu Search Sub-area. Ketika SRU Assignment terbentuk, kartu draft yang sudah ada ditautkan ke Assignment ID (upsert, tanpa duplikat); assignment berbeda untuk aset yang sama memiliki calculation state terpisah sesuai Assignment ID.</p>
     </div>
   );
 }
