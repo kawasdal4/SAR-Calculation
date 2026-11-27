@@ -3,10 +3,8 @@
 /**
  * PENAMPIL REFERENSI IAMSAR (langkah 4 checklist §8 — pola AusSarManualDialog).
  *
- * Menampilkan 3 volume IAMSAR Manual 2022 dari bucket R2 profil
- * (baseUrl = env NEXT_PUBLIC_R2_IAMSAR_BASE; docs = iamsarReferenceDocs()).
- * - Bila env belum dikonfigurasi → kartu "belum dikonfigurasi" (tanpa
- *   silent default, perilaku TAHAP 5 tetap terjaga).
+ * Menampilkan 3 volume IAMSAR Manual 2022 dari bucket R2 profil. Env build
+ * dapat mengubah base URL, dengan fallback permanen ke bucket terverifikasi.
  * - URL selalu dibangun lewat iamsarDocUrl() (nama file ada spasinya).
  * - Pencarian = find bawaan viewer PDF (keputusan TAHAP 5; full-text
  *   ditunda).
@@ -52,15 +50,12 @@ export default function IamsarManualDialog({ open, onOpenChange }: IamsarManualD
           </DialogDescription>
         </DialogHeader>
 
-        {baseUrl === null ? (
+        {!selectedUrl ? (
           <div className="flex-1 min-h-[30vh] flex flex-col items-center justify-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-6 py-10 text-center">
             <FileWarning className="h-8 w-8 text-amber-600" />
-            <div className="text-sm font-bold text-slate-900">Referensi IAMSAR belum dikonfigurasi</div>
+            <div className="text-sm font-bold text-slate-900">Tautan PDF tidak tersedia</div>
             <div className="max-w-md text-xs leading-relaxed text-slate-600">
-              Variabel lingkungan <code className="font-mono">NEXT_PUBLIC_R2_IAMSAR_BASE</code> belum
-              diisi, jadi dokumen tidak dapat diakses (tanpa default senyap). Set variabel tersebut
-              pada platform deployment (lihat docs/IAMSAR_INVENTORY.md §8 langkah 2), lalu
-              buka kembali dialog ini.
+              Periksa koneksi internet atau hubungi administrator jika sumber PDF dipindahkan.
             </div>
           </div>
         ) : (

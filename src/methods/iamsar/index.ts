@@ -201,14 +201,9 @@ export const iamsarProfile: SarProfile = {
   edition: 'IAMSAR Manual Vol I-III (2022)',
   notPopulated: true,
   reference: {
-    // TAHAP 5 + langkah 1–4 checklist §8 (2026-11-21): baseUrl dari env
-    // NEXT_PUBLIC_R2_IAMSAR_BASE (null = belum dikonfigurasi). PDF Vol I–III
-    // 2022 telah diterima, terverifikasi, dan diunggah pengguna ke R2 →
-    // DOCS_TEMPLATE dipromosikan menjadi docs aktif via
-    // iamsarReferenceDocs() ([] bila env kosong — tanpa silent default).
-    // Getter (bukan nilai beku saat import): baseUrl/docs dievaluasi ulang
-    // setiap akses — lingkungan dengan .env.local produksi (NEXT_PUBLIC_*)
-    // dan CI tanpa env sama-sama deterministik di uji kontrak.
+    // Env dapat override base URL, tetapi URL fallback R2 terverifikasi dan
+    // daftar docs statis mencegah referensi hilang saat env tidak ikut build.
+    // Getter mempertahankan perubahan env pada runtime/test.
     get baseUrl() {
       return iamsarReferenceBaseUrl();
     },

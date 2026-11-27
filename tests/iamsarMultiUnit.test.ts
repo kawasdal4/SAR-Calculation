@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { emptyAssetPatternPlan } from '../src/methods/iamsar/assetPattern';
+import { computeAssetPatternGeometry, emptyAssetPatternPlan } from '../src/methods/iamsar/assetPattern';
 import { upsDirect } from '../src/lib/sar/upsGeodesic';
-import { EMPTY_IAMSAR_OPERATION_GROUP, assetSearchAreaPolygon, convexOverlapAreaNm2, proposeCoordinationZone, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateZoneIntersections, type IamsarMultiUnit } from '../src/methods/iamsar/multiUnit';
+import { bearingDeg, distanceNm } from '../src/lib/sar/geo';
+import { EMPTY_IAMSAR_OPERATION_GROUP, assetSearchAreaPolygon, convexOverlapAreaNm2, proposeCoordinationZone, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarMultiUnit } from '../src/methods/iamsar/multiUnit';
 
 const group = (method: 'flow' | 'independent-sector' | 'visual') => ({ ...EMPTY_IAMSAR_OPERATION_GROUP, mode: 'multi' as const, method, operationId: 'OP-1' });
 const unit = (id: string, type: string, patch: Partial<IamsarMultiUnit['plan']> = {}): IamsarMultiUnit => ({
@@ -63,13 +64,33 @@ describe('IAMSAR zones, area geometry and CSC', () => {
     expect(validateZoneIntersections(group,[aircraft]).some((warning)=>warning.includes('NO FLY ZONE CONFLICT'))).toBe(true);
   });
 
+  it('does not call an inactive No Fly crossing an active conflict', () => {
+    const aircraft=unit('a1','fixed-wing-aircraft',{code:'CS',center:{lat:0,lng:0},lengthNm:40,widthNm:20,prelimSnm:2,commenceTime:'10:00'});
+    const zone={id:'NFZ-1',type:'no-fly' as const,polygon:[{lat:-0.05,lng:-0.05},{lat:-0.05,lng:0.05},{lat:0.05,lng:0.05},{lat:0.05,lng:-0.05}],widthNm:null,adjacentSubAreas:[],participatingSruIds:['a1'],activeFrom:'11:00',activeUntil:'12:00',reason:'hazard',entryConditions:'',communicationProcedure:'',exitReporting:'',disposition:'reassessment' as const,confirmed:true};
+    expect(validateZoneIntersections({...EMPTY_IAMSAR_OPERATION_GROUP,zones:[zone]},[aircraft]).some((warning)=>warning.includes('NO FLY ZONE CONFLICT'))).toBe(false);
+  });
+
+  it('checks transit routes against a No Fly Zone and reports restricted unsearched area', () => {
+    const aircraft=unit('a1','fixed-wing-aircraft',{code:'PS',center:{lat:0,lng:0},lengthNm:10,widthNm:4,prelimSnm:2,departurePos:{lat:0,lng:-0.3},commenceTime:'10:00'});
+    const departure=aircraft.plan.departurePos!;const csp=computeAssetPatternGeometry(aircraft.plan,2).csp!;
+    const transitMid=upsDirect(departure,bearingDeg(departure,csp),distanceNm(departure,csp)/2);
+    const zone={id:'NFZ-TRANSIT',type:'no-fly' as const,polygon:[upsDirect(transitMid,0,.5),upsDirect(transitMid,90,.5),upsDirect(transitMid,180,.5),upsDirect(transitMid,270,.5)],widthNm:null,adjacentSubAreas:[],participatingSruIds:['a1'],activeFrom:'09:00',activeUntil:'11:00',reason:'hazard',entryConditions:'',communicationProcedure:'',exitReporting:'',disposition:'reassessment' as const,confirmed:true};
+    const conflict=validateZoneIntersections({...EMPTY_IAMSAR_OPERATION_GROUP,zones:[zone]},[aircraft]);
+    expect(conflict.some((warning)=>warning.includes('Transit Go'))).toBe(true);
+    const polygon=assetSearchAreaPolygon(aircraft.plan)!;
+    const restrictedZone={...zone,id:'NFZ-AREA',polygon:[upsDirect({lat:0,lng:0},0,.5),upsDirect({lat:0,lng:0},90,.5),upsDirect({lat:0,lng:0},180,.5),upsDirect({lat:0,lng:0},270,.5)]};
+    const restricted=validateIamsarSubAreas([{...aircraft,finalSnm:2}],polygon,[restrictedZone]);
+    expect(restricted.some((check)=>check.id==='restricted-NFZ-AREA'&&check.message.includes('tidak dihitung sebagai searched'))).toBe(true);
+  });
+
   it('uses explicit TAS, final S and CS leg length in CSC speed and midpoint calculations', () => {
     const center={lat:0,lng:0};
     const aircraft=rectangle('a','fixed-wing-aircraft',center,{code:'CS',lengthNm:40,widthNm:20,eaColumn:1,orientationDeg:90,commenceTime:'10:00'});
     const vessel=rectangle('v','rescue-vessel',center,{code:'',commenceTime:'10:00'});
     const result=validateIamsarCsc({aircraft,vessel,finalSnm:2,aircraftTasKts:100,plannedVesselSpeedKts:10,aircraftStartTime:'10:00',vesselStartTime:'10:00',turnTimeMinutes:1,vesselTrackStart:upsDirect(center,270,20),vesselTrackEnd:upsDirect(center,90,20)});
     expect(result.requiredSpeedKts).toBeCloseTo(10,3);
-    expect(result.midpointCrossings.length).toBeGreaterThan(0);
+    expect(result.midpointCrossings.length).toBe(20);
+    expect(result.warnings.some((warning)=>warning.includes('search leg aircraft yang tidak tegak lurus'))).toBe(false);
     expect(result.missing).toEqual([]);
   });
 });

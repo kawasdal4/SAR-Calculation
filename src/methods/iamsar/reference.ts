@@ -3,10 +3,9 @@
  * ProfileReferenceConfig / template aussar/reference.ts).
  *
  * KEPUTUSAN TAHAP 5 (docs/PROGRESS.md "Keputusan pengguna"):
- * - baseUrl dibaca dari env `NEXT_PUBLIC_R2_IAMSAR_BASE` (per profil, pola
- *   berbeda dari AusSAR yang memakai konstanta publik). Bila belum
- *   dikonfigurasi → null: tab referensi kerangka TIDAK aktif dan wajib
- *   berlabel "belum dikonfigurasi" — tidak ada silent default.
+ * - baseUrl memakai env `NEXT_PUBLIC_R2_IAMSAR_BASE` bila disetel; URL bucket
+ *   yang sudah diverifikasi dan diberikan pengguna menjadi fallback sumber.
+ *   Daftar referensi tetap tampil pada build tanpa env.
  * - Akses dokumen memakai mekanisme login portal yang sudah ada (tanpa
  *   sistem hak akses baru).
  * - UPDATE 2026-11-21 (langkah 1–4 checklist unggah, docs/IAMSAR_INVENTORY.md
@@ -14,8 +13,7 @@
  *   DIUNGGAH pengguna ke R2 — nama file aktual `iamsar 2022 vol N.pdf`
  *   (ada spasi; URL wajib lewat iamsarDocUrl() yang meng-encodeURIComponent
  *   nama file). DOCS_TEMPLATE kini terverifikasi dan dipromosikan menjadi
- *   docs aktif via iamsarReferenceDocs() — tetap [] bila baseUrl belum
- *   dikonfigurasi (tanpa silent default).
+ *   docs aktif via iamsarReferenceDocs(), termasuk bila env tidak terpasang.
  * - Pencarian di tab referensi cukup find bawaan viewer PDF (iframe);
  *   full-text search ditunda (keputusan TAHAP 5).
  * - worksheetRefs diisi di Tahap 6, mengikuti mapping di
@@ -26,14 +24,16 @@ import type { ProfileDoc } from '@/methods/profile';
 
 /** Kunci env baseUrl R2 dokumen IAMSAR (per profil — keputusan TAHAP 5). */
 export const R2_IAMSAR_BASE_ENV_KEY = 'NEXT_PUBLIC_R2_IAMSAR_BASE';
+export const IAMSAR_REFERENCE_BASE_FALLBACK =
+  'https://pub-d8c83cfa4b484c65bc116392ce0fc1a0.r2.dev/SAR-Calc';
 
 /**
  * Baca baseUrl R2 dokumen IAMSAR dari env. Trim + buang trailing slash.
- * Tanpa env / kosong → null (kerangka: referensi belum dikonfigurasi).
+ * Tanpa env / kosong → bucket publik yang sudah diberikan dan diverifikasi.
  */
-export function iamsarReferenceBaseUrl(): string | null {
+export function iamsarReferenceBaseUrl(): string {
   const raw = process.env[R2_IAMSAR_BASE_ENV_KEY];
-  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  if (typeof raw !== 'string' || raw.trim() === '') return IAMSAR_REFERENCE_BASE_FALLBACK;
   return raw.trim().replace(/\/+$/, '');
 }
 
@@ -72,7 +72,7 @@ export const DOCS_TEMPLATE: Array<{
     file: 'iamsar 2022 vol 3.pdf',
     title: 'IAMSAR Manual Volume III — Mobile Facilities (IMO/ICAO, 2022)',
     detail:
-      'Dibawa di atas unit SAR/pesawat/kapal: 4 seksi (Overview, Rendering assistance, On-scene co-ordination, On-board procedures) + lampiran form/checklist — audiens: OSC/koordinator lapangan & nakhoda.',
+      'Dibawa di atas unit SAR/pesawat/kapal: 23 seksi operasi dan Lampiran A–F (termasuk SITREP, briefing/debriefing, dan checklist multi-aircraft) — audiens: OSC/koordinator lapangan, pilot, dan nakhoda.',
   },
 ];
 
@@ -87,12 +87,10 @@ export function iamsarDocUrl(baseUrl: string, file: string): string {
 }
 
 /**
- * PROMOSI DOCS_TEMPLATE → docs aktif (langkah 4 checklist §8): kembalikan
- * 3 dokumen HANYA bila baseUrl env terkonfigurasi; tanpa env → [] (kerangka,
- * tanpa silent default — perilaku TAHAP 5 tetap terjaga).
+ * Tiga dokumen terverifikasi selalu tersedia; env build-time hanya override
+ * base URL.
  */
 export function iamsarReferenceDocs(): ProfileDoc[] {
-  if (iamsarReferenceBaseUrl() === null) return [];
   return DOCS_TEMPLATE.map(({ id, label, file, title, detail }) => ({
     id,
     label,

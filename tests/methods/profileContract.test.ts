@@ -9,9 +9,8 @@
  * 5. TAHAP 4: toggle profil (set/get), persistensi localStorage
  *    `sar.activeProfile`, validasi nilai asing → fallback, dan pemisahan
  *    state (kerangka tidak punya akses hitung/builder/ekspor).
- * 6. TAHAP 5: baseUrl referensi IAMSAR dari env `NEXT_PUBLIC_R2_IAMSAR_BASE`
- *    (null = belum dikonfigurasi), dokumen aktif tetap kosong, template Vol
- *    I/II/III hanya metadata rencana.
+ * 6. TAHAP 5: URL referensi IAMSAR pakai env override atau fallback permanen
+ *    ke bucket yang sudah diverifikasi; Vol I/II/III tetap tersedia tanpa env.
  */
 import { afterEach, describe, test, expect } from 'bun:test';
 import {
@@ -24,7 +23,7 @@ import {
 } from '../../src/methods/activeProfile';
 import { ausSarProfile } from '../../src/methods/aussar';
 import { iamsarProfile } from '../../src/methods/iamsar';
-import { DOCS_TEMPLATE, IAMSAR_WORKSHEET_REFS, iamsarDocUrl, iamsarFormPageUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs, parseIamsarFormPages, R2_IAMSAR_BASE_ENV_KEY } from '../../src/methods/iamsar/reference';
+import { DOCS_TEMPLATE, IAMSAR_REFERENCE_BASE_FALLBACK, IAMSAR_WORKSHEET_REFS, iamsarDocUrl, iamsarFormPageUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs, parseIamsarFormPages, R2_IAMSAR_BASE_ENV_KEY } from '../../src/methods/iamsar/reference';
 import { canonical, loadGolden } from '../baseline/helpers';
 import {
   computeW2Row as shimComputeW2Row,
@@ -127,16 +126,16 @@ describe('Kontrak dua profil (TAHAP 3)', () => {
     // deterministik di CI maupun lokal yang memakai .env.local).
     // worksheetRefs: sejak percontohan W1 (2026-11-22) TERISI — registry
     // statis IAMSAR_WORKSHEET_REFS (tak tergantung env), lihat describe di
-    // akhir file; docs tetap [] di lingkungan tanpa env.
+    // akhir file; fallback menjaga docs tetap tersedia tanpa env.
     const prevBase = process.env[R2_IAMSAR_BASE_ENV_KEY];
     delete process.env[R2_IAMSAR_BASE_ENV_KEY];
     try {
       expect(iamsarProfile.worksheets).toEqual([]);
-      expect(iamsarProfile.reference.docs).toEqual([]);
+      expect(iamsarProfile.reference.docs).toEqual(iamsarReferenceDocs());
+      expect(iamsarProfile.reference.docs).toHaveLength(3);
       expect(iamsarProfile.reference.worksheetRefs).toBe(IAMSAR_WORKSHEET_REFS);
       expect(iamsarProfile.reference.worksheetRefs.map((r) => r.ws)).toEqual(['ws1', 'ws2']);
-      // TAHAP 5: baseUrl dari env (null pada lingkungan tanpa env) — konsisten
-      // dengan helper iamsarReferenceBaseUrl().
+      // TAHAP 5: baseUrl fallback tersedia saat env tidak dipasang.
       expect(iamsarProfile.reference.baseUrl).toBe(iamsarReferenceBaseUrl());
     } finally {
       if (prevBase !== undefined) process.env[R2_IAMSAR_BASE_ENV_KEY] = prevBase;
@@ -205,16 +204,16 @@ describe('Toggle profil & persistensi (TAHAP 4)', () => {
 });
 
 describe('Referensi IAMSAR — env & template (TAHAP 5)', () => {
-  test('baseUrl env: trim + buang trailing slash; kosong/tak ada → null', () => {
+  test('baseUrl env: trim + buang trailing slash; kosong/tak ada → fallback', () => {
     // Simpan-restore env agar uji tidak bocor ke proses/uji lain.
     const prev = process.env[R2_IAMSAR_BASE_ENV_KEY];
     try {
       process.env[R2_IAMSAR_BASE_ENV_KEY] = '  https://pub-contoh.r2.dev/IAMSAR/  ';
       expect(iamsarReferenceBaseUrl()).toBe('https://pub-contoh.r2.dev/IAMSAR');
       process.env[R2_IAMSAR_BASE_ENV_KEY] = '';
-      expect(iamsarReferenceBaseUrl()).toBeNull();
+      expect(iamsarReferenceBaseUrl()).toBe(IAMSAR_REFERENCE_BASE_FALLBACK);
       delete process.env[R2_IAMSAR_BASE_ENV_KEY];
-      expect(iamsarReferenceBaseUrl()).toBeNull();
+      expect(iamsarReferenceBaseUrl()).toBe(IAMSAR_REFERENCE_BASE_FALLBACK);
     } finally {
       if (prev === undefined) delete process.env[R2_IAMSAR_BASE_ENV_KEY];
       else process.env[R2_IAMSAR_BASE_ENV_KEY] = prev;
@@ -244,7 +243,7 @@ describe('Referensi IAMSAR — env & template (TAHAP 5)', () => {
     );
   });
 
-  test('iamsarReferenceDocs: env ada → 3 dokumen aktif; env kosong → [] (tanpa silent default)', () => {
+  test('iamsarReferenceDocs: env override atau fallback → 3 dokumen selalu aktif', () => {
     const prev = process.env[R2_IAMSAR_BASE_ENV_KEY];
     try {
       process.env[R2_IAMSAR_BASE_ENV_KEY] = 'https://pub-x.r2.dev/SAR-Calc';
@@ -255,9 +254,10 @@ describe('Referensi IAMSAR — env & template (TAHAP 5)', () => {
       expect(iamsarProfile.reference.docs).toHaveLength(3);
       expect(iamsarProfile.reference.baseUrl).toBe('https://pub-x.r2.dev/SAR-Calc');
       delete process.env[R2_IAMSAR_BASE_ENV_KEY];
-      expect(iamsarReferenceDocs()).toEqual([]);
-      expect(iamsarProfile.reference.docs).toEqual([]);
-      expect(iamsarProfile.reference.baseUrl).toBeNull();
+      expect(iamsarReferenceDocs()).toHaveLength(3);
+      expect(iamsarProfile.reference.docs).toHaveLength(3);
+      expect(iamsarReferenceBaseUrl()).toBe(IAMSAR_REFERENCE_BASE_FALLBACK);
+      expect(iamsarProfile.reference.baseUrl).toBe(IAMSAR_REFERENCE_BASE_FALLBACK);
     } finally {
       if (prev === undefined) delete process.env[R2_IAMSAR_BASE_ENV_KEY];
       else process.env[R2_IAMSAR_BASE_ENV_KEY] = prev;

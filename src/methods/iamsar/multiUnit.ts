@@ -245,18 +245,32 @@ export function validateIamsarCsc(input:{aircraft:IamsarMultiUnit|undefined;vess
   if(aircraft&&input.finalSnm&&aircraft.plan.widthNm>0){const eff=resolveEffectiveTrackSpacing(aircraft.plan,input.finalSnm);geometry=computeAssetPatternGeometry(aircraft.plan,eff.sNm);const leg=geometry.result?.segments.find((s)=>s.legIndex===1)?.distanceNm;if(leg&&input.aircraftTasKts){requiredSpeedKts=cscSurfaceSpeedKts(input.finalSnm,input.aircraftTasKts,leg);}else if(!leg)missing.push('panjang leg CS yang dihasilkan engine');}
   const vesselBearing=input.vesselTrackStart&&input.vesselTrackEnd?bearingDeg(input.vesselTrackStart,input.vesselTrackEnd):null;
   if(vesselBearing!==null&&aircraft&&Math.abs(((vesselBearing-aircraft.plan.orientationDeg+540)%360)-180)>0.01)warnings.push('Track vessel tidak sejajar major-axis bearing yang direncanakan aircraft CS (pemeriksaan numerik 0.01°).');
-  if(vesselBearing!==null&&geometry?.result?.segments.some((segment)=>{const d=Math.abs(((bearingDeg(segment.from,segment.to)-vesselBearing+540)%360)-180);return Math.abs(d-90)>0.01;}))warnings.push('Ada search leg aircraft yang tidak tegak lurus terhadap track vessel (pemeriksaan numerik 0.01°; bukan toleransi operasional).');
+  if(vesselBearing!==null&&geometry?.result?.segments.some((segment)=>{const d=Math.abs(((bearingDeg(segment.from,segment.to)-vesselBearing+540)%360)-180);return d>45&&Math.abs(d-90)>0.01;}))warnings.push('Ada search leg aircraft yang tidak tegak lurus terhadap track vessel (pemeriksaan numerik 0.01°; bukan toleransi operasional).');
   if(vessel&&aircraft&&vessel.plan.center&&aircraft.plan.center&&distanceNm(vessel.plan.center,aircraft.plan.center)>IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM)warnings.push('Titik referensi track vessel berbeda dari pusat geometri aircraft; periksa keselarasan major axis.');
   if(input.aircraftStartTime!==input.vesselStartTime)warnings.push('Waktu mulai aircraft dan vessel berbeda; midpoint crossing dihitung terhadap selisih waktu yang dicatat, planner perlu memastikan phase start.');
   const speedDifferenceKts=requiredSpeedKts!==null&&planned!==null?planned-requiredSpeedKts:null;
   if(speedDifferenceKts!==null&&Math.abs(speedDifferenceKts)>0.01)warnings.push(`Kecepatan kapal berbeda dari nilai teoritis CSC sebesar ${speedDifferenceKts.toFixed(2)} kt; CSC speed requirement belum terpenuhi.`);
-  const midpointCrossings:Array<{leg:number;aircraftMidpoint:LatLng;vesselPosition:LatLng;separationNm:number}>=[];
+  const midpointCrossings:Array<{leg:number;aircraftMidpoint:LatLng;vesselPosition:LatLng;separationNm:number;alongTrackDifferenceNm:number;crossTrackDifferenceNm:number}>=[];
   const tas = input.aircraftTasKts;
   if(geometry?.result&&tas&&tas>0&&input.plannedVesselSpeedKts&&input.vesselTrackStart&&input.vesselTrackEnd){
     const trackBearing=bearingDeg(input.vesselTrackStart,input.vesselTrackEnd);let priorNm=0;
     const parseTime=(value:string)=>{const [h,m]=value.split(':').map(Number);return Number.isFinite(h)&&Number.isFinite(m)?h*60+m:null;};
     const airStart=parseTime(input.aircraftStartTime);const vesselStart=parseTime(input.vesselStartTime);const phase=(airStart!==null&&vesselStart!==null)?Math.max(0,airStart-vesselStart):0;
-    geometry.result.segments.forEach((segment)=>{const legBearing=bearingDeg(segment.from,segment.to);const midDistance=segment.distanceNm/2;const airMid=upsDirect(segment.from,legBearing,midDistance);const minutes=phase+(priorNm+midDistance)/tas*60+Math.max(0,segment.legIndex-1)*Math.max(0,input.turnTimeMinutes);const vesselPos=upsDirect(input.vesselTrackStart!,trackBearing,input.plannedVesselSpeedKts!*minutes/60);midpointCrossings.push({leg:segment.legIndex,aircraftMidpoint:airMid,vesselPosition:vesselPos,separationNm:distanceNm(airMid,vesselPos)});priorNm+=segment.distanceNm;});
+    let searchLeg=0;
+    geometry.result.segments.forEach((segment)=>{
+      const legBearing=bearingDeg(segment.from,segment.to);
+      const angle=Math.abs(((legBearing-trackBearing+540)%360)-180);
+      if(Math.abs(angle-90)<=0.5){
+        searchLeg+=1;
+        const midDistance=segment.distanceNm/2;const airMid=upsDirect(segment.from,legBearing,midDistance);
+        const minutes=phase+(priorNm+midDistance)/tas*60+Math.max(0,searchLeg-1)*Math.max(0,input.turnTimeMinutes);
+        const vesselPos=upsDirect(input.vesselTrackStart!,trackBearing,input.plannedVesselSpeedKts!*minutes/60);
+        const separation=distanceNm(airMid,vesselPos);const relativeBearing=bearingDeg(airMid,vesselPos)-trackBearing;const relativeRad=relativeBearing*Math.PI/180;
+        midpointCrossings.push({leg:searchLeg,aircraftMidpoint:airMid,vesselPosition:vesselPos,separationNm:separation,alongTrackDifferenceNm:separation*Math.cos(relativeRad),crossTrackDifferenceNm:separation*Math.sin(relativeRad)});
+      }
+      priorNm+=segment.distanceNm;
+    });
+    if(!searchLeg)warnings.push('Tidak ada search leg aircraft yang tegak lurus terhadap track vessel; midpoint tidak dapat disimulasikan.');
     if(midpointCrossings.some((point)=>point.separationNm>IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM))warnings.push('CSC MIDPOINT CROSSING MISMATCH · lihat selisih posisi per leg; ambang hanya pembulatan koordinat, bukan toleransi operasi. Tidak ada timing/geometri yang dikoreksi otomatis.');
   }
   if(!midpointCrossings.length)missing.push('data lengkap untuk simulasi midpoint crossing (waktu, TAS, speed, vessel track, dan geometry CS)');

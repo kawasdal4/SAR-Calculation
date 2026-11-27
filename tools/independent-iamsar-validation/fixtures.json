@@ -10,5 +10,10 @@
       { "id": "B3", "aCenterEastNm": -25, "aLengthNm": 50, "bCenterEastNm": 24.95, "bLengthNm": 50.1, "expectedGapNm2": 0, "expectedOverlapNm2": 4, "fixtureNote": "To obtain 4 NM² overlap and zero gap while the union still covers a fixed 100×40 NM overall rectangle, A-2 is extended by 0.1 NM. A pure translation of two fixed 50×40 halves cannot satisfy both expectations." }
     ]
   },
-  "csc": { "spacingNm": 2, "aircraftTasKts": 120, "legLengthNm": 10, "expectedVesselSpeedKts": 20, "expectedCycleMinutes": 6, "expectedVesselAdvanceNm": 2 }
+  "csc": { "spacingNm": 2, "aircraftTasKts": 120, "legLengthNm": 10, "areaLengthNm": 20, "areaWidthNm": 12, "center": { "lat": 0, "lng": 0 }, "orientationDegT": 90, "turnTimeMinutes": 1, "vesselStartMinute": 0, "aircraftStartMinute": 0, "vesselStartEastNm": -9.833333333333, "vesselEndEastNm": 10.166666666667, "expectedVesselSpeedKts": 20, "expectedCycleMinutes": 6, "expectedVesselAdvanceNm": 2 }
+  ,"appendixQ": {
+    "source": "IAMSAR Manual Vol II (2022), Appendix Q, printed Q-9–Q-11; PDF pp. 493–495",
+    "inputs": { "xNm": 29.6, "deNm": 11.25, "yNm": 0.1, "ddNm": 37.5, "sweepWidthsNm": [4.5, 4.6] },
+    "printed": { "effortsNm2": [2065.5, 3128], "totalEffortNm2": 5193.5, "e2Nm2": 1002.7, "eAtQ9Nm": 31.67, "eAtQ11Nm": 31.66, "zr": 5.18, "zrc": 5.18, "fsNormal": 1.1, "roNm": 34.83, "aoNm2": 7464, "co": 0.7, "soNm": [6.45, 6.45], "assignedSNm": [6.5, 6.5], "adjustedAreasNm2": [2983.5, 4420], "totalAdjustedNm2": 7403.5, "adjustedRadiusNm": 34.7 }
+  }
 }
