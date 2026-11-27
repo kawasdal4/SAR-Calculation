@@ -77,6 +77,7 @@ import {
   type IamsarAssetAllocDomain,
   type IamsarAssetAllocPersist,
 } from '@/lib/sar/iamsarAssetAllocStore';
+import { iamsarLandWStoreKey, iamsarWs2MetaStoreKey, iamsarWs2WStoreKey } from '@/lib/sar/iamsarWs2State';
 
 // ============================================================================
 // State & persistensi
@@ -292,6 +293,7 @@ export const IAMSAR_WORKSPACE_KEYS: readonly string[] = [
   IAMSAR_FORMS_STORAGE_KEY, // sar.iamsar.forms.v2 — worksheet asli (L-1..L-28, K-13 dkk.)
   'sar.iamsar.ws1.v1', // panel legacy Datum WS 1
   'sar.iamsar.ws2.v1', // worksheet Sweep Width
+  'sar.iamsar.ws2.roster.v1', // daftar SRU WS2 yang berasal dari AI kasus
   'sar.iamsar.pattern.v1', // worksheet pola pencarian (peta)
   'sar.iamsar.forms.v1', // SITREP/briefing legacy
   'sar.iamsar.escort.v1', // Escort & Intercept
@@ -317,6 +319,12 @@ export function clearIamsarWorkspaceData(): void {
       /* storage diblokir — biarkan (kondisi bersih tetap berlaku di memori) */
     }
   }
+  const ws2SruKeys: string[] = [];
+  for (let index = 0; index < window.localStorage.length; index += 1) {
+    const key = window.localStorage.key(index);
+    if (key?.startsWith('sar.iamsar.ws2.v1.sru.') || key?.startsWith('sar.iamsar.ws2.v1.case.')) ws2SruKeys.push(key);
+  }
+  for (const key of ws2SruKeys) window.localStorage.removeItem(key);
   window.dispatchEvent(new CustomEvent('sar:iamsar-store-changed'));
   window.dispatchEvent(new CustomEvent('sar:iamsar-assets-clear'));
   window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
@@ -337,7 +345,7 @@ const IAMSAR_TAB_PREFIX_KEYS: Readonly<Record<string, readonly string[]>> = {
 
 /** Tab dengan persist mandiri (bukan di dalam forms.v2). */
 const IAMSAR_TAB_STORAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
-  ws2: ['sar.iamsar.ws2.v1'],
+  ws2: ['sar.iamsar.ws2.v1', 'sar.iamsar.ws2.roster.v1'],
   'search-pattern': ['sar.iamsar.pattern.v1'],
   escort: ['sar.iamsar.escort.v1'],
   'briefing-debrief': ['sar.iamsar.forms.v1'],
@@ -395,6 +403,14 @@ export function clearIamsarTabData(tabId: string): boolean {
       } catch {
         /* storage diblokir — abaikan */
       }
+    }
+    if (tabId === 'ws2') {
+      const ws2SruKeys: string[] = [];
+      for (let index = 0; index < window.localStorage.length; index += 1) {
+        const key = window.localStorage.key(index);
+        if (key?.startsWith('sar.iamsar.ws2.v1.sru.') || key?.startsWith('sar.iamsar.ws2.v1.case.')) ws2SruKeys.push(key);
+      }
+      for (const key of ws2SruKeys) window.localStorage.removeItem(key);
     }
     if (tabId === 'search-pattern') window.dispatchEvent(new CustomEvent('sar:iamsar-pattern-changed'));
     if (tabId.startsWith('asset-allocation')) window.dispatchEvent(new CustomEvent('sar:iamsar-assets-clear'));
@@ -938,6 +954,20 @@ function ztaColumnInputs(
         sunsetRaw = String(Number(resolution.selectedSunsetH.toFixed(5)));
       }
     }
+    const searchEnvironment = lookupValue(store, `zta.c${c}.searchEnvironment`) || lookupValue(store, 'zta.searchEnvironment');
+    const correctedW = searchEnvironment === 'land'
+      ? lookupValue(store, iamsarLandWStoreKey(c))
+      : searchEnvironment === 'maritime' && allocation
+        ? lookupValue(store, iamsarWs2WStoreKey(allocation.assetId, allocation.assignedSubArea))
+        : undefined;
+    const wMetaKey = searchEnvironment === 'land'
+      ? `land.meta.zta.c${c}`
+      : allocation ? iamsarWs2MetaStoreKey(allocation.assetId, allocation.assignedSubArea) : '';
+    let sweepWidthCalculationId = '';
+    if (wMetaKey) {
+      try { sweepWidthCalculationId = String((JSON.parse(lookupValue(store, wMetaKey)) as { calculationId?: unknown }).calculationId ?? ''); }
+      catch { sweepWidthCalculationId = ''; }
+    }
     cols.push({
       designation,
       facility,
@@ -949,6 +979,13 @@ function ztaColumnInputs(
       fw: lookupValue(store, `zta.c${c}.r9`),
       fv: lookupValue(store, `zta.c${c}.r10`),
       ff: lookupValue(store, `zta.c${c}.r11`),
+      // Environment selection is assignment-scoped when explicitly set.
+      // Empty external source deliberately suppresses legacy duplicate W
+      // calculations until an authoritative worksheet publishes a result.
+      // No environment/source selection means no authoritative W: fail closed
+      // instead of letting the legacy Zta factor path create a competing W.
+      authoritativeSweepWidthNm: correctedW ?? '',
+      sweepWidthCalculationId,
       depTime: normalizeHmInput(lookupValue(store, `zta.c${c}.dep`)),
       transitGoHours: lookupValue(store, `zta.c${c}.transitGo`),
       etaH: lookupValue(store, `zta.c${c}.eta`),

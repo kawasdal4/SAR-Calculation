@@ -50,6 +50,29 @@ describe('parseSetFieldsArgs — jalur valid', () => {
     }
   });
 
+  it('IAMSAR Land worksheet accepts N-9/N-10 inputs and target facility', () => {
+    const result = parseSetFieldsArgs({
+      worksheet: 'land',
+      sruName: 'LAND-01',
+      fields: [
+        { name: 'searchEnvironment', value_string: 'land' },
+        { name: 'searchObject', value_string: 'person' },
+        { name: 'heightFt', value_number: 1000 },
+        { name: 'visibilityNm', value_number: 5 },
+        { name: 'terrainBandN10', value_string: 'moderate' },
+        { name: 'fatigueAssessment', value_string: 'not-significant' },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.applied.worksheet).toBe('land');
+      expect(result.applied.sruName).toBe('LAND-01');
+      expect(result.applied.values['searchObject']).toBe('person');
+      expect(result.applied.values['terrainBandN10']).toBe('moderate');
+      expect(result.applied.values['fatigueAssessment']).toBe('not-significant');
+    }
+  });
+
   it('asw: field json observations diparse', () => {
     const result = parseSetFieldsArgs({
       worksheet: 'asw',

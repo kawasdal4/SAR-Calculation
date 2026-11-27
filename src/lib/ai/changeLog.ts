@@ -96,6 +96,7 @@ const STATE_KEY_BY_WORKSHEET: Record<ChangeLogWorksheet, string> = {
   ws1: 'ws1',
   lkp: 'lkp',
   ws2: 'ws2Sheets',
+  land: 'land',
   ws3: 'ws3Sheets',
   ws8: 'ws8Sheets',
   assets: 'assets',

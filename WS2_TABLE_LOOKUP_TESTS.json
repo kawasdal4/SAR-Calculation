@@ -1,0 +1,14 @@
+{
+  "status": "NOT_VALIDATED",
+  "reason": "The implementation prompt requires exact, between-column, missing-category, altitude, N-7 conflict, and N-8 bracket acceptance cases. They have not been executed in this change.",
+  "lookupSourcesInRepository": [
+    { "id": "N-4", "implementation": "src/methods/iamsar/sweepWidthN.ts", "profile": "merchant vessel", "independentManualCheck": false },
+    { "id": "N-5", "implementation": "src/methods/iamsar/sweepWidthN.ts", "profile": "helicopter", "independentManualCheck": false },
+    { "id": "N-6", "implementation": "src/methods/iamsar/sweepWidthN.ts", "profile": "fixed-wing", "independentManualCheck": false },
+    { "id": "N-7", "implementation": "src/methods/iamsar/sweepWidthN.ts", "profile": "weather correction", "independentManualCheck": false },
+    { "id": "N-8", "implementation": "src/methods/iamsar/sweepWidthN.ts", "profile": "aircraft velocity correction", "independentManualCheck": false },
+    { "id": "N-9", "implementation": "src/methods/iamsar/sweepWidthN.ts and src/components/sar/IamsarLandSearchPanel.tsx", "profile": "visual land search", "independentManualCheck": false },
+    { "id": "N-10", "implementation": "src/methods/iamsar/podEffort.ts and src/components/sar/IamsarLandSearchPanel.tsx", "profile": "terrain correction", "independentManualCheck": false }
+  ],
+  "requiredScenarios": ["exact visibility column", "between-column review required", "out-of-range visibility", "unavailable object category", "aircraft altitude rows", "N-7 wind/sea disagreement", "N-8 speed bracket and out-of-range", "land N-9 with N-10"]
+}

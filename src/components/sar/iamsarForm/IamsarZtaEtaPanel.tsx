@@ -425,6 +425,40 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
         <IamsarEditionLine source="master prompt §6/§7/§8 + addendum §1-§4 + spec datum sunset — Datum G.1/G.2 Sunset Reference per Search Facility · Both = sunset lebih awal (kebijakan aplikasi) · koordinat DMS default + tombol DMS/DDM/DD · Zta global semua lembar" />
       </div>
 
+      <section className="rounded-lg border border-sky-200 bg-sky-50/60 p-3">
+        <h3 className="text-xs font-bold text-slate-800">Search Conditions — common source for WS 2</h3>
+        <p className="mt-0.5 text-[10px] text-slate-600">Input visibility and operation-time weather once here. WS 2 reads these fields and flags missing or conflicting lookup data.</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <label className="block text-[10px] font-semibold text-slate-600">Search environment
+            <select value={store.values['zta.searchEnvironment'] ?? ''} onChange={(e) => set('zta.searchEnvironment')(e.target.value)} className={inputCls}>
+              <option value="">Select…</option><option value="maritime">Maritime</option><option value="land">Land</option>
+            </select>
+          </label>
+          <label className="block text-[10px] font-semibold text-slate-600">Visibility actual (NM)
+            <input type="number" min="0" step="any" value={store.values['zta.visNm'] ?? ''} onChange={(e) => set('zta.visNm')(e.target.value)} className={inputCls} />
+          </label>
+          <label className="block text-[10px] font-semibold text-slate-600">Search wind (kt)
+            <input type="number" min="0" step="any" value={store.values['zta.windSpeedKts'] ?? ''} onChange={(e) => set('zta.windSpeedKts')(e.target.value)} className={inputCls} />
+          </label>
+          <label className="block text-[10px] font-semibold text-slate-600">Sea state / wave (m)
+            <input type="number" min="0" step="any" value={store.values['zta.seaStateM'] ?? ''} onChange={(e) => set('zta.seaStateM')(e.target.value)} className={inputCls} />
+          </label>
+          <label className="block text-[10px] font-semibold text-slate-600">Observation time / source
+            <input type="text" value={store.values['zta.weatherSourceTime'] ?? ''} onChange={(e) => set('zta.weatherSourceTime')(e.target.value)} placeholder="time · report/source" className={inputCls} />
+          </label>
+          <label className="block text-[10px] font-semibold text-slate-600">Observation location
+            <input type="text" value={store.values['zta.weatherLocation'] ?? ''} onChange={(e) => set('zta.weatherLocation')(e.target.value)} placeholder="search area" className={inputCls} />
+          </label>
+        </div>
+        {store.values['zta.searchEnvironment'] === 'land' && (
+          <label className="mt-2 block max-w-sm text-[10px] font-semibold text-slate-600">Terrain / vegetation category (N-10)
+            <select value={store.values['zta.terrainBandN10'] ?? ''} onChange={(e) => set('zta.terrainBandN10')(e.target.value)} className={inputCls}>
+              <option value="">Select terrain…</option><option value="light">Light (15–60% vegetation or hilly)</option><option value="moderate">Moderate (60–85% or mountainous)</option><option value="heavy">Heavy (&gt;85% vegetation)</option>
+            </select>
+          </label>
+        )}
+      </section>
+
       {/* (1) Acuan waktu & koordinat Datum Worksheet G.1/G.2 — dua titik
              TERPISAH (Appendix K); tampil DMS default + tombol format. */}
       <div className="rounded-lg border border-slate-200 bg-white p-3">

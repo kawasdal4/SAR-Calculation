@@ -63,6 +63,10 @@ export interface IamsarZtaColumnInput {
   fv: string;
   /** baris 11 — ff (kosong = 1; 0.9 bila signifikan). */
   ff: string;
+  /** W final dari worksheet pemilik environment per assignment (maritime WS2 atau Land N-9/N-10). */
+  authoritativeSweepWidthNm?: string;
+  /** Calculation ID of the single authoritative W source (maritime or land). */
+  sweepWidthCalculationId?: string;
   /**
    * LOOKUP OPSIONAL Appendix N (spesifikasi §5.2/§9): isi baris 8/9/10 yang
    * KOSONG dari Table N-4/N-5/N-6/N-9 + N-7/N-10/N-8. Nilai manual pada kolom
@@ -133,6 +137,7 @@ export interface IamsarZtaColumnResult {
   wNm: number | null;
   /** W sebelum pembulatan (transparansi §36). */
   wRawNm: number | null;
+  sweepWidthCalculationId: string | null;
   /** baris 13 — Z. */
   zNm2: number | null;
   /**
@@ -317,7 +322,9 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
     }
     const daylightUsedH = daylightManual ?? daylightDerivedH;
 
-    const hasAny = [v, endurance, daylightManual, wu, fw, etaH, sunsetH].some((x) => x !== null);
+    const hasExternalWSource = col.authoritativeSweepWidthNm !== undefined;
+    const externalW = num(col.authoritativeSweepWidthNm ?? '');
+    const hasAny = [v, endurance, daylightManual, wu, fw, etaH, sunsetH, externalW].some((x) => x !== null) || hasExternalWSource;
     let t: number | null = null;
     let w: number | null = null;
     let wRaw: number | null = null;
@@ -326,7 +333,14 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
     if (endurance !== null && daylightUsedH !== null) {
       t = computeSearchEnduranceH(endurance, daylightUsedH);
     }
-    if (wu !== null && fw !== null) {
+    if (hasExternalWSource) {
+      // A maritime/Land sweep-width worksheet owns all W factors. L-1 only
+      // consumes that W and applies the established one-decimal convention.
+      if (externalW !== null && externalW > 0) {
+        wRaw = externalW;
+        w = roundTo(externalW, ZTA_W_ROUND_DECIMALS);
+      }
+    } else if (wu !== null && fw !== null) {
       try {
         wRaw = computeCorrectedSweepWidthZta(wu, { fw, fv: fv ?? undefined, ff: ff ?? undefined });
         w = roundTo(wRaw, ZTA_W_ROUND_DECIMALS);
@@ -356,8 +370,9 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
       }
       if (afterSunset) warnings.push('ETA on-scene sama dengan atau lebih lambat dari sunset — daylight hours remaining = 0; search endurance daylight visual search = 0, Z = 0. Tentukan rencana Night Search (keputusan planner — formula daylight tidak dipakai untuk pencarian malam).');
       if (v === null && (endurance !== null || wu !== null)) warnings.push('Search facility speed (V) belum tersedia.');
-      if (wu === null && (v !== null || endurance !== null)) warnings.push('Uncorrected sweep width (Wu) belum dipilih — Table N-4/N-5/N-6 (laut) atau N-9 (darat).');
-      if (fw === null && wu !== null) warnings.push('Weather/terrain correction factor belum dapat ditentukan (Table N-7 laut / N-10 darat).');
+      if (!hasExternalWSource && wu === null && (v !== null || endurance !== null)) warnings.push('Corrected Sweep Width source belum dipilih untuk assignment ini.');
+      if (hasExternalWSource && w === null) warnings.push('Corrected Sweep Width W belum diterima dari worksheet pemilik environment assignment ini.');
+      if (!hasExternalWSource && fw === null && wu !== null) warnings.push('Correction factor belum dapat ditentukan pada worksheet sweep width yang berwenang.');
     }
     for (const err of lookupErrors) warnings.push(err);
 
@@ -365,6 +380,7 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
       tH: t,
       wNm: w,
       wRawNm: wRaw,
+      sweepWidthCalculationId: col.sweepWidthCalculationId || null,
       zNm2: z,
       // Baris 8/9/10 efektif (manual ?? lookup) — tampil di kotak worksheet.
       wuNm: wu,

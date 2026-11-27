@@ -26,13 +26,6 @@ import {
 import { parseDegText } from './iamsarWs1State';
 import { formatBasarnasDateMmdd, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
 import { formatDmsDisplay } from '@/methods/iamsar/forms/overlay';
-import { IAMSAR_WS2_SEARCH_OBJECT_EVENT, syncIamsarWs2SearchObject } from './iamsarWs2State';
-
-function syncWs2SearchObject(raw: string): void {
-  if (typeof window === 'undefined') return;
-  const object = syncIamsarWs2SearchObject(window.localStorage, raw);
-  window.dispatchEvent(new CustomEvent(IAMSAR_WS2_SEARCH_OBJECT_EVENT, { detail: { object } }));
-}
 
 export interface IamsarAiFieldUpdate {
   /** Form tujuan (informasi/log) — nilai ditulis per storeKey global. */
@@ -558,7 +551,6 @@ export function emitIamsarAiFieldUpdate(update: IamsarAiFieldUpdate): void {
   if (!update.values || Object.keys(update.values).length === 0) return;
   const store = loadIamsarFormStore();
   if (Object.prototype.hasOwnProperty.call(update.values, 'id.searchObject')) {
-    syncWs2SearchObject(update.values['id.searchObject']);
   }
   const keys = Object.keys(update.values);
   let valuesToMerge = sanitizeIamsarAdwDateTime(update.values, store.values);
@@ -606,7 +598,6 @@ export function emitIamsarFormStoreReplace(store: IamsarFormStore): void {
   const restored = withIamsarStoreEdited(store);
   saveIamsarFormStore(restored);
   if (Object.prototype.hasOwnProperty.call(restored.values, 'id.searchObject')) {
-    syncWs2SearchObject(restored.values['id.searchObject']);
   }
   const payload: IamsarAiUpdate = { kind: 'replace', store: restored };
   for (const listener of [...listeners]) listener(payload);

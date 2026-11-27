@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "profile": "IAMSAR",
+  "assignmentEnvironmentKey": "zta.c{column}.searchEnvironment",
+  "globalEnvironmentFallback": "zta.searchEnvironment",
+  "maritime": {
+    "assignment": "Zta facility matched to Air/Sea Asset Allocation assetId + assignedSubArea",
+    "object": ["id.searchObject", "lw.entry"],
+    "visibilityNm": "zta.visNm",
+    "searchAltitudeFt": "zta.c{column}.r7",
+    "searchSpeedKts": "Asset Allocation.searchSpeedKts or zta.c{column}.r3",
+    "windSpeedKts": "zta.windSpeedKts",
+    "seaStateM": "zta.seaStateM",
+    "tables": { "merchantVessel": "N-4", "helicopter": "N-5", "fixedWing": "N-6", "weather": "N-7", "aircraftVelocity": "N-8" },
+    "fatigueAssessment": "WS2 per-assignment planner state",
+    "correctedWKey": "ws2.w.{encoded assetId@subArea}",
+    "provenanceKey": "ws2.meta.{encoded assetId@subArea}"
+  },
+  "land": {
+    "assignment": "Zta facility column; AI can match by sruName or explicit ztaColumn",
+    "object": "land.searchObject",
+    "heightFt": "land.heightFt; Zta assignment altitude can seed it",
+    "actualVisibilityNm": "land.visibilityNm; AI actual value is not rounded/interpolated",
+    "visibilityPolicy": "land.c{column}.visibilityApproval*",
+    "terrainBandN10": "land.terrainBandN10",
+    "tables": { "wu": "N-9", "terrainCorrection": "N-10" },
+    "fatigueAssessment": "land.c{column}.fatigue, fallback land.fatigueAssessment",
+    "correctedWKey": "land.w.zta.c{column}",
+    "provenanceKey": "land.meta.zta.c{column}"
+  },
+  "zta": {
+    "selectedWSource": "assignment environment selects exactly one key; selected environment with missing W suppresses legacy Wu/factor fallback",
+    "calculationId": "sweepWidthCalculationId",
+    "remainingOwners": { "ose": "Air/Sea Asset Allocation", "daylight": "Zta", "T": "Zta", "Z": "Zta", "Zta": "Zta sum" }
+  }
+}

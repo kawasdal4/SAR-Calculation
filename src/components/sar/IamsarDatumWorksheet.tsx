@@ -57,6 +57,7 @@ export default function IamsarDatumWorksheet() {
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ inputs, snapshot }));
+      window.dispatchEvent(new CustomEvent('sar:iamsar-ws1-state-changed'));
     } catch {
       /* storage penuh / diblokir — panel tetap berjalan tanpa persist */
     }

@@ -16,6 +16,8 @@ import { WsTip } from '@/components/sar/WsTip';
 
 export interface Worksheet2InitialState {
   caseTitle?: string;
+  /** Lingkungan assignment agar hasil WS2/Land dirutekan ke kalkulator yang benar. */
+  searchEnvironment?: 'maritime' | 'land';
   /** Nama SRU/alut pemilik lembar ini (multi-SRU: 1 alut = 1 lembar). Komponen mengabaikannya. */
   sruName?: string;
   searchPlatform?: 'fixed-wing' | 'helicopter';

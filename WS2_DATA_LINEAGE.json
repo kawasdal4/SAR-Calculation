@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "status": "NOT_VALIDATED",
+  "nodes": [
+    { "id": "case", "source": "AI assistant / case inputs", "fields": ["case identity", "search object", "weather observations", "visibility"] },
+    { "id": "assets", "source": "Air/Sea Asset Allocation", "fields": ["Asset ID", "facility type", "search speed", "OSE derivation", "transit/ETA", "sub-area"] },
+    { "id": "datum", "source": "Datum Worksheet WS1", "fields": ["Datum ID", "datum kind", "E", "DD"] },
+    { "id": "ws2_lookup", "source": "WS2 + Appendix N lookup", "fields": ["facility/environment table selection", "Wu", "fw/ft", "fv", "ff", "corrected W"] },
+    { "id": "zta_l1", "source": "Appendix L-1 canonical engine", "fields": ["T per assignment", "Z per assignment", "Zta total"] },
+    { "id": "wdd", "source": "Widely Diverging Datums worksheet", "fields": ["planner choice", "Za split when applicable"] },
+    { "id": "ea_l7", "source": "Appendix L-7/L-8 canonical engine", "fields": ["Za", "fZ", "Zr", "Zrc", "fs", "Ro", "Ao", "Co", "So per assignment", "planner-confirmed S", "adjusted area"] },
+    { "id": "search_pattern", "source": "Search Pattern / asset pattern", "fields": ["final S", "geometry", "CSP/exit and transit calculations"] }
+  ],
+  "edges": [
+    { "from": ["case", "assets", "datum"], "to": "ws2_lookup", "status": "PARTIAL; reviewed source sync exists, full assignment keys/classification/review states missing" },
+    { "from": "ws2_lookup", "to": "zta_l1", "status": "PARTIAL; canonical L-1 lookup and standalone WS2 currently coexist" },
+    { "from": ["zta_l1", "wdd", "datum", "ws2_lookup"], "to": "ea_l7", "status": "EXISTING ENGINES; complete per-assignment lineage not verified" },
+    { "from": "ea_l7", "to": "search_pattern", "status": "EXISTING REFERENCES; end-to-end recalculation not verified" }
+  ],
+  "requiredIdentity": ["Case ID", "Datum ID", "Search Plan ID", "Operation Group ID", "SRU ID", "Asset ID", "SRU Assignment ID", "Search Sub-area ID", "Calculation ID"],
+  "presentInWs2Identity": ["Asset ID when sourced from asset allocation", "AI-only case name key"],
+  "stalePropagation": "Incomplete; source change events update some WS2 fields, but source revision lineage and all dependencies are not tracked."
+}

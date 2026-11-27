@@ -18,7 +18,7 @@
 import { LEEWAY_OBJECT_TYPES, resolveLeewayObjectFromDescription } from '../../sar/sarCalculations';
 
 export const SET_FIELDS_WORKSHEETS = [
-  'asw', 'awa', 'aero', 'datum', 'ws2', 'ws3', 'ws8', 'ws4',
+  'asw', 'awa', 'aero', 'datum', 'ws2', 'land', 'ws3', 'ws8', 'ws4',
   'assets', 'pattern', 'intercept', 'lkp', 'briefing', 'renops',
 ] as const;
 export type SetFieldsWorksheet = (typeof SET_FIELDS_WORKSHEETS)[number];
@@ -89,12 +89,13 @@ export const SET_FIELDS_REGISTRY: Record<SetFieldsWorksheet, Record<string, SetF
     useWindCurrent: { type: 'boolean', description: 'Hitung arus angin (§4.7.44) — default true.' },
   },
   ws2: {
+    searchEnvironment: { type: 'string', description: 'Lingkungan assignment WS2 (maritime atau land); wajib agar W masuk dari lembar yang benar.', enum: ['maritime', 'land'] },
     sruName: { type: 'string', description: 'Nama SRU pemilik lembar (1 alut = 1 lembar).' },
     searchPlatform: { type: 'string', description: 'Platform pencari udara.', enum: ['fixed-wing', 'helicopter'] },
     searchTas: { type: 'number', description: 'TAS pencarian di area (knot).' },
     searchObject: { type: 'string', description: 'Id objek pencarian Tabel I-5/I-6 (mis. raft6, piw, ship27).' },
     visibilityIndex: { type: 'number', description: 'Indeks kolom visibility (0=2 km, 1=5, 2=10, 3=20, 4=30, 5=>40 km).' },
-    isFatigue: { type: 'string', description: 'Kondisi fatigue observer.', enum: ['Yes', 'No'] },
+    isFatigue: { type: 'string', description: 'Pilih Yes hanya jika observer dinyatakan fatigue/lelah; fresh/fit/segar berarti No (ff = 1.0).', enum: ['Yes', 'No'] },
     piwFlotationKnown: { type: 'boolean', description: 'Flotation PIW diketahui (Wu ×4 @500 ft).' },
     searchNumber: { type: 'number', description: 'Nomor pencarian 1–5 (kurva POD & fs).' },
     selectedHeight: { type: 'number', description: 'Ketinggian terpilih (ft).', enum: ['500', '1000', '1500', '2000'] },
@@ -104,6 +105,16 @@ export const SET_FIELDS_REGISTRY: Record<SetFieldsWorksheet, Record<string, SetF
     caseWaveHeightM: { type: 'number', description: 'Tinggi gelombang kasus (meter).' },
     fwOverride: { type: 'number', description: 'Override faktor cuaca Fw (0 = kembali ke tabel).' },
     fsOverride: { type: 'number', description: 'Override faktor kecepatan Fs (0 = kembali ke tabel).' },
+  },
+  land: {
+    sruName: { type: 'string', description: 'Callsign/nama SRU; dipakai mencocokkan facility yang sama pada Zta.' },
+    searchEnvironment: { type: 'string', description: 'Lingkungan assignment (land wajib untuk worksheet ini).', enum: ['land'] },
+    searchObject: { type: 'string', description: 'Kategori objek visual Land N-9.', enum: ['person', 'vehicle', 'aircraft-lt5700kg', 'aircraft-gt5700kg'] },
+    heightFt: { type: 'number', description: 'Ketinggian lookup N-9 (500/1000/1500/2000 ft; hanya pilih yang memiliki data tabel).' },
+    visibilityNm: { type: 'number', description: 'Jarak pandang aktual dalam NM; tidak dibulatkan otomatis ke kolom tabel.' },
+    terrainBandN10: { type: 'string', description: 'Kondisi vegetasi/terrain N-10.', enum: ['light', 'moderate', 'heavy'] },
+    fatigueAssessment: { type: 'string', description: 'Penilaian fatigue planner per assignment.', enum: ['significant', 'not-significant', 'not-assessed'] },
+    ztaColumn: { type: 'number', description: 'Nomor kolom facility tujuan pada Zta (1–20).' },
   },
   ws3: {
     sruName: { type: 'string', description: 'Nama SRU/tim pemilik lembar.' },
@@ -360,7 +371,7 @@ const SchemaTypeLiteral = {
 /** Description tool `set_fields` untuk functionDeclarations (di-generate dari
  *  registry agar tidak ada nama karangan). */
 export function setFieldsToolDescription(): string {
-  return `Isi beberapa field worksheet/form sekaligus. ATURAN: worksheet wajib salah satu dari ${SET_FIELDS_WORKSHEETS.join(', ')}. HANYA field terdaftar yang boleh diubah (nama field persis seperti worksheet); tiap field mengisi TEPAT SATU dari value_string / value_number / value_json. Untuk lembar per-SRU (ws2/ws3/ws8/assets) sertakan sruName (1 alut = 1 lembar). ANALISA DARAT/LAUT WAJIB: bila LKP/area pencarian berada DI DARAT (pendaki hilang, pesawat jatuh di darat, rute darat) dan SRU-nya pesawat fixed wing/helikopter → pakai worksheet "ws3" (Land), BUKAN ws2; ws2 hanya untuk pencarian DI LAUT. Contoh: worksheet "datum", fields [{name:"seaCurrentDir", value_number:250}, {name:"seaCurrentSpeed", value_number:0.3}]. Angin = arah DARI; arus = arah KE.`;
+  return `Isi beberapa field worksheet/form sekaligus. ATURAN: worksheet wajib salah satu dari ${SET_FIELDS_WORKSHEETS.join(', ')}. HANYA field terdaftar yang boleh diubah (nama field persis seperti worksheet); tiap field mengisi TEPAT SATU dari value_string / value_number / value_json. Untuk WS2 sertakan sruName dan searchEnvironment; environment mengikuti area pencarian, bukan tipe SRU. KHUSUS profil IAMSAR: pencarian visual darat memakai worksheet "land" (N-9/N-10); pencarian maritime memakai ws2. Profil AusSAR tetap gunakan worksheet land yang sudah berlaku (ws3). Contoh: worksheet "datum", fields [{name:"seaCurrentDir", value_number:250}, {name:"seaCurrentSpeed", value_number:0.3}]. Angin = arah DARI; arus = arah KE.`;
 }
 
 /** Ringkas parameter JSON Schema untuk declaration (subset OpenAPI). */

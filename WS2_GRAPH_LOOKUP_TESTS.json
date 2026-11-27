@@ -1,0 +1,8 @@
+{
+  "status": "NOT_VALIDATED",
+  "reason": "No independent graph-digitization or source-page verification was performed for the required Appendix N curves in this change.",
+  "implementation": "src/methods/iamsar/podEffort.ts",
+  "canonicalEffortAllocationEngine": "src/methods/iamsar/engine/eaL7.ts",
+  "requiredScenarios": ["point datum ideal/normal", "leeway divergence ideal/normal", "line datum ideal/normal", "lower/upper graph bounds", "out-of-range Zrc fail-closed", "figure and source page provenance"],
+  "sourcePageMetadataAvailableInCurrentWs2": false
+}

@@ -127,7 +127,7 @@ import AeronauticalDriftWorksheet from '@/components/sar/AeronauticalDriftWorksh
 import type { AeroDriftResult } from '@/lib/sar/aeroDriftCalculations';
 import type { SetFieldsApplied, SetFieldsWorksheet } from '@/lib/ai/tools/setFields';
 import { emitIamsarAiFieldUpdate, emitIamsarFormStoreReplace } from '@/lib/sar/iamsarAiBridge';
-import { clearIamsarTabData, clearIamsarWorkspaceData, loadIamsarFormStore } from '@/lib/sar/iamsarFormState';
+import { clearIamsarTabData, clearIamsarWorkspaceData, loadIamsarFormStore, saveIamsarFormStore, withIamsarStoreEdited } from '@/lib/sar/iamsarFormState';
 import { isIamsarCaseState, parseIamsarStorePayload, readIamsarPatternPayload, writeIamsarPatternPayload } from '@/lib/sar/caseProfile';
 import type { CaseApplyStep } from '@/lib/ai/parseCase';
 import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
@@ -193,11 +193,13 @@ import {
   IAMSAR_ASSET_CASE_EVENT,
   iamsarAssetAllocationTab,
   mergeIamsarAssetAllocCase,
+  readIamsarAssetAllocPersist,
   writeIamsarAssetAllocPersist,
 } from '@/lib/sar/iamsarAssetAllocStore';
 // Pencocokan pangkalan bank penuh (copy data AusSAR: bandara/pelabuhan/
 // terminal-dermaga + kantor SAR) — fallback ke-3 setelah preset & CSV.
 import { matchIamsarBaseLocation as matchIamsarBankLocation } from '@/lib/sar/iamsarAssetBank';
+import { IAMSAR_WS2_CASE_EVENT, iamsarLandWStoreKey, iamsarWs2MetaStoreKey, iamsarWs2WStoreKey } from '@/lib/sar/iamsarWs2State';
 import {
   SAR_DOMAINS,
   SAR_DOMAIN_LABELS,
@@ -801,6 +803,7 @@ export default function Home() {
         // segar dari mirror onStateChange (input manual ikut tersimpan) +
         // hasil track spacing per lembar.
         ws2Sheets,
+        land: activeProfile.id === 'iamsar' ? loadIamsarFormStore().values : undefined,
         ws3Sheets,
         ws8Sheets,
         ws2TrackSpacings,
@@ -818,7 +821,7 @@ export default function Home() {
         renopsByDomain: renopsStates,
       },
     };
-  }, [awaObservations, awaContext, aswState, loadedInitialState, aeroDraft, datumState, searchState, worksheet1Fs, ws1Measured, lkp, assets, patternType, patternAssetId, patternTurn, tsReturn, patternOrientationText, patternEnvironment, patternWorksheetSource, patternLandHeight, multiPatternMode, multiSruRoles, multiOscAssetId, multiSruDisabled, sectorAngleText, sectorLegLengthText, sectorLegCountText, trackLineLengthText, tsReturnOffsetText, windOverride, seaCurrentOverride, visibilityOverride, driftIntervalForWeather, adwSyncLkp, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, ws4State, interceptStates, aiInterceptInput, briefingState, renopsStates]);
+  }, [awaObservations, awaContext, aswState, loadedInitialState, aeroDraft, datumState, searchState, worksheet1Fs, ws1Measured, lkp, assets, patternType, patternAssetId, patternTurn, tsReturn, patternOrientationText, patternEnvironment, patternWorksheetSource, patternLandHeight, multiPatternMode, multiSruRoles, multiOscAssetId, multiSruDisabled, sectorAngleText, sectorLegLengthText, sectorLegCountText, trackLineLengthText, tsReturnOffsetText, windOverride, seaCurrentOverride, visibilityOverride, driftIntervalForWeather, adwSyncLkp, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, ws4State, interceptStates, aiInterceptInput, briefingState, renopsStates, activeProfile.id]);
 
   // PEMISAHAN PROFIL Save/Load Case: payload buildState sesuai profil aktif —
   // AusSAR = snapshot worksheet (buildState); IAMSAR = store form asli
@@ -1726,6 +1729,9 @@ export default function Home() {
   }, []);
 
   const handleApplyWS2 = useCallback((data: Worksheet2InitialState) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(IAMSAR_WS2_CASE_EVENT, { detail: data }));
+    }
     // 1 alut = 1 lembar: perbarui lembar milik sruName bila sudah ada, selain
     // itu tambah lembar baru (terikat ke SRU daftar aset dengan platform cocok
     // yang belum punya lembar). Lembar SRU lain tidak tersentuh.
@@ -2171,9 +2177,104 @@ export default function Home() {
         setLoadedInitialState((prev) => ({ ...prev, datum: { ...(prev?.datum ?? {}), ...values } } as typeof prev));
         break;
       }
+      case 'land': {
+        if (activeProfile.id !== 'iamsar') {
+          toast.error('Worksheet land N-9/N-10 IAMSAR hanya tersedia pada profile IAMSAR.');
+          break;
+        }
+        const current = loadIamsarFormStore();
+        const next = { ...current.values };
+        if (typeof values['searchObject'] === 'string') next['land.searchObject'] = values['searchObject'] as string;
+        if (typeof values['heightFt'] === 'number') next['land.heightFt'] = String(values['heightFt']);
+        if (typeof values['visibilityNm'] === 'number') next['land.visibilityNm'] = String(values['visibilityNm']);
+        if (typeof values['terrainBandN10'] === 'string') next['land.terrainBandN10'] = values['terrainBandN10'] as string;
+        if (typeof values['fatigueAssessment'] === 'string') next['land.fatigueAssessment'] = values['fatigueAssessment'] as string;
+        const sruName = String(values['sruName'] ?? '').trim().toLowerCase();
+        let targetColumn: number | null = null;
+        if (sruName) {
+          for (let column = 1; column <= 20; column += 1) {
+            const designation = (next[`zta.c${column}.r1`] ?? '').trim().toLowerCase();
+            const facility = (next[`zta.c${column}.r2`] ?? '').trim().toLowerCase();
+            if (designation === sruName || facility === sruName) { targetColumn = column; break; }
+          }
+          if (!targetColumn) {
+            window.alert(`SRU “${values['sruName']}” belum cocok dengan facility pada Zta. Nilai Land tersimpan sebagai input kasus, tetapi W belum diarahkan ke kolom mana pun.`);
+          }
+        }
+        const explicitColumn = typeof values['ztaColumn'] === 'number' && Number.isInteger(values['ztaColumn'])
+          && (values['ztaColumn'] as number) >= 1 && (values['ztaColumn'] as number) <= 20
+          ? values['ztaColumn'] as number : null;
+        if (sruName && !targetColumn && !explicitColumn) {
+          saveIamsarFormStore(withIamsarStoreEdited({ ...current, values: next }));
+          break;
+        }
+        if (explicitColumn) targetColumn = explicitColumn;
+        const col = targetColumn ?? (Number(next['land.ztaColumn']) || 1);
+        next['land.ztaColumn'] = String(col);
+        next[`zta.c${col}.searchEnvironment`] = 'land';
+        if (typeof values['fatigueAssessment'] === 'string') next[`land.c${col}.fatigue`] = values['fatigueAssessment'] as string;
+        const targetLabels = [next[`zta.c${col}.r1`], next[`zta.c${col}.r2`]].map((value) => (value ?? '').trim().toLowerCase());
+        for (const domain of ['udara', 'laut'] as const) {
+          for (const asset of readIamsarAssetAllocPersist(domain).assets) {
+            if (!targetLabels.includes(asset.name.trim().toLowerCase())) continue;
+            const staleW = iamsarWs2WStoreKey(asset.id, asset.assignedSubArea ?? '');
+            delete next[staleW];
+            delete next[iamsarWs2MetaStoreKey(asset.id, asset.assignedSubArea ?? '')];
+          }
+        }
+        saveIamsarFormStore(withIamsarStoreEdited({ ...current, values: next }));
+        break;
+      }
       case 'ws2':
       case 'ws3':
       case 'ws8': {
+        if (worksheet === 'ws2' && activeProfile.id === 'iamsar') {
+          const current = loadIamsarFormStore();
+          const linked = { ...current.values };
+          const assignmentName = (sruName ?? String(values['sruName'] ?? '')).trim().toLowerCase();
+          if (values['searchEnvironment'] === 'maritime' || values['searchEnvironment'] === 'land') {
+            let matchedAssignment = false;
+            for (let column = 1; column <= 20; column += 1) {
+              if (assignmentName && (linked[`zta.c${column}.r2`] ?? '').trim().toLowerCase() === assignmentName) {
+                linked[`zta.c${column}.searchEnvironment`] = values['searchEnvironment'] as string;
+                if (values['searchEnvironment'] === 'maritime') {
+                  delete linked[iamsarLandWStoreKey(column)];
+                  delete linked[`land.meta.zta.c${column}`];
+                } else {
+                  delete linked[iamsarLandWStoreKey(column)];
+                  delete linked[`land.meta.zta.c${column}`];
+                }
+                matchedAssignment = true;
+              }
+            }
+            if (!matchedAssignment) linked['zta.searchEnvironment'] = values['searchEnvironment'] as string;
+          }
+          if (typeof values['searchObject'] === 'string') linked['id.searchObject'] = values['searchObject'] as string;
+          if (typeof values['visibilityIndex'] === 'number' && Number.isInteger(values['visibilityIndex'])) {
+            const km = [2, 5, 10, 20, 30, 40][values['visibilityIndex'] as number];
+            if (km) linked['zta.visNm'] = String(km / 1.852);
+          }
+          if (typeof values['selectedHeight'] === 'number') {
+            const needle = assignmentName;
+            for (let column = 1; column <= 20; column += 1) {
+              if (needle && linked[`zta.c${column}.r2`]?.trim().toLowerCase() === needle) linked[`zta.c${column}.r7`] = String(values['selectedHeight']);
+            }
+          }
+          if (typeof values['searchTas'] === 'number') {
+            const needle = assignmentName;
+            for (let column = 1; column <= 20; column += 1) {
+              if (needle && linked[`zta.c${column}.r2`]?.trim().toLowerCase() === needle) linked[`zta.c${column}.r3`] = String(values['searchTas']);
+            }
+          }
+          if (typeof values['caseWindSpeed'] === 'number' || typeof values['caseWaveHeightM'] === 'number') {
+            if (window.confirm('Apakah cuaca pada soal ini adalah kondisi waktu/lokasi operasi pencarian (bukan observasi drift historis)?')) {
+              if (typeof values['caseWindSpeed'] === 'number') linked['zta.windSpeedKts'] = String(values['caseWindSpeed']);
+              if (typeof values['caseWaveHeightM'] === 'number') linked['zta.seaStateM'] = String(values['caseWaveHeightM']);
+              if (typeof values['caseWindDirFrom'] === 'number') linked['zta.windDirectionFromDeg'] = String(values['caseWindDirFrom']);
+            }
+          }
+          saveIamsarFormStore(withIamsarStoreEdited({ ...current, values: linked }));
+        }
         const setter = worksheet === 'ws2' ? setWs2Sheets : worksheet === 'ws3' ? setWs3Sheets : setWs8Sheets;
         setter((prev) => {
           if (prev.length === 0) return prev;

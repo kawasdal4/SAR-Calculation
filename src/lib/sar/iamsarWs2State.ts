@@ -1,6 +1,5 @@
 /**
- * W2 — Logika murni panel WS 2 Maritime IAMSAR: sweep width (Tabel N-4/N-7),
- * upaya & coverage (App. L baris 1–8) dan alokasi/optimal (App. L baris 9–16).
+ * WS2 — Logika murni sweep width maritim (N-4/N-5/N-6/N-7/N-8).
  *
  * Pemisahan §5b: state panel mandiri (localStorage `sar.iamsar.ws2.v1`);
  * rantai hulu→hilir WS 1 → WS 2 dilakukan HANYA lewat snapshot tersimpan
@@ -10,335 +9,288 @@
 import {
   computeCorrectedSweepWidthNm,
   lookupFwN7,
+  lookupFsN8,
   lookupWuN4,
-  selectMarineVisibilityBandNm,
+  lookupWuN5,
+  lookupWuN6,
+  type AirAltitudeFt,
+  type AirObjectN56,
   type MarineObjectN4,
   type WeatherBandN7,
+  type MarineVisibilityBandNm,
+  type AirVisibilityBandNm,
+  type ObjectClassN8,
 } from '@/methods/iamsar/sweepWidthN';
-import {
-  computeAreaSearchedNm2,
-  computeCoverageFactor,
-  computeCoverageFactorParallelSweep,
-  computeEffortFactor,
-  computeOptimalCoverageFactor,
-  computeOptimalSearchAreaNm2,
-  computeOptimalSearchRadiusNm,
-  computeOptimalTrackSpacingNm,
-  computeRelativeEffort,
-  computeCumulativeRelativeEffort,
-  computeSearchEffortNm2,
-  computeSearchEnduranceH,
-  computeTotalAvailableEffortNm2,
-  lookupOptimalSearchFactorLine,
-  lookupOptimalSearchFactorPoint,
-  lookupPodIdeal,
-  type DatumKindEffort,
-} from '@/methods/iamsar/podEffort';
 import { matchIamsarSearchObjectOption } from '@/methods/iamsar/searchObjectCatalog';
 
 export const IAMSAR_WS2_STORAGE_KEY = 'sar.iamsar.ws2.v1';
-export const IAMSAR_WS2_SEARCH_OBJECT_EVENT = 'sar:iamsar-ws2-search-object-updated';
+export const IAMSAR_WS2_ROSTER_KEY = 'sar.iamsar.ws2.roster.v1';
+export const IAMSAR_WS2_CASE_EVENT = 'sar:iamsar-ws2-case-applied';
 
 /** Map only objects represented by the maritime N-4 worksheet. */
-export function mapIamsarSearchObjectToWs2(raw: string): MarineObjectN4 | null {
+export type Ws2Platform = 'marine' | 'helicopter' | 'fixed-wing';
+export type Ws2SearchObject = MarineObjectN4 | AirObjectN56;
+export function mapIamsarSearchObjectToWs2(raw: string, platform: Ws2Platform = 'marine'): Ws2SearchObject | null {
   const option = matchIamsarSearchObjectOption(raw);
   if (!option) return null;
   const label = option.label.toLowerCase();
   if (label === 'person in water') return 'piw';
+  if (platform !== 'marine') {
+    const raft = label.match(/(?:^(\d+)\s*[- ]?person\s*liferaft$|^raft\s*(\d+)\s*[- ]?person$)/);
+    const raftSize = raft?.[1] ?? raft?.[2];
+    if (raftSize && ['1', '4', '6', '8', '10', '15', '20', '25'].includes(raftSize)) return `liferaft-${raftSize}` as AirObjectN56;
+    const powerBoat = label.match(/^power boat\s*(?:<\s*5|6|10|16|24)/);
+    if (powerBoat) {
+      if (powerBoat[0].includes('<')) return 'power-boat-lt5m';
+      const size = powerBoat[0].match(/(10|16|24|6)$/)?.[1];
+      if (size) return `power-boat-${size}m` as AirObjectN56;
+    }
+    const sailBoat = label.match(/^sail boat\s*(5|8|12|15|21|25)/);
+    if (sailBoat) return `sail-boat-${sailBoat[1]}m` as AirObjectN56;
+    const ship = label.match(/^ship\s*(?:27\s*[–-]\s*46|46\s*[–-]\s*91|>\s*91)/);
+    if (ship) {
+      if (ship[0].includes('27')) return 'ship-27-46m';
+      if (ship[0].includes('46')) return 'ship-46-91m';
+      return 'ship-gt91m';
+    }
+    // Padanan N-4 yang setara di N-5/N-6.
+    const marineRaft = label.match(/^(\d+)\s*[- ]?person\s*liferaft$/);
+    if (marineRaft && ['4', '6', '15', '25'].includes(marineRaft[1])) return `liferaft-${marineRaft[1]}` as AirObjectN56;
+    if (/^boat\s*<\s*5\s*m/.test(label)) return 'power-boat-lt5m';
+    return null;
+  }
   const raft = label.match(/(?:^(\d+)\s*[- ]?person\s*liferaft$|^raft\s*(\d+)\s*[- ]?person$)/);
   const raftSize = raft?.[1] ?? raft?.[2];
   if (raftSize && ['4', '6', '15', '25'].includes(raftSize)) return `liferaft-${raftSize}` as MarineObjectN4;
   if (/^boat\s*<\s*5\s*m/.test(label)) return 'boat-lt5m';
   const boat = label.match(/^boat\s*(7|12|24)\s*m/);
   if (boat) return `boat-${boat[1]}m` as MarineObjectN4;
+  if (/^power boat\s*<\s*5/.test(label)) return 'boat-lt5m';
   return null;
 }
 
-/** Keep the standalone WS2 panel in sync with the shared IAMSAR case identity. */
-export function syncIamsarWs2SearchObject(storage: Pick<Storage, 'getItem' | 'setItem'>, raw: string): MarineObjectN4 | '' {
-  const object = mapIamsarSearchObjectToWs2(raw) ?? '';
-  try {
-    const parsed = JSON.parse(storage.getItem(IAMSAR_WS2_STORAGE_KEY) ?? 'null') as
-      | { inputs?: Partial<IamsarWs2Inputs>; snapshot?: unknown }
-      | null;
-    const inputs = { ...IAMSAR_WS2_CLEAN_INPUTS, ...(parsed?.inputs ?? {}), object };
-    storage.setItem(IAMSAR_WS2_STORAGE_KEY, JSON.stringify({ inputs, snapshot: parsed?.snapshot ?? null }));
-  } catch {
-    /* invalid/unavailable storage: the mounted panel still receives the event */
-  }
-  return object;
-}
+export type Ws2FatigueAssessment = 'significant' | 'not-significant' | 'not-assessed';
+export type Ws2VisibilityPolicy = 'not-selected' | 'lower' | 'upper';
 
+/** Persistent WS2 planner decisions only. All case and assignment inputs are linked. */
 export interface IamsarWs2Inputs {
-  /** Tabel N-4 — tipe objek laut. */
-  object: MarineObjectN4;
-  /** Visibilitas (NM) → band otomatis [3/5/10/15/20]. */
-  visibilityNm: string;
-  /** Tabel N-7 — cuaca (laut). */
-  weather: WeatherBandN7;
-  /** Baris 11 — kelelahan signifikan → ff 0.9, else 1.0. */
-  fatigue: boolean;
-  /** Laju pencarian (kts). */
-  speedKts: string;
-  /** Endurance on-scene & siang hari (jam) → T = 0.85 × min. */
-  onSceneH: string;
-  daylightH: string;
-  /** Track spacing S (NM). */
-  spacingNm: string;
-  /** App. L — datum: titik (opsional divergensi leeway) / garis. */
-  datumKind: DatumKindEffort;
-  divergenceNm: string;
-  lineLengthNm: string;
-  /** E total (worksheet E, dari WS 1) — NM. */
-  eTotalNm: string;
-  /** Kondisi graf Fs optimal. */
-  conditions: 'ideal' | 'normal';
-  /** Daftar upaya aset tersedia (NM²), dipisah koma — mis. "5193.5, 1200". */
-  assetEfforts: string;
+  platform: Ws2Platform;
+  surfaceN4ClassificationConfirmed: boolean;
+  surfaceN4ClassificationRationale: string;
+  fatigueAssessment: Ws2FatigueAssessment;
+  weatherPolicyBand: WeatherBandN7 | 'not-selected';
+  weatherPolicyApprovedForSignature: string;
+  weatherPolicyRationale: string;
+  visibilityPolicy: Ws2VisibilityPolicy;
+  visibilityPolicyApprovedForNm: string;
+  visibilityPolicyRationale: string;
 }
 
-/**
- * Default = rantan contoh resmi: liferaft-6 @15 NM (Tabel N-4) + N-7
- * moderate kolom kiri (piw/raft/perahu <10 m) → fw 0.5 → W 3.1 NM; alokasi
- * App. Q F/V SAMPLE (E = 31.646, DD 37.5, upaya tersedia 5193.5 →
- * ZR 5.18 → Fs ≈ 1.10 → Ro ≈ 34.83 → Ao ≈ 7465.6 → Co ≈ 0.7).
- */
+/** Test fixture only; the live profile uses clean, unassessed state. */
 export const IAMSAR_WS2_DEFAULTS: IamsarWs2Inputs = {
-  object: 'liferaft-6',
-  visibilityNm: '15',
-  weather: 'moderate',
-  fatigue: false,
-  speedKts: '6',
-  onSceneH: '3.5',
-  daylightH: '6',
-  spacingNm: '3',
-  datumKind: 'point',
-  divergenceNm: '37.5',
-  lineLengthNm: '',
-  eTotalNm: '31.646',
-  conditions: 'normal',
-  assetEfforts: '5193.5',
+  platform: 'marine',
+  surfaceN4ClassificationConfirmed: true,
+  surfaceN4ClassificationRationale: 'N-4 classification asserted for calculation fixture',
+  fatigueAssessment: 'not-significant',
+  weatherPolicyBand: 'not-selected',
+  weatherPolicyApprovedForSignature: '',
+  weatherPolicyRationale: '',
+  visibilityPolicy: 'not-selected',
+  visibilityPolicyApprovedForNm: '',
+  visibilityPolicyRationale: '',
 };
 
-/**
- * Kondisi BERSIH worksheet Sweep Width (permintaan operator: setelah login /
- * "Bersihkan Semua" semua worksheet bersih) — angka '0', pilih katalog kosong
- * (string kosong — TANPA contoh liferaft-6/moderate), teks '-'. Cast union
- * karena select yang belum diputuskan operator sengaja dibiarkan tanpa nilai.
- * IAMSAR_WS2_DEFAULTS TETAP dipakai fixture uji rantan resmi.
- */
 export const IAMSAR_WS2_CLEAN_INPUTS: IamsarWs2Inputs = {
-  object: '' as MarineObjectN4,
-  visibilityNm: '0',
-  weather: '' as WeatherBandN7,
-  fatigue: false,
-  speedKts: '0',
-  onSceneH: '0',
-  daylightH: '0',
-  spacingNm: '0',
-  datumKind: '' as DatumKindEffort,
-  divergenceNm: '0',
-  lineLengthNm: '',
-  eTotalNm: '0',
-  conditions: '' as IamsarWs2Inputs['conditions'],
-  assetEfforts: '0',
+  platform: 'marine',
+  surfaceN4ClassificationConfirmed: false,
+  surfaceN4ClassificationRationale: '',
+  fatigueAssessment: 'not-assessed',
+  weatherPolicyBand: 'not-selected',
+  weatherPolicyApprovedForSignature: '',
+  weatherPolicyRationale: '',
+  visibilityPolicy: 'not-selected',
+  visibilityPolicyApprovedForNm: '',
+  visibilityPolicyRationale: '',
 };
 
-/** Konteks WS 1 yang terbawa (read-only dari snapshot `sar.iamsar.ws1.v1`). */
-export interface Ws1CarryContext {
-  eNm: number;
-  ddNm: number;
-  at: number;
+/** Assignment identity shared by WS2 persistence and the L-1 readback. */
+export function iamsarWs2AssignmentId(assetId: string, subArea: string): string {
+  return `${assetId}@${subArea.trim().toLowerCase()}`;
 }
 
-/** Baca snapshot WS 1 (read-only); null bila tak ada/tak valid/bukan snapshot. */
-export function readWs1CarryContext(storage: Pick<Storage, 'getItem'>): Ws1CarryContext | null {
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem('sar.iamsar.ws1.v1');
-  } catch {
-    return null;
-  }
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as { snapshot?: { result?: string; at?: number } | null };
-    const result = parsed?.snapshot?.result;
-    if (!result || typeof parsed?.snapshot?.at !== 'number') return null;
-    const r = JSON.parse(result) as { e?: { E?: number }; ddNm?: number };
-    const eNm = r?.e?.E;
-    const ddNm = r?.ddNm;
-    if (typeof eNm !== 'number' || !Number.isFinite(eNm) || eNm <= 0) return null;
-    if (typeof ddNm !== 'number' || !Number.isFinite(ddNm) || ddNm <= 0) return null;
-    return { eNm, ddNm, at: parsed.snapshot!.at };
-  } catch {
-    return null;
-  }
+export function iamsarWs2WStoreKey(assetId: string, subArea: string): string {
+  return `ws2.w.${encodeURIComponent(iamsarWs2AssignmentId(assetId, subArea))}`;
+}
+export function iamsarWs2MetaStoreKey(assetId: string, subArea: string): string {
+  return `ws2.meta.${encodeURIComponent(iamsarWs2AssignmentId(assetId, subArea))}`;
 }
 
-export interface Ws2SweepResult {
+/** Result land per kolom facility Zta; worksheet Land owns N-9/N-10 lookup. */
+export const iamsarLandWStoreKey = (ztaColumn: number) => `land.w.zta.c${ztaColumn}`;
+
+function objectClassN7(object: Ws2SearchObject): 'piw-raft-small-boat' | 'other' {
+  return ['piw', 'liferaft-1', 'liferaft-4', 'liferaft-6', 'liferaft-8', 'liferaft-10', 'liferaft-15', 'liferaft-20', 'liferaft-25', 'boat-lt5m', 'boat-7m', 'power-boat-lt5m', 'power-boat-6m', 'sail-boat-5m', 'sail-boat-8m'].includes(object)
+    ? 'piw-raft-small-boat' : 'other';
+}
+
+function objectClassN8(object: AirObjectN56): ObjectClassN8 {
+  if (object === 'piw') return 'piw';
+  if (object.startsWith('liferaft-')) return ['liferaft-1', 'liferaft-4'].includes(object) ? 'raft-1-4' : 'raft-6-25';
+  if (object.startsWith('power-boat-')) return object === 'power-boat-lt5m' || object === 'power-boat-6m' ? 'power-boat-lt8m' : object as unknown as ObjectClassN8;
+  if (object.startsWith('sail-boat-')) {
+    const size = Number(object.match(/(\d+)m$/)?.[1] ?? 0);
+    return size <= 8 ? 'sail-boat-lt8m' : size <= 15 ? 'sail-boat-12m' : 'sail-boat-25m';
+  }
+  return 'ship-gt27m';
+}
+
+function speedCorrection(platform: Exclude<Ws2Platform, 'marine'>, object: AirObjectN56, speedKts: number): number | null {
+  const limits = platform === 'helicopter' ? [60, 90, 120, 140] as const : [150, 180, 210] as const;
+  const band = limits.find((limit) => speedKts <= limit);
+  return band === undefined ? null : lookupFsN8(platform, objectClassN8(object), band);
+}
+export interface Ws2SweepWidthInput {
+  platform: Ws2Platform;
+  searchEnvironment: 'maritime' | 'land' | '';
+  object: Ws2SearchObject | '';
+  altitudeFt: string;
+  visibilityNm: string;
+  weather: WeatherBandN7 | '';
+  speedKts: string;
+  fatigueAssessment: Ws2FatigueAssessment;
+  surfaceN4ClassificationConfirmed: boolean;
+  surfaceN4ClassificationRationale: string;
+  visibilityPolicy: Ws2VisibilityPolicy;
+  visibilityPolicyApprovedForNm: string;
+  visibilityPolicyRationale: string;
+}
+
+export interface Ws2SweepWidthOutput {
+  table: 'N-4' | 'N-5' | 'N-6';
+  correctionTable: 'N-7';
+  correctionFactor: number;
+  visibilityReference: string;
+  altitudeReference: string | null;
+  speedReference: string | null;
   wuNm: number;
-  fw: number;
-  ff: number;
-  wNm: number;
+  weatherFactor: number;
+  velocityFactor: number;
+  fatigueFactor: number;
+  correctedSweepWidthNm: number;
+  sources: string[];
 }
 
-export interface Ws2EffortResult {
-  enduranceH: number;
-  zNm2: number;
-  aNm2: number;
-  cFactor: number;
-  cParallel: number;
-  podIdeal: number | null;
-}
-
-export interface Ws2AllocationResult {
-  effortFactorNm2: number;
-  effortsNm2: number[];
-  totalAvailableNm2: number;
-  relatives: number[];
-  cumulatives: number[];
-  zrTotal: number;
-  fsOptimal: number | null;
-  roNm: number | null;
-  aoNm2: number | null;
-  coOptimal: number | null;
-  soOptimalNm: number | null;
-}
-
-export interface Ws2Results {
-  sweep: Ws2SweepResult;
-  effort: Ws2EffortResult | null;
-  allocation: Ws2AllocationResult | null;
-}
-
-/** Kelas objek Tabel N-7: PIW/raft/perahu kecil vs lainnya. */
-export function objectClassN7(object: MarineObjectN4): 'piw-raft-small-boat' | 'other' {
-  return ['piw', 'liferaft-4', 'liferaft-6', 'liferaft-15', 'liferaft-25', 'boat-lt5m'].includes(object)
-    ? 'piw-raft-small-boat'
-    : 'other';
-}
-
-const num = (raw: string): number | null => {
-  const v = parseFloat(raw.trim());
-  return Number.isFinite(v) ? v : null;
-};
-
-/** Faktor kelelahan ff (baris 11 worksheet App. L). */
-export function fatigueFactor(fatigue: boolean): number {
-  return fatigue ? 0.9 : 1.0;
-}
-
-/** Parse daftar upaya aset "5193.5, 1200" → angka > 0; ada yang tak valid → null. */
-export function parseAssetEfforts(raw: string): number[] | null {
-  const parts = raw.split(',').map((s) => s.trim()).filter((s) => s !== '');
-  if (parts.length === 0) return null;
-  const values = parts.map((p) => parseFloat(p));
-  if (values.some((v) => !Number.isFinite(v) || v <= 0)) return null;
-  return values;
-}
+export type Ws2SweepWidthResolution =
+  | { status: 'ready'; output: Ws2SweepWidthOutput }
+  | { status: 'environment-required' | 'land-route-required' | 'search-object-required' | 'search-object-unavailable' | 'visibility-required' | 'visibility-review-required' | 'altitude-required' | 'weather-required' | 'weather-review-required' | 'fatigue-required' | 'classification-required' | 'search-speed-required' | 'speed-out-of-range'; detail?: string };
 
 /**
- * Hitung rantai WS 2 penuh. Bila ada field tak valid → null per bagian
- * (sweep null hanya bila visibilitas tak valid; allocation null bila
- * E/upaya tidak valid).
+ * WS2-owned calculation only: Appendix N lookup and corrected W.
+ * L-1 remains the sole owner of OSE/T/Z/Zta; L-7 owns fs/So/S/area.
  */
-export function computeWs2Results(inputs: IamsarWs2Inputs): Ws2Results | null {
-  const vis = num(inputs.visibilityNm);
-  if (vis === null || vis <= 0) return null;
-  const band = selectMarineVisibilityBandNm(vis);
-  const wuNm = lookupWuN4(inputs.object, band);
-  const fw = lookupFwN7(inputs.weather, objectClassN7(inputs.object));
-  const ff = fatigueFactor(inputs.fatigue);
-  // Marine tidak memakai fs (Tabel N-8 khusus pesawat) — fs = 1.
-  const wNm = computeCorrectedSweepWidthNm(wuNm, fw, ff);
-  const sweep: Ws2SweepResult = { wuNm, fw, ff, wNm };
+export function resolveWs2SweepWidth(input: Ws2SweepWidthInput): Ws2SweepWidthResolution {
+  if (!input.searchEnvironment) return { status: 'environment-required' };
+  if (input.searchEnvironment === 'land') return { status: 'land-route-required', detail: 'Gunakan worksheet Land N-9/N-10.' };
+  if (!input.object) return { status: 'search-object-required' };
+  const visibility = Number(input.visibilityNm);
+  if (!Number.isFinite(visibility) || visibility <= 0) return { status: 'visibility-required' };
+  let wu: number;
+  let table: Ws2SweepWidthOutput['table'];
+  let visibilityReference: string;
+  let altitudeReference: string | null = null;
+  let speedReference: string | null = null;
+  let fv = 1;
+  const correctionTable: Ws2SweepWidthOutput['correctionTable'] = 'N-7';
+  let correctionFactor = 1;
 
-  const speed = num(inputs.speedKts);
-  const onScene = num(inputs.onSceneH);
-  const daylight = num(inputs.daylightH);
-  const spacing = num(inputs.spacingNm);
-  if (
-    speed === null || speed <= 0 || onScene === null || onScene < 0 ||
-    daylight === null || daylight < 0 || spacing === null || spacing <= 0
-  ) {
-    return { sweep, effort: null, allocation: null };
-  }
-  const enduranceH = computeSearchEnduranceH(onScene, daylight);
-  const zNm2 = computeSearchEffortNm2(speed, enduranceH, wNm);
-  const aNm2 = computeAreaSearchedNm2(speed, enduranceH, spacing);
-  const cFactor = computeCoverageFactor(zNm2, aNm2);
-  const effort: Ws2EffortResult = {
-    enduranceH,
-    zNm2,
-    aNm2,
-    cFactor,
-    cParallel: computeCoverageFactorParallelSweep(wNm, spacing),
-    podIdeal: lookupPodIdeal(cFactor),
-  };
-
-  // Alokasi App. L — butuh E valid.
-  const eNm = num(inputs.eTotalNm);
-  const efforts = parseAssetEfforts(inputs.assetEfforts);
-  if (eNm === null || eNm <= 0 || efforts === null) {
-    return { sweep, effort, allocation: null };
-  }
-  const effortFactorNm2 = computeEffortFactor(
-    inputs.datumKind,
-    eNm,
-    inputs.datumKind === 'line' ? num(inputs.lineLengthNm) ?? undefined : undefined,
-  );
-  const totalAvailableNm2 = computeTotalAvailableEffortNm2(efforts);
-  const relatives = efforts.map((z) => computeRelativeEffort(z, effortFactorNm2));
-  let prevZrc = 0;
-  const cumulatives = relatives.map((zr) => {
-    prevZrc = computeCumulativeRelativeEffort(prevZrc, zr);
-    return prevZrc;
-  });
-  const zrTotal = cumulatives.length > 0 ? cumulatives[cumulatives.length - 1] : 0;
-  const fsOptimal =
-    inputs.datumKind === 'point'
-      ? lookupOptimalSearchFactorPoint(zrTotal, inputs.conditions)
-      : lookupOptimalSearchFactorLine(zrTotal, inputs.conditions);
-  let roNm: number | null = null;
-  let aoNm2: number | null = null;
-  let coOptimal: number | null = null;
-  let soOptimalNm: number | null = null;
-  if (fsOptimal !== null) {
-    roNm = computeOptimalSearchRadiusNm(fsOptimal, eNm);
-    const dd = inputs.datumKind === 'point' ? num(inputs.divergenceNm) : undefined;
-    const lineLength = inputs.datumKind === 'line' ? num(inputs.lineLengthNm) : undefined;
-    const kind: 'point' | 'leeway' | 'line' =
-      inputs.datumKind === 'point' ? (dd !== null && dd !== undefined && dd > 0 ? 'leeway' : 'point') : 'line';
-    const ddNum = kind === 'leeway' && dd !== null && dd !== undefined && dd > 0 ? dd : undefined;
-    const llNum =
-      kind === 'line' && lineLength !== null && lineLength !== undefined && lineLength > 0
-        ? lineLength
-        : undefined;
-    if (kind === 'leeway' && ddNum === undefined) {
-      aoNm2 = null;
-    } else if (kind === 'line' && llNum === undefined) {
-      aoNm2 = null;
-    } else {
-      aoNm2 = computeOptimalSearchAreaNm2(kind, roNm, {
-        divergenceDistanceNm: ddNum,
-        lineLengthNm: llNum,
-      });
-      coOptimal = computeOptimalCoverageFactor(totalAvailableNm2, aoNm2);
-      soOptimalNm = computeOptimalTrackSpacingNm(wNm, coOptimal);
+  if (input.platform === 'marine') {
+    if (!input.surfaceN4ClassificationConfirmed || !input.surfaceN4ClassificationRationale.trim()) return { status: 'classification-required' };
+    const bands: MarineVisibilityBandNm[] = [3, 5, 10, 15, 20];
+    if (!['piw', 'liferaft-4', 'liferaft-6', 'liferaft-15', 'liferaft-25', 'boat-lt5m', 'boat-7m', 'boat-12m', 'boat-24m'].includes(input.object)) {
+      return { status: 'search-object-unavailable' };
     }
+    table = 'N-4';
+    let visBand: MarineVisibilityBandNm;
+    if (bands.includes(visibility as MarineVisibilityBandNm)) visBand = visibility as MarineVisibilityBandNm;
+    else {
+      const lower = [...bands].reverse().find((band) => band < visibility);
+      const upper = bands.find((band) => band > visibility);
+      if (lower === undefined || upper === undefined) return { status: 'visibility-review-required', detail: `Actual ${visibility} NM is outside N-4 columns ${bands.join(', ')} NM; extrapolation is not allowed.` };
+      const lowWu = lookupWuN4(input.object as MarineObjectN4, lower);
+      const highWu = lookupWuN4(input.object as MarineObjectN4, upper);
+      const approved = input.visibilityPolicyApprovedForNm === input.visibilityNm
+        && input.visibilityPolicy !== 'not-selected' && !!input.visibilityPolicyRationale.trim();
+      if (!approved) return { status: 'visibility-review-required', detail: `Actual ${visibility} NM; N-4 ${lower} NM Wu=${lowWu} NM, ${upper} NM Wu=${highWu} NM. Planner must choose a reference and record rationale.` };
+      visBand = input.visibilityPolicy === 'lower' ? lower : upper;
+    }
+    visibilityReference = `${visBand} NM${visibility === visBand ? '' : ` (actual ${visibility} NM; approved ${input.visibilityPolicy} column)`}`;
+    wu = lookupWuN4(input.object as MarineObjectN4, visBand);
+  } else {
+    const bands: AirVisibilityBandNm[] = [1, 3, 5, 10, 15, 20];
+    if (!['500', '1000', '2000'].includes(input.altitudeFt)) return { status: 'altitude-required' };
+    if (!['piw', 'liferaft-1', 'liferaft-4', 'liferaft-6', 'liferaft-8', 'liferaft-10', 'liferaft-15', 'liferaft-20', 'liferaft-25', 'power-boat-lt5m', 'power-boat-6m', 'power-boat-10m', 'power-boat-16m', 'power-boat-24m', 'sail-boat-5m', 'sail-boat-8m', 'sail-boat-12m', 'sail-boat-15m', 'sail-boat-21m', 'sail-boat-25m', 'ship-27-46m', 'ship-46-91m', 'ship-gt91m'].includes(input.object)) {
+      return { status: 'search-object-unavailable' };
+    }
+    let visBand: AirVisibilityBandNm;
+    if (visibility > 20) visBand = 20; // printed N-5/N-6 category is >20 NM
+    else if (bands.includes(visibility as AirVisibilityBandNm)) visBand = visibility as AirVisibilityBandNm;
+    else {
+      const lower = [...bands].reverse().find((band) => band < visibility);
+      const upper = bands.find((band) => band > visibility);
+      if (lower === undefined || upper === undefined) return { status: 'visibility-review-required', detail: `Actual ${visibility} NM is outside N-5/N-6 visibility columns 1, 3, 5, 10, 15, >20 NM; extrapolation is not allowed.` };
+      const altitude = Number(input.altitudeFt) as AirAltitudeFt;
+      const getWu = (band: AirVisibilityBandNm) => input.platform === 'helicopter'
+        ? lookupWuN5(input.object as AirObjectN56, altitude, band)
+        : lookupWuN6(input.object as AirObjectN56, altitude, band);
+      const lowWu = getWu(lower);
+      const highWu = getWu(upper);
+      const approved = input.visibilityPolicyApprovedForNm === input.visibilityNm
+        && input.visibilityPolicy !== 'not-selected' && !!input.visibilityPolicyRationale.trim();
+      if (!approved) return { status: 'visibility-review-required', detail: `Actual ${visibility} NM; ${lower} NM Wu=${lowWu} NM, ${upper} NM Wu=${highWu} NM. Planner must choose a reference and record rationale.` };
+      visBand = input.visibilityPolicy === 'lower' ? lower : upper;
+    }
+    const altitude = Number(input.altitudeFt) as AirAltitudeFt;
+    table = input.platform === 'helicopter' ? 'N-5' : 'N-6';
+    visibilityReference = visibility > 20 ? '>20 NM' : `${visBand} NM${visibility === visBand ? '' : ` (actual ${visibility} NM; approved ${input.visibilityPolicy} column)`}`;
+    altitudeReference = `${altitude} ft`;
+    wu = input.platform === 'helicopter'
+      ? lookupWuN5(input.object as AirObjectN56, altitude, visBand)
+      : lookupWuN6(input.object as AirObjectN56, altitude, visBand);
+    const speed = Number(input.speedKts);
+    if (!Number.isFinite(speed) || speed <= 0) return { status: 'search-speed-required' };
+    const limits = input.platform === 'helicopter' ? [60, 90, 120, 140] as const : [150, 180, 210] as const;
+    const bracket = limits.find((limit) => speed <= limit);
+    if (!bracket) return { status: 'speed-out-of-range', detail: `Search speed ${speed} kt exceeds N-8 limits (${limits.join(', ')} kt)` };
+    const airObject = input.object as AirObjectN56;
+    fv = speedCorrection(input.platform, airObject, speed) ?? 1;
+    speedReference = `N-8 ≤${bracket} kt (actual ${speed} kt)`;
   }
-  const allocation: Ws2AllocationResult = {
-    effortFactorNm2,
-    effortsNm2: efforts,
-    totalAvailableNm2,
-    relatives,
-    cumulatives,
-    zrTotal,
-    fsOptimal,
-    roNm,
-    aoNm2,
-    coOptimal,
-    soOptimalNm,
+
+  if (!input.weather) return { status: 'weather-required' };
+  if (input.fatigueAssessment === 'not-assessed') return { status: 'fatigue-required' };
+  const fw = lookupFwN7(input.weather as WeatherBandN7, objectClassN7(input.object));
+  correctionFactor = fw;
+  const ff = input.fatigueAssessment === 'significant' ? 0.9 : 1;
+  return {
+    status: 'ready',
+    output: {
+      table,
+      correctionTable,
+      correctionFactor,
+      visibilityReference,
+      altitudeReference,
+      speedReference,
+      wuNm: wu,
+      weatherFactor: fw,
+      velocityFactor: fv,
+      fatigueFactor: ff,
+      correctedSweepWidthNm: computeCorrectedSweepWidthNm(wu, fw, fv * ff),
+      sources: [
+        `Table ${table}: ${input.object}, visibility ${visibilityReference}${altitudeReference ? `, altitude ${altitudeReference}` : ''}`,
+        `Table N-7: ${input.weather}, object group ${objectClassN7(input.object)}`,
+        ...(speedReference ? [`Table N-8: ${speedReference}`] : ['Appendix L-3: vessel fv = 1.0']),
+        `Appendix L-3: fatigue ${input.fatigueAssessment}, ff=${ff}`,
+      ],
+    },
   };
-  return { sweep, effort, allocation };
 }
