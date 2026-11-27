@@ -359,6 +359,58 @@ describe('remap ADW adw.pass.* → kunci engine per pass', () => {
 });
 
 describe('rencana kasus deterministik PK-TAL (semua form, bukan hanya AWA)', () => {
+  it('membatasi integral AWA sampai FL200 dan memberi bobot nol di atasnya', () => {
+    const facts = extractCaseFacts(PK_TAL_TEXT);
+    const awa = buildIamsarCasePlan(facts, PK_TAL_TEXT).entries.find((e) => e.formId === 'iamsar-awa')!;
+    const v = awa.values;
+    expect(v['awa.A.1-r6-intFrom']).toBe('20000');
+    expect(v['awa.A.1-r6-intTo']).toBe('15000');
+    expect(v['awa.A.1-r6-kft']).toBe('5');
+    expect(v['awa.A.1-r7-intFrom']).toBe('20000');
+    expect(v['awa.A.1-r7-intTo']).toBe('20000');
+    expect(v['awa.A.1-r7-kft']).toBe('0');
+  });
+
+  it('mengalirkan soal PK-TAL ke engine dan overlay vektor tanpa langkah manual', () => {
+    const facts = extractCaseFacts(PK_TAL_TEXT);
+    const plan = buildIamsarCasePlan(facts, PK_TAL_TEXT);
+    const values = Object.assign({}, ...plan.entries.map((entry) => entry.values));
+    const store = formStoreFromValues(remapIamsarAdwPassKeys(values));
+    const results = buildIamsarResults(store);
+    const overlay = buildIamsarMapOverlay(store, results);
+
+    expect(results.awa?.totalKft).toBe(20);
+    expect(results.awa?.awaSpeedKts).not.toBeNull();
+    expect(results.asw?.totalHours).toBeCloseTo(17.1667, 3);
+    expect(results.adwPass1?.endPos).not.toBeNull();
+    expect(results.wc?.wcSpeedKts).not.toBeNull();
+    expect(results.twc?.resultant).not.toBeNull();
+    expect(results.lw?.left).not.toBeNull();
+    expect(results.datum?.datumLeft).not.toBeNull();
+    expect(overlay.markers.some((marker) => marker.label === 'LKP')).toBe(true);
+    expect(overlay.lines.some((line) => line.arrow && /TWC|LWR/.test(line.label ?? ''))).toBe(true);
+
+    // Simulasi latihan: keputusan perencana untuk usaha, orientasi, dan
+    // bentuk area sengaja eksplisit karena tidak disebutkan dalam soal.
+    const planningStore = formStoreFromValues({
+      ...store.values,
+      'zta.c1.r3': '90',
+      'zta.c1.r4': '2',
+      'zta.c1.r5': '8',
+      'zta.c1.r8': '6.2',
+      'zta.c1.r9': '0.9',
+      'ea.c1.s': '7',
+      'ea.datumKind': 'leeway',
+      'ea.fsMode': 'normal',
+      'ea.orientation': '90',
+      'ea.areaShape': 'rectangle',
+      'ea.areaShapeConfirmed': 'ya',
+    });
+    const plannedOverlay = buildIamsarMapOverlay(planningStore, buildIamsarResults(planningStore));
+    expect(plannedOverlay.searchArea?.corners).toHaveLength(4);
+    expect(plannedOverlay.polygons.some((polygon) => !polygon.facility)).toBe(true);
+  });
+
   const facts = extractCaseFacts(PK_TAL_TEXT);
   const plan = buildIamsarCasePlan(facts, PK_TAL_TEXT);
 

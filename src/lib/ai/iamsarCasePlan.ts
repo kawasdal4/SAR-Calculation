@@ -547,16 +547,44 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
   // ── AWA (K-10) — HANYA kasus pesawat/helikopter ───────────────────
   if (caseKind === 'aircraft' && facts.windLayers?.value && facts.windLayers.value.length >= 2) {
     const awa: Record<string, string> = {};
-    facts.windLayers.value.slice(0, 8).forEach((row, i) => {
+    const altMax = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
+    const windRows = facts.windLayers.value.slice(0, 8);
+    windRows.forEach((row, i) => {
       const r = i + 1;
       awa[`awa.A.1-r${r}-alt`] = row.altitudeFt === 0 ? 'Surface' : String(row.altitudeFt);
       awa[`awa.A.1-r${r}-dir`] = String(row.windDirFrom);
       awa[`awa.A.1-r${r}-spd`] = String(row.windSpeedKts);
     });
+    const enrichedAwa = autoEnrichIamsarAwaIntervals(awa);
+    // Jangan integrasikan angin di atas ketinggian distress pesawat. Sampel
+    // terakhir di bawah batas mewakili interval sampai batas itu; sampel
+    // berikutnya tetap terlihat di worksheet dengan bobot nol.
+    if (altMax !== undefined) {
+      const active = windRows
+        .map((row, index) => ({ row, r: index + 1 }))
+        .filter(({ row }) => row.altitudeFt <= altMax)
+        .at(-1);
+      if (active) {
+        const prev = windRows[active.r - 2]?.altitudeFt ?? active.row.altitudeFt;
+        const lowerFt = active.r === 1 ? active.row.altitudeFt : (prev + active.row.altitudeFt) / 2;
+        enrichedAwa[`awa.A.1-r${active.r}-intFrom`] = String(Math.round(altMax));
+        enrichedAwa[`awa.A.1-r${active.r}-intTo`] = String(Math.round(lowerFt));
+        enrichedAwa[`awa.A.1-r${active.r}-kft`] = ((altMax - lowerFt) / 1000).toFixed(1).replace(/\.0$/, '');
+      }
+      windRows.forEach((row, index) => {
+        if (row.altitudeFt <= altMax) return;
+        const r = index + 1;
+        enrichedAwa[`awa.A.1-r${r}-intFrom`] = String(Math.round(altMax));
+        enrichedAwa[`awa.A.1-r${r}-intTo`] = String(Math.round(altMax));
+        enrichedAwa[`awa.A.1-r${r}-kft`] = '0';
+      });
+    }
     entries.push({
       formId: 'iamsar-awa',
-      values: autoEnrichIamsarAwaIntervals(awa),
-      note: 'Angin atas per ketinggian dari teks soal; interval midpoint & kft dihitung otomatis.',
+      values: enrichedAwa,
+      note: altMax === undefined
+        ? 'Angin atas per ketinggian dari teks soal; interval midpoint & kft dihitung otomatis.'
+        : `Angin atas per ketinggian dari teks soal; interval midpoint dibatasi hingga ketinggian distress ${altMax} ft.`,
     });
   } else if (caseKind === 'vessel') {
     // Kasus kapal: worksheet AWA sengaja TIDAK diisi (permintaan operator —
