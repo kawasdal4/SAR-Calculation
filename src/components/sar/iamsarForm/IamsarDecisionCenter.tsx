@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, Check, MapPinned, Plus, Trash2 } from 'lucide-react';
+import { Bell, Check, MapPinned, Trash2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -31,7 +31,7 @@ import {
 import { iamsarHemisphereFromLatitude } from '@/methods/iamsar/engine/wcK26';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import { toast } from 'sonner';
-import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, proposeCoordinationZone, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarOperationalZone, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
+import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarCoordinatedPatternMethod, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
 import { readIamsarAssetAllocPersist, writeIamsarAssetAllocPersist } from '@/lib/sar/iamsarAssetAllocStore';
 import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
@@ -129,19 +129,6 @@ export default function IamsarDecisionCenter() {
   const [assetSelection, setAssetSelection] = useState('');
   const [status, setStatus] = useState('');
   const [multiGroup, setMultiGroup] = useState<IamsarOperationGroup>(EMPTY_IAMSAR_OPERATION_GROUP);
-  const [zoneType, setZoneType] = useState<IamsarOperationalZone['type']>('coordination');
-  const [zoneCoordinates, setZoneCoordinates] = useState('');
-  const [zoneWidth, setZoneWidth] = useState('');
-  const [zoneSubAreas, setZoneSubAreas] = useState<string[]>([]);
-  const [zoneSruIds, setZoneSruIds] = useState<string[]>([]);
-  const [zoneReason, setZoneReason] = useState('');
-  const [zoneActiveFrom, setZoneActiveFrom] = useState('');
-  const [zoneActiveUntil, setZoneActiveUntil] = useState('');
-  const [zoneEntry, setZoneEntry] = useState('');
-  const [zoneComms, setZoneComms] = useState('');
-  const [zoneExit, setZoneExit] = useState('');
-  const [zoneDisposition, setZoneDisposition] = useState<IamsarOperationalZone['disposition']>('');
-  const [zoneConfirmed, setZoneConfirmed] = useState(false);
   const [unitEdits, setUnitEdits] = useState<Record<string, Pick<IamsarAssetPatternPlan, 'callSign' | 'searchAltitudeM' | 'arrivalTime' | 'commenceTime' | 'searchSequence' | 'searchRole'>>>({});
   // Koreksi manual orientasi area — hanya aktif dengan alasan tercatat
   // (permintaan operator: otomatis per jenis datum, manual harus ber-alasan).
@@ -186,9 +173,6 @@ export default function IamsarDecisionCenter() {
     setUnitEdits(Object.fromEntries([...airPersist.assets.map((asset) => ({ asset, plan: airPersist.plansByAsset?.[asset.id] })), ...seaPersist.assets.map((asset) => ({ asset, plan: seaPersist.plansByAsset?.[asset.id] }))].map(({ asset, plan }) => [asset.id, {
       callSign: plan?.callSign ?? '', searchAltitudeM: plan?.searchAltitudeM ?? 0, arrivalTime: plan?.arrivalTime ?? '', commenceTime: plan?.commenceTime ?? '', searchSequence: plan?.searchSequence ?? 0, searchRole: plan?.searchRole ?? '',
     }])));
-    setZoneCoordinates(''); setZoneWidth(''); setZoneSubAreas([]); setZoneSruIds([]); setZoneReason('');
-    setZoneActiveFrom(''); setZoneActiveUntil(''); setZoneEntry(''); setZoneComms(''); setZoneExit('');
-    setZoneDisposition(''); setZoneConfirmed(false); setZoneType('coordination');
     setOrientationOverride(false); setOrientationReason('');
     setAssetSelection(sruOptions.some(({ domain, asset }) => assetKey(domain, asset) === currentPattern.assetRef)
       ? currentPattern.assetRef ?? ''
@@ -278,38 +262,6 @@ export default function IamsarDecisionCenter() {
     vesselTrackStart: multiGroup.cscVesselTrackStart,
     vesselTrackEnd: multiGroup.cscVesselTrackEnd,
   }), [multiGroup.cscPlannedVesselSpeedKts, multiUnits]);
-  const parseZonePolygon = (raw: string) => raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
-    const [latText, lngText] = line.split(/[;,\s]+/);
-    return { lat: Number(latText), lng: Number(lngText) };
-  });
-  const addZone = () => {
-    const polygon = parseZonePolygon(zoneCoordinates);
-    const validation = validateIamsarPolygon(polygon);
-    if (!validation.valid) { setStatus(`Zona belum disimpan: ${validation.errors.join(' ')}`); return; }
-    if (!zoneConfirmed) { setStatus('Tinjau koordinat dan tandai konfirmasi planner sebelum menyimpan zona.'); return; }
-    if (zoneType === 'coordination' && (!(Number(zoneWidth) > 0) || zoneSubAreas.length !== 2 || !zoneSruIds.length || !zoneActiveFrom || !zoneActiveUntil || !zoneEntry || !zoneComms || !zoneExit)) {
-      setStatus('Coordination Zone memerlukan lebar pilihan planner, dua sub-area, SRU berwenang, window aktif, syarat masuk, komunikasi, dan laporan keluar.'); return;
-    }
-    if (zoneType === 'no-fly' && (!zoneReason || !zoneActiveFrom || !zoneActiveUntil || !zoneDisposition)) {
-      setStatus('No Fly Zone memerlukan alasan, waktu aktif, dan keputusan Search Disposition.'); return;
-    }
-    const zone: IamsarOperationalZone = {
-      id: `${zoneType === 'coordination' ? 'CZ' : 'NFZ'}-${Date.now()}`, type: zoneType, polygon,
-      widthNm: zoneType === 'coordination' ? Number(zoneWidth) : null, adjacentSubAreas: zoneSubAreas, participatingSruIds: zoneSruIds,
-      activeFrom: zoneActiveFrom, activeUntil: zoneActiveUntil, reason: zoneReason, entryConditions: zoneEntry,
-      communicationProcedure: zoneComms, exitReporting: zoneExit, disposition: zoneDisposition, confirmed: zoneConfirmed,
-    };
-    setMultiGroup((previous) => ({ ...previous, zones: [...previous.zones, zone], audit: [...previous.audit, { id: crypto.randomUUID(), at: new Date().toISOString(), message: `Buat ${zone.id}`, decision: 'Planner confirmed polygon' }].slice(-100) }));
-    setZoneCoordinates(''); setZoneConfirmed(false); setStatus(`${zone.id} ditambahkan ke draft Operation Group.`);
-  };
-  const generateCoordinationZone = () => {
-    if (zoneSubAreas.length !== 2) { setStatus('Pilih dua Search Sub-area terlebih dahulu.'); return; }
-    const plans = zoneSubAreas.map((id) => multiUnits.find((unit) => unit.plan.subAreaId === id)?.plan);
-    const polygon = plans[0] && plans[1] ? proposeCoordinationZone(plans[0], plans[1], Number(zoneWidth)) : null;
-    if (!polygon) { setStatus('Shared boundary tidak ditemukan dari koordinat rectangle. Silakan masukkan titik polygon secara manual.'); return; }
-    setZoneCoordinates(polygon.map((point) => `${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`).join('\n'));
-    setStatus('Usulan zona mengikuti shared boundary. Periksa koordinat, lebar, dan konfirmasi planner sebelum menambahkannya.');
-  };
   // === BELAHAN BUMI (OTOMATIS) — Figure N-1, IAMSAR Vol II 2022 ===
   // Sumber: lintang Search Object pada Datum Worksheet (A.3, fallback ADW
   // A.2) — BUKAN koordinat SRU atau lokasi perangkat pengguna.
@@ -670,23 +622,44 @@ export default function IamsarDecisionCenter() {
 
             <section className="space-y-3 border-t border-slate-200 pt-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">C. Koordinasi multi-unit dan zona operasi</h3>
-                <p className="text-[11px] text-slate-500">Pilihan disimpan ke Operation Group. Sistem menandai kebutuhan tinjauan; persetujuan operasi tetap oleh SMC/OSC/ACO.</p>
+                <h3 className="text-sm font-bold text-slate-900">C. Koordinasi multi-unit — ringkas</h3>
+                <p className="text-[11px] text-slate-500">Formulir panjang C dipecah menjadi Multi-Unit Planner (Bagian A–E): identitas &amp; komando, SRU assignment, altitude &amp; separation, Aircraft Deconfliction (4 opsi terhitung), dan peta. Pilihan disimpan ke Operation Group; persetujuan operasi tetap oleh SMC/OSC/ACO.</p>
               </div>
+              <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-multi-unit-planner'))} className="inline-flex items-center gap-1.5 rounded bg-cyan-800 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700">
+                Buka Multi-Unit Planner — Bagian A–E + peta
+              </button>
               <div className="grid gap-2 sm:grid-cols-2">
                 <SelectField label="Mode rencana" value={multiGroup.mode} onChange={(value) => setMultiGroup((prev) => ({ ...prev, mode: value === 'multi' ? 'multi' : 'single' }))} options={[{ value: 'single', label: 'Single-unit' }, { value: 'multi', label: 'Multi-unit Search Planning' }]} />
-                {multiGroup.mode === 'multi' && <SelectField label="Metode koordinasi" value={multiGroup.method} onChange={(value) => setMultiGroup((prev) => ({ ...prev, method: value as IamsarOperationGroup['method'] }))} options={[
-                  { value: 'visual', label: 'Visual Methods' }, { value: 'flow', label: 'Flow Method (aircraft bersebelahan)' }, { value: 'csc', label: 'CSC (1 aircraft + 1 vessel)' },
-                  { value: 'independent-sector', label: 'Independent Sector (1 aircraft + 1 vessel)' }, { value: 'surface-parallel', label: 'Surface Parallel Tracks' }, { value: 'electronic-visual', label: 'Electronic + Visual Search' },
+                {multiGroup.mode === 'multi' && <SelectField label="Pola Coordinated Search Pattern (penugasan gabungan vessel + aircraft)" value={(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(multiGroup.method) ? multiGroup.method : ''} onChange={(value) => setMultiGroup((prev) => ({ ...prev, method: (value || 'visual') as IamsarOperationGroup['method'] }))} options={[
+                  { value: 'csc', label: 'CSC (1 aircraft + 1 vessel)' },
+                  { value: 'independent-sector', label: 'Independent Sector (1 aircraft + 1 vessel)' },
+                  { value: 'surface-parallel', label: 'Surface Parallel Tracks' },
+                  { value: 'electronic-visual', label: 'Electronic + Visual Search' },
                 ]} />}
+                {multiGroup.mode === 'multi' && !(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(multiGroup.method) && <p className="text-[10px] text-amber-800 sm:col-span-2">Metode lama &ldquo;{multiGroup.method}&rdquo; adalah metode Aircraft Deconfliction (IAMSAR §7.5) — kini dikelola pada Multi-Unit Planner Bagian D, bukan pola pencarian gabungan. Pilih ulang pada Bagian D.</p>}
                 {multiGroup.mode === 'multi' && <>
-                  {(['operationId','caseId','datumId','searchPlanId','smc','osc','aco','coordinationFrequency'] as const).map((key) => <label key={key} className="block text-xs font-semibold text-slate-700">{{ operationId:'Operation ID', caseId:'Case ID', datumId:'Datum ID', searchPlanId:'Search Plan ID', smc:'SMC', osc:'OSC', aco:'ACO (jika ditunjuk SMC)', coordinationFrequency:'Frekuensi koordinasi' }[key]}<input className={INPUT_CLASS} value={multiGroup[key]} onChange={(event) => setMultiGroup((prev) => ({ ...prev, [key]: event.target.value }))}/></label>)}
-                  <SelectField label="Acuan altitude bersama" value={multiGroup.altitudeReference} onChange={(value) => setMultiGroup((prev) => ({ ...prev, altitudeReference: value }))} options={[{ value:'MSL', label:'MSL' },{ value:'AGL',label:'AGL' },{ value:'Planner-defined',label:'Acuan lain (tetapkan planner)' }]} />
+                  <div className="rounded-lg border border-slate-200 bg-white p-3">
+                    <p className="text-xs font-semibold text-slate-700">Operation ID (otomatis)</p>
+                    <p className="mt-1 text-sm font-bold text-slate-900">{multiGroup.operationId || 'Dibuat otomatis pada Multi-Unit Planner'}</p>
+                    <p className="mt-1 text-[11px] text-slate-500">Tidak diketik ulang — identitas dibuat sistem dari Case ID + tanggal.</p>
+                  </div>
+                  {(['caseId','datumId','searchPlanId'] as const).map((key) => {
+                    const storeKey = key === 'caseId' ? 'id.caseNumber' : key === 'datumId' ? 'id.datumNumber' : 'id.searchPlan';
+                    const value = store.values[storeKey] ?? multiGroup[key];
+                    return <div key={key} className="rounded-lg border border-slate-200 bg-white p-3">
+                      <p className="text-xs font-semibold text-slate-700">{key === 'caseId' ? 'Case ID' : key === 'datumId' ? 'Datum ID' : 'Search Plan ID'} (sumber worksheet)</p>
+                      <p className="mt-1 text-sm font-bold text-slate-900">{value || 'Belum tersedia'}</p>
+                      <p className="mt-1 text-[11px] text-slate-500">Read-only — lengkapi pada worksheet Identity ({storeKey}), bukan di sini.</p>
+                    </div>;
+                  })}
+                  <label className="text-xs font-semibold text-slate-700">Primary Communication Channel<input className={INPUT_CLASS} value={multiGroup.primaryChannel} onChange={(event) => setMultiGroup((prev) => ({ ...prev, primaryChannel: event.target.value }))} placeholder="Kanal utama koordinasi on-scene"/><span className="mt-1 block text-[10px] font-normal text-slate-500">Menggantikan label lama &ldquo;Frekuensi koordinasi&rdquo;; nilai lama dimigrasikan otomatis. Jangan mengarang kanal.</span></label>
+                  <label className="text-xs font-semibold text-slate-700">Secondary Communication Channel (opsional)<input className={INPUT_CLASS} value={multiGroup.secondaryChannel} onChange={(event) => setMultiGroup((prev) => ({ ...prev, secondaryChannel: event.target.value }))} placeholder="Kanal cadangan"/></label>
+                  <label className="text-xs font-semibold text-slate-700">SITREP Schedule<input className={INPUT_CLASS} value={multiGroup.sitrepSchedule} onChange={(event) => setMultiGroup((prev) => ({ ...prev, sitrepSchedule: event.target.value }))} placeholder="Jadwal pelaporan (mis. per 30 menit)"/></label>
                 </>}
               </div>
 
               {multiGroup.mode === 'multi' && <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                <h4 className="bg-slate-100 px-3 py-2 text-xs font-bold">Keputusan per SRU</h4>
+                <h4 className="bg-slate-100 px-3 py-2 text-xs font-bold">Keputusan per SRU (data per lembar tetap di worksheetnya)</h4>
                 <table className="w-full min-w-[880px] text-left text-[10px]"><thead><tr className="bg-slate-50"><th className="p-2">SRU</th><th className="p-2">Call sign</th><th className="p-2">Altitude (m)</th><th className="p-2">ETA</th><th className="p-2">Mulai cari</th><th className="p-2">Urutan</th><th className="p-2">Peran</th></tr></thead><tbody>
                   {multiUnits.map((unit) => { const value = unitEdits[unit.id] ?? { callSign:'', searchAltitudeM:0, arrivalTime:'', commenceTime:'', searchSequence:0, searchRole:'' as const }; return <tr key={unit.id} className="border-t"><td className="p-2">{unit.name}<div className="font-mono text-slate-500">{unit.id} · {unit.plan.subAreaId} · {unit.plan.code || 'pola belum dipilih'}</div></td>
                     <td className="p-2"><input aria-label={`Call sign ${unit.name}`} className="w-28 rounded border border-slate-300 px-1.5 py-1" value={value.callSign} onChange={(e) => updateUnit(unit.id,'callSign',e.target.value)}/></td>
@@ -708,32 +681,9 @@ export default function IamsarDecisionCenter() {
 
               {multiGroup.mode === 'multi' && <div className="rounded-lg border border-slate-200 bg-white p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div><h4 className="text-xs font-bold text-slate-900">Coordination Zone / No Fly Zone</h4><p className="text-[10px] text-slate-500">Masukkan satu titik latitude, longitude per baris. Polygon tidak akan ditambahkan sebelum validasi dan konfirmasi planner.</p></div>
-                  <SelectField label="Jenis zona" value={zoneType} onChange={(value) => setZoneType(value as IamsarOperationalZone['type'])} options={[{value:'coordination',label:'Coordination Zone'}, {value:'no-fly',label:'No Fly Zone'}]} />
+                  <div><h4 className="text-xs font-bold text-slate-900">Coordination Zone / No Fly Zone</h4><p className="text-[10px] text-slate-500">Pembuatan zona kini otomatis dari shared boundary pada Multi-Unit Planner (Bagian D + peta Bagian E, dengan editing vertex) — textarea koordinat bukan lagi cara utama menggambar zona. Sistem tidak membuat zona palsu bila shared boundary tidak ditemukan.</p></div>
+                  <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-multi-unit-planner'))} className="rounded bg-cyan-800 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-cyan-700">Hitung &amp; gambar zona di planner</button>
                 </div>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {zoneType === 'coordination' ? <>
-                    <label className="text-xs font-semibold text-slate-700">Lebar zona (NM)<input className={INPUT_CLASS} type="number" min="0.1" step="0.1" value={zoneWidth} onChange={(e) => setZoneWidth(e.target.value)} placeholder="Panduan awal 2 NM; isi lebar pilihan planner"/><span className="mt-1 block text-[10px] font-normal text-slate-500">2 NM hanya panduan umum IAMSAR, bukan nilai wajib.</span></label>
-                    <label className="text-xs font-semibold text-slate-700">Dua Search Sub-area<select multiple className={`${INPUT_CLASS} min-h-20`} value={zoneSubAreas} onChange={(e) => setZoneSubAreas(Array.from(e.target.selectedOptions).map((o) => o.value))}>{[...new Set(multiUnits.map((u) => u.plan.subAreaId).filter((v) => v && v !== '-'))].map((id) => <option key={id} value={id}>{id}</option>)}</select><span className="mt-1 block text-[10px] font-normal text-slate-500">Pilih dua. Bila batas bersama tidak ditemukan, gunakan koordinat manual.</span></label>
-                    <label className="text-xs font-semibold text-slate-700">Syarat masuk zona<input className={INPUT_CLASS} value={zoneEntry} onChange={(e) => setZoneEntry(e.target.value)} placeholder="SRU yang berwenang dan kondisi masuk"/></label>
-                    <label className="text-xs font-semibold text-slate-700">Prosedur komunikasi<input className={INPUT_CLASS} value={zoneComms} onChange={(e) => setZoneComms(e.target.value)} placeholder="Koordinasi ACO/OSC sebelum masuk"/></label>
-                    <label className="text-xs font-semibold text-slate-700">Laporan keluar<input className={INPUT_CLASS} value={zoneExit} onChange={(e) => setZoneExit(e.target.value)} placeholder="Siapa yang menerima laporan exit"/></label>
-                    <label className="text-xs font-semibold text-slate-700">SRU berwenang<select multiple className={`${INPUT_CLASS} min-h-20`} value={zoneSruIds} onChange={(e) => setZoneSruIds(Array.from(e.target.selectedOptions).map((o) => o.value))}>{multiUnits.map((u) => <option key={u.id} value={u.id}>{u.plan.callSign || u.name} · {u.id}</option>)}</select></label>
-                    <label className="text-xs font-semibold text-slate-700">Window masuk mulai<input className={INPUT_CLASS} type="time" value={zoneActiveFrom} onChange={(e) => setZoneActiveFrom(e.target.value)}/></label>
-                    <label className="text-xs font-semibold text-slate-700">Window masuk sampai<input className={INPUT_CLASS} type="time" value={zoneActiveUntil} onChange={(e) => setZoneActiveUntil(e.target.value)}/></label>
-                    <div className="flex items-end"><button type="button" onClick={generateCoordinationZone} className="rounded border border-cyan-700 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-50">Usulkan dari shared boundary</button></div>
-                  </> : <>
-                    <label className="text-xs font-semibold text-slate-700">Alasan pembatasan<input className={INPUT_CLASS} value={zoneReason} onChange={(e) => setZoneReason(e.target.value)} placeholder="Contoh: area berbahaya"/></label>
-                    <label className="text-xs font-semibold text-slate-700">SRU terdampak<select multiple className={`${INPUT_CLASS} min-h-20`} value={zoneSruIds} onChange={(e) => setZoneSruIds(Array.from(e.target.selectedOptions).map((o) => o.value))}>{multiUnits.map((u) => <option key={u.id} value={u.id}>{u.plan.callSign || u.name} · {u.id}</option>)}</select></label>
-                    <label className="text-xs font-semibold text-slate-700">Aktif mulai<input className={INPUT_CLASS} type="time" value={zoneActiveFrom} onChange={(e) => setZoneActiveFrom(e.target.value)}/></label>
-                    <label className="text-xs font-semibold text-slate-700">Aktif sampai<input className={INPUT_CLASS} type="time" value={zoneActiveUntil} onChange={(e) => setZoneActiveUntil(e.target.value)}/></label>
-                    <SelectField label="Search Disposition (pilihan planner)" value={zoneDisposition} onChange={(value) => setZoneDisposition(value as IamsarOperationalZone['disposition'])} options={[{value:'deferred',label:'Deferred Search'},{value:'alternate',label:'Alternate Search Arrangement'},{value:'authorized-window',label:'Authorized Search Window'},{value:'reassessment',label:'Reassessment Required'},{value:'resolved',label:'Resolved by Planner'}]}/>
-                  </>}
-                </div>
-                <label className="mt-2 block text-xs font-semibold text-slate-700">Koordinat polygon (latitude, longitude; satu titik per baris)<textarea className={`${INPUT_CLASS} min-h-24 font-mono`} value={zoneCoordinates} onChange={(e) => setZoneCoordinates(e.target.value)} placeholder={'-4.0000, 118.0000\n-4.0000, 118.1000\n-4.1000, 118.1000\n-4.1000, 118.0000'}/></label>
-                {zoneCoordinates.trim() && (() => { const check = validateIamsarPolygon(parseZonePolygon(zoneCoordinates)); return <p className={`mt-1 text-[10px] ${check.valid ? 'text-emerald-800' : 'text-rose-800'}`}>{check.valid ? `Polygon valid secara dasar · ${check.areaNm2.toFixed(2)} NM²` : check.errors.join(' ')}</p>; })()}
-                <label className="mt-2 flex items-start gap-2 text-[11px] text-amber-900"><input type="checkbox" checked={zoneConfirmed} onChange={(e) => setZoneConfirmed(e.target.checked)}/> Saya sudah memeriksa koordinat zona ini. Ini konfirmasi geometri planner, bukan clearance operasi.</label>
-                <button type="button" onClick={addZone} className="mt-2 inline-flex items-center gap-1 rounded bg-slate-800 px-3 py-2 text-xs font-bold text-white"><Plus className="h-3 w-3"/> Tambahkan zona ke rencana</button>
                 {multiGroup.zones.map((zone) => <div key={zone.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 p-2 text-[10px]"><span><b>{zone.type === 'coordination' ? 'Coordination Zone' : 'No Fly Zone'} · {zone.id}</b> · {zone.polygon.length} titik · {validateIamsarPolygon(zone.polygon).areaNm2.toFixed(2)} NM² · {zone.confirmed ? 'planner reviewed' : 'review pending'}</span><button type="button" onClick={() => setMultiGroup((prev) => ({ ...prev, zones: prev.zones.filter((item) => item.id !== zone.id), audit: [...prev.audit, { id: crypto.randomUUID(), at: new Date().toISOString(), message: `Hapus ${zone.id}`, decision: 'Planner removed zone' }].slice(-100) }))} className="inline-flex items-center gap-1 rounded border border-rose-300 px-2 py-1 text-rose-800"><Trash2 className="h-3 w-3"/> Hapus</button></div>)}
               </div>}
 

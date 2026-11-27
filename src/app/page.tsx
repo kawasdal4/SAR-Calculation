@@ -82,6 +82,7 @@ import CaseManager from '@/components/sar/CaseManager';
 import AusSarManualDialog from '@/components/sar/AusSarManualDialog';
 import IamsarManualDialog from '@/components/sar/IamsarManualDialog';
 import IamsarDecisionCenter from '@/components/sar/iamsarForm/IamsarDecisionCenter';
+import IamsarMultiUnitPlanner from '@/components/sar/iamsar/IamsarMultiUnitPlanner';
 import { TableRefContext, type TableRefRequest } from '@/components/sar/TableRefContext';
 import ExportButtons from '@/components/sar/ExportButtons';
 import CopyrightFooter from '@/components/sar/CopyrightFooter';
@@ -3567,6 +3568,9 @@ export default function Home() {
               {activeProfile.id === 'iamsar' ? (
                 <>
                   <IamsarDecisionCenter />
+                  {/* Planner Multi-Unit (Bagian A–E) — satu instansi page-level,
+                      dibuka lewat event dari panel worksheet/DecisionCenter. */}
+                  <IamsarMultiUnitPlanner />
                   <button
                     type="button"
                     onClick={() => setIsIamsarManualOpen(true)}

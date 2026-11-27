@@ -2,6 +2,7 @@
  * Planner choices are recorded as inputs; checks warn and never auto-assign.
  */
 import type { IamsarAssetPatternPlan } from './assetPattern';
+import type { IamsarDeconflictionMethod, IamsarDeconflictionStatus } from './deconfliction';
 import { bearingDeg, distanceNm, type LatLng } from '@/lib/sar/geo';
 import { upsDirect } from '@/lib/sar/upsGeodesic';
 import { cscSurfaceSpeedKts, computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrackSpacing } from './assetPattern';
@@ -16,6 +17,54 @@ import { measureSubAreaTopology } from './searchAreaTopology';
 
 export type IamsarOperationMode = 'single' | 'multi';
 export type IamsarCoordinationMethod = 'visual' | 'flow' | 'csc' | 'independent-sector' | 'surface-parallel' | 'electronic-visual';
+/**
+ * Pemisahan fungsi (master prompt §2): nilai 'visual'/'flow' pada method lama
+ * adalah metode AIRCRAFT DECONFLICTION (IAMSAR §7.5.4–7.5.5), bukan pola
+ * pencarian gabungan. Field `method` kini hanya boleh diisi pola Coordinated
+ * Search Pattern ('csc' | 'independent-sector' | 'surface-parallel' |
+ * 'electronic-visual'); 'visual'/'flow' tetap sah pada DATA LAMA (tidak
+ * dihapus) dan UI menampilkannya sebagai catatan migrasi ke modul
+ * Deconfliction — bukan pilihan aktif.
+ */
+export const IAMSAR_COORDINATED_PATTERN_METHODS = ['csc', 'independent-sector', 'surface-parallel', 'electronic-visual'] as const;
+export type IamsarCoordinatedPatternMethod = (typeof IAMSAR_COORDINATED_PATTERN_METHODS)[number];
+/** Status operasi (master prompt §10) — bukan izin/clearance penerbangan. */
+export type IamsarOperationStatus = 'draft' | 'needs-planner-review' | 'confirmed-by-planner';
+export const IAMSAR_OPERATION_STATUS_LABELS: Record<IamsarOperationStatus, string> = {
+  draft: 'Draft',
+  'needs-planner-review': 'Needs Planner Review',
+  'confirmed-by-planner': 'Confirmed by Planner',
+};
+/** Peran SRU (master prompt §4.2) — menentukan fungsi SRU dalam rencana. */
+export type IamsarSruRole = 'search-unit' | 'surface-support-evacuation' | 'rescue-recovery-support';
+export const IAMSAR_SRU_ROLE_LABELS: Record<IamsarSruRole, string> = {
+  'search-unit': 'Search Unit',
+  'surface-support-evacuation': 'Surface Support / Evacuation Unit',
+  'rescue-recovery-support': 'Rescue / Recovery Support Unit',
+};
+/** Rute pendukung kapal evakuasi — desain workflow aplikasi, bukan formula IAMSAR. */
+export interface IamsarEvacuationRoute {
+  points: LatLng[];
+  basis: string;
+  confirmed: boolean;
+  confirmedAt: string;
+  confirmedBy: string;
+}
+/** Rekam jejak pemilihan metode deconfliction (master prompt §7.4). */
+export interface IamsarDeconflictionSelection {
+  method: IamsarDeconflictionMethod;
+  selectedAt: string;
+  selectedBy: string;
+  statusAtSelection: IamsarDeconflictionStatus;
+  reasonsAtSelection: string[];
+  /** Snapshot konfigurasi terhitung saat pemilihan (hasil kalkulasi). */
+  configSnapshot: unknown;
+  /** Alternatif yang tidak dipilih — tetap tersimpan sebagai hasil perbandingan. */
+  alternatives: Array<{ method: IamsarDeconflictionMethod; status: IamsarDeconflictionStatus; reasons: string[] }>;
+  /** Versi data sumber saat perhitungan — dasar deteksi Configuration Outdated. */
+  sourceFingerprint: string;
+  computedAt: string;
+}
 /** 6-decimal WGS84 entry/display rounding (~0.00006 NM latitude); numeric QA only, never an operational safety buffer. */
 export const IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM = 0.0002;
 const AREA_NUMERIC_EPSILON_NM2 = 1e-8;
@@ -29,9 +78,26 @@ export interface IamsarOperationGroup {
   method: IamsarCoordinationMethod;
   smc: string;
   osc: string;
+  /** Link OSC ke SRU asal bila OSC adalah pimpinan salah satu SRU (§3.2). */
+  oscSruId: string;
   aco: string;
+  /** Legacy field (label lama "Frekuensi koordinasi") — tetap tersimpan. */
   coordinationFrequency: string;
+  /** Primary Communication Channel (pengganti label frekuensi, §3.2). */
+  primaryChannel: string;
+  /** Secondary Communication Channel (opsional). */
+  secondaryChannel: string;
+  /** Jadwal pelaporan SITREP — field terpisah (§3.2). */
+  sitrepSchedule: string;
   altitudeReference: string;
+  /** Peran tiap SRU (assetId → role; kosong = belum ditentukan planner). */
+  sruRoles: Record<string, IamsarSruRole>;
+  /** Rute Surface Support / Evacuation per SRU kapal (assetId → rute). */
+  evacuationRoutes: Record<string, IamsarEvacuationRoute>;
+  /** Pemilihan metode Aircraft Deconfliction (null = belum dipilih). */
+  deconfliction: IamsarDeconflictionSelection | null;
+  /** Status operasi: Draft / Needs Planner Review / Confirmed by Planner. */
+  operationStatus: IamsarOperationStatus;
   cscPlannedVesselSpeedKts: number;
   cscAircraftTasKts: number;
   cscTurnTimeMinutes: number;
@@ -63,7 +129,9 @@ export const IAMSAR_OPERATION_GROUP_CHANGED_EVENT = 'sar:iamsar-operation-group-
 
 export const EMPTY_IAMSAR_OPERATION_GROUP: IamsarOperationGroup = {
   operationId: '', caseId: '', datumId: '', searchPlanId: '', mode: 'single',
-  method: 'visual', smc: '', osc: '', aco: '', coordinationFrequency: '', altitudeReference: 'MSL',
+  method: 'visual', smc: '', osc: '', oscSruId: '', aco: '', coordinationFrequency: '',
+  primaryChannel: '', secondaryChannel: '', sitrepSchedule: '', altitudeReference: 'MSL',
+  sruRoles: {}, evacuationRoutes: {}, deconfliction: null, operationStatus: 'draft',
   cscPlannedVesselSpeedKts: 0, cscAircraftTasKts: 0, cscTurnTimeMinutes: 0, cscVesselTrackStart: null, cscVesselTrackEnd: null, zones: [], audit: [],
 };
 
@@ -72,11 +140,54 @@ export function sanitizeIamsarOperationGroup(value: unknown): IamsarOperationGro
   const v = value as Partial<IamsarOperationGroup>;
   const method: IamsarCoordinationMethod = ['visual','flow','csc','independent-sector','surface-parallel','electronic-visual'].includes(v.method ?? '')
     ? v.method as IamsarCoordinationMethod : 'visual';
+  // Migrasi label (master prompt §3.2): frekuensi koordinasi lama menjadi
+  // Primary Communication Channel bila field baru masih kosong — data lama
+  // tidak hilang, field legacy tetap dipertahankan.
+  const coordinationFrequency = v.coordinationFrequency ?? '';
+  const roles: Record<string, IamsarSruRole> = {};
+  if (v.sruRoles && typeof v.sruRoles === 'object') {
+    for (const [key, role] of Object.entries(v.sruRoles)) {
+      if (typeof key === 'string' && key && ['search-unit','surface-support-evacuation','rescue-recovery-support'].includes(role as string)) {
+        roles[key] = role as IamsarSruRole;
+      }
+    }
+  }
+  const routes: Record<string, IamsarEvacuationRoute> = {};
+  if (v.evacuationRoutes && typeof v.evacuationRoutes === 'object') {
+    for (const [key, route] of Object.entries(v.evacuationRoutes)) {
+      const r = route as Partial<IamsarEvacuationRoute> | undefined;
+      if (!key || !r || !Array.isArray(r.points)) continue;
+      const points = r.points.filter((p): p is LatLng => Boolean(p && Number.isFinite(p.lat) && Number.isFinite(p.lng))).map((p) => ({ lat: p.lat, lng: p.lng }));
+      if (points.length < 2) continue;
+      routes[key] = { points, basis: r.basis ?? '', confirmed: r.confirmed === true, confirmedAt: r.confirmedAt ?? '', confirmedBy: r.confirmedBy ?? '' };
+    }
+  }
+  const deconfliction: IamsarDeconflictionSelection | null = (() => {
+    const d = v.deconfliction as Partial<IamsarDeconflictionSelection> | null | undefined;
+    if (!d || typeof d !== 'object') return null;
+    const validMethods: IamsarDeconflictionMethod[] = ['visual', 'flow', 'coordination-zones', 'no-fly-zones'];
+    if (!validMethods.includes(d.method as IamsarDeconflictionMethod)) return null;
+    return {
+      method: d.method as IamsarDeconflictionMethod,
+      selectedAt: typeof d.selectedAt === 'string' ? d.selectedAt : '',
+      selectedBy: typeof d.selectedBy === 'string' ? d.selectedBy : '',
+      statusAtSelection: (['recommended','available','needs-data','not-suitable'].includes(d.statusAtSelection as string) ? d.statusAtSelection : 'available') as IamsarDeconflictionStatus,
+      reasonsAtSelection: Array.isArray(d.reasonsAtSelection) ? d.reasonsAtSelection.filter((r): r is string => typeof r === 'string') : [],
+      configSnapshot: d.configSnapshot ?? null,
+      alternatives: Array.isArray(d.alternatives) ? d.alternatives.filter((a): a is IamsarDeconflictionSelection['alternatives'][number] => Boolean(a && validMethods.includes(a.method))) : [],
+      sourceFingerprint: typeof d.sourceFingerprint === 'string' ? d.sourceFingerprint : '',
+      computedAt: typeof d.computedAt === 'string' ? d.computedAt : '',
+    };
+  })();
+  const operationStatus: IamsarOperationStatus = ['draft','needs-planner-review','confirmed-by-planner'].includes(v.operationStatus as string)
+    ? v.operationStatus as IamsarOperationStatus : 'draft';
   return {
     operationId: v.operationId ?? '', caseId: v.caseId ?? '', datumId: v.datumId ?? '', searchPlanId: v.searchPlanId ?? '',
     mode: v.mode === 'multi' ? 'multi' : 'single', method,
-    smc: v.smc ?? '', osc: v.osc ?? '', aco: v.aco ?? '', coordinationFrequency: v.coordinationFrequency ?? '',
-    altitudeReference: v.altitudeReference ?? 'MSL',
+    smc: v.smc ?? '', osc: v.osc ?? '', oscSruId: v.oscSruId ?? '', aco: v.aco ?? '', coordinationFrequency,
+    primaryChannel: v.primaryChannel ?? (coordinationFrequency || ''), secondaryChannel: v.secondaryChannel ?? '',
+    sitrepSchedule: v.sitrepSchedule ?? '', altitudeReference: v.altitudeReference ?? 'MSL',
+    sruRoles: roles, evacuationRoutes: routes, deconfliction, operationStatus,
     cscPlannedVesselSpeedKts: Number.isFinite(v.cscPlannedVesselSpeedKts) ? v.cscPlannedVesselSpeedKts! : 0,
     cscAircraftTasKts: Number.isFinite(v.cscAircraftTasKts) ? v.cscAircraftTasKts! : 0,
     cscTurnTimeMinutes: Number.isFinite(v.cscTurnTimeMinutes) ? v.cscTurnTimeMinutes! : 0,
@@ -366,4 +477,110 @@ export function validateIamsarMultiUnit(group: IamsarOperationGroup, units: Read
   if (group.method === 'surface-parallel' && vessels.some((u) => !u.plan.tlStart || !u.plan.tlEnd)) warnings.push('Tentukan start dan end track untuk setiap kapal; jalur ditetapkan planner, bukan pola universal.');
   if (units.some((u) => !u.plan.callSign.trim())) warnings.push('Lengkapi call sign tiap SRU untuk briefing dan identifikasi peta.');
   return warnings;
+}
+
+// ---------------------------------------------------------------------------
+// VALIDASI KESIAPAN OPERASI (master prompt §10) — Draft / Needs Planner Review
+// / Confirmed by Planner. Status "Confirmed" bukan izin atau clearance
+// penerbangan. Setiap item memberi tahu: apa masalahnya, SRU terdampak,
+// modul sumber perbaikan, dan data yang perlu dilengkapi — bukan pesan umum.
+// ---------------------------------------------------------------------------
+
+export interface IamsarReadinessItem {
+  id: string;
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+  sruIds: string[];
+  /** Modul tempat perbaikan dilakukan. */
+  sourceModule: string;
+  fixHint: string;
+}
+
+export interface IamsarReadinessContext {
+  /** Identitas dari sumber kebenarannya (worksheet Identity: id.caseNumber dst). */
+  identity: { caseId: string; datumId: string; searchPlanId: string };
+  overallAreaReady: boolean;
+  /** Hasil validateIamsarSubAreas (geometri + topologi). */
+  geometryErrors: string[];
+  /** Temuan engine deconfliction terkait altitude. */
+  altitudeIssues: string[];
+  deconflictionRequired: boolean;
+  deconflictionStale: boolean;
+  zoneWarnings: string[];
+}
+
+export interface IamsarOperationReadiness {
+  /** true = planner BOLEH mengonfirmasi (masih bukan clearance penerbangan). */
+  canConfirm: boolean;
+  computedStatus: IamsarOperationStatus;
+  items: IamsarReadinessItem[];
+}
+
+/** Evaluasi kesiapan penerbitan Search Action Plan (master prompt §10). */
+export function evaluateIamsarOperationReadiness(group: IamsarOperationGroup, units: ReadonlyArray<IamsarMultiUnit>, context: IamsarReadinessContext): IamsarOperationReadiness {
+  const items: IamsarReadinessItem[] = [];
+  const push = (id: string, severity: IamsarReadinessItem['severity'], message: string, sourceModule: string, fixHint: string, sruIds: string[] = []) => items.push({ id, severity, message, sruIds, sourceModule, fixHint });
+  const searchUnits = units.filter((u) => group.sruRoles[u.id] === 'search-unit' || (!group.sruRoles[u.id] && u.plan.code));
+  const aircraft = units.filter((u) => u.type === 'fixed-wing-aircraft' || u.type === 'helicopter');
+
+  if (!context.identity.caseId.trim()) push('case-id', 'error', 'Case ID belum tersedia.', 'Worksheet Identity', 'Isi Case Number pada worksheet Identity (sumber: id.caseNumber).');
+  if (!context.identity.datumId.trim()) push('datum-id', 'error', 'Datum ID belum tersedia.', 'Worksheet Datum', 'Lengkapi Datum Number pada worksheet Identity/Datum (sumber: id.datumNumber).');
+  if (!context.identity.searchPlanId.trim()) push('search-plan-id', 'error', 'Search Plan ID belum tersedia.', 'Worksheet Identity', 'Lengkapi Search Plan pada worksheet Identity (sumber: id.searchPlan).');
+  if (!context.overallAreaReady) push('overall-area', 'error', 'Overall Search Area belum tersedia — geometri operasi belum dapat divalidasi.', 'Worksheet EA / Zta', 'Hitung area pencarian pada worksheet Effort Allocation hingga kotak area muncul di peta.');
+
+  const unassignedSearchUnits = searchUnits.filter((u) => !u.plan.subAreaId || u.plan.subAreaId === '-');
+  if (searchUnits.length && unassignedSearchUnits.length) {
+    push('subarea-assignment', 'error', `Search Unit belum mendapat Search Sub-area: ${unassignedSearchUnits.map((u) => u.plan.callSign || u.name).join(', ')}.`, 'Worksheet Alokasi Aset', 'Pilih assigned sub-area untuk setiap lembar SRU Search Unit (status "Unassigned" tidak boleh lolos ke Search Action Plan).', unassignedSearchUnits.map((u) => u.id));
+  }
+  const subAreaOwners = new Map<string, string[]>();
+  for (const u of searchUnits) {
+    const key = u.plan.subAreaId.trim().toLowerCase();
+    if (!key || key === '-') continue;
+    subAreaOwners.set(key, [...(subAreaOwners.get(key) ?? []), u.id]);
+  }
+  const conflicted = [...subAreaOwners.entries()].filter(([, owners]) => owners.length > 1);
+  if (conflicted.length) push('assignment-conflict', 'error', `Konflik penugasan: satu Search Sub-area ditujukan ke lebih dari satu SRU — ${conflicted.map(([area, owners]) => `${area} (${owners.join(', ')})`).join('; ')}.`, 'Worksheet Alokasi Aset', 'Perbaiki penugasan sub-area agar setiap Search Unit memiliki area sendiri (atau tandai overlap sengaja melalui planner review).', conflicted.flatMap(([, owners]) => owners));
+  const missingPattern = searchUnits.filter((u) => !u.plan.code);
+  if (searchUnits.length && missingPattern.length) push('pattern-missing', 'error', `Search Pattern belum dipilih untuk: ${missingPattern.map((u) => u.plan.callSign || u.name).join(', ')}.`, 'Worksheet Search Pattern', 'Pilih pola pencarian per lembar SRU pada worksheet Search Pattern.', missingPattern.map((u) => u.id));
+  const osMissingCsp = units.filter((u) => u.plan.code === 'OS' && (!u.plan.cspOverride || !u.plan.exitOverride));
+  if (osMissingCsp.length) push('os-csp', 'error', `Contour Search (OS) fail-closed: CSP/Exit belum diisi Planner Override untuk ${osMissingCsp.map((u) => u.plan.callSign || u.name).join(', ')}.`, 'Worksheet Search Pattern', 'Isi CSP dan Exit melalui Planner Override pada worksheet Search Pattern.', osMissingCsp.map((u) => u.id));
+  for (const item of context.geometryErrors) push(`geometry-${items.length}`, 'warning', item, 'Worksheet Search Pattern', 'Perbaiki geometri sub-area pada worksheet sumber.');
+  const aircraftMissingAltitude = aircraft.filter((u) => !(u.plan.searchAltitudeM > 0));
+  if (aircraft.length && aircraftMissingAltitude.length) push('altitude-missing', 'error', `Assigned Altitude belum tersedia untuk aircraft: ${aircraftMissingAltitude.map((u) => u.plan.callSign || u.name).join(', ')}.`, 'Worksheet Alokasi Aset (SRU Assignment)', 'Tetapkan ketinggian pencarian pada lembar SRU terkait — tanpa default otomatis.', aircraftMissingAltitude.map((u) => u.id));
+  if (aircraft.length >= 2) {
+    if (!group.altitudeReference.trim()) push('altitude-reference', 'error', 'Common Altitude Reference belum dipilih planner.', 'Multi-Unit Planner (Bagian C)', 'Pilih referensi altitude bersama pada Bagian C — semua aircraft wajib memakai referensi yang sama.');
+    context.altitudeIssues.forEach((issue, index) => push(`altitude-${index}`, issue.includes('INSUFFICIENT') || issue.includes('belum lengkap') || issue.includes('belum dapat divalidasi') ? 'error' : 'warning', issue, 'Worksheet Alokasi Aset / Multi-Unit Planner (Bagian C)', 'Sesuaikan altitude melalui keputusan planner/ACO — sistem tidak mengubah altitude otomatis.'));
+    if (aircraft.length > 1 && !group.aco.trim()) push('aco-review', 'warning', 'Beberapa aircraft beroperasi berdekatan namun ACO belum ditunjuk — tinjau kebutuhan penunjukan ACO (IAMSAR §1.2.5); field kosong tidak berarti ACO tidak diperlukan.', 'Multi-Unit Planner (Bagian A)', 'Tunjuk ACO atau catat keputusan SMC bahwa ACO tidak diperlukan.');
+  }
+  if (group.mode === 'multi') {
+    if (!group.smc.trim()) push('smc', 'error', 'SMC belum tercatat — struktur koordinasi belum lengkap.', 'Multi-Unit Planner (Bagian A)', 'Pilih personel SMC yang valid.');
+    if (!group.osc.trim()) push('osc', 'warning', 'OSC belum ditunjuk — koordinasi on-scene perlu penunjukan oleh SMC (IAMSAR §1.2.4).', 'Multi-Unit Planner (Bagian A)', 'Tunjuk OSC; bila OSC berasal dari SRU, pilih SRU asalnya.');
+    if (!group.primaryChannel.trim()) push('primary-channel', 'error', 'Primary Communication Channel belum tersedia.', 'Multi-Unit Planner (Bagian A)', 'Isi kanal komunikasi utama — jangan mengarang kanal; gunakan kanal yang benar-benar dialokasikan.');
+    if (group.deconfliction && context.deconflictionStale) push('deconfliction-stale', 'error', 'Configuration Outdated — Recalculation Required: data sumber konfigurasi deconfliction telah berubah.', 'Multi-Unit Planner (Bagian D)', 'Hitung ulang opsi deconfliction, lalu pilih dan konfirmasi ulang.');
+    if (context.deconflictionRequired && !group.deconfliction) push('deconfliction-missing', 'error', `Metode Aircraft Deconfliction belum dipilih padahal ${aircraft.length} aircraft memerlukan pengaturan pemisahan.`, 'Multi-Unit Planner (Bagian D)', 'Bandingkan empat opsi terhitung, pilih satu metode utama, lalu konfirmasi.');
+    context.zoneWarnings.forEach((warning, index) => push(`zone-${index}`, 'error', warning, 'Multi-Unit Planner (Bagian D)', 'Perbaiki geometri/prosedur zona pada Bagian D sebelum konfirmasi.'));
+    for (const unit of units) {
+      if (group.sruRoles[unit.id] !== 'surface-support-evacuation') continue;
+      const route = group.evacuationRoutes[unit.id];
+      if (!route) push(`evacuation-route-${unit.id}`, 'warning', `SRU ${unit.plan.callSign || unit.name} ber-role Surface Support / Evacuation namun belum memiliki rute pendukung — kapal evakuasi tidak mengikuti pola pencarian pesawat dan memerlukan rute tersendiri.`, 'Multi-Unit Planner (Bagian B)', 'Usulkan rute pada Bagian B, tinjau pada peta (keselamatan navigasi, batas area), lalu konfirmasi geometrinya.', [unit.id]);
+      else if (!route.confirmed) push(`evacuation-route-${unit.id}`, 'warning', `Rute Surface Support / Evacuation SRU ${unit.plan.callSign || unit.name} belum dikonfirmasi planner.`, 'Multi-Unit Planner (Bagian B)', 'Tinjau rute pada peta (keselamatan navigasi, batas area) lalu konfirmasi geometrinya.', [unit.id]);
+    }
+  }
+  const errors = items.filter((item) => item.severity === 'error');
+  const canConfirm = errors.length === 0;
+  // "Keputusan" = ada isian planner riil (bukan sekadar mode multi).
+  const hasAnyDecision = Boolean(group.smc || group.osc || group.deconfliction || group.primaryChannel || Object.keys(group.sruRoles).length);
+  // Status mengikuti keputusan planner yang tersimpan; error menurunkannya
+  // (Confirmed tidak boleh bertahan atas data yang bermasalah). Warning tidak
+  // memblokir konfirmasi — keputusan akhir tetap pada planner.
+  const computedStatus: IamsarOperationStatus = !hasAnyDecision
+    ? 'draft'
+    : !canConfirm
+      ? (group.operationStatus === 'confirmed-by-planner' ? 'needs-planner-review' : hasAnyDecision ? 'needs-planner-review' : 'draft')
+      : group.operationStatus === 'confirmed-by-planner'
+        ? 'confirmed-by-planner'
+        : group.operationStatus === 'draft' && !group.smc && !group.deconfliction
+          ? 'draft'
+          : 'needs-planner-review';
+  return { canConfirm, computedStatus, items };
 }

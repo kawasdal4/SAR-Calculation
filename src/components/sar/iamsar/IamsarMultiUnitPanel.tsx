@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Users } from 'lucide-react';
 import { IAMSAR_ASSET_ALLOC_CHANGED_EVENT, iamsarAssetAllocStorageKey, readIamsarAssetAllocPersist, type IamsarAssetAllocDomain } from '@/lib/sar/iamsarAssetAllocStore';
 import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarMultiUnit, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
+import { IAMSAR_MULTI_UNIT_PLANNER_OPEN_EVENT } from './IamsarMultiUnitPlanner';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 
@@ -48,7 +49,10 @@ export default function IamsarMultiUnitPanel({ domain, assets, plansByAsset }: {
   return <section className="mb-3 rounded-lg border-2 border-cyan-300 bg-cyan-50/50 p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="flex items-center gap-2 font-bold text-cyan-950"><Users className="h-4 w-4"/> IAMSAR Multi-Unit Search Planning</h3>
-      <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-decisions'))} className="rounded bg-cyan-800 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-cyan-700">Atur keputusan operasi dan zona di Notifikasi</button>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => window.dispatchEvent(new Event(IAMSAR_MULTI_UNIT_PLANNER_OPEN_EVENT))} className="rounded bg-cyan-900 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-cyan-800">Buka Multi-Unit Planner (Bagian A–E + peta)</button>
+        <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-decisions'))} className="rounded bg-cyan-800 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-cyan-700">Atur keputusan operasi di Notifikasi</button>
+      </div>
     </div>
     <>
       <p className="mt-2 text-[10px] text-slate-700">Mode: <b>{group.mode === 'multi' ? 'Multi-unit' : 'Single-unit'}</b>{group.mode === 'multi' ? ` · ${group.operationId || 'Operation ID belum diisi'} · ${group.method} · ${units.length} SRU` : ''}</p>
