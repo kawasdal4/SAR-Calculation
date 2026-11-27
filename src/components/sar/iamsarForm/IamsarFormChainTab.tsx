@@ -221,9 +221,13 @@ export default function IamsarFormChainTab({
     let cancelled = false;
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { u?: unknown } | null) => {
-        if (cancelled || !d || typeof d.u !== 'string' || !d.u.trim()) return;
-        setStore((prev) => seedIamsarIdentityPlanner(prev, d.u as string) ?? prev);
+      .then((d: { u?: unknown; name?: unknown } | null) => {
+        if (cancelled || !d) return;
+        const accountName = typeof d.name === 'string' && d.name.trim()
+          ? d.name
+          : typeof d.u === 'string' ? d.u : '';
+        if (!accountName.trim()) return;
+        setStore((prev) => seedIamsarIdentityPlanner(prev, accountName) ?? prev);
       })
       .catch(() => {
         /* tanpa sesi → planner tetap kosong (operator isi manual) */
