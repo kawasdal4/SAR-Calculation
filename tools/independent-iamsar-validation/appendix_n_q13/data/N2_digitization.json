@@ -1,0 +1,341 @@
+{
+ "figure": "N-2 Leeway of liferafts, survival craft and persons in the water (PIWs)",
+ "printed_page": "N-2",
+ "physical_pdf_page": 444,
+ "source_pdf_sha256": "5dae33ffbe22142e25cbe9d1c861fb7eabff0662ff3d6689a641559416e3bd4b",
+ "digitization_method": "PDF vector dash extraction (single-segment strokes); greedy collinear grouping; axis calibration from tick label centres",
+ "applicability_to_FV_Sample": "NOT APPLICABLE - power vessel; Figure N-3 is the applicable chart (Appendix K K-29 line 3).",
+ "axis_orientation": "wind speed vertical (0-34 kt, right axis; Beaufort 0-7 left), leeway horizontal REVERSED (0 right, 2 left)",
+ "axis_calibration": {
+  "wind_speed": {
+   "m": -11.508810431103464,
+   "b": 732.0936249850089,
+   "max_residual_pt": 0.7900421961419397,
+   "rms_residual_pt": 0.33227739792234673,
+   "n": 18,
+   "quantity": "wind speed (kt)",
+   "calibration_points": null
+  },
+  "beaufort": {
+   "m": -50.90774445306687,
+   "b": 761.6628405253092,
+   "max_residual_pt": 30.945280710856082,
+   "rms_residual_pt": 18.540314452417178,
+   "n": 8,
+   "quantity": "Beaufort force (left axis)"
+  },
+  "leeway": {
+   "m": -146.86319427490236,
+   "b": 451.14196929931643,
+   "max_residual_pt": 0.15911941528315765,
+   "rms_residual_pt": 0.08912914152292417,
+   "n": 5,
+   "quantity": "leeway (kt, reversed axis)"
+  }
+ },
+ "curves": [
+  {
+   "curve_id": "N2-C7",
+   "n_dashes": 6,
+   "residual_max_pt": 0.027,
+   "wind_range_kt": [
+    0.04,
+    6.04
+   ],
+   "leeway_range_kt": [
+    -0.006,
+    0.277
+   ],
+   "slope_kt_per_kt": 0.047034,
+   "slope_pct": 4.703,
+   "intercept_kt": -0.0074,
+   "leeway_at_15_kt": 0.6981,
+   "leeway_at_30_kt": 1.4036
+  },
+  {
+   "curve_id": "N2-C1",
+   "n_dashes": 29,
+   "residual_max_pt": 0.089,
+   "wind_range_kt": [
+    6.04,
+    35.03
+   ],
+   "leeway_range_kt": [
+    0.277,
+    1.497
+   ],
+   "slope_kt_per_kt": 0.042077,
+   "slope_pct": 4.208,
+   "intercept_kt": 0.0226,
+   "leeway_at_15_kt": 0.6538,
+   "leeway_at_30_kt": 1.2849
+  },
+  {
+   "curve_id": "N2-C8",
+   "n_dashes": 6,
+   "residual_max_pt": 0.067,
+   "wind_range_kt": [
+    0.03,
+    6.03
+   ],
+   "leeway_range_kt": [
+    -0.005,
+    0.194
+   ],
+   "slope_kt_per_kt": 0.033232,
+   "slope_pct": 3.323,
+   "intercept_kt": -0.0063,
+   "leeway_at_15_kt": 0.4921,
+   "leeway_at_30_kt": 0.9906
+  },
+  {
+   "curve_id": "N2-C2",
+   "n_dashes": 26,
+   "residual_max_pt": 0.076,
+   "wind_range_kt": [
+    7.04,
+    35.04
+   ],
+   "leeway_range_kt": [
+    0.225,
+    1.066
+   ],
+   "slope_kt_per_kt": 0.030031,
+   "slope_pct": 3.003,
+   "intercept_kt": 0.0137,
+   "leeway_at_15_kt": 0.4641,
+   "leeway_at_30_kt": 0.9146
+  },
+  {
+   "curve_id": "N2-C4",
+   "n_dashes": 22,
+   "residual_max_pt": 0.115,
+   "wind_range_kt": [
+    6.05,
+    35.04
+   ],
+   "leeway_range_kt": [
+    0.104,
+    0.831
+   ],
+   "slope_kt_per_kt": 0.025052,
+   "slope_pct": 2.505,
+   "intercept_kt": -0.0471,
+   "leeway_at_15_kt": 0.3286,
+   "leeway_at_30_kt": 0.7044
+  },
+  {
+   "curve_id": "N2-C9",
+   "n_dashes": 5,
+   "residual_max_pt": 0.079,
+   "wind_range_kt": [
+    0.04,
+    6.05
+   ],
+   "leeway_range_kt": [
+    -0.005,
+    0.104
+   ],
+   "slope_kt_per_kt": 0.018275,
+   "slope_pct": 1.828,
+   "intercept_kt": -0.0061,
+   "leeway_at_15_kt": 0.268,
+   "leeway_at_30_kt": 0.5421
+  },
+  {
+   "curve_id": "N2-C3",
+   "n_dashes": 22,
+   "residual_max_pt": 0.088,
+   "wind_range_kt": [
+    12.04,
+    35.03
+   ],
+   "leeway_range_kt": [
+    0.098,
+    0.49
+   ],
+   "slope_kt_per_kt": 0.017021,
+   "slope_pct": 1.702,
+   "intercept_kt": -0.1064,
+   "leeway_at_15_kt": 0.1489,
+   "leeway_at_30_kt": 0.4042
+  },
+  {
+   "curve_id": "N2-C6",
+   "n_dashes": 10,
+   "residual_max_pt": 0.48,
+   "wind_range_kt": [
+    2.03,
+    23.04
+   ],
+   "leeway_range_kt": [
+    0.011,
+    0.201
+   ],
+   "slope_kt_per_kt": 0.009073,
+   "slope_pct": 0.907,
+   "intercept_kt": -0.0078,
+   "leeway_at_15_kt": 0.1283,
+   "leeway_at_30_kt": 0.2643
+  },
+  {
+   "curve_id": "N2-C5",
+   "n_dashes": 21,
+   "residual_max_pt": 0.51,
+   "wind_range_kt": [
+    0.04,
+    25.03
+   ],
+   "leeway_range_kt": [
+    -0.007,
+    0.219
+   ],
+   "slope_kt_per_kt": 0.009023,
+   "slope_pct": 0.902,
+   "intercept_kt": -0.0071,
+   "leeway_at_15_kt": 0.1283,
+   "leeway_at_30_kt": 0.2636
+  }
+ ],
+ "label_catalogue_note": "N-2 labels are stacked above the plot WITHOUT leader arrows; the catalogue is reconstructed from rotated label columns and is ordering-based (not leader-verified). Divergence angles are in parentheses, probable leeway errors in brackets. Not used for any F/V Sample downstream value.",
+ "label_catalogue": [
+  {
+   "column_x": 143,
+   "raw_text": "Tables",
+   "divergence_deg": null,
+   "probable_error_kt": null
+  },
+  {
+   "column_x": 156,
+   "raw_text": "No ballast, no canopy, no drogue (\u00b125\u00b0) [0.25 kts]",
+   "divergence_deg": "25",
+   "probable_error_kt": "0.25"
+  },
+  {
+   "column_x": 169,
+   "raw_text": "ALL BALLASTED RAFTS ARE and",
+   "divergence_deg": null,
+   "probable_error_kt": null
+  },
+  {
+   "column_x": 182,
+   "raw_text": "ASSUMED TO HAVE CANOPIES",
+   "divergence_deg": null,
+   "probable_error_kt": null
+  },
+  {
+   "column_x": 195,
+   "raw_text": "graphs",
+   "divergence_deg": null,
+   "probable_error_kt": null
+  },
+  {
+   "column_x": 208,
+   "raw_text": "No (\u00b130\u00b0) ballast; [0.35 canopy kts] unknown, drogue unknown",
+   "divergence_deg": "30",
+   "probable_error_kt": null
+  },
+  {
+   "column_x": 221,
+   "raw_text": "Aviation (4\u20136 person) w/o drogue (\u00b125\u00b0) [0.1 kts]",
+   "divergence_deg": "25",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 234,
+   "raw_text": "Life capsule \u2013 fully enclosed (\u00b120\u00b0) [0.1 kts]",
+   "divergence_deg": "20",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 247,
+   "raw_text": "Deep ballast (\u00b115\u00b0) [0.2 kts]",
+   "divergence_deg": "15",
+   "probable_error_kt": "0.2"
+  },
+  {
+   "column_x": 260,
+   "raw_text": "Shallow ballast with no drogue (\u00b120\u00b0) [0.1 kts]",
+   "divergence_deg": "20",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 273,
+   "raw_text": "or unknown drogue (\u00b120\u00b0) [0.35 kts]",
+   "divergence_deg": "20",
+   "probable_error_kt": "0.35"
+  },
+  {
+   "column_x": 286,
+   "raw_text": "No ballast, with canopy and drogue (\u00b130\u00b0) [0.35 kts]",
+   "divergence_deg": "30",
+   "probable_error_kt": "0.35"
+  },
+  {
+   "column_x": 299,
+   "raw_text": "Aviation (46-person) Evac/slide (\u00b115\u00b0) [0.1 kts]",
+   "divergence_deg": "15",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 312,
+   "raw_text": "Sea rescue kit (\u00b15\u00b0) [0.1 kts]",
+   "divergence_deg": "5",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 325,
+   "raw_text": "Shallow ballast with drogue (\u00b120\u00b0) [0.1 kts]",
+   "divergence_deg": "20",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 338,
+   "raw_text": "PIW: or Survival deceased suit (\u00b130\u00b0) (\u00b130\u00b0) [0.25 [0.1 kts] kts]",
+   "divergence_deg": "30",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 364,
+   "raw_text": "Shallow ballast, capsized (\u00b110\u00b0) [0.1 kts]",
+   "divergence_deg": "10",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 377,
+   "raw_text": "PIW: Position/survival gear unknown (\u00b130\u00b0) [0.35 kts]",
+   "divergence_deg": "30",
+   "probable_error_kt": "0.35"
+  },
+  {
+   "column_x": 390,
+   "raw_text": "Deep ballast, capsized/swamped (\u00b110\u00b0) [0.1 kts]",
+   "divergence_deg": "10",
+   "probable_error_kt": "0.1"
+  },
+  {
+   "column_x": 403,
+   "raw_text": "PIW: Scuba suit (\u00b130\u00b0) [0.15 kts]",
+   "divergence_deg": "30",
+   "probable_error_kt": "0.15"
+  },
+  {
+   "column_x": 416,
+   "raw_text": "PIW: Vertical [0.25 kts]",
+   "divergence_deg": null,
+   "probable_error_kt": "0.25"
+  },
+  {
+   "column_x": 429,
+   "raw_text": "(\u00b120\u00b0)",
+   "divergence_deg": "20",
+   "probable_error_kt": null
+  }
+ ],
+ "uncertainty": {
+  "wind_cal_kt": 0.0289,
+  "leeway_cal_kt": 0.0006,
+  "line_fit_kt": 0.05,
+  "note": "line fit uncertainty larger than N-3 because N-2 dash pitch is coarser; N-2 carries no downstream weight in this validation"
+ }
+}

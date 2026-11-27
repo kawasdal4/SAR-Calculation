@@ -26,7 +26,39 @@
     "max_residual_pt": 1.332052103678393,
     "rms_residual_pt": 0.68423827290549,
     "n": 6
-   }
+   },
+   "calibration_points": [
+    {
+     "data_value": -100,
+     "pdf_coordinate": 196.062,
+     "calibration_error_pt": 0.10284
+    },
+    {
+     "data_value": -50,
+     "pdf_coordinate": 254.1436,
+     "calibration_error_pt": -0.29808
+    },
+    {
+     "data_value": 0,
+     "pdf_coordinate": 313.3047,
+     "calibration_error_pt": 0.38048
+    },
+    {
+     "data_value": 50,
+     "pdf_coordinate": 371.3858,
+     "calibration_error_pt": -0.02092
+    },
+    {
+     "data_value": 100,
+     "pdf_coordinate": 429.4678,
+     "calibration_error_pt": -0.42145
+    },
+    {
+     "data_value": 150,
+     "pdf_coordinate": 488.6289,
+     "calibration_error_pt": 0.25713
+    }
+   ]
   },
   "y": {
    "m": -1.1652506880326705,
@@ -54,7 +86,64 @@
     "max_residual_pt": 0.9418990395286073,
     "rms_residual_pt": 0.40244814295925674,
     "n": 11
-   }
+   },
+   "calibration_points": [
+    {
+     "data_value": 120,
+     "pdf_coordinate": 159.6674,
+     "calibration_error_pt": 0.34886
+    },
+    {
+     "data_value": 100,
+     "pdf_coordinate": 182.3486,
+     "calibration_error_pt": -0.27494
+    },
+    {
+     "data_value": 80,
+     "pdf_coordinate": 206.2299,
+     "calibration_error_pt": 0.30133
+    },
+    {
+     "data_value": 60,
+     "pdf_coordinate": 229.0306,
+     "calibration_error_pt": -0.20302
+    },
+    {
+     "data_value": 40,
+     "pdf_coordinate": 252.9114,
+     "calibration_error_pt": 0.37282
+    },
+    {
+     "data_value": 20,
+     "pdf_coordinate": 275.5931,
+     "calibration_error_pt": -0.25055
+    },
+    {
+     "data_value": 0,
+     "pdf_coordinate": 298.394,
+     "calibration_error_pt": -0.75466
+    },
+    {
+     "data_value": -20,
+     "pdf_coordinate": 322.2748,
+     "calibration_error_pt": -0.17888
+    },
+    {
+     "data_value": -40,
+     "pdf_coordinate": 346.1556,
+     "calibration_error_pt": 0.39691
+    },
+    {
+     "data_value": -60,
+     "pdf_coordinate": 368.8373,
+     "calibration_error_pt": -0.2264
+    },
+    {
+     "data_value": -80,
+     "pdf_coordinate": 392.8372,
+     "calibration_error_pt": 0.46852
+    }
+   ]
   }
  },
  "search_rectangle_polygon_NM": [

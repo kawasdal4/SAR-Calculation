@@ -97,6 +97,113 @@
      2.0,
      577.8280639648438
     ]
+   ],
+   "calibration_points": [
+    {
+     "data_value": 0.0,
+     "pdf_coordinate": 134.0201,
+     "calibration_error_pt": -0.75332
+    },
+    {
+     "data_value": 0.1,
+     "pdf_coordinate": 156.8921,
+     "calibration_error_pt": -0.04414
+    },
+    {
+     "data_value": 0.2,
+     "pdf_coordinate": 178.8881,
+     "calibration_error_pt": -0.21098
+    },
+    {
+     "data_value": 0.3,
+     "pdf_coordinate": 201.2681,
+     "calibration_error_pt": 0.00621
+    },
+    {
+     "data_value": 0.4,
+     "pdf_coordinate": 223.7641,
+     "calibration_error_pt": 0.33939
+    },
+    {
+     "data_value": 0.5,
+     "pdf_coordinate": 245.6401,
+     "calibration_error_pt": 0.05258
+    },
+    {
+     "data_value": 0.6,
+     "pdf_coordinate": 268.1401,
+     "calibration_error_pt": 0.38978
+    },
+    {
+     "data_value": 0.7,
+     "pdf_coordinate": 290.1401,
+     "calibration_error_pt": 0.22694
+    },
+    {
+     "data_value": 0.8,
+     "pdf_coordinate": 312.1361,
+     "calibration_error_pt": 0.06011
+    },
+    {
+     "data_value": 0.9,
+     "pdf_coordinate": 334.1321,
+     "calibration_error_pt": -0.10671
+    },
+    {
+     "data_value": 1.0,
+     "pdf_coordinate": 357.1321,
+     "calibration_error_pt": 0.73049
+    },
+    {
+     "data_value": 1.1,
+     "pdf_coordinate": 378.3641,
+     "calibration_error_pt": -0.20032
+    },
+    {
+     "data_value": 1.2,
+     "pdf_coordinate": 401.1361,
+     "calibration_error_pt": 0.40886
+    },
+    {
+     "data_value": 1.3,
+     "pdf_coordinate": 422.5121,
+     "calibration_error_pt": -0.37796
+    },
+    {
+     "data_value": 1.4,
+     "pdf_coordinate": 445.0121,
+     "calibration_error_pt": -0.04078
+    },
+    {
+     "data_value": 1.5,
+     "pdf_coordinate": 467.1361,
+     "calibration_error_pt": -0.0796
+    },
+    {
+     "data_value": 1.6,
+     "pdf_coordinate": 489.2601,
+     "calibration_error_pt": -0.11843
+    },
+    {
+     "data_value": 1.7,
+     "pdf_coordinate": 511.8841,
+     "calibration_error_pt": 0.34276
+    },
+    {
+     "data_value": 1.8,
+     "pdf_coordinate": 533.5121,
+     "calibration_error_pt": -0.19213
+    },
+    {
+     "data_value": 1.9,
+     "pdf_coordinate": 555.636,
+     "calibration_error_pt": -0.23096
+    },
+    {
+     "data_value": 2.0,
+     "pdf_coordinate": 577.8281,
+     "calibration_error_pt": -0.20176
+    }
    ]
   },
   "y": {
@@ -151,6 +258,63 @@
      100.0,
      134.8821563720703
     ]
+   ],
+   "calibration_points": [
+    {
+     "data_value": 0.0,
+     "pdf_coordinate": 398.6422,
+     "calibration_error_pt": -0.12656
+    },
+    {
+     "data_value": 10.0,
+     "pdf_coordinate": 372.3942,
+     "calibration_error_pt": 0.01078
+    },
+    {
+     "data_value": 20.0,
+     "pdf_coordinate": 345.8902,
+     "calibration_error_pt": -0.10794
+    },
+    {
+     "data_value": 30.0,
+     "pdf_coordinate": 319.6422,
+     "calibration_error_pt": 0.0294
+    },
+    {
+     "data_value": 40.0,
+     "pdf_coordinate": 293.1382,
+     "calibration_error_pt": -0.08931
+    },
+    {
+     "data_value": 50.0,
+     "pdf_coordinate": 267.3862,
+     "calibration_error_pt": 0.54399
+    },
+    {
+     "data_value": 60.0,
+     "pdf_coordinate": 240.3862,
+     "calibration_error_pt": -0.07069
+    },
+    {
+     "data_value": 70.0,
+     "pdf_coordinate": 214.1382,
+     "calibration_error_pt": 0.06664
+    },
+    {
+     "data_value": 80.0,
+     "pdf_coordinate": 187.6342,
+     "calibration_error_pt": -0.05207
+    },
+    {
+     "data_value": 90.0,
+     "pdf_coordinate": 161.1301,
+     "calibration_error_pt": -0.17078
+    },
+    {
+     "data_value": 100.0,
+     "pdf_coordinate": 134.8822,
+     "calibration_error_pt": -0.03345
+    }
    ]
   }
  },

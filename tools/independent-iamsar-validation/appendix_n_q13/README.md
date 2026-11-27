@@ -15,14 +15,23 @@ Q-13 and supporting Appendix N figures (N-1, N-2 selection, N-3, N-10).
 
 ```
 python3 scripts/digitize_n1.py        # Figure N-1 -> Q-6 wind current
+python3 scripts/digitize_n2.py        # Figure N-2 -> liferaft/PIW catalogue
 python3 scripts/digitize_n3.py        # Figure N-3 -> Q-7 mapping + discrepancy
 python3 scripts/digitize_n10.py       # Figure N-10 -> POD @ C=0.70
 python3 scripts/extract_q13.py        # Q-13 plotted dots/rectangle -> POC
 python3 scripts/q6_q7_branches.py     # Q-7 three-branch recalculation vs Q-3
-python3 scripts/monte_carlo_q13.py    # statistical reconstruction + seeds
-python3 scripts/test_mc_validation.py # MC-01..MC-12
+python3 scripts/monte_carlo_q13.py    # statistical reconstruction + seeds + records
+python3 scripts/test_mc_validation.py # MC-01..MC-12 (first-generation battery)
+python3 scripts/test_n_q67_mc.py      # master battery: N1-N7, Q6-1..4, Q7-1..8, MC-01..15
 python3 scripts/build_registries.py   # registries (preserves printed values)
 ```
+
+Production comparison (Phase 6) is executed OUTSIDE the independent harness by
+`scripts/production_compare*.ts` (bun, read-only imports from
+`src/methods/iamsar/`); its outputs are recorded in the registry
+(`productionValue` fields) and in APPENDIX_N_Q13_FINAL_VALIDATION_REPORT.md.
+
+Final deliverable: `APPENDIX_N_Q13_FINAL_VALIDATION_REPORT.md`.
 
 Dependencies: `pymupdf`, `numpy`, `matplotlib` (system Python 3).
 
@@ -56,7 +65,8 @@ Dependencies: `pymupdf`, `numpy`, `matplotlib` (system Python 3).
 | `Q13_MONTE_CARLO_VALIDATION.md` | Q-13 Monte Carlo validation report |
 | `data/` | per-figure JSON evidence (calibration, curves, containment) |
 | `plots/` | calibration/digitization/reconstruction plots |
-| `results/` | branch results, MC tests, replication JSON (all coordinates) |
+| `results/` | branch results, master test battery (N/Q6/Q7/MC-01..15), replication JSON (1,500 sample records per model) |
+| `APPENDIX_N_Q13_FINAL_VALIDATION_REPORT.md` | final validation report (6 value classes, full status vocabulary, unresolved issues) |
 
 The upstream `../APPENDIX_Q_REGISTRY.json` is updated additively
 (`independentRecalculatedValue`, `reviewStatus`, `independentNote`); the

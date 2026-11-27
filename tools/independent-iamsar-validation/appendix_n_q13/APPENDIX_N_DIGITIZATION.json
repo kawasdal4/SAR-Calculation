@@ -1,6 +1,6 @@
 {
  "title": "Appendix N digitization registry - IAMSAR Vol II (2022)",
- "scope": "Figures N-1, N-2 (selection note), N-3, N-10 and Q-13 plot vector extraction",
+ "scope": "Figures N-1, N-2, N-3, N-10 and Q-13 plot vector extraction",
  "source_pdf": {
   "file": "upload/iamsar 2022 vol 2.pdf",
   "sha256": "5dae33ffbe22142e25cbe9d1c861fb7eabff0662ff3d6689a641559416e3bd4b",
@@ -13,7 +13,7 @@
   },
   "page_convention": "printed page / physical PDF page"
  },
- "method_summary": "Vector path extraction with PyMuPDF (no OCR on curves); axis calibration from drawn tick marks/gridlines cross-checked against tick-label centres; uncertainty budgets recorded per figure; no chart value tuned to match printed worksheet values.",
+ "method_summary": "Vector path extraction with PyMuPDF (no OCR on curves); axis calibration from drawn tick marks/gridlines with per-tick calibration-error tables; uncertainty budgets recorded per figure; no chart value tuned to match printed worksheet values.",
  "figures": {
   "N1": {
    "figure": "N-1 Local wind current graph and table",
@@ -34,6 +34,188 @@
      "max_residual_pt": 0.05356756756759751,
      "rms_residual_pt": 0.030110573668511213,
      "n": 36,
+     "calibration_points": [
+      {
+       "data_value": 0.0,
+       "pdf_coordinate": 145.17,
+       "calibration_error_pt": 0.02081
+      },
+      {
+       "data_value": 1.0,
+       "pdf_coordinate": 157.4,
+       "calibration_error_pt": 0.02695
+      },
+      {
+       "data_value": 2.0,
+       "pdf_coordinate": 169.55,
+       "calibration_error_pt": -0.0469
+      },
+      {
+       "data_value": 3.0,
+       "pdf_coordinate": 181.81,
+       "calibration_error_pt": -0.01076
+      },
+      {
+       "data_value": 4.0,
+       "pdf_coordinate": 194.07,
+       "calibration_error_pt": 0.02539
+      },
+      {
+       "data_value": 5.0,
+       "pdf_coordinate": 206.3,
+       "calibration_error_pt": 0.03153
+      },
+      {
+       "data_value": 6.0,
+       "pdf_coordinate": 218.45,
+       "calibration_error_pt": -0.04232
+      },
+      {
+       "data_value": 7.0,
+       "pdf_coordinate": 230.7,
+       "calibration_error_pt": -0.01618
+      },
+      {
+       "data_value": 8.0,
+       "pdf_coordinate": 242.96,
+       "calibration_error_pt": 0.01996
+      },
+      {
+       "data_value": 9.0,
+       "pdf_coordinate": 255.2,
+       "calibration_error_pt": 0.03611
+      },
+      {
+       "data_value": 10.0,
+       "pdf_coordinate": 267.34,
+       "calibration_error_pt": -0.04775
+      },
+      {
+       "data_value": 11.0,
+       "pdf_coordinate": 279.6,
+       "calibration_error_pt": -0.0116
+      },
+      {
+       "data_value": 12.0,
+       "pdf_coordinate": 291.83,
+       "calibration_error_pt": -0.00546
+      },
+      {
+       "data_value": 13.0,
+       "pdf_coordinate": 304.1,
+       "calibration_error_pt": 0.04068
+      },
+      {
+       "data_value": 14.0,
+       "pdf_coordinate": 316.24,
+       "calibration_error_pt": -0.04317
+      },
+      {
+       "data_value": 15.0,
+       "pdf_coordinate": 328.5,
+       "calibration_error_pt": -0.00703
+      },
+      {
+       "data_value": 16.0,
+       "pdf_coordinate": 340.73,
+       "calibration_error_pt": -0.00088
+      },
+      {
+       "data_value": 17.0,
+       "pdf_coordinate": 352.99,
+       "calibration_error_pt": 0.03526
+      },
+      {
+       "data_value": 18.0,
+       "pdf_coordinate": 365.14,
+       "calibration_error_pt": -0.03859
+      },
+      {
+       "data_value": 19.0,
+       "pdf_coordinate": 377.4,
+       "calibration_error_pt": -0.00245
+      },
+      {
+       "data_value": 20.0,
+       "pdf_coordinate": 389.63,
+       "calibration_error_pt": 0.00369
+      },
+      {
+       "data_value": 21.0,
+       "pdf_coordinate": 401.89,
+       "calibration_error_pt": 0.03984
+      },
+      {
+       "data_value": 22.0,
+       "pdf_coordinate": 414.04,
+       "calibration_error_pt": -0.03402
+      },
+      {
+       "data_value": 23.0,
+       "pdf_coordinate": 426.3,
+       "calibration_error_pt": 0.00213
+      },
+      {
+       "data_value": 24.0,
+       "pdf_coordinate": 438.53,
+       "calibration_error_pt": 0.00827
+      },
+      {
+       "data_value": 25.0,
+       "pdf_coordinate": 450.79,
+       "calibration_error_pt": 0.04441
+      },
+      {
+       "data_value": 26.0,
+       "pdf_coordinate": 462.94,
+       "calibration_error_pt": -0.02944
+      },
+      {
+       "data_value": 27.0,
+       "pdf_coordinate": 475.17,
+       "calibration_error_pt": -0.0233
+      },
+      {
+       "data_value": 28.0,
+       "pdf_coordinate": 487.43,
+       "calibration_error_pt": 0.01285
+      },
+      {
+       "data_value": 29.0,
+       "pdf_coordinate": 499.69,
+       "calibration_error_pt": 0.04899
+      },
+      {
+       "data_value": 30.0,
+       "pdf_coordinate": 511.83,
+       "calibration_error_pt": -0.03486
+      },
+      {
+       "data_value": 31.0,
+       "pdf_coordinate": 524.07,
+       "calibration_error_pt": -0.01872
+      },
+      {
+       "data_value": 32.0,
+       "pdf_coordinate": 536.33,
+       "calibration_error_pt": 0.01742
+      },
+      {
+       "data_value": 33.0,
+       "pdf_coordinate": 548.59,
+       "calibration_error_pt": 0.05357
+      },
+      {
+       "data_value": 34.0,
+       "pdf_coordinate": 560.73,
+       "calibration_error_pt": -0.03029
+      },
+      {
+       "data_value": 35.0,
+       "pdf_coordinate": 572.96,
+       "calibration_error_pt": -0.02414
+      }
+     ],
      "crosscheck_label_centres": {
       "m": 12.23340439771843,
       "b": 144.96988718133224,
@@ -55,6 +237,143 @@
      "max_residual_pt": 0.07629629629627743,
      "rms_residual_pt": 0.035388685973794604,
      "n": 27,
+     "calibration_points": [
+      {
+       "data_value": 1.3,
+       "pdf_coordinate": 205.49,
+       "calibration_error_pt": -0.01728
+      },
+      {
+       "data_value": 1.25,
+       "pdf_coordinate": 225.55,
+       "calibration_error_pt": 0.03146
+      },
+      {
+       "data_value": 1.2,
+       "pdf_coordinate": 245.5,
+       "calibration_error_pt": -0.0298
+      },
+      {
+       "data_value": 1.15,
+       "pdf_coordinate": 265.57,
+       "calibration_error_pt": 0.02893
+      },
+      {
+       "data_value": 1.1,
+       "pdf_coordinate": 285.52,
+       "calibration_error_pt": -0.03233
+      },
+      {
+       "data_value": 1.05,
+       "pdf_coordinate": 305.58,
+       "calibration_error_pt": 0.01641
+      },
+      {
+       "data_value": 1.0,
+       "pdf_coordinate": 325.51,
+       "calibration_error_pt": -0.06486
+      },
+      {
+       "data_value": 0.95,
+       "pdf_coordinate": 345.57,
+       "calibration_error_pt": -0.01612
+      },
+      {
+       "data_value": 0.9,
+       "pdf_coordinate": 365.64,
+       "calibration_error_pt": 0.04261
+      },
+      {
+       "data_value": 0.85,
+       "pdf_coordinate": 385.59,
+       "calibration_error_pt": -0.01865
+      },
+      {
+       "data_value": 0.8,
+       "pdf_coordinate": 405.65,
+       "calibration_error_pt": 0.03009
+      },
+      {
+       "data_value": 0.75,
+       "pdf_coordinate": 425.6,
+       "calibration_error_pt": -0.03118
+      },
+      {
+       "data_value": 0.7,
+       "pdf_coordinate": 445.67,
+       "calibration_error_pt": 0.02756
+      },
+      {
+       "data_value": 0.65,
+       "pdf_coordinate": 465.73,
+       "calibration_error_pt": 0.0763
+      },
+      {
+       "data_value": 0.6,
+       "pdf_coordinate": 485.65,
+       "calibration_error_pt": -0.01497
+      },
+      {
+       "data_value": 0.55,
+       "pdf_coordinate": 505.72,
+       "calibration_error_pt": 0.04377
+      },
+      {
+       "data_value": 0.5,
+       "pdf_coordinate": 525.65,
+       "calibration_error_pt": -0.03749
+      },
+      {
+       "data_value": 0.45,
+       "pdf_coordinate": 545.71,
+       "calibration_error_pt": 0.01124
+      },
+      {
+       "data_value": 0.4,
+       "pdf_coordinate": 565.66,
+       "calibration_error_pt": -0.05002
+      },
+      {
+       "data_value": 0.35,
+       "pdf_coordinate": 585.73,
+       "calibration_error_pt": 0.00871
+      },
+      {
+       "data_value": 0.3,
+       "pdf_coordinate": 605.79,
+       "calibration_error_pt": 0.05745
+      },
+      {
+       "data_value": 0.25,
+       "pdf_coordinate": 625.71,
+       "calibration_error_pt": -0.03381
+      },
+      {
+       "data_value": 0.2,
+       "pdf_coordinate": 645.78,
+       "calibration_error_pt": 0.02492
+      },
+      {
+       "data_value": 0.15,
+       "pdf_coordinate": 665.73,
+       "calibration_error_pt": -0.03634
+      },
+      {
+       "data_value": 0.1,
+       "pdf_coordinate": 685.79,
+       "calibration_error_pt": 0.0124
+      },
+      {
+       "data_value": 0.05,
+       "pdf_coordinate": 705.75,
+       "calibration_error_pt": -0.03887
+      },
+      {
+       "data_value": 0.0,
+       "pdf_coordinate": 725.81,
+       "calibration_error_pt": 0.00987
+      }
+     ],
      "crosscheck_label_centres": {
       "m": -400.31316199669413,
       "b": 727.4511945452006,
@@ -263,11 +582,346 @@
     "status_note": "graph-read value agrees with printed 1.13 kt within digitization/chart-reading precision"
    }
   },
-  "N2_selection_note": {
-   "figure": "N-2 Leeway of liferafts, survival craft and persons in the water",
+  "N2": {
+   "figure": "N-2 Leeway of liferafts, survival craft and persons in the water (PIWs)",
    "printed_page": "N-2",
    "physical_pdf_page": 444,
-   "applicability_to_FV_Sample": "NOT APPLICABLE - F/V Sample is a 75-foot side trawler (power vessel), not a liferaft, survival craft or PIW. Figure N-3 is the applicable chart (Appendix K K-29 line 3)."
+   "source_pdf_sha256": "5dae33ffbe22142e25cbe9d1c861fb7eabff0662ff3d6689a641559416e3bd4b",
+   "digitization_method": "PDF vector dash extraction (single-segment strokes); greedy collinear grouping; axis calibration from tick label centres",
+   "applicability_to_FV_Sample": "NOT APPLICABLE - power vessel; Figure N-3 is the applicable chart (Appendix K K-29 line 3).",
+   "axis_orientation": "wind speed vertical (0-34 kt, right axis; Beaufort 0-7 left), leeway horizontal REVERSED (0 right, 2 left)",
+   "axis_calibration": {
+    "wind_speed": {
+     "m": -11.508810431103464,
+     "b": 732.0936249850089,
+     "max_residual_pt": 0.7900421961419397,
+     "rms_residual_pt": 0.33227739792234673,
+     "n": 18,
+     "quantity": "wind speed (kt)",
+     "calibration_points": null
+    },
+    "beaufort": {
+     "m": -50.90774445306687,
+     "b": 761.6628405253092,
+     "max_residual_pt": 30.945280710856082,
+     "rms_residual_pt": 18.540314452417178,
+     "n": 8,
+     "quantity": "Beaufort force (left axis)"
+    },
+    "leeway": {
+     "m": -146.86319427490236,
+     "b": 451.14196929931643,
+     "max_residual_pt": 0.15911941528315765,
+     "rms_residual_pt": 0.08912914152292417,
+     "n": 5,
+     "quantity": "leeway (kt, reversed axis)"
+    }
+   },
+   "curves": [
+    {
+     "curve_id": "N2-C7",
+     "n_dashes": 6,
+     "residual_max_pt": 0.027,
+     "wind_range_kt": [
+      0.04,
+      6.04
+     ],
+     "leeway_range_kt": [
+      -0.006,
+      0.277
+     ],
+     "slope_kt_per_kt": 0.047034,
+     "slope_pct": 4.703,
+     "intercept_kt": -0.0074,
+     "leeway_at_15_kt": 0.6981,
+     "leeway_at_30_kt": 1.4036
+    },
+    {
+     "curve_id": "N2-C1",
+     "n_dashes": 29,
+     "residual_max_pt": 0.089,
+     "wind_range_kt": [
+      6.04,
+      35.03
+     ],
+     "leeway_range_kt": [
+      0.277,
+      1.497
+     ],
+     "slope_kt_per_kt": 0.042077,
+     "slope_pct": 4.208,
+     "intercept_kt": 0.0226,
+     "leeway_at_15_kt": 0.6538,
+     "leeway_at_30_kt": 1.2849
+    },
+    {
+     "curve_id": "N2-C8",
+     "n_dashes": 6,
+     "residual_max_pt": 0.067,
+     "wind_range_kt": [
+      0.03,
+      6.03
+     ],
+     "leeway_range_kt": [
+      -0.005,
+      0.194
+     ],
+     "slope_kt_per_kt": 0.033232,
+     "slope_pct": 3.323,
+     "intercept_kt": -0.0063,
+     "leeway_at_15_kt": 0.4921,
+     "leeway_at_30_kt": 0.9906
+    },
+    {
+     "curve_id": "N2-C2",
+     "n_dashes": 26,
+     "residual_max_pt": 0.076,
+     "wind_range_kt": [
+      7.04,
+      35.04
+     ],
+     "leeway_range_kt": [
+      0.225,
+      1.066
+     ],
+     "slope_kt_per_kt": 0.030031,
+     "slope_pct": 3.003,
+     "intercept_kt": 0.0137,
+     "leeway_at_15_kt": 0.4641,
+     "leeway_at_30_kt": 0.9146
+    },
+    {
+     "curve_id": "N2-C4",
+     "n_dashes": 22,
+     "residual_max_pt": 0.115,
+     "wind_range_kt": [
+      6.05,
+      35.04
+     ],
+     "leeway_range_kt": [
+      0.104,
+      0.831
+     ],
+     "slope_kt_per_kt": 0.025052,
+     "slope_pct": 2.505,
+     "intercept_kt": -0.0471,
+     "leeway_at_15_kt": 0.3286,
+     "leeway_at_30_kt": 0.7044
+    },
+    {
+     "curve_id": "N2-C9",
+     "n_dashes": 5,
+     "residual_max_pt": 0.079,
+     "wind_range_kt": [
+      0.04,
+      6.05
+     ],
+     "leeway_range_kt": [
+      -0.005,
+      0.104
+     ],
+     "slope_kt_per_kt": 0.018275,
+     "slope_pct": 1.828,
+     "intercept_kt": -0.0061,
+     "leeway_at_15_kt": 0.268,
+     "leeway_at_30_kt": 0.5421
+    },
+    {
+     "curve_id": "N2-C3",
+     "n_dashes": 22,
+     "residual_max_pt": 0.088,
+     "wind_range_kt": [
+      12.04,
+      35.03
+     ],
+     "leeway_range_kt": [
+      0.098,
+      0.49
+     ],
+     "slope_kt_per_kt": 0.017021,
+     "slope_pct": 1.702,
+     "intercept_kt": -0.1064,
+     "leeway_at_15_kt": 0.1489,
+     "leeway_at_30_kt": 0.4042
+    },
+    {
+     "curve_id": "N2-C6",
+     "n_dashes": 10,
+     "residual_max_pt": 0.48,
+     "wind_range_kt": [
+      2.03,
+      23.04
+     ],
+     "leeway_range_kt": [
+      0.011,
+      0.201
+     ],
+     "slope_kt_per_kt": 0.009073,
+     "slope_pct": 0.907,
+     "intercept_kt": -0.0078,
+     "leeway_at_15_kt": 0.1283,
+     "leeway_at_30_kt": 0.2643
+    },
+    {
+     "curve_id": "N2-C5",
+     "n_dashes": 21,
+     "residual_max_pt": 0.51,
+     "wind_range_kt": [
+      0.04,
+      25.03
+     ],
+     "leeway_range_kt": [
+      -0.007,
+      0.219
+     ],
+     "slope_kt_per_kt": 0.009023,
+     "slope_pct": 0.902,
+     "intercept_kt": -0.0071,
+     "leeway_at_15_kt": 0.1283,
+     "leeway_at_30_kt": 0.2636
+    }
+   ],
+   "label_catalogue_note": "N-2 labels are stacked above the plot WITHOUT leader arrows; the catalogue is reconstructed from rotated label columns and is ordering-based (not leader-verified). Divergence angles are in parentheses, probable leeway errors in brackets. Not used for any F/V Sample downstream value.",
+   "label_catalogue": [
+    {
+     "column_x": 143,
+     "raw_text": "Tables",
+     "divergence_deg": null,
+     "probable_error_kt": null
+    },
+    {
+     "column_x": 156,
+     "raw_text": "No ballast, no canopy, no drogue (\u00b125\u00b0) [0.25 kts]",
+     "divergence_deg": "25",
+     "probable_error_kt": "0.25"
+    },
+    {
+     "column_x": 169,
+     "raw_text": "ALL BALLASTED RAFTS ARE and",
+     "divergence_deg": null,
+     "probable_error_kt": null
+    },
+    {
+     "column_x": 182,
+     "raw_text": "ASSUMED TO HAVE CANOPIES",
+     "divergence_deg": null,
+     "probable_error_kt": null
+    },
+    {
+     "column_x": 195,
+     "raw_text": "graphs",
+     "divergence_deg": null,
+     "probable_error_kt": null
+    },
+    {
+     "column_x": 208,
+     "raw_text": "No (\u00b130\u00b0) ballast; [0.35 canopy kts] unknown, drogue unknown",
+     "divergence_deg": "30",
+     "probable_error_kt": null
+    },
+    {
+     "column_x": 221,
+     "raw_text": "Aviation (4\u20136 person) w/o drogue (\u00b125\u00b0) [0.1 kts]",
+     "divergence_deg": "25",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 234,
+     "raw_text": "Life capsule \u2013 fully enclosed (\u00b120\u00b0) [0.1 kts]",
+     "divergence_deg": "20",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 247,
+     "raw_text": "Deep ballast (\u00b115\u00b0) [0.2 kts]",
+     "divergence_deg": "15",
+     "probable_error_kt": "0.2"
+    },
+    {
+     "column_x": 260,
+     "raw_text": "Shallow ballast with no drogue (\u00b120\u00b0) [0.1 kts]",
+     "divergence_deg": "20",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 273,
+     "raw_text": "or unknown drogue (\u00b120\u00b0) [0.35 kts]",
+     "divergence_deg": "20",
+     "probable_error_kt": "0.35"
+    },
+    {
+     "column_x": 286,
+     "raw_text": "No ballast, with canopy and drogue (\u00b130\u00b0) [0.35 kts]",
+     "divergence_deg": "30",
+     "probable_error_kt": "0.35"
+    },
+    {
+     "column_x": 299,
+     "raw_text": "Aviation (46-person) Evac/slide (\u00b115\u00b0) [0.1 kts]",
+     "divergence_deg": "15",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 312,
+     "raw_text": "Sea rescue kit (\u00b15\u00b0) [0.1 kts]",
+     "divergence_deg": "5",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 325,
+     "raw_text": "Shallow ballast with drogue (\u00b120\u00b0) [0.1 kts]",
+     "divergence_deg": "20",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 338,
+     "raw_text": "PIW: or Survival deceased suit (\u00b130\u00b0) (\u00b130\u00b0) [0.25 [0.1 kts] kts]",
+     "divergence_deg": "30",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 364,
+     "raw_text": "Shallow ballast, capsized (\u00b110\u00b0) [0.1 kts]",
+     "divergence_deg": "10",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 377,
+     "raw_text": "PIW: Position/survival gear unknown (\u00b130\u00b0) [0.35 kts]",
+     "divergence_deg": "30",
+     "probable_error_kt": "0.35"
+    },
+    {
+     "column_x": 390,
+     "raw_text": "Deep ballast, capsized/swamped (\u00b110\u00b0) [0.1 kts]",
+     "divergence_deg": "10",
+     "probable_error_kt": "0.1"
+    },
+    {
+     "column_x": 403,
+     "raw_text": "PIW: Scuba suit (\u00b130\u00b0) [0.15 kts]",
+     "divergence_deg": "30",
+     "probable_error_kt": "0.15"
+    },
+    {
+     "column_x": 416,
+     "raw_text": "PIW: Vertical [0.25 kts]",
+     "divergence_deg": null,
+     "probable_error_kt": "0.25"
+    },
+    {
+     "column_x": 429,
+     "raw_text": "(\u00b120\u00b0)",
+     "divergence_deg": "20",
+     "probable_error_kt": null
+    }
+   ],
+   "uncertainty": {
+    "wind_cal_kt": 0.0289,
+    "leeway_cal_kt": 0.0006,
+    "line_fit_kt": 0.05,
+    "note": "line fit uncertainty larger than N-3 because N-2 dash pitch is coarser; N-2 carries no downstream weight in this validation"
+   }
   },
   "N3": {
    "figure": "N-3 Leeway rates for power vessels, sailing vessels and person-powered craft",
@@ -871,7 +1525,136 @@
       0.0
      ],
      "note": "axis reversed: 3 kt at left, 0 kt at right"
-    }
+    },
+    "wind_calibration_points": [
+     {
+      "data_value": 34,
+      "pdf_coordinate": 357.9,
+      "calibration_error_pt": -0.06374
+     },
+     {
+      "data_value": 32,
+      "pdf_coordinate": 381.5,
+      "calibration_error_pt": 0.03068
+     },
+     {
+      "data_value": 30,
+      "pdf_coordinate": 405.0,
+      "calibration_error_pt": 0.02511
+     },
+     {
+      "data_value": 28,
+      "pdf_coordinate": 428.5,
+      "calibration_error_pt": 0.01954
+     },
+     {
+      "data_value": 26,
+      "pdf_coordinate": 452.0,
+      "calibration_error_pt": 0.01397
+     },
+     {
+      "data_value": 24,
+      "pdf_coordinate": 475.4,
+      "calibration_error_pt": -0.09161
+     },
+     {
+      "data_value": 22,
+      "pdf_coordinate": 499.0,
+      "calibration_error_pt": 0.00282
+     },
+     {
+      "data_value": 20,
+      "pdf_coordinate": 522.5,
+      "calibration_error_pt": -0.00275
+     },
+     {
+      "data_value": 18,
+      "pdf_coordinate": 546.1,
+      "calibration_error_pt": 0.09168
+     },
+     {
+      "data_value": 16,
+      "pdf_coordinate": 569.5,
+      "calibration_error_pt": -0.0139
+     },
+     {
+      "data_value": 14,
+      "pdf_coordinate": 593.1,
+      "calibration_error_pt": 0.08053
+     },
+     {
+      "data_value": 12,
+      "pdf_coordinate": 616.5,
+      "calibration_error_pt": -0.02504
+     },
+     {
+      "data_value": 10,
+      "pdf_coordinate": 640.0,
+      "calibration_error_pt": -0.03062
+     },
+     {
+      "data_value": 8,
+      "pdf_coordinate": 663.5,
+      "calibration_error_pt": -0.03619
+     },
+     {
+      "data_value": 6,
+      "pdf_coordinate": 687.0,
+      "calibration_error_pt": -0.04176
+     },
+     {
+      "data_value": 4,
+      "pdf_coordinate": 710.6,
+      "calibration_error_pt": 0.05267
+     },
+     {
+      "data_value": 2,
+      "pdf_coordinate": 734.1,
+      "calibration_error_pt": 0.04709
+     },
+     {
+      "data_value": 0,
+      "pdf_coordinate": 757.5,
+      "calibration_error_pt": -0.05848
+     }
+    ],
+    "leeway_calibration_points": [
+     {
+      "data_value": 3.0,
+      "pdf_coordinate": 163.8,
+      "calibration_error_pt": -0.075
+     },
+     {
+      "data_value": 2.5,
+      "pdf_coordinate": 214.8,
+      "calibration_error_pt": 0.05
+     },
+     {
+      "data_value": 2.0,
+      "pdf_coordinate": 265.6,
+      "calibration_error_pt": -0.025
+     },
+     {
+      "data_value": 1.5,
+      "pdf_coordinate": 316.6,
+      "calibration_error_pt": 0.1
+     },
+     {
+      "data_value": 1.0,
+      "pdf_coordinate": 367.4,
+      "calibration_error_pt": 0.025
+     },
+     {
+      "data_value": 0.5,
+      "pdf_coordinate": 418.2,
+      "calibration_error_pt": -0.05
+     },
+     {
+      "data_value": 0.0,
+      "pdf_coordinate": 469.1,
+      "calibration_error_pt": -0.025
+     }
+    ]
    }
   },
   "N10": {
@@ -973,6 +1756,113 @@
        2.0,
        577.8280639648438
       ]
+     ],
+     "calibration_points": [
+      {
+       "data_value": 0.0,
+       "pdf_coordinate": 134.0201,
+       "calibration_error_pt": -0.75332
+      },
+      {
+       "data_value": 0.1,
+       "pdf_coordinate": 156.8921,
+       "calibration_error_pt": -0.04414
+      },
+      {
+       "data_value": 0.2,
+       "pdf_coordinate": 178.8881,
+       "calibration_error_pt": -0.21098
+      },
+      {
+       "data_value": 0.3,
+       "pdf_coordinate": 201.2681,
+       "calibration_error_pt": 0.00621
+      },
+      {
+       "data_value": 0.4,
+       "pdf_coordinate": 223.7641,
+       "calibration_error_pt": 0.33939
+      },
+      {
+       "data_value": 0.5,
+       "pdf_coordinate": 245.6401,
+       "calibration_error_pt": 0.05258
+      },
+      {
+       "data_value": 0.6,
+       "pdf_coordinate": 268.1401,
+       "calibration_error_pt": 0.38978
+      },
+      {
+       "data_value": 0.7,
+       "pdf_coordinate": 290.1401,
+       "calibration_error_pt": 0.22694
+      },
+      {
+       "data_value": 0.8,
+       "pdf_coordinate": 312.1361,
+       "calibration_error_pt": 0.06011
+      },
+      {
+       "data_value": 0.9,
+       "pdf_coordinate": 334.1321,
+       "calibration_error_pt": -0.10671
+      },
+      {
+       "data_value": 1.0,
+       "pdf_coordinate": 357.1321,
+       "calibration_error_pt": 0.73049
+      },
+      {
+       "data_value": 1.1,
+       "pdf_coordinate": 378.3641,
+       "calibration_error_pt": -0.20032
+      },
+      {
+       "data_value": 1.2,
+       "pdf_coordinate": 401.1361,
+       "calibration_error_pt": 0.40886
+      },
+      {
+       "data_value": 1.3,
+       "pdf_coordinate": 422.5121,
+       "calibration_error_pt": -0.37796
+      },
+      {
+       "data_value": 1.4,
+       "pdf_coordinate": 445.0121,
+       "calibration_error_pt": -0.04078
+      },
+      {
+       "data_value": 1.5,
+       "pdf_coordinate": 467.1361,
+       "calibration_error_pt": -0.0796
+      },
+      {
+       "data_value": 1.6,
+       "pdf_coordinate": 489.2601,
+       "calibration_error_pt": -0.11843
+      },
+      {
+       "data_value": 1.7,
+       "pdf_coordinate": 511.8841,
+       "calibration_error_pt": 0.34276
+      },
+      {
+       "data_value": 1.8,
+       "pdf_coordinate": 533.5121,
+       "calibration_error_pt": -0.19213
+      },
+      {
+       "data_value": 1.9,
+       "pdf_coordinate": 555.636,
+       "calibration_error_pt": -0.23096
+      },
+      {
+       "data_value": 2.0,
+       "pdf_coordinate": 577.8281,
+       "calibration_error_pt": -0.20176
+      }
      ]
     },
     "y": {
@@ -1027,6 +1917,63 @@
        100.0,
        134.8821563720703
       ]
+     ],
+     "calibration_points": [
+      {
+       "data_value": 0.0,
+       "pdf_coordinate": 398.6422,
+       "calibration_error_pt": -0.12656
+      },
+      {
+       "data_value": 10.0,
+       "pdf_coordinate": 372.3942,
+       "calibration_error_pt": 0.01078
+      },
+      {
+       "data_value": 20.0,
+       "pdf_coordinate": 345.8902,
+       "calibration_error_pt": -0.10794
+      },
+      {
+       "data_value": 30.0,
+       "pdf_coordinate": 319.6422,
+       "calibration_error_pt": 0.0294
+      },
+      {
+       "data_value": 40.0,
+       "pdf_coordinate": 293.1382,
+       "calibration_error_pt": -0.08931
+      },
+      {
+       "data_value": 50.0,
+       "pdf_coordinate": 267.3862,
+       "calibration_error_pt": 0.54399
+      },
+      {
+       "data_value": 60.0,
+       "pdf_coordinate": 240.3862,
+       "calibration_error_pt": -0.07069
+      },
+      {
+       "data_value": 70.0,
+       "pdf_coordinate": 214.1382,
+       "calibration_error_pt": 0.06664
+      },
+      {
+       "data_value": 80.0,
+       "pdf_coordinate": 187.6342,
+       "calibration_error_pt": -0.05207
+      },
+      {
+       "data_value": 90.0,
+       "pdf_coordinate": 161.1301,
+       "calibration_error_pt": -0.17078
+      },
+      {
+       "data_value": 100.0,
+       "pdf_coordinate": 134.8822,
+       "calibration_error_pt": -0.03345
+      }
      ]
     }
    },
@@ -1439,7 +2386,39 @@
       "max_residual_pt": 1.332052103678393,
       "rms_residual_pt": 0.68423827290549,
       "n": 6
-     }
+     },
+     "calibration_points": [
+      {
+       "data_value": -100,
+       "pdf_coordinate": 196.062,
+       "calibration_error_pt": 0.10284
+      },
+      {
+       "data_value": -50,
+       "pdf_coordinate": 254.1436,
+       "calibration_error_pt": -0.29808
+      },
+      {
+       "data_value": 0,
+       "pdf_coordinate": 313.3047,
+       "calibration_error_pt": 0.38048
+      },
+      {
+       "data_value": 50,
+       "pdf_coordinate": 371.3858,
+       "calibration_error_pt": -0.02092
+      },
+      {
+       "data_value": 100,
+       "pdf_coordinate": 429.4678,
+       "calibration_error_pt": -0.42145
+      },
+      {
+       "data_value": 150,
+       "pdf_coordinate": 488.6289,
+       "calibration_error_pt": 0.25713
+      }
+     ]
     },
     "y": {
      "m": -1.1652506880326705,
@@ -1467,7 +2446,64 @@
       "max_residual_pt": 0.9418990395286073,
       "rms_residual_pt": 0.40244814295925674,
       "n": 11
-     }
+     },
+     "calibration_points": [
+      {
+       "data_value": 120,
+       "pdf_coordinate": 159.6674,
+       "calibration_error_pt": 0.34886
+      },
+      {
+       "data_value": 100,
+       "pdf_coordinate": 182.3486,
+       "calibration_error_pt": -0.27494
+      },
+      {
+       "data_value": 80,
+       "pdf_coordinate": 206.2299,
+       "calibration_error_pt": 0.30133
+      },
+      {
+       "data_value": 60,
+       "pdf_coordinate": 229.0306,
+       "calibration_error_pt": -0.20302
+      },
+      {
+       "data_value": 40,
+       "pdf_coordinate": 252.9114,
+       "calibration_error_pt": 0.37282
+      },
+      {
+       "data_value": 20,
+       "pdf_coordinate": 275.5931,
+       "calibration_error_pt": -0.25055
+      },
+      {
+       "data_value": 0,
+       "pdf_coordinate": 298.394,
+       "calibration_error_pt": -0.75466
+      },
+      {
+       "data_value": -20,
+       "pdf_coordinate": 322.2748,
+       "calibration_error_pt": -0.17888
+      },
+      {
+       "data_value": -40,
+       "pdf_coordinate": 346.1556,
+       "calibration_error_pt": 0.39691
+      },
+      {
+       "data_value": -60,
+       "pdf_coordinate": 368.8373,
+       "calibration_error_pt": -0.2264
+      },
+      {
+       "data_value": -80,
+       "pdf_coordinate": 392.8372,
+       "calibration_error_pt": 0.46852
+      }
+     ]
     }
    },
    "search_rectangle_polygon_NM": [
@@ -8081,7 +9117,12 @@
    "graph_read_kt": 1.1328,
    "printed_Q6_kt": 1.13,
    "uncertainty_kt": 0.0184,
-   "status": "PASS"
+   "status": "PASS_WITHIN_CHART_PRECISION"
+  },
+  "N2_applicability": {
+   "status": "NOT_APPLICABLE_TO_FV_SAMPLE",
+   "n_curve_lines": 9,
+   "label_catalogue_entries": 22
   },
   "N3_commercial_fishing_line_at_31.72_kt": {
    "graph_read_kt": 1.2792,
@@ -8093,13 +9134,811 @@
    "normal_pct": 50.46,
    "ideal_pct": 62.04,
    "printed_Q13_pct": 50.2,
-   "status": "PASS"
+   "status": "PASS_WITHIN_CHART_PRECISION"
   },
   "Q13_POC_from_plotted_dots": {
    "inside_of_1000": 707,
    "printed_pct": 70.8,
+   "binomial_CI_95": {
+    "k": 707,
+    "n": 1000,
+    "poc_pct": 70.7,
+    "clopper_pearson_95_pct": [
+     67.77,
+     73.51
+    ],
+    "normal_approx_95_pct": [
+     67.88,
+     73.52
+    ],
+    "note": "statistical sampling confidence only - distinct from digitization uncertainty of the plotted rectangle/axes"
+   },
    "status": "REVIEW_REQUIRED"
   }
+ },
+ "test_battery": {
+  "title": "Appendix N digitization + Q-6/Q-7 reconciliation + Q-13 Monte Carlo test battery",
+  "status_vocabulary": [
+   "PASS",
+   "PASS_WITHIN_CHART_PRECISION",
+   "SOURCE_DISCREPANCY",
+   "WORKSHEET_INSTRUCTION_DISCREPANCY",
+   "OBJECT_CATEGORY_AMBIGUOUS",
+   "DIGITIZATION_UNCERTAINTY",
+   "STATISTICAL_RECONSTRUCTION",
+   "REVIEW_REQUIRED",
+   "NOT_VALIDATED",
+   "SOURCE_PRECISION_DISCREPANCY",
+   "DOWNSTREAM_DRIFT_MATCH",
+   "DOWNSTREAM_DRIFT_MISMATCH",
+   "OBJECT_CATEGORY_AMBIGUOUS",
+   "Q6_WIND_CURRENT_SPEED_REVIEW"
+  ],
+  "tests": [
+   {
+    "id": "N1",
+    "test": "Figure N-1 axis calibration reproducible",
+    "status": "PASS",
+    "detail": {
+     "x_rms_pt": 0.030110573668511213,
+     "y_rms_pt": 0.035388685973794604,
+     "max_tick_error_pt": 0.0763,
+     "n_ticks": 63
+    }
+   },
+   {
+    "id": "N2",
+    "test": "Figure N-1 wind-current curve (multiple wind speeds incl. 31.72 kt)",
+    "status": "PASS_WITHIN_CHART_PRECISION",
+    "detail": {
+     "readings_kt": {
+      "5": 0.1785,
+      "10": 0.3574,
+      "15": 0.5358,
+      "20": 0.7144,
+      "25": 0.8928,
+      "31.72": 1.1327,
+      "34": 1.2143
+     },
+     "monotonic": true,
+     "at_31.72_printed_1.13": 1.1327,
+     "uncertainty_kt": 0.0184
+    }
+   },
+   {
+    "id": "N3",
+    "test": "Latitude-dependent divergence (N of 10N / 10N-10S / S of 10S)",
+    "status": "PASS",
+    "detail": {
+     "cases": {
+      "37N (F/V Sample)": {
+       "latitude": 37,
+       "expected_set_T": 44.0,
+       "computed_set_T": 44.0
+      },
+      "5N (equatorial)": {
+       "latitude": 5,
+       "expected_set_T": 14.0,
+       "computed_set_T": 14.0
+      },
+      "37S (south)": {
+       "latitude": -37,
+       "expected_set_T": 344.0,
+       "computed_set_T": 344.0
+      }
+     },
+     "rule": "K-27 line 5: add in northern hemisphere, subtract in southern, 0 in zone"
+    }
+   },
+   {
+    "id": "N4",
+    "test": "Figure N-2 liferaft/PIW categories digitized",
+    "status": "PASS",
+    "detail": {
+     "n_curve_lines": 9,
+     "label_catalogue_entries": 22,
+     "applicability_to_FV_Sample": "NOT APPLICABLE - power vessel; Figure N-3 is the applicable chart (Appendix K K-29 line 3).",
+     "note": "labels lack leader arrows; catalogue is ordering-based (documented)"
+    }
+   },
+   {
+    "id": "N5",
+    "test": "Figure N-3 power/sailing/person-powered categories",
+    "status": "PASS",
+    "detail": {
+     "n_full_curves": 10,
+     "slopes_pct_desc": [
+      2.999,
+      3.396,
+      4.004,
+      3.012,
+      6.905,
+      7.9,
+      1.699,
+      2.301,
+      1.5,
+      6.0
+     ],
+     "commercial_line": {
+      "id": "C3",
+      "n_dashes": 30,
+      "residual_max_pt": 0.826,
+      "wind_range_kt": [
+       -0.02,
+       35.0
+      ],
+      "leeway_range_kt": [
+       0.008,
+       1.411
+      ],
+      "slope_kt_per_kt": 0.04004,
+      "slope_pct": 4.004,
+      "intercept_kt": 0.0092,
+      "leeway_at_31.72_kt": 1.2792,
+      "label_via_leader": "BRACE spans 'Commercial fishing vessels (14-30 m): Trollers/sampans/longliners (+/-50)[0.25]; Gill-netters (+/-35)[0.1]; Unknown type (+/-50)[0.35]' AND 'Sailing vessels with fin keel, shoal draft (+/-50) [0.25]' - both label groups share this single leader"
+     }
+    }
+   },
+   {
+    "id": "N6",
+    "test": "F/V Sample category mapping is justified, not auto-matched",
+    "status": "OBJECT_CATEGORY_AMBIGUOUS",
+    "detail": {
+     "selected": "Commercial fishing vessels (14-30 m) - 'Unknown type' as the only non-type-specific sub-category; side trawler is not listed as troller/sampan/longliner or gill-netter",
+     "confidence": "LOW - mapping is ambiguous",
+     "alternatives_rejected": [
+      "Trollers/sampans/longliners (rejected: vessel is a trawler)",
+      "Gill-netters (rejected: vessel is not a gill-netter)"
+     ],
+     "planner_decision": "PENDING - planner sign-off required before operational use",
+     "note": "no curve was selected by matching printed Q-7 value 1.13 kt"
+    }
+   },
+   {
+    "id": "N7",
+    "test": "Interpolation between ticks + out-of-range handling",
+    "status": "PASS",
+    "detail": {
+     "interpolated_at_15.5_kt": 0.5536653583208396,
+     "out_of_range_36kt": "None (no extrapolation; eval() raises by design)",
+     "read_vs_interpolated": "bracketing digitized vertices stored in N1_digitization.json; graph-read value = linear interpolation on the same curve"
+    }
+   },
+   {
+    "id": "Q6-1",
+    "test": "Recalculate wind current from N-1",
+    "status": "PASS_WITHIN_CHART_PRECISION",
+    "detail": {
+     "graph_read_kt": 1.1328,
+     "printed_kt": 1.13,
+     "difference_kt": 0.0028,
+     "uncertainty_kt": 0.0184
+    }
+   },
+   {
+    "id": "Q6-2",
+    "test": "Verify downwind direction",
+    "status": "PASS",
+    "detail": {
+     "computed_T": 14.0,
+     "printed_T": 14
+    }
+   },
+   {
+    "id": "Q6-3",
+    "test": "Verify latitude divergence",
+    "status": "PASS",
+    "detail": {
+     "applied_deg": 30,
+     "printed_deg": "+30",
+     "latitude_basis": "37 N -> north of 10 N -> 30 deg right"
+    }
+   },
+   {
+    "id": "Q6-4",
+    "test": "Verify wind current set",
+    "status": "PASS",
+    "detail": {
+     "computed_T": 44.0,
+     "printed_T": 44
+    }
+   },
+   {
+    "id": "Q7-1",
+    "test": "Digitize leeway category from N-3",
+    "status": "OBJECT_CATEGORY_AMBIGUOUS",
+    "detail": {
+     "commercial_group_line_kt_at_31.72": 1.2792,
+     "uncertainty_kt": 0.0303,
+     "mapping_status": "OBJECT CATEGORY MAPPING REQUIRED (planner confirmation pending)"
+    }
+   },
+   {
+    "id": "Q7-2",
+    "test": "Compare Line 3 vs Line 6 printed speeds",
+    "status": "WORKSHEET_INSTRUCTION_DISCREPANCY",
+    "detail": {
+     "printed_line3_kt": 1.13,
+     "printed_line6a_speed_kt": 1.3,
+     "appendix_K_instruction": "K-29 line 6a: 'Enter the direction from line 5.a and the speed from line 3'; line 6b likewise.",
+     "review_status": "SOURCE_DISCREPANCY",
+     "resolution": "not reconcilable from source; both branches computed; printed Q-3 matches Branch A (1.3 kt), i.e. the printed worksheet chain used 1.3 kt downstream of line 6."
+    }
+   },
+   {
+    "id": "Q7-3",
+    "test": "Left/right leeway directions",
+    "status": "PASS",
+    "detail": {
+     "computed": {
+      "left_T": 324,
+      "right_T": 64
+     },
+     "printed": {
+      "left_T": 324.0,
+      "right_T": 64.0
+     }
+    }
+   },
+   {
+    "id": "Q7-4",
+    "test": "Probable leeway error vs Figure N-3 brackets",
+    "status": "OBJECT_CATEGORY_AMBIGUOUS",
+    "detail": {
+     "printed_kt": 0.3,
+     "brackets_kt": [
+      0.25,
+      0.1,
+      0.35
+     ],
+     "finding": "0.3 kt matches no bracket value printed on Figure N-3 for the applicable group ([0.25] Trollers, [0.1] Gill-netters, [0.35] Unknown type); no documented rounding rule justifies 0.25/0.35 -> 0.3.",
+     "rounding_rule": "none documented"
+    }
+   },
+   {
+    "id": "Q7-5",
+    "test": "Branch A vector drift (printed 1.3 kt)",
+    "status": "DOWNSTREAM_DRIFT_MATCH",
+    "detail": {
+     "left": {
+      "drift_bearing_T": 21.08,
+      "drift_speed_kt": 2.2128,
+      "drift_distance_NM": 41.49,
+      "printed_Q3": {
+       "bearing_T": 21,
+       "speed_kt": 2.21,
+       "distance_NM": 41.49
+      },
+      "delta_bearing_deg": 0.08,
+      "delta_speed_kt": 0.0028,
+      "delta_distance_NM": 0.0,
+      "matches_Q3": true
+     },
+     "right": {
+      "drift_bearing_T": 59.88,
+      "drift_speed_kt": 3.1543,
+      "drift_distance_NM": 59.14,
+      "printed_Q3": {
+       "bearing_T": 60,
+       "speed_kt": 3.15,
+       "distance_NM": 59.14
+      },
+      "delta_bearing_deg": -0.12,
+      "delta_speed_kt": 0.0043,
+      "delta_distance_NM": 0.0,
+      "matches_Q3": true
+     }
+    }
+   },
+   {
+    "id": "Q7-6",
+    "test": "Branch B vector drift (Appendix K 1.13 kt)",
+    "status": "DOWNSTREAM_DRIFT_MISMATCH",
+    "detail": {
+     "left": {
+      "drift_bearing_T": 24.93,
+      "drift_speed_kt": 2.1252,
+      "drift_distance_NM": 39.85,
+      "printed_Q3": {
+       "bearing_T": 21,
+       "speed_kt": 2.21,
+       "distance_NM": 41.49
+      },
+      "delta_bearing_deg": 3.93,
+      "delta_speed_kt": -0.0848,
+      "delta_distance_NM": -1.64,
+      "matches_Q3": false
+     },
+     "right": {
+      "drift_bearing_T": 59.64,
+      "drift_speed_kt": 2.9848,
+      "drift_distance_NM": 55.96,
+      "printed_Q3": {
+       "bearing_T": 60,
+       "speed_kt": 3.15,
+       "distance_NM": 59.14
+      },
+      "delta_bearing_deg": -0.36,
+      "delta_speed_kt": -0.1652,
+      "delta_distance_NM": -3.18,
+      "matches_Q3": false
+     },
+     "note": "does not reproduce printed Q-3 -> instruction vs worksheet conflict confirmed"
+    }
+   },
+   {
+    "id": "Q7-7",
+    "test": "Branch C vector drift (digitized N-3)",
+    "status": "DOWNSTREAM_DRIFT_MISMATCH",
+    "detail": {
+     "left": {
+      "drift_bearing_T": 21.53,
+      "drift_speed_kt": 2.2016,
+      "drift_distance_NM": 41.28,
+      "printed_Q3": {
+       "bearing_T": 21,
+       "speed_kt": 2.21,
+       "distance_NM": 41.49
+      },
+      "delta_bearing_deg": 0.53,
+      "delta_speed_kt": -0.0084,
+      "delta_distance_NM": -0.21,
+      "matches_Q3": false
+     },
+     "right": {
+      "drift_bearing_T": 59.85,
+      "drift_speed_kt": 3.1335,
+      "drift_distance_NM": 58.75,
+      "printed_Q3": {
+       "bearing_T": 60,
+       "speed_kt": 3.15,
+       "distance_NM": 59.14
+      },
+      "delta_bearing_deg": -0.15,
+      "delta_speed_kt": -0.0165,
+      "delta_distance_NM": -0.39,
+      "matches_Q3": false
+     },
+     "note": "closest to Branch A; small residuals beyond print rounding"
+    }
+   },
+   {
+    "id": "Q7-8",
+    "test": "All branches vs printed Q-3 + divergence distance",
+    "status": "SOURCE_DISCREPANCY",
+    "detail": {
+     "divergence_distance_independent_NM": 37.51,
+     "printed_NM": 37.5,
+     "branchA_matches": true,
+     "branchB_matches": false,
+     "branchC_matches": false,
+     "conclusion": {
+      "branch_matching_Q3": "A",
+      "note": "Branch A reproduces printed Q-3 drift bearings/speeds/distances within rounding; Branch B (Appendix K instruction) does NOT match the printed Q-3 values; Branch C (digitized N-3 commercial line) is closest in speed to Branch A but still differs from printed Q-3 by ~0.07-0.08 kt.",
+      "source_values_unchanged": true
+     }
+    }
+   },
+   {
+    "id": "MC-01",
+    "test": "Source transcription Q-1..Q-12",
+    "status": "PASS",
+    "detail": {
+     "inputs": {
+      "IP": "37-10N 065-45W (252145Z JAN 00)",
+      "left_datum": "37-48.7N 065-26.3W",
+      "right_datum": "37-39.6N 064-40.5W",
+      "drift_interval_h": 18.75,
+      "left_drift_printed": "021T / 2.21 kt / 41.49 NM",
+      "right_drift_printed": "060T / 3.15 kt / 59.14 NM",
+      "X_NM": 29.6,
+      "De_NM": 11.25,
+      "Y_NM": 0.1,
+      "E2_NM2": 1002.7325,
+      "E_NM": 31.66595,
+      "sigma_X_NM": 25.1399,
+      "sigma_De_NM": 9.5549,
+      "sigma_E_NM": 26.8946
+     },
+     "note": "printed E 31.67 (Q-3) / 31.66 (Q-11) preserved; full-precision E = 31.66595 used"
+    }
+   },
+   {
+    "id": "MC-02",
+    "test": "Generate 500 initial samples",
+    "status": "PASS",
+    "detail": {
+     "A": {
+      "initial": 500,
+      "left": 500,
+      "right": 500
+     },
+     "B": {
+      "initial": 500,
+      "left": 500,
+      "right": 500
+     }
+    }
+   },
+   {
+    "id": "MC-03",
+    "test": "Generate 500 left-branch final samples",
+    "status": "PASS",
+    "detail": {
+     "A": {
+      "initial": 500,
+      "left": 500,
+      "right": 500
+     },
+     "B": {
+      "initial": 500,
+      "left": 500,
+      "right": 500
+     }
+    }
+   },
+   {
+    "id": "MC-04",
+    "test": "Generate 500 right-branch final samples",
+    "status": "PASS",
+    "detail": {
+     "A": {
+      "initial": 500,
+      "left": 500,
+      "right": 500
+     },
+     "B": {
+      "initial": 500,
+      "left": 500,
+      "right": 500
+     }
+    }
+   },
+   {
+    "id": "MC-05",
+    "test": "Distribution properties (Rayleigh 1-sigma fraction, no duplicates)",
+    "status": "PASS",
+    "detail": {
+     "initial_frac_within_1sigma": 0.406,
+     "expected": 0.3935,
+     "unique_initial_samples": true,
+     "std_nm": [
+      24.91,
+      24.8
+     ],
+     "sigma_X_NM": 25.1399
+    }
+   },
+   {
+    "id": "MC-06",
+    "test": "Rectangle geometry",
+    "status": "REVIEW_REQUIRED",
+    "detail": {
+     "plotted_polygon_NM": [
+      [
+       75.559,
+       -12.385
+      ],
+      [
+       92.449,
+       54.71
+      ],
+      [
+       -10.044,
+       80.71
+      ],
+      [
+       -26.936,
+       13.614
+      ]
+     ],
+     "plotted_area_NM2": 7316.04,
+     "nominal_area_NM2": 7424.1,
+     "audit": {
+      "plotted_polygon": 7316.04,
+      "printed_Q13": 7343,
+      "Q12_rounded_dims_107x69": 7383,
+      "nominal_2R+DD_x_2R": 7418.9,
+      "Q11_At": 7403.5,
+      "finding": "four mutually different printed/derived area values; all preserved, none overwritten; plotted polygon used for containment tests"
+     }
+    }
+   },
+   {
+    "id": "MC-07",
+    "test": "Extract Q-13 vector points (500+500+500)",
+    "status": "PASS",
+    "detail": {
+     "groups": {
+      "left_drift_group": "final_A",
+      "right_drift_group": "final_B",
+      "colour_left": [
+       0.4271915853023529,
+       0.43282216787338257,
+       0.4422979950904846
+      ],
+      "colour_right": [
+       0.26208895444869995,
+       0.26056304574012756,
+       0.2673228085041046
+      ],
+      "note": "groups identified by centroid proximity to the plotted datum circles"
+     },
+     "cloud_statistics": {
+      "initial": {
+       "n": 500,
+       "centroid_nm": [
+        0.62,
+        -1.19
+       ],
+       "std_nm": [
+        25.9,
+        25.95
+       ],
+       "min": [
+        -92.06,
+        -96.01
+       ],
+       "max": [
+        79.68,
+        75.67
+       ]
+      },
+      "final_A": {
+       "n": 500,
+       "centroid_nm": [
+        15.3,
+        37.68
+       ],
+       "std_nm": [
+        27.57,
+        27.58
+       ],
+       "min": [
+        -83.34,
+        -56.97
+       ],
+       "max": [
+        109.44,
+        123.05
+       ]
+      },
+      "final_B": {
+       "n": 500,
+       "centroid_nm": [
+        51.64,
+        28.27
+       ],
+       "std_nm": [
+        27.67,
+        27.97
+       ],
+       "min": [
+        -49.28,
+        -71.13
+       ],
+       "max": [
+        148.32,
+        112.85
+       ]
+      }
+     },
+     "datum_evidence": {
+      "datum_circle_centers_NM": [
+       [
+        50.48,
+        29.61
+       ],
+       [
+        15.09,
+        38.82
+       ]
+      ],
+      "datum_dot_marks_NM": [
+       [
+        13.73,
+        36.74
+       ],
+       [
+        48.39,
+        27.83
+       ]
+      ],
+      "ip_marker_NM": [
+       0.9,
+       -0.34
+      ],
+      "expected_from_Q3_left_drift_021T_41.49NM": [
+       14.87,
+       38.73
+      ],
+      "expected_from_Q3_right_drift_060T_59.14NM": [
+       51.22,
+       29.57
+      ]
+     }
+    }
+   },
+   {
+    "id": "MC-08",
+    "test": "Point-in-polygon count (denominator 1000, final only)",
+    "status": "PASS",
+    "detail": {
+     "inside": 707,
+     "boundary": [
+      {
+       "group": "final_B",
+       "x": 91.38,
+       "y": 50.339
+      }
+     ],
+     "green_initial_excluded": true
+    }
+   },
+   {
+    "id": "MC-09",
+    "test": "POC with binomial 95% CI",
+    "status": "REVIEW_REQUIRED",
+    "detail": {
+     "extraction_POC_pct": 70.7,
+     "printed_pct": 70.8,
+     "difference_percentage_points": -0.1,
+     "binomial_CI_95": {
+      "k": 707,
+      "n": 1000,
+      "poc_pct": 70.7,
+      "clopper_pearson_95_pct": [
+       67.77,
+       73.51
+      ],
+      "normal_approx_95_pct": [
+       67.88,
+       73.52
+      ],
+      "note": "statistical sampling confidence only - distinct from digitization uncertainty of the plotted rectangle/axes"
+     },
+     "note": "printed 70.8% (708/1000) lies inside the extraction CI; one-dot ambiguity documented, not forced"
+    }
+   },
+   {
+    "id": "MC-10",
+    "test": "Digitize Figure N-10 (both curves)",
+    "status": "PASS",
+    "detail": {
+     "ideal_vertices": 37,
+     "normal_vertices": 47,
+     "calibration": "coverage factor / POD (%)"
+    }
+   },
+   {
+    "id": "MC-11",
+    "test": "Calculate POD at C=0.70",
+    "status": "PASS",
+    "detail": {
+     "digitized_normal_pct": 50.46,
+     "digitized_ideal_pct": 62.04,
+     "printed_pct": 50.2,
+     "selected_curve": "normal",
+     "rationale": "F/V Sample on-scene conditions (visibility 5 NM, ceiling 1500 ft, winds 210T/35 kt, seas 3-5 ft, fixed-wing aircraft) are degraded relative to ideal (ideal typically: visibility >=10 NM, ceiling >=3000 ft, calm seas). The NORMAL conditions curve is therefore the applicable curve; the IDEAL curve value is reported for comparison only."
+    }
+   },
+   {
+    "id": "MC-12",
+    "test": "Calculate POS = POC x POD",
+    "status": "SOURCE_PRECISION_DISCREPANCY",
+    "detail": {
+     "printed_displayed": {
+      "POC_pct": 70.8,
+      "POD_pct": 50.2,
+      "POS_product_pct": 35.5416,
+      "note": "70.8 x 50.2 = 35.5416% -> ordinary rounding gives 35.5%, printed POS is 35.6%"
+     },
+     "reconstructed_model_A": {
+      "POC_pct": 69.5,
+      "POD_pct": 50.46,
+      "POS_pct": 35.07
+     },
+     "reconstructed_model_B": {
+      "POC_pct": 71.5,
+      "POD_pct": 50.46,
+      "POS_pct": 36.079
+     },
+     "printed_POS_pct": 35.6
+    }
+   },
+   {
+    "id": "MC-13",
+    "test": "Multi-seed sensitivity (40 seeds, no tuning)",
+    "status": "STATISTICAL_RECONSTRUCTION",
+    "detail": {
+     "A": {
+      "n_seeds": 40,
+      "mean_POC_pct": 71.838,
+      "std_POC_pct": 1.471,
+      "pct95_interval_pct": [
+       69.09,
+       74.7
+      ],
+      "min_POC_pct": 68.8,
+      "max_POC_pct": 74.7,
+      "mean_distance_from_printed_70.8_pct_pts": 1.038
+     },
+     "B": {
+      "n_seeds": 40,
+      "mean_POC_pct": 71.758,
+      "std_POC_pct": 1.262,
+      "pct95_interval_pct": [
+       69.48,
+       73.72
+      ],
+      "min_POC_pct": 68.9,
+      "max_POC_pct": 74.3,
+      "mean_distance_from_printed_70.8_pct_pts": 0.958
+     }
+    }
+   },
+   {
+    "id": "MC-14",
+    "test": "Repeatability with fixed seed",
+    "status": "PASS",
+    "detail": {
+     "prng": {
+      "model_version": "1.1.0",
+      "prng": "numpy.random.default_rng (PCG64)",
+      "numpy_version": "2.1.3",
+      "scipy_version": "1.14.1",
+      "python_version": "3.12.16",
+      "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.41",
+      "reproducibility": "same seed + same model version + same library versions => identical output"
+     },
+     "primary_seed": 42,
+     "note": "PCG64 + fixed seed + pinned library versions => identical output"
+    }
+   },
+   {
+    "id": "MC-15",
+    "test": "Comparison with source graph",
+    "status": "REVIEW_REQUIRED",
+    "detail": {
+     "original_extraction_poc": 70.7,
+     "model_A_poc": 69.5,
+     "model_B_poc": 71.5,
+     "printed_poc": 70.8,
+     "comparison_plot": "plots/Q13_comparison_original_vs_reconstruction.png",
+     "branch_sensitivity": {
+      "note": "primary reconstruction uses printed Q-3 datums (Branch A downstream). Branch B (Appendix K instruction) datums are recomputed from their own drift vectors and reported as a sensitivity scenario only - not mixed into the primary result. Branch C datums equal the printed datums to within 0.2 NM (see Q6_Q7_BRANCH_RESULTS.json) and are therefore covered by the primary run.",
+      "scenarios": {
+       "A_printed_1.3kt": {
+        "leeway_speed_kt": 1.3,
+        "left_datum_NM": [
+         14.921,
+         38.714
+        ],
+        "right_datum_NM": [
+         51.157,
+         29.68
+        ],
+        "inside_total_seed42": 697,
+        "poc_pct": 69.7
+       },
+       "B_instruction_1.13kt": {
+        "leeway_speed_kt": 1.13,
+        "left_datum_NM": [
+         16.795,
+         36.135
+        ],
+        "right_datum_NM": [
+         48.292,
+         28.282
+        ],
+        "inside_total_seed42": 715,
+        "poc_pct": 71.5
+       }
+      }
+     }
+    }
+   }
+  ]
  },
  "independent_tests": {
   "title": "Q-13 Monte Carlo validation tests (MC-01..MC-12)",

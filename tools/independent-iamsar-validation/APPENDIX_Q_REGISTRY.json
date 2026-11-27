@@ -737,8 +737,11 @@
    "sourcePage": "Q-3",
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
-   "independentNote": "Branch A vector sum (TWC 057/1.86 + leeway 324/1.3) = 021.08; Branch B (1.13 kt per K-29) = 024.93 - see Q-7.leftRightLeewaySpeedKts",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "Branch A = 021.08 (DOWNSTREAM_DRIFT_MATCH); production computeSurfaceDrift = 21.078 - identical",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 21.078
   },
   {
    "field": "Q-3.driftLeft.speedKts",
@@ -750,7 +753,10 @@
    "unit": "kt",
    "reviewStatus": "PASS",
    "independentNote": "Branch A = 2.213 kt",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 2.2128
   },
   {
    "field": "Q-3.driftLeft.distanceNm",
@@ -762,7 +768,10 @@
    "unit": "NM",
    "reviewStatus": "PASS",
    "independentNote": "2.213 x 18.75 = 41.49 NM",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 41.4901
   },
   {
    "field": "Q-3.driftRight.directionDegT",
@@ -773,8 +782,11 @@
    "sourcePage": "Q-3",
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
-   "independentNote": "Branch A vector sum = 059.88; Branch B = 059.64",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "Branch A = 059.88; Branch B = 059.64",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 59.879
   },
   {
    "field": "Q-3.driftRight.speedKts",
@@ -786,7 +798,10 @@
    "unit": "kt",
    "reviewStatus": "PASS",
    "independentNote": "Branch A = 3.154 kt",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 3.1543
   },
   {
    "field": "Q-3.driftRight.distanceNm",
@@ -798,7 +813,10 @@
    "unit": "NM",
    "reviewStatus": "PASS",
    "independentNote": "3.154 x 18.75 = 59.14 NM",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 59.143
   },
   {
    "field": "Q-3.driftVelocityErrorKts",
@@ -810,7 +828,10 @@
    "unit": "kt",
    "reviewStatus": "PASS",
    "independentNote": "sqrt(0.3^2 + 0.42^2 + 0.3^2) = 0.59699 -> printed 0.60",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 0.59699
   },
   {
    "field": "Q-3.divergenceDistanceNm",
@@ -822,7 +843,10 @@
    "unit": "NM",
    "reviewStatus": "PASS",
    "independentNote": "flat distance between printed datums = 37.51 NM (printed 37.5)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-3.e2Nm2",
@@ -834,7 +858,10 @@
    "unit": "NM2",
    "reviewStatus": "PASS",
    "independentNote": "29.6^2 + 11.25^2 + 0.1^2 = 1002.7325",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-3.eNm",
@@ -845,8 +872,11 @@
    "sourcePage": "Q-3",
    "unit": "NM",
    "reviewStatus": "PASS",
-   "independentNote": "sqrt(1002.7325) = 31.666 -> printed 31.67 (Q-11 prints 31.66, one-count difference recorded, values untouched)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "sqrt(1002.7325) = 31.666 -> printed 31.67 (Q-11 prints 31.66; one-count difference recorded, untouched)",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-3.separationRatio",
@@ -858,7 +888,10 @@
    "unit": "source unit shown by field/page",
    "reviewStatus": "PASS",
    "independentNote": "37.5 / 31.666 = 1.1842 -> printed 1.18",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-4.windObservations[1].intervalHours",
@@ -1179,8 +1212,11 @@
    "sourcePage": "Q-6",
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
-   "independentNote": "194 - 180 = 014 (Q-6 line 2)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "194 - 180 = 014 (Q-6 line 2; K-27 line 2)",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 14,
+   "productionValue": 14
   },
   {
    "field": "Q-6.windCurrentDivergenceDeg",
@@ -1191,8 +1227,11 @@
    "sourcePage": "Q-6",
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
-   "independentNote": "Figure N-1 divergence table: 37 N is north of 10 N -> 30 deg right (printed +30)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "Figure N-1 divergence table: 37 N is north of 10 N -> 30 deg to the right (printed +30)",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 30,
+   "productionValue": 30
   },
   {
    "field": "Q-6.windCurrent.directionDegT",
@@ -1203,8 +1242,11 @@
    "sourcePage": "Q-6",
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
-   "independentNote": "014 + 30 = 044 (K-27 line 5 northern hemisphere rule)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "014 + 30 = 044 (K-27 line 5, northern hemisphere)",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 44,
+   "productionValue": 44
   },
   {
    "field": "Q-6.windCurrent.speedKts",
@@ -1214,9 +1256,12 @@
    "difference": null,
    "sourcePage": "Q-6",
    "unit": "kt",
-   "reviewStatus": "PASS",
-   "independentNote": "Figure N-1 digitized vector read at 31.72 kt = 1.1328 +/- 0.0184 kt (see appendix_n_q13/data/N1_digitization.json)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "reviewStatus": "PASS_WITHIN_CHART_PRECISION",
+   "independentNote": "Figure N-1 vector digitization at 31.72 kt = 1.1328 +/- 0.0184 kt vs printed 1.13. Production app takes wind-current drift as an OPERATOR INPUT (K-26 engine); it does not digitize N-1, so production echoes the entered 1.13 kt (workbook lookupSource: 'Figure N-1; chart-derived entries not independently digitized').",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": 1.1328,
+   "appendixKInstructionValue": null,
+   "productionValue": 1.13
   },
   {
    "field": "Q-6.windCurrent.errorKts",
@@ -1228,7 +1273,10 @@
    "unit": "kt",
    "reviewStatus": "PASS",
    "independentNote": "Matches K-27 line 7 default (0.3 kt if no better estimate); N-1 carries no bracket error value",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 0.3,
+   "productionValue": 0.3
   },
   {
    "field": "Q-7.leewayDivergenceDeg",
@@ -1239,8 +1287,11 @@
    "sourcePage": "Q-7",
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
-   "independentNote": "Consistent with N-3 sub-categories 'Trollers/sampans/longliners' or 'Unknown type' (both +/-50 deg)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "Consistent with N-3 'Trollers/sampans/longliners' or 'Unknown type' (both +/-50 deg)",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 50,
+   "productionValue": 50
   },
   {
    "field": "Q-7.leewaySpeedKts",
@@ -1251,8 +1302,11 @@
    "sourcePage": "Q-7",
    "unit": "kt",
    "reviewStatus": "SOURCE_DISCREPANCY",
-   "independentNote": "Figure N-3 'Commercial fishing vessels (14-30 m)' speed line read at 31.72 kt = 1.279 kt (+/- 0.03): the printed 1.13 kt is NOT reproducible from any applicable fishing-vessel curve; 1.13 matches the 'Skiff, flat-bottom (<6 m)' line (1.119 kt) and equals Q-6 wind current 1.13 kt exactly (suspected copy-through). Printed value preserved. Category mapping: OBJECT CATEGORY MAPPING REQUIRED (side trawler not listed in N-3; planner confirmation pending).",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "Printed 1.13 kt is not reproducible from the applicable Figure N-3 Commercial fishing vessels (14-30 m) line: independent vector digitization = 1.2792 +/- 0.03 kt (line 4.004%/kt + 0.009 kt). 1.13 matches the inapplicable 'Skiff, flat-bottom (<6 m)' line (1.119 kt) and equals Q-6 wind current 1.13 exactly (suspected copy-through). PRODUCTION returns 1.8034 kt for all three CFV sub-categories because leewayN.ts maps them to line N3-M3 (6.002%/kt) - MATERIALLY DIFFERENT from the leader-verified mapping (production production-vs-independent delta = +0.524 kt; both disagree with printed 1.13). Production mapping review RECOMMENDED; production code NOT modified (awaiting approval).",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": 1.2792,
+   "appendixKInstructionValue": null,
+   "productionValue": 1.8034
   },
   {
    "field": "Q-7.leftDirectionDegT",
@@ -1264,7 +1318,10 @@
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
    "independentNote": "014 - 50 + 360 = 324 (K-29 line 5a)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 324,
+   "productionValue": 324
   },
   {
    "field": "Q-7.rightDirectionDegT",
@@ -1276,19 +1333,50 @@
    "unit": "degT / deg (per source field)",
    "reviewStatus": "PASS",
    "independentNote": "014 + 50 = 064 (K-29 line 5b)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 64,
+   "productionValue": 64
   },
   {
    "field": "Q-7.leftRightLeewaySpeedKts",
    "iamsarPrintedValue": 1.3,
-   "independentRecalculatedValue": 2.213,
+   "independentRecalculatedValue": 1.3,
    "roundedDisplayValue": 1.3,
    "difference": null,
    "sourcePage": "Q-7",
    "unit": "kt",
-   "reviewStatus": "SOURCE_DISCREPANCY",
-   "independentNote": "Printed 1.3 kt conflicts with K-29 line 6a/6b instruction ('speed from line 3' = 1.13 kt). Branch recalculation (appendix_n_q13/results/Q6_Q7_BRANCH_RESULTS.json): printed 1.3 kt reproduces printed Q-3 (021/2.21/41.49 and 060/3.15/59.14); Appendix K instruction value 1.13 kt does NOT (025/2.13/39.85 and 060/2.98/55.96). independentRecalculatedValue shown for the LEFT vector; printed values preserved.",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "reviewStatus": "WORKSHEET_INSTRUCTION_DISCREPANCY",
+   "independentNote": "Printed 1.3 kt conflicts with K-29 line 6a/6b ('speed from line 3' = 1.13). Independent Branch A (1.3 kt) reproduces printed Q-3 exactly (DOWNSTREAM_DRIFT_MATCH); Branch B (1.13 kt) does not (DOWNSTREAM_DRIFT_MISMATCH); Branch C (digitized 1.2792 kt) close but mismatched. Production computeSurfaceDrift reproduces BOTH branches exactly when fed the respective inputs. Printed values preserved.",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": 1.13,
+   "productionValue": {
+    "branchA": {
+     "left": {
+      "dirDegT": 21.078,
+      "speedKts": 2.2128,
+      "distNm": 41.4901
+     },
+     "right": {
+      "dirDegT": 59.879,
+      "speedKts": 3.1543,
+      "distNm": 59.143
+     }
+    },
+    "branchB_inputs": {
+     "left": {
+      "dirDegT": 24.928,
+      "speedKts": 2.1252,
+      "distNm": 39.8476
+     },
+     "right": {
+      "dirDegT": 59.644,
+      "speedKts": 2.9848,
+      "distNm": 55.9642
+     }
+    }
+   }
   },
   {
    "field": "Q-7.leewayErrorKts",
@@ -1298,9 +1386,12 @@
    "difference": null,
    "sourcePage": "Q-7",
    "unit": "kt",
-   "reviewStatus": "SOURCE_DISCREPANCY",
-   "independentNote": "Printed 0.3 kt matches no bracket value on the applicable Figure N-3 group ([0.25] Trollers, [0.1] Gill-netters, [0.35] Unknown type); no documented rounding rule maps 0.25 or 0.35 to 0.3",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "reviewStatus": "OBJECT_CATEGORY_AMBIGUOUS",
+   "independentNote": "Printed 0.3 kt matches no bracket on the applicable N-3 group ([0.25] Trollers, [0.1] Gill-netters, [0.35] Unknown type); no documented rounding rule. Production entry n3-cfv-unknown-type carries [0.35].",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": 0.35
   },
   {
    "field": "Q-8.initialPositionErrorXNm",
@@ -1701,8 +1792,11 @@
    "sourcePage": "Q-13",
    "unit": "NM2",
    "reviewStatus": "REVIEW_REQUIRED",
-   "independentNote": "Plotted Q-13 rectangle vector area = 7316 NM2; printed values disagree among themselves: Q-13 7343, Q-12 rounded dims 107x69 = 7383, nominal (2R+DD)x2R = 7418.9, Q-11 At = 7403.5. No value overwritten; all recorded.",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "Plotted Q-13 rectangle vector area = 7316 NM2 vs printed 7343 / Q-12 107x69 = 7383 / nominal (2R+DD)x2R = 7418.9 / Q-11 At = 7403.5. No value overwritten; production has no Q-13 geometry implementation.",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": 7316.0,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-13.monteCarlo.pocPercent",
@@ -1713,8 +1807,11 @@
    "sourcePage": "Q-13",
    "unit": "%",
    "reviewStatus": "REVIEW_REQUIRED",
-   "independentNote": "Vector point-centre containment of the plotted 1000 final dots = 707/1000 = 70.7% vs printed 70.8% (708/1000); one dot lies within 0.05 NM of the rectangle edge; cannot be resolved at one-dot level (see Q13_vector_extraction.json)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "Vector point-centre containment = 707/1000 = 70.7% vs printed 70.8% (708/1000); binomial 95% CI [67.77, 73.51] contains both; one dot within 0.05 NM of the rectangle edge; NOT forced to 708. Production has no Monte Carlo implementation.",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": 70.7,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-13.monteCarlo.coverage",
@@ -1726,7 +1823,10 @@
    "unit": "dimensionless",
    "reviewStatus": "PASS",
    "independentNote": "Q-11 line 8 optimal coverage = 0.70",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-13.monteCarlo.podPercent",
@@ -1736,9 +1836,12 @@
    "difference": null,
    "sourcePage": "Q-13",
    "unit": "%",
-   "reviewStatus": "PASS",
-   "independentNote": "Figure N-10 NORMAL conditions curve digitized at C=0.70 = 50.46% (ideal curve 62.04%); difference vs printed 50.2% = +0.26 within chart-reading precision (+/-1.5%); normal curve selected per Ch 4.6.14 (vis 5 NM, ceiling 1500 ft, wind 35 kt, seas 3-5 ft are degraded conditions)",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "reviewStatus": "PASS_WITHIN_CHART_PRECISION",
+   "independentNote": "Figure N-10 NORMAL curve digitized at C=0.70 = 50.46% (ideal 62.04%); printed 50.2%; difference +0.26 < +/-1.5% chart precision; curve selected from Q-1 environment per Ch 4.6.14 BEFORE comparing with printed value",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": 50.46,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-13.monteCarlo.posPercent",
@@ -1748,9 +1851,12 @@
    "difference": null,
    "sourcePage": "Q-13",
    "unit": "%",
-   "reviewStatus": "REVIEW_REQUIRED",
-   "independentNote": "Printed displayed values 70.8% x 50.2% = 35.5416% -> ordinary rounding gives 35.5%, manual prints 35.6%; consistent with unrounded intermediates; printed values preserved",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "reviewStatus": "SOURCE_PRECISION_DISCREPANCY",
+   "independentNote": "70.8% x 50.2% = 35.5416% -> rounds to 35.5%, manual prints 35.6%; underlying unrounded intermediates not published; printed values preserved",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": null,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-13.monteCarlo.samplesPerColour",
@@ -1761,8 +1867,11 @@
    "sourcePage": "Q-13",
    "unit": "source unit shown by field/page",
    "reviewStatus": "PASS",
-   "independentNote": "vector extraction: exactly 500 markers per colour group (initial / left / right) plus 2 datum position marks",
-   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+   "independentNote": "vector extraction: exactly 500 markers per colour group + 2 datum position marks",
+   "validationRun": "appendix_n_q13 master validation (2026-11)",
+   "digitizedGraphValue": 500,
+   "appendixKInstructionValue": null,
+   "productionValue": null
   },
   {
    "field": "Q-7.line3VsLine6.sourceDiscrepancy",
@@ -2512,18 +2621,22 @@
   "harness": "tools/independent-iamsar-validation/appendix_n_q13 (independent of src/)",
   "artifacts": [
    "appendix_n_q13/APPENDIX_N_DIGITIZATION.json",
+   "appendix_n_q13/APPENDIX_N_Q13_FINAL_VALIDATION_REPORT.md",
    "appendix_n_q13/APPENDIX_N_DIGITIZATION_REPORT.md",
    "appendix_n_q13/Q13_MONTE_CARLO_VALIDATION.md",
    "appendix_n_q13/Q13_MONTE_CARLO_REPLICATION.json",
    "appendix_n_q13/results/Q6_Q7_BRANCH_RESULTS.json",
+   "appendix_n_q13/results/N_Q67_MC_TEST_RESULTS.json",
    "appendix_n_q13/results/MC_TEST_RESULTS.json",
    "appendix_n_q13/plots/"
   ],
   "summary": {
-   "Q6": "PASS (wind current 1.1328 +/- 0.0184 vs printed 1.13; set 044 from 014+30)",
-   "Q7": "SOURCE_DISCREPANCY (line 3 not reproducible from applicable N-3 curve; line 6 conflicts with K-29; LWe 0.3 matches no bracket)",
-   "Q13": "REVIEW_REQUIRED / STATISTICAL_RECONSTRUCTION (POC 707/1000 vs 708; area values disagree; POD 50.46 vs 50.2 PASS; POS 35.5416->35.5 vs printed 35.6)"
+   "Q6": "PASS_WITHIN_CHART_PRECISION (wind current 1.1328 +/- 0.0184 vs printed 1.13)",
+   "Q7": "SOURCE_DISCREPANCY / WORKSHEET_INSTRUCTION_DISCREPANCY / OBJECT_CATEGORY_AMBIGUOUS (line 3 provenance, line 6 vs K-29, LWe bracket)",
+   "Q13": "REVIEW_REQUIRED + STATISTICAL_RECONSTRUCTION (POC 707/1000 vs 708; area audit; POD PASS_WITHIN_CHART_PRECISION; POS SOURCE_PRECISION_DISCREPANCY)",
+   "productionComparison": "production CFV leeway (1.8034 kt via N3-M3) materially differs from independent leader-verified line (1.2792 kt via 4.004%/kt); production Datum/drift engines agree exactly with independent Branch A arithmetic; production has no Q-13 Monte Carlo or rectangle geometry"
   },
-  "printedValuesPreserved": true
+  "printedValuesPreserved": true,
+  "productionCodeModified": false
  }
 }
