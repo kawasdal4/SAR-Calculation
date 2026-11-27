@@ -1,19 +1,38 @@
 {
   "schema": "independent-iamsar-validation-fixtures/v1",
   "coordinateReference": "WGS 84, EPSG:4326; distances NM; bearings true",
-  "rectangle": { "center": { "lat": 0, "lng": 0 }, "lengthNm": 40, "widthNm": 20, "spacingNm": 2, "orientationsDegT": [90, 45, 135, 270], "expectedAreaNm2": 800, "expectedLaneCount": 10, "expectedSearchLegNm": 38, "directionOfCreep": "forward" },
+  "rectangle": { "center": { "lat": 0, "lng": 0 }, "lengthNm": 40, "widthNm": 20, "spacingNm": 2, "orientationsDegT": [90, 45, 135, 270], "expectedAreaNm2": 800, "expectedLaneCount": 10, "expectedSearchLegNm": 38, "directionOfCreep": "forward", "regionalCases": [
+    {"id":"ID-S8-80x40","center":{"lat":-8,"lng":115},"lengthNm":80,"widthNm":40,"spacingNm":2,"orientationDeg":90},
+    {"id":"ID-S2-120x80","center":{"lat":-2,"lng":130},"lengthNm":120,"widthNm":80,"spacingNm":4,"orientationDeg":45},
+    {"id":"ID-N3-30x18","center":{"lat":3,"lng":125},"lengthNm":30,"widthNm":18,"spacingNm":2,"orientationDeg":135}
+  ]},
   "areaAllocation": {
     "overall": { "lengthNm": 100, "widthNm": 40, "expectedAreaNm2": 4000 },
     "cases": [
       { "id": "B1", "aCenterEastNm": -25, "aLengthNm": 50, "bCenterEastNm": 25, "bLengthNm": 50, "expectedGapNm2": 0, "expectedOverlapNm2": 0 },
-      { "id": "B2", "aCenterEastNm": -25, "aLengthNm": 50, "bCenterEastNm": 25.1, "bLengthNm": 50, "expectedGapNm2": 4, "expectedOverlapNm2": 0 },
+      { "id": "B2", "aCenterEastNm": -25.05, "aLengthNm": 49.9, "bCenterEastNm": 25, "bLengthNm": 50, "expectedGapNm2": 4, "expectedOverlapNm2": 0, "fixtureNote": "Both assigned rectangles are kept inside the 100×40 NM Overall area; the 0.1 NM shared-boundary offset creates a 4 NM² intentional gap." },
       { "id": "B3", "aCenterEastNm": -25, "aLengthNm": 50, "bCenterEastNm": 24.95, "bLengthNm": 50.1, "expectedGapNm2": 0, "expectedOverlapNm2": 4, "fixtureNote": "To obtain 4 NM² overlap and zero gap while the union still covers a fixed 100×40 NM overall rectangle, A-2 is extended by 0.1 NM. A pure translation of two fixed 50×40 halves cannot satisfy both expectations." }
     ]
   },
   "csc": { "spacingNm": 2, "aircraftTasKts": 120, "legLengthNm": 10, "areaLengthNm": 20, "areaWidthNm": 12, "center": { "lat": 0, "lng": 0 }, "orientationDegT": 90, "turnTimeMinutes": 1, "vesselStartMinute": 0, "aircraftStartMinute": 0, "vesselStartEastNm": -9.833333333333, "vesselEndEastNm": 10.166666666667, "expectedVesselSpeedKts": 20, "expectedCycleMinutes": 6, "expectedVesselAdvanceNm": 2 }
   ,"appendixQ": {
-    "source": "IAMSAR Manual Vol II (2022), Appendix Q, printed Q-9–Q-11; PDF pp. 493–495",
-    "inputs": { "xNm": 29.6, "deNm": 11.25, "yNm": 0.1, "ddNm": 37.5, "sweepWidthsNm": [4.5, 4.6] },
-    "printed": { "effortsNm2": [2065.5, 3128], "totalEffortNm2": 5193.5, "e2Nm2": 1002.7, "eAtQ9Nm": 31.67, "eAtQ11Nm": 31.66, "zr": 5.18, "zrc": 5.18, "fsNormal": 1.1, "roNm": 34.83, "aoNm2": 7464, "co": 0.7, "soNm": [6.45, 6.45], "assignedSNm": [6.5, 6.5], "adjustedAreasNm2": [2983.5, 4420], "totalAdjustedNm2": 7403.5, "adjustedRadiusNm": 34.7 }
+    "source": "IAMSAR Manual Vol II (2022), Appendix Q, printed Q-1–Q-13; PDF pp. 485–497",
+    "inputs": { "xNm": 29.6, "deNm": 11.25, "yNm": 0.1, "ddNm": 37.5, "ztaNm2":5193.5, "fs":1.1,"sweepWidthsNm": [4.5, 4.6], "speedsKts":[180,200], "searchTimesHours":[2.55,3.4], "assignedSNm":[6.5,6.5] },
+    "printed": { "effortsNm2": [2065.5, 3128], "totalEffortNm2": 5193.5, "e2Nm2": 1002.7, "eAtQ9Nm": 31.67, "eAtQ11Nm": 31.66, "zr": 5.18, "zrc": 5.18, "fsNormal": 1.1, "roNm": 34.83, "aoNm2": 7464, "co": 0.7, "soNm": [6.45, 6.45], "assignedSNm": [6.5, 6.5], "adjustedAreasNm2": [2983.5, 4420], "totalAdjustedNm2": 7403.5, "adjustedRadiusNm": 34.7, "adjustedLengthNm":107, "adjustedWidthNm":69, "monteCarlo":{"areaNm2":7343,"pocPercent":70.8,"coverage":0.70,"podPercent":50.2,"posPercent":35.6} },
+    "sourcePages": [
+      {"page":"Q-1","pdfPage":485,"sourceVerified":true,"data":{"incident":"F/V Sample distress 25 Jan 2000 2145Z; reported DR 37-10N 065-45W; commence search 26 Jan 2000 1630Z","facilities":[{"id":"A-1","type":"C-130 Hercules","speedKts":180,"enduranceHours":3},{"id":"A-2","type":"P-3 Orion","speedKts":200,"enduranceHours":4}],"winds":[{"date":"26 Jan","time":"0000Z","directionDegT":175,"speedKts":32},{"date":"26 Jan","time":"0600Z","directionDegT":190,"speedKts":30},{"date":"26 Jan","time":"1200Z","directionDegT":210,"speedKts":35},{"date":"26 Jan","time":"1800Z","directionDegT":205,"speedKts":37},{"date":"27 Jan","time":"0000Z","directionDegT":200,"speedKts":32},{"date":"27 Jan","time":"0600Z","directionDegT":195,"speedKts":30},{"date":"27 Jan","time":"1200Z","directionDegT":195,"speedKts":30},{"date":"27 Jan","time":"1800Z","directionDegT":200,"speedKts":28}],"visibilityNm":5,"ceilingFt":1500,"seasFt":[3,5],"sunriseZ":1100,"sunsetZ":2200}},
+      {"page":"Q-2","pdfPage":486,"sourceVerified":true,"data":{"caseNumber":"00-001","planner":"SAR SCHOOL","datumNumber":1,"searchPlan":"A","searchObject":"medium displacement fishing vessel","startPositionType":"estimated incident position","positionDateTime":"252145Z JAN 2000","startingPosition":"37-10N 065-45W","commenceSearch":"261630Z JAN 2000","driftIntervalHours":18.75,"asw":{"directionDegT":194,"speedKts":31.72,"errorKts":0.3},"twc":{"directionDegT":57,"speedKts":1.86,"errorKts":0.42},"leewayLeft":{"directionDegT":324,"speedKts":1.3},"leewayRight":{"directionDegT":64,"speedKts":1.3},"leewayErrorKts":0.3}},
+      {"page":"Q-3","pdfPage":487,"sourceVerified":true,"data":{"driftLeft":{"directionDegT":21,"speedKts":2.21,"distanceNm":41.49},"driftRight":{"directionDegT":60,"speedKts":3.15,"distanceNm":59.14},"driftVelocityErrorKts":0.60,"leftDatum":"37-48.7N 065-26.3W","rightDatum":"37-39.6N 064-40.5W","divergenceDistanceNm":37.5,"e2Nm2":1002.7,"eNm":31.67,"separationRatio":1.18}},
+      {"page":"Q-4","pdfPage":488,"sourceVerified":true,"data":{"windObservations":[{"intervalHours":5.25,"directionDegT":175,"speedKts":32,"contributionNm":168},{"intervalHours":6,"directionDegT":190,"speedKts":30,"contributionNm":180},{"intervalHours":6,"directionDegT":210,"speedKts":35,"contributionNm":210},{"intervalHours":1.5,"directionDegT":205,"speedKts":37,"contributionNm":55.5}],"totalHours":18.75,"vectorDirectionDegT":194,"vectorMagnitudeNm":594.76,"aswSpeedKts":31.72,"aswErrorKts":5,"aswDriftVelocityErrorKts":0.3}},
+      {"page":"Q-5","pdfPage":489,"sourceVerified":true,"data":{"seaCurrentSource":"NOOSP NA6 1400","seaCurrent":{"directionDegT":75,"speedKts":0.8,"errorKts":0.3},"windCurrent":{"directionDegT":44,"speedKts":1.13,"errorKts":0.3},"computedTWC":{"directionDegT":57,"speedKts":1.86,"errorKts":0.42}}},
+      {"page":"Q-6","pdfPage":490,"sourceVerified":true,"data":{"downwindDirectionDegT":14,"windCurrentDivergenceDeg":30,"windCurrent":{"directionDegT":44,"speedKts":1.13,"errorKts":0.3},"lookupSource":"Figure N-1; chart-derived entries not independently digitized"}},
+      {"page":"Q-7","pdfPage":491,"sourceVerified":true,"data":{"leewayDivergenceDeg":50,"leewaySpeedKts":1.13,"leftDirectionDegT":324,"rightDirectionDegT":64,"leftRightLeewaySpeedKts":1.3,"leewayErrorKts":0.3,"lookupSource":"Figure N-2/N-3; chart-derived entries not independently digitized"}},
+      {"page":"Q-8","pdfPage":492,"sourceVerified":true,"data":{"initialPositionErrorXNm":29.6,"fixErrorNm":2,"drErrorPercent":15,"drDistanceNm":184,"drErrorNm":27.6,"driftIntervalHours":18.75,"driftVelocityErrorKts":0.6,"driftErrorDeNm":11.25,"facilityPositionErrorYNm":0.1}},
+      {"page":"Q-9","pdfPage":493,"sourceVerified":true,"data":{"e2Nm2":1002.7,"eNm":31.67}},
+      {"page":"Q-10","pdfPage":494,"sourceVerified":true,"data":{"facilities":[{"id":"A-1","speedKts":180,"searchEnduranceHours":2.55,"correctedSweepWidthNm":4.5,"effortNm2":2065.5},{"id":"A-2","speedKts":200,"searchEnduranceHours":3.4,"correctedSweepWidthNm":4.6,"effortNm2":3128}],"ztaNm2":5193.5,"separationRatio":1.18}},
+      {"page":"Q-11","pdfPage":495,"sourceVerified":true,"data":{"eNm":31.66,"effortFactorNm2":1002.7,"zr":5.18,"zrc":5.18,"normalFs":1.1,"roNm":34.83,"aoNm2":7464,"co":0.70,"soNm":[6.45,6.45],"assignedSNm":[6.5,6.5],"adjustedAreasNm2":[2983.5,4420],"totalAdjustedAreaNm2":7403.5,"adjustedRadiusNm":34.7}},
+      {"page":"Q-12","pdfPage":496,"sourceVerified":true,"data":{"adjustedLengthNm":107,"adjustedWidthNm":69}},
+      {"page":"Q-13","pdfPage":497,"sourceVerified":true,"data":{"monteCarlo":{"areaNm2":7343,"pocPercent":70.8,"coverage":0.70,"podPercent":50.2,"posPercent":35.6,"samplesPerColour":500},"independentMonteCarlo":"NOT_VALIDATED"}}
+    ]
   }
 }

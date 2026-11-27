@@ -239,7 +239,8 @@ export function validateIamsarCsc(input:{aircraft:IamsarMultiUnit|undefined;vess
   if(!aircraft?.plan.center||!(aircraft.plan.widthNm>0))missing.push('geometri area CS dan panjang leg L');if(!(aircraft && aircraft.plan.callSign))missing.push('identitas aircraft/call sign');if(!(input.aircraftTasKts&&input.aircraftTasKts>0))missing.push('Aircraft TAS (Va) terkonfirmasi');
   if(!input.plannedVesselSpeedKts||input.plannedVesselSpeedKts<=0)missing.push('kecepatan kapal yang direncanakan');if(!input.aircraftStartTime)missing.push('waktu mulai aircraft');if(!input.vesselStartTime)missing.push('waktu mulai vessel');
   if(!input.vesselTrackStart||!input.vesselTrackEnd||!(distanceNm(input.vesselTrackStart,input.vesselTrackEnd)>0))missing.push('titik awal dan akhir track vessel yang berbeda');
-  if(!(input.turnTimeMinutes>0))missing.push('waktu maneuver/turn antar-leg dari data kemampuan atau PIC');
+  if(!Number.isFinite(input.turnTimeMinutes)||input.turnTimeMinutes<0)missing.push('waktu maneuver/turn antar-leg tidak valid');
+  else if(input.turnTimeMinutes===0)warnings.push('Turn time 0 menit hanya baseline teoritis; bukan representasi manuver aktual.');
   let requiredSpeedKts:number|null=null;let planned=input.plannedVesselSpeedKts;
   let geometry=undefined as ReturnType<typeof computeAssetPatternGeometry>|undefined;
   if(aircraft&&input.finalSnm&&aircraft.plan.widthNm>0){const eff=resolveEffectiveTrackSpacing(aircraft.plan,input.finalSnm);geometry=computeAssetPatternGeometry(aircraft.plan,eff.sNm);const leg=geometry.result?.segments.find((s)=>s.legIndex===1)?.distanceNm;if(leg&&input.aircraftTasKts){requiredSpeedKts=cscSurfaceSpeedKts(input.finalSnm,input.aircraftTasKts,leg);}else if(!leg)missing.push('panjang leg CS yang dihasilkan engine');}

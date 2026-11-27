@@ -35,9 +35,10 @@ def rectangle(center,length,width,bearing):
 def parallel_sweep(center,length,width,spacing,bearing):
     """Small independent PS waypoint construction from Fig 5-6 geometry rules."""
     lanes=math.floor(width/spacing); margin=(width-(lanes-1)*spacing)/2 if lanes>1 else width/2
-    p=direct(*center,(bearing+270)%360,width/2-margin); p=direct(*p,(bearing+180)%360,length/2-margin); out=[p]
+    inset=spacing/2
+    p=direct(*center,(bearing+270)%360,width/2-margin); p=direct(*p,(bearing+180)%360,length/2-inset); out=[p]
     for i in range(lanes):
-        p=direct(*p,(bearing+(0 if i%2==0 else 180))%360,length-2*margin);out.append(p)
+        p=direct(*p,(bearing+(0 if i%2==0 else 180))%360,length-2*inset);out.append(p)
         if i<lanes-1:p=direct(*p,(bearing+90)%360,spacing);out.append(p)
     return out
 
@@ -68,3 +69,90 @@ def clip(subject,clipper):
 def csc(s,va,l):
     speed=s*va/(l+s); hours=(l+s)/va
     return {'vessel_speed_kts':speed,'cycle_hours':hours,'cycle_minutes':60*hours,'advance_nm':speed*hours}
+
+def vector_sum(vectors):
+    east=sum(m*math.sin(math.radians(b)) for b,m in vectors)
+    north=sum(m*math.cos(math.radians(b)) for b,m in vectors)
+    return {'magnitude':math.hypot(east,north),'bearing_deg_t':math.degrees(math.atan2(east,north))%360}
+
+def csc_schedule(segments, track_start, track_end, tas_kts, vessel_speed_kts, turn_minutes=0, phase_minutes=0):
+    """Independent straight-segment/midpoint schedule; no turn-radius model."""
+    track_bearing=inverse(track_start['lat'],track_start['lng'],track_end['lat'],track_end['lng'])[1]
+    rows=[]; prior=0.; search_leg=0
+    for seg in segments:
+        d,brg,_=inverse(seg['from']['lat'],seg['from']['lng'],seg['to']['lat'],seg['to']['lng'])
+        angle=abs((brg-track_bearing+90)%180-90)
+        if abs(angle-90)<=.5:
+            search_leg+=1
+            midpoint=direct(seg['from']['lat'],seg['from']['lng'],brg,d/2)
+            minute=phase_minutes+(prior+d/2)/tas_kts*60+max(0,search_leg-1)*turn_minutes
+            vessel=direct(track_start['lat'],track_start['lng'],track_bearing,vessel_speed_kts*minute/60)
+            sep,rel,_=inverse(midpoint[0],midpoint[1],vessel[0],vessel[1])
+            relative=math.radians(rel-track_bearing)
+            rows.append({'leg':search_leg,'expectedCrossingTimeMinutes':minute,'aircraftMidpoint':{'lat':midpoint[0],'lng':midpoint[1]},'vesselPosition':{'lat':vessel[0],'lng':vessel[1]},'alongTrackDifferenceNm':sep*math.cos(relative),'crossTrackDifferenceNm':sep*math.sin(relative),'separationNm':sep,'status':'CSC_OPERATIONAL_MISMATCH' if sep>.0002 else 'CSC_THEORETICAL_PASS'})
+        prior+=d
+    return rows
+
+def appendix_q(x_nm, de_nm, y_nm, dd_nm, zta_nm2, fs, sweep_widths_nm,
+               speeds_kts, times_hours, assigned_s_nm, printed):
+    """Independent Appendix Q F/V sample chain; inputs are explicit manual values."""
+    e2 = x_nm*x_nm + de_nm*de_nm + y_nm*y_nm
+    e = math.sqrt(e2)
+    ro = fs*e
+    ao = 4*ro*ro + 2*ro*dd_nm
+    co = zta_nm2/ao
+    so = [w/co for w in sweep_widths_nm]
+    efforts = [v*t*w for v,t,w in zip(speeds_kts,times_hours,sweep_widths_nm)]
+    calculated_zta = sum(efforts)
+    zr = calculated_zta/e2
+    a = [v*t*s for v,t,s in zip(speeds_kts,times_hours,assigned_s_nm)]
+    at = sum(a)
+    radius = (math.sqrt(dd_nm*dd_nm+4*at)-dd_nm)/4
+    values = {
+        'facilityEffortsNm2': efforts, 'totalEffortNm2': calculated_zta,
+        'e2Nm2': e2, 'eNm': e, 'zr': zr, 'zrc': zr, 'fs': fs,
+        'roNm': ro, 'aoNm2': ao, 'co': co,
+        'soNm': so, 'assignedSNm': list(assigned_s_nm), 'facilityAreasNm2': a,
+        'totalAdjustedAreaNm2': at, 'adjustedRadiusNm': radius,
+        'adjustedLengthNm': 2*radius+dd_nm, 'adjustedWidthNm': 2*radius,
+    }
+    printed_by_key = {
+        'facilityEffortsNm2': [('Q-10', x) for x in printed.get('effortsNm2', [])],
+        'totalEffortNm2': [('Q-10', printed.get('totalEffortNm2'))],
+        'e2Nm2': [('Q-9', printed.get('e2Nm2'))],
+        'eNm': [('Q-9', printed.get('eAtQ9Nm')), ('Q-11', printed.get('eAtQ11Nm'))],
+        'zr': [('Q-11', printed.get('zr'))],
+        'zrc': [('Q-11', printed.get('zrc'))],
+        'fs': [('Q-11', printed.get('fsNormal'))],
+        'roNm': [('Q-11', printed.get('roNm'))],
+        'aoNm2': [('Q-11', printed.get('aoNm2'))],
+        'co': [('Q-11', printed.get('co'))],
+        'soNm': [('Q-11', x) for x in printed.get('soNm', [])],
+        'assignedSNm': [('Q-11', x) for x in printed.get('assignedSNm', [])],
+        'facilityAreasNm2': [('Q-11', x) for x in printed.get('adjustedAreasNm2', [])],
+        'totalAdjustedAreaNm2': [('Q-11', printed.get('totalAdjustedNm2'))],
+        'adjustedRadiusNm': [('Q-11', printed.get('adjustedRadiusNm'))],
+        'adjustedLengthNm': [('Q-12', printed.get('adjustedLengthNm'))],
+        'adjustedWidthNm': [('Q-12', printed.get('adjustedWidthNm'))],
+    }
+    registry = []
+    for key, result in values.items():
+        references = printed_by_key.get(key, [])
+        if isinstance(result, list):
+            for idx, independent in enumerate(result):
+                page, source = references[idx] if idx < len(references) else ('', None)
+                registry.append({'field': key, 'index': idx+1, 'iamsarPrintedValue': source,
+                    'independentRecalculatedValue': independent,
+                    'difference': independent-source if source is not None else None,
+                    'roundedDisplayValue': round(independent, max(0, len(str(source).partition('.')[2])) if source is not None else 6) if source is not None else None,
+                    'sourcePage': page, 'unit': 'NM2' if 'Nm2' in key or 'Area' in key or 'Effort' in key else ('NM' if 'Nm' in key else 'dimensionless'),
+                    'reviewStatus': ('REVIEW_REQUIRED' if abs(independent-source)>0.5*10**(-max(0,len(str(source).partition('.')[2])))+1e-10 else 'PASS') if source is not None else 'NOT_VALIDATED'})
+        else:
+            for idx, (page, source) in enumerate(references or [('', None)], start=1):
+                registry.append({'field': key, 'index': idx, 'iamsarPrintedValue': source,
+                    'independentRecalculatedValue': result,
+                    'difference': result-source if source is not None else None,
+                    'roundedDisplayValue': round(result, max(0, len(str(source).partition('.')[2])) if source is not None else 6) if source is not None else None,
+                    'sourcePage': page, 'unit': 'NM2' if 'Nm2' in key or 'Area' in key or 'Effort' in key else ('NM' if 'Nm' in key else 'dimensionless'),
+                    'reviewStatus': ('REVIEW_REQUIRED' if abs(result-source)>0.5*10**(-max(0,len(str(source).partition('.')[2])))+1e-10 else 'PASS') if source is not None else 'NOT_VALIDATED'})
+    return {**values, 'registry': registry}

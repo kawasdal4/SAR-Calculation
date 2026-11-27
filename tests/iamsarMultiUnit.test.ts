@@ -93,4 +93,14 @@ describe('IAMSAR zones, area geometry and CSC', () => {
     expect(result.warnings.some((warning)=>warning.includes('search leg aircraft yang tidak tegak lurus'))).toBe(false);
     expect(result.missing).toEqual([]);
   });
+
+  it('accepts zero turn time only as an explicitly theoretical CSC baseline', () => {
+    const center={lat:0,lng:0};
+    const aircraft=rectangle('a','fixed-wing-aircraft',center,{code:'CS',lengthNm:40,widthNm:20,eaColumn:1,orientationDeg:90,commenceTime:'10:00'});
+    const vessel=rectangle('v','rescue-vessel',center,{code:'',commenceTime:'10:00'});
+    const result=validateIamsarCsc({aircraft,vessel,finalSnm:2,aircraftTasKts:100,plannedVesselSpeedKts:10,aircraftStartTime:'10:00',vesselStartTime:'10:00',turnTimeMinutes:0,vesselTrackStart:upsDirect(center,270,20),vesselTrackEnd:upsDirect(center,90,20)});
+    expect(result.missing).toEqual([]);
+    expect(result.midpointCrossings).toHaveLength(20);
+    expect(result.warnings.some((warning)=>warning.includes('baseline teoritis'))).toBe(true);
+  });
 });
