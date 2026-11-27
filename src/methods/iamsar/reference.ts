@@ -86,6 +86,11 @@ export function iamsarDocUrl(baseUrl: string, file: string): string {
   return `${base}/${encodeURIComponent(file)}`;
 }
 
+/** Same-origin document URL for browser viewers; avoids direct R2 iframe failures. */
+export function iamsarProxyDocUrl(file: string): string {
+  return `/api/iamsar-doc?file=${encodeURIComponent(file)}`;
+}
+
 /**
  * Tiga dokumen terverifikasi selalu tersedia; env build-time hanya override
  * base URL.
@@ -167,7 +172,7 @@ export function iamsarFormPageUrl(baseUrl: string, file: string, page: number): 
  * server-side oleh route (fallback bucket terverifikasi bila kosong).
  */
 export function iamsarWorksheetDocUrl(file: string): string {
-  return `/api/iamsar-doc?file=${encodeURIComponent(file)}`;
+  return iamsarProxyDocUrl(file);
 }
 
 /** Berkas sumber worksheet asli profil IAMSAR — Vol II 2022 (form K-x). */

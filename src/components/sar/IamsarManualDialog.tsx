@@ -5,7 +5,7 @@
  *
  * Menampilkan 3 volume IAMSAR Manual 2022 dari bucket R2 profil. Env build
  * dapat mengubah base URL, dengan fallback permanen ke bucket terverifikasi.
- * - URL selalu dibangun lewat iamsarDocUrl() (nama file ada spasinya).
+ * - PDF ditampilkan lewat proxy same-origin agar browser tidak gagal membuka R2 di iframe.
  * - Pencarian = find bawaan viewer PDF (keputusan TAHAP 5; full-text
  *   ditunda).
  * - Akses dokumen tetap lewat mekanisme login portal yang ada.
@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { iamsarDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs } from '@/methods/iamsar/reference';
+import { iamsarProxyDocUrl, iamsarReferenceDocs } from '@/methods/iamsar/reference';
 
 interface IamsarManualDialogProps {
   open: boolean;
@@ -30,10 +30,9 @@ interface IamsarManualDialogProps {
 
 export default function IamsarManualDialog({ open, onOpenChange }: IamsarManualDialogProps) {
   const docs = useMemo(() => iamsarReferenceDocs(), []);
-  const baseUrl = useMemo(() => iamsarReferenceBaseUrl(), []);
   const [selectedDocId, setSelectedDocId] = useState<string>(docs[0]?.id ?? '');
   const selectedDoc = docs.find((doc) => doc.id === selectedDocId) ?? docs[0];
-  const selectedUrl = baseUrl && selectedDoc ? `${iamsarDocUrl(baseUrl, selectedDoc.file)}#view=FitH` : null;
+  const selectedUrl = selectedDoc ? `${iamsarProxyDocUrl(selectedDoc.file)}#view=FitH` : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

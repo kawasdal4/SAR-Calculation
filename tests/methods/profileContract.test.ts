@@ -23,7 +23,7 @@ import {
 } from '../../src/methods/activeProfile';
 import { ausSarProfile } from '../../src/methods/aussar';
 import { iamsarProfile } from '../../src/methods/iamsar';
-import { DOCS_TEMPLATE, IAMSAR_REFERENCE_BASE_FALLBACK, IAMSAR_WORKSHEET_REFS, iamsarDocUrl, iamsarFormPageUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs, parseIamsarFormPages, R2_IAMSAR_BASE_ENV_KEY } from '../../src/methods/iamsar/reference';
+import { DOCS_TEMPLATE, IAMSAR_REFERENCE_BASE_FALLBACK, IAMSAR_WORKSHEET_REFS, iamsarDocUrl, iamsarFormPageUrl, iamsarProxyDocUrl, iamsarReferenceBaseUrl, iamsarReferenceDocs, parseIamsarFormPages, R2_IAMSAR_BASE_ENV_KEY } from '../../src/methods/iamsar/reference';
 import { canonical, loadGolden } from '../baseline/helpers';
 import {
   computeW2Row as shimComputeW2Row,
@@ -240,6 +240,12 @@ describe('Referensi IAMSAR — env & template (TAHAP 5)', () => {
     );
     expect(iamsarDocUrl('https://pub-x.r2.dev/SAR-Calc/', 'a b.pdf')).toBe(
       'https://pub-x.r2.dev/SAR-Calc/a%20b.pdf',
+    );
+  });
+
+  test('viewer PDF manual memakai proxy same-origin dan meng-encode nama file', () => {
+    expect(iamsarProxyDocUrl('iamsar 2022 vol 1.pdf')).toBe(
+      '/api/iamsar-doc?file=iamsar%202022%20vol%201.pdf',
     );
   });
 
