@@ -1,0 +1,36 @@
+{
+  "profile": "IAMSAR",
+  "scope": "Keputusan IAMSAR pending badge classification",
+  "notificationModel": "computed badge; no separate persisted queue found",
+  "sources": {
+    "datumAndCase": ["id.searchObject", "lw.entry", "Datum Worksheet", "probability/datum model"],
+    "windAndCurrent": ["Wind Current Worksheet", "TWC Worksheet", "wc.hemi", "twc.path"],
+    "effort": ["Effort Allocation L-7", "ea.cN.s", "ea.fsMode"],
+    "operation": ["Operation Group", "SRU Assignment", "Asset Allocation"],
+    "pattern": ["localStorage:sar.iamsar.pattern.v1", "Search Action Plan (where available)"]
+  },
+  "panelFields": [
+    {"panel":"A","field":"wc.hemi","owner":"Wind Current coordinate/calculation","kind":"derived","oldBadge":"counted when blank","newBadge":"excluded"},
+    {"panel":"A","field":"twc.path","owner":"TWC worksheet source choice","kind":"conditional planner decision/source data","oldBadge":"counted when blank","newBadge":"excluded from generic badge"},
+    {"panel":"A","field":"lw.entry/lw.errSub","owner":"Case/Leeway worksheet classification","kind":"case source data","oldBadge":"counted when blank","newBadge":"excluded"},
+    {"panel":"A","field":"ea.datumKind","owner":"Datum/probability model","kind":"derived/model input","oldBadge":"counted when blank","newBadge":"excluded"},
+    {"panel":"A","field":"ea.fsMode","owner":"Effort Allocation criteria","kind":"derived","oldBadge":"counted when blank","newBadge":"excluded"},
+    {"panel":"A","field":"ea.c1.s","owner":"Effort Allocation L-7 per SRU","kind":"linked calculation","oldBadge":"counted when blank","newBadge":"excluded"},
+    {"panel":"A","field":"ea.orientation","owner":"Datum movement/area geometry","kind":"derived or assessed source","oldBadge":"counted when blank","newBadge":"excluded"},
+    {"panel":"A","field":"map.domain","owner":"LKP/map settings","kind":"derived display setting","oldBadge":"counted when blank","newBadge":"excluded"},
+    {"panel":"A","field":"ea.areaShape/ea.ext/ea.extEnd","owner":"Search Area geometry","kind":"conditional planner decision","oldBadge":"counted when blank","newBadge":"counted only when applicable"},
+    {"panel":"B","field":"pattern.code","owner":"Search Action Plan or pattern store","kind":"planner decision unless already selected upstream","oldBadge":"counted when blank","newBadge":"counted when blank"},
+    {"panel":"B","field":"assetRef/speedKts/trackSpacingNm/orientationDeg","owner":"SRU Assignment/Asset Allocation/Effort Allocation/geometry","kind":"linked source or calculation","oldBadge":"counted when missing","newBadge":"excluded"},
+    {"panel":"B","field":"turnDirection/sector parameters","owner":"pattern-specific configuration","kind":"planner parameters","oldBadge":"conditionally counted","newBadge":"conditionally counted"},
+    {"panel":"C","field":"mode/multi-unit warnings/CSC completeness","owner":"Operation Group and coordinated planning workflow","kind":"planner choice, validation or source completeness","oldBadge":"counted with warnings","newBadge":"not included in decision badge; panel warnings remain visible"}
+  ],
+  "persistence": {
+    "decisionDraft": "React state in IamsarDecisionCenter until saved",
+    "worksheetValues": "IAMSAR form store via existing form persistence",
+    "pattern": "localStorage:sar.iamsar.pattern.v1",
+    "operationGroup": "localStorage key IAMSAR_OPERATION_GROUP_KEY",
+    "historicalAudit": "Operation Group audit array preserved"
+  },
+  "notificationChange": "Only explicit planner choices owned by the panel contribute to badge count. No existing stored values or historical audit entries were deleted.",
+  "ausSarModified": false
+}

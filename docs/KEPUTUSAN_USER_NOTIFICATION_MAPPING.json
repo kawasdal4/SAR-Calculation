@@ -1,0 +1,15 @@
+{
+  "profile": "IAMSAR",
+  "status": "partial implementation; full lifecycle not validated",
+  "notificationTypes": ["PLANNER_DECISION_REQUIRED", "REQUIRED_DATA_MISSING"],
+  "items": [
+    {"requirement":"Search Object unresolved","stableKey":"search-object:unresolved","source":"AI Assistant Search Object Card / id.searchObject","target":"AI Assistant","action":"Open AI Assistant","condition":"id.searchObject is empty","sourceClass":"required data or source confirmation"},
+    {"requirement":"SRU assignment missing","stableKey":"assignment:{assetId}","source":"Air/Sea Asset Allocation assignedSubArea and plansByAsset.subAreaId","target":"Air Asset Allocation or Sea Asset Allocation","action":"Open matching allocation tab","condition":"no assignedSubArea on SRU","sourceClass":"genuine planner decision"},
+    {"requirement":"Aircraft Search Altitude missing","stableKey":"altitude:{assetId}","source":"Operation Group / SRU Assignment plan.searchAltitudeM","target":"Operation Group / SRU Assignment popup","action":"Open IAMSAR decision popup","condition":"fixed wing or helicopter and altitude <= 0","sourceClass":"required data"},
+    {"requirement":"Pattern missing for assigned SRU","stableKey":"pattern:{assetId}:{subAreaId}","source":"Search Pattern / per-SRU Asset Allocation plan.code","target":"Search Pattern","action":"Open Search Pattern tab","condition":"SRU assigned and plan.code is empty","sourceClass":"genuine planner decision"}
+    ,{"requirement":"Operation mode unresolved for multiple active assignments","stableKey":"operation-mode:unresolved","source":"Operation Group local store","target":"Operation Group","action":"Open IAMSAR decision popup","condition":"more than one SRU assignment exists and Operation Group has no valid mode","sourceClass":"genuine planner decision"}
+  ],
+  "automaticValuesExcluded": ["confirmed Search Object", "S", "orientation", "search speed", "hemisphere", "search condition", "map domain", "upstream calculation pending"],
+  "deduplication": "notifications are deterministically derived from stable requirement keys; no append-only notification rows are created",
+  "lifecyclePersistence": "not implemented; unresolved items disappear when source state resolves; historical notification audit is not yet retained"
+}

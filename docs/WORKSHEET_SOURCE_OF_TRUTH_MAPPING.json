@@ -1,0 +1,15 @@
+{
+  "profile": "IAMSAR",
+  "mapping": [
+    {"value":"Search Object","owner":"AI Assistant confirmation -> shared IAMSAR form key id.searchObject","consumers":["Datum/Case header","Maritime WS 2 lookup","Land Search lookup"],"validation":"existing selection/card inspected; full scenario persistence not validated"},
+    {"value":"SRU availability/initial facts","owner":"Case AI tool -> Air/Sea Asset Allocation stores","consumers":["Effort Allocation","Zta","pattern plans"],"validation":"existing import/merge inspected"},
+    {"value":"SRU assignment","owner":"Air/Sea Asset Allocation asset.assignedSubArea / plan.subAreaId","consumers":["per-SRU pattern","Zta allocation"],"validation":"action notification added; complete downstream flow not validated"},
+    {"value":"Search Altitude","owner":"Operation Group / SRU Assignment plan.searchAltitudeM","consumers":["aircraft lookup and planning"],"validation":"missing-data action notification added"},
+    {"value":"W","owner":"Maritime WS 2 or existing Land Search Worksheet","consumers":["Zta authoritativeSweepWidthNm"],"validation":"existing source wiring inspected; no new formula changed"},
+    {"value":"OSE, Daylight, T, Z, Zta","owner":"existing Air/Sea Asset Allocation and Zta engine","consumers":["Effort Allocation / planning outputs"],"validation":"not re-computed in this change"},
+    {"value":"S","owner":"Effort Allocation L-7 final S","consumers":["asset patterns / geometry"],"validation":"notification excluded; complete per-assignment freshness not validated"},
+    {"value":"Pattern type","owner":"Search Action Plan or per-SRU Asset Allocation plan","consumers":["pattern geometry"],"validation":"missing assignment pattern notification added; duplicate owner remains to audit"},
+    {"value":"Operation mode","owner":"Operation Group local store","consumers":["multi-unit validation"],"validation":"existing authoritative store inspected; no duplicate mode notification added"},
+    {"value":"Map base layer","owner":"map display settings","consumers":["map rendering"],"validation":"not changed"}
+  ]
+}

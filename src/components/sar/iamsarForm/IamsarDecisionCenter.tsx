@@ -111,7 +111,16 @@ function assetKey(domain: 'udara' | 'laut', asset: SruAssetInput) {
   return `${domain}:${asset.id}`;
 }
 
-export default function IamsarDecisionCenter({ onShowTab }: { onShowTab: (tab: 'search-pattern' | 'ea' | 'zta' | 'ws1') => void }) {
+type UserActionNotification = {
+  id: string;
+  title: string;
+  reason: string;
+  destination: string;
+  tab?: string;
+  openAi?: boolean;
+};
+
+export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTab: (tab: string) => void; onOpenAI: () => void }) {
   const [open, setOpen] = useState(false);
   const { store, results } = useIamsarFormStoreLive();
   const assetAlloc = useIamsarAssetAllocSnapshot();
@@ -201,6 +210,56 @@ export default function IamsarDecisionCenter({ onShowTab }: { onShowTab: (tab: '
       plan: { ...(saved.plansByAsset?.[asset.id] ?? emptyAssetPatternPlan(asset.id)), ...(unitEdits[asset.id] ?? {}) },
     })));
   }, [assetAlloc, open, unitEdits, store.values]);
+  const actionNotifications = useMemo<UserActionNotification[]>(() => {
+    const items: UserActionNotification[] = [];
+    if (!store.values['id.searchObject']?.trim()) items.push({
+      id: 'search-object:unresolved', title: 'Konfirmasi Search Object',
+      reason: 'Objek pencarian belum dikonfirmasi pada kartu analisis kasus AI.',
+      destination: 'AI Assistant · kartu Konfirmasi Search Object', openAi: true,
+    });
+    for (const { domain, asset } of [
+      ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ domain: 'udara' as const, asset })),
+      ...(assetAlloc.laut?.assets ?? []).map((asset) => ({ domain: 'laut' as const, asset })),
+    ]) {
+      const plan = (domain === 'udara' ? assetAlloc.udara : assetAlloc.laut)?.plansByAsset?.[asset.id] ?? emptyAssetPatternPlan(asset.id);
+      const assigned = Boolean(asset.assignedSubArea && asset.assignedSubArea !== '-')
+        || Boolean(plan.subAreaId && plan.subAreaId !== '-');
+      if (!assigned) items.push({
+        id: `assignment:${asset.id}`, title: `Tetapkan Search Sub-area · ${asset.name}`,
+        reason: 'SRU tersedia, tetapi belum memiliki Search Sub-area. Penugasan tidak dibuat otomatis.',
+        destination: domain === 'udara' ? 'Air Asset Allocation' : 'Sea Asset Allocation',
+        tab: domain === 'udara' ? 'asset-allocation-udara' : 'asset-allocation-laut',
+      });
+      if (['fixed-wing-aircraft', 'helicopter'].includes(asset.type) && !(plan.searchAltitudeM > 0)) items.push({
+        id: `altitude:${asset.id}`, title: `Tetapkan Search Altitude · ${asset.name}`,
+        reason: 'Ketinggian pencarian SRU udara belum tersedia pada penugasan operasi.',
+        destination: 'Operation Group / SRU Assignment', tab: 'operation-group',
+      });
+      if (assigned && !plan.code && !readPatternInputs().code) items.push({
+        id: `pattern:${asset.id}:${plan.subAreaId}`, title: `Pilih Search Pattern · ${asset.name}`,
+        reason: 'Pola belum ditetapkan untuk assignment dan Search Sub-area ini.',
+        destination: 'Search Pattern / Search Action Plan', tab: 'search-pattern',
+      });
+    }
+    const assignedCount = [
+      ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ asset, plan: assetAlloc.udara?.plansByAsset?.[asset.id] })),
+      ...(assetAlloc.laut?.assets ?? []).map((asset) => ({ asset, plan: assetAlloc.laut?.plansByAsset?.[asset.id] })),
+    ].filter(({ asset, plan }) => Boolean(asset.assignedSubArea && asset.assignedSubArea !== '-')
+      || Boolean(plan?.subAreaId && plan.subAreaId !== '-')).length;
+    if (assignedCount > 1) {
+      let configuredMode = '';
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null') as { mode?: string } | null;
+        configuredMode = saved?.mode ?? '';
+      } catch { /* missing/corrupt Operation Group remains unresolved */ }
+      if (configuredMode !== 'single' && configuredMode !== 'multi') items.push({
+        id: 'operation-mode:unresolved', title: 'Tentukan mode koordinasi operasi',
+        reason: 'Beberapa SRU sudah memiliki assignment; planner perlu menetapkan single-unit atau coordinated multi-unit pada Operation Group.',
+        destination: 'Operation Group', tab: 'operation-group',
+      });
+    }
+    return items;
+  }, [store.values, assetAlloc]);
   const multiUnitWarnings = useMemo(() => validateIamsarMultiUnit(multiGroup, multiUnits), [multiGroup, multiUnits]);
   const operationOverlay = useMemo(() => buildIamsarMapOverlay(store, results), [store, results]);
   const geometryChecks = useMemo(() => validateIamsarSubAreas(multiUnits, operationOverlay.searchArea?.corners, multiGroup.zones), [multiUnits, operationOverlay.searchArea, multiGroup.zones]);
@@ -270,27 +329,24 @@ export default function IamsarDecisionCenter({ onShowTab }: { onShowTab: (tab: '
   const pendingCount = useMemo(() => {
     const values = open ? draft : store.values;
     const selectedDatumKind = values['ea.datumKind'] ?? '';
-    const requiredKeys = ['wc.hemi', 'twc.path', 'lw.entry', 'ea.datumKind', 'ea.fsMode', 'ea.c1.s', 'ea.orientation', 'map.domain'];
-    if (leewaySubcases.length > 0) requiredKeys.push('lw.errSub');
-    if (selectedDatumKind === 'leeway') requiredKeys.push('ea.areaShape');
-    if (selectedDatumKind === 'line') requiredKeys.push('ea.ext');
-    if (selectedDatumKind === 'line' && values['ea.ext'] === 'one') requiredKeys.push('ea.extEnd');
-    let count = requiredKeys.filter((key) => !values[key]).length;
-    count += Number(multiUnits.length >= 2 && multiGroup.mode === 'single');
-    if (multiGroup.mode === 'multi') {
-      count += multiUnitWarnings.length + zoneWarnings.length + geometryChecks.filter((check) => check.status !== 'PASS').length;
-      if (multiGroup.method === 'csc') count += cscCheck.missing.length + cscCheck.warnings.length;
+    // The badge is a planner-decision count, not a missing-data or validation
+    // count. Linked/calculated fields (S, orientation, speed, hemisphere,
+    // object/source data, search conditions and map domain) must not create a
+    // user-decision notification merely because their source has not arrived.
+    // Keep only explicit choices that this planning panel owns.
+    let count = actionNotifications.length;
+    if (selectedDatumKind === 'leeway') {
+      count += Number(!values['ea.areaShape']);
+      count += Number(values['ea.areaShapeConfirmed'] !== 'ya');
     }
-    if (selectedDatumKind === 'leeway' && values['ea.areaShapeConfirmed'] !== 'ya') count += 1;
-    count += Number(!patternDraft.code)
-      + Number(!(Number(patternDraft.trackSpacingNm) > 0) && !(Number(values['ea.c1.s']) > 0))
-      + Number(!(Number(patternDraft.speedKts) > 0))
-      + Number(!assetSelection)
-      + Number(!Number.isFinite(Number(patternDraft.orientationDeg)) || Number(patternDraft.orientationDeg) < 0 || Number(patternDraft.orientationDeg) >= 360)
-      + Number(['SS', 'VS'].includes(patternDraft.code) && !patternDraft.turnDirection)
-      + Number(patternDraft.code === 'VS' && (!(Number(patternDraft.sectorAngleDeg) > 0) || Number(patternDraft.sectorAngleDeg) > 360 || !(Number(patternDraft.sectorLegLengthNm) > 0) || Number(patternDraft.sectorLegCount) < 3));
+    if (selectedDatumKind === 'line') {
+      count += Number(!values['ea.ext']);
+      count += Number(values['ea.ext'] === 'one' && !values['ea.extEnd']);
+    }
+    count += Number(['SS', 'VS'].includes(patternDraft.code) && !patternDraft.turnDirection);
+    count += Number(patternDraft.code === 'VS' && (!(Number(patternDraft.sectorAngleDeg) > 0) || Number(patternDraft.sectorAngleDeg) > 360 || !(Number(patternDraft.sectorLegLengthNm) > 0) || Number(patternDraft.sectorLegCount) < 3));
     return count;
-  }, [open, draft, store.values, patternDraft, assetSelection, leewaySubcases.length, multiGroup.mode, multiGroup.method, multiUnits.length, multiUnitWarnings.length, zoneWarnings.length, geometryChecks, cscCheck]);
+  }, [open, draft, store.values, patternDraft, actionNotifications.length]);
 
   const selectAsset = (key: string) => {
     setAssetSelection(key);
@@ -406,6 +462,14 @@ export default function IamsarDecisionCenter({ onShowTab }: { onShowTab: (tab: '
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[calc(90vh-150px)] space-y-5 overflow-y-auto px-5 py-4">
+            {actionNotifications.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <h3 className="text-sm font-bold text-amber-950">Keputusan User · tindakan yang diperlukan</h3>
+              <p className="mt-1 text-[11px] text-amber-900">Nilai otomatis dan kalkulasi upstream tidak dibuat sebagai notifikasi. Setiap tindakan di bawah mengarah ke sumber yang berwenang.</p>
+              <ul className="mt-2 space-y-2">{actionNotifications.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-white p-2">
+                <div><p className="text-xs font-bold text-slate-900">{item.title}</p><p className="text-[11px] text-slate-600">{item.reason} <span className="font-semibold">Sumber: {item.destination}</span></p></div>
+                <button type="button" onClick={() => item.openAi ? onOpenAI() : item.tab === 'operation-group' ? window.dispatchEvent(new Event('sar:iamsar-open-decisions')) : item.tab && onShowTab(item.tab)} className="rounded bg-amber-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-amber-600">Buka sumber</button>
+              </li>)}</ul>
+            </section>}
             <section className="space-y-2">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">A. Data dan area pencarian</h3>

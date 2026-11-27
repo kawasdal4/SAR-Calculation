@@ -3566,7 +3566,7 @@ export default function Home() {
                   (Combined + Appendix I/J/K); IAMSAR → Referensi IAMSAR Vol I–III (R2). */}
               {activeProfile.id === 'iamsar' ? (
                 <>
-                  <IamsarDecisionCenter onShowTab={setActiveTab} />
+                  <IamsarDecisionCenter onShowTab={setActiveTab} onOpenAI={() => setIsAiChatOpen(true)} />
                   <button
                     type="button"
                     onClick={() => setIsIamsarManualOpen(true)}
