@@ -34,6 +34,40 @@ import {
   lookupPodIdeal,
   type DatumKindEffort,
 } from '@/methods/iamsar/podEffort';
+import { matchIamsarSearchObjectOption } from '@/methods/iamsar/searchObjectCatalog';
+
+export const IAMSAR_WS2_STORAGE_KEY = 'sar.iamsar.ws2.v1';
+export const IAMSAR_WS2_SEARCH_OBJECT_EVENT = 'sar:iamsar-ws2-search-object-updated';
+
+/** Map only objects represented by the maritime N-4 worksheet. */
+export function mapIamsarSearchObjectToWs2(raw: string): MarineObjectN4 | null {
+  const option = matchIamsarSearchObjectOption(raw);
+  if (!option) return null;
+  const label = option.label.toLowerCase();
+  if (label === 'person in water') return 'piw';
+  const raft = label.match(/(?:^(\d+)\s*[- ]?person\s*liferaft$|^raft\s*(\d+)\s*[- ]?person$)/);
+  const raftSize = raft?.[1] ?? raft?.[2];
+  if (raftSize && ['4', '6', '15', '25'].includes(raftSize)) return `liferaft-${raftSize}` as MarineObjectN4;
+  if (/^boat\s*<\s*5\s*m/.test(label)) return 'boat-lt5m';
+  const boat = label.match(/^boat\s*(7|12|24)\s*m/);
+  if (boat) return `boat-${boat[1]}m` as MarineObjectN4;
+  return null;
+}
+
+/** Keep the standalone WS2 panel in sync with the shared IAMSAR case identity. */
+export function syncIamsarWs2SearchObject(storage: Pick<Storage, 'getItem' | 'setItem'>, raw: string): MarineObjectN4 | '' {
+  const object = mapIamsarSearchObjectToWs2(raw) ?? '';
+  try {
+    const parsed = JSON.parse(storage.getItem(IAMSAR_WS2_STORAGE_KEY) ?? 'null') as
+      | { inputs?: Partial<IamsarWs2Inputs>; snapshot?: unknown }
+      | null;
+    const inputs = { ...IAMSAR_WS2_CLEAN_INPUTS, ...(parsed?.inputs ?? {}), object };
+    storage.setItem(IAMSAR_WS2_STORAGE_KEY, JSON.stringify({ inputs, snapshot: parsed?.snapshot ?? null }));
+  } catch {
+    /* invalid/unavailable storage: the mounted panel still receives the event */
+  }
+  return object;
+}
 
 export interface IamsarWs2Inputs {
   /** Tabel N-4 — tipe objek laut. */

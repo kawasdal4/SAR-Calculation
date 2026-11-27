@@ -24,8 +24,10 @@ import type { MarineObjectN4, WeatherBandN7 } from '@/methods/iamsar/sweepWidthN
 import type { DatumKindEffort } from '@/methods/iamsar/podEffort';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from './ProvenanceBadges';
 import { cn } from '@/lib/utils';
+import { loadIamsarFormStore, saveIamsarFormStore, withIamsarStoreEdited } from '@/lib/sar/iamsarFormState';
+import { IAMSAR_WS2_SEARCH_OBJECT_EVENT, IAMSAR_WS2_STORAGE_KEY, mapIamsarSearchObjectToWs2 } from '@/lib/sar/iamsarWs2State';
 
-const STORAGE_KEY = 'sar.iamsar.ws2.v1';
+const STORAGE_KEY = IAMSAR_WS2_STORAGE_KEY;
 
 // Label memakai ISTILAH ASLI IAMSAR Manual (Table N-4, tidak diterjemahkan).
 const OBJECT_LABELS: Record<MarineObjectN4, string> = {
@@ -54,12 +56,20 @@ function loadPersisted(carry: Ws1CarryContext | null): PersistedState {
   if (typeof window === 'undefined') return { inputs: defaults, snapshot: null };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { inputs: defaults, snapshot: null };
+    if (!raw) {
+      const sharedObject = mapIamsarSearchObjectToWs2(loadIamsarFormStore().values['id.searchObject'] ?? '');
+      return { inputs: sharedObject ? { ...defaults, object: sharedObject } : defaults, snapshot: null };
+    }
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (!parsed || typeof parsed !== 'object' || !parsed.inputs) {
       return { inputs: defaults, snapshot: null };
     }
-    return { inputs: parsed.inputs, snapshot: parsed.snapshot ?? null };
+    const storedObject = parsed.inputs.object;
+    const sharedObject = mapIamsarSearchObjectToWs2(loadIamsarFormStore().values['id.searchObject'] ?? '');
+    return {
+      inputs: { ...parsed.inputs, object: storedObject || sharedObject || '' as MarineObjectN4 },
+      snapshot: parsed.snapshot ?? null,
+    };
   } catch {
     return { inputs: defaults, snapshot: null };
   }
@@ -81,12 +91,32 @@ export default function IamsarSweepWidthWorksheet() {
     }
   }, [inputs, snapshot]);
 
+  useEffect(() => {
+    const syncObject = (event: Event) => {
+      const object = (event as CustomEvent<{ object?: MarineObjectN4 | '' }>).detail?.object;
+      if (object === undefined) return;
+      setState((prev) => ({ ...prev, inputs: { ...prev.inputs, object } }));
+    };
+    window.addEventListener(IAMSAR_WS2_SEARCH_OBJECT_EVENT, syncObject);
+    return () => window.removeEventListener(IAMSAR_WS2_SEARCH_OBJECT_EVENT, syncObject);
+  }, []);
+
   const inputsKey = useMemo(() => JSON.stringify(inputs), [inputs]);
   const results = useMemo(() => computeWs2Results(inputs), [inputs]);
   const staleness = ws1Staleness(snapshot, inputsKey);
 
-  const set = <K extends keyof IamsarWs2Inputs>(field: K, value: IamsarWs2Inputs[K]) =>
+  const set = <K extends keyof IamsarWs2Inputs>(field: K, value: IamsarWs2Inputs[K]) => {
     setState((prev) => ({ ...prev, inputs: { ...prev.inputs, [field]: value } }));
+    if (field === 'object') {
+      const store = loadIamsarFormStore();
+      const values = { ...store.values };
+      const aiFilled = { ...(store.aiFilled ?? {}) };
+      if (value) values['id.searchObject'] = OBJECT_LABELS[value as MarineObjectN4];
+      else delete values['id.searchObject'];
+      delete aiFilled['id.searchObject'];
+      saveIamsarFormStore(withIamsarStoreEdited({ ...store, values, aiFilled }));
+    }
+  };
 
   const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-mono focus:border-emerald-500 focus:outline-none';
 
@@ -156,7 +186,10 @@ export default function IamsarSweepWidthWorksheet() {
             <ProvenanceBadge status="VERIFIED" source="N-4/N-7" />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {select('Search object (N-4)', 'object', (Object.keys(OBJECT_LABELS) as MarineObjectN4[]).map((k) => ({ value: k, label: OBJECT_LABELS[k] })))}
+            {select('Search object (N-4)', 'object', [
+              { value: '' as MarineObjectN4, label: 'Select search object…' },
+              ...(Object.keys(OBJECT_LABELS) as MarineObjectN4[]).map((k) => ({ value: k, label: OBJECT_LABELS[k] })),
+            ])}
             {field('Visibility (NM)', 'visibilityNm')}
             {select('Weather (N-7)', 'weather', [
               { value: 'calm' as WeatherBandN7, label: 'Calm — winds ≤15 kts / seas ≤3 ft' },
