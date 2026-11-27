@@ -7,6 +7,9 @@
  *  - layar (SVG overlay — pt dikali faktor skala px/pt saat render), dan
  *  - ekspor PDF (overlayFormItems — pdf-lib menggambar di pt langsung),
  * sehingga posisi/ukuran/warna keduanya identik di semua zoom (aturan B.10).
+ * Ukuran teks isian dihitung dari lebar masing-masing kotak, lalu semua
+ * overlay teks pada satu form memakai ukuran terkecil yang diperlukan form
+ * itu agar besar huruf/angka tetap seragam di setiap worksheet.
  *
  * Precedensi nilai (aturan b.2): input = override tercatat > nilai mentah
  * store; computed = override tercatat > engine (lewat resolver per form).
@@ -28,6 +31,7 @@ import {
   fillMaxWidth,
   fillTextPlacement,
   fitFillText,
+  helveticaBoldTextWidth,
   FILL_COLOR,
   FILL_COLOR_DERIVED,
 } from './styleGuide';
@@ -290,6 +294,12 @@ export function computeOverlayItems(
 ): OverlayResult {
   const items: OverlayItem[] = [];
   const warnings: CalibrationWarning[] = [];
+  const fillCandidates: Array<{
+    field: IamsarFormField;
+    text: string;
+    derivedOnInput: boolean;
+    size: number;
+  }> = [];
   const fieldById = new Map(form.fields.map((f) => [f.id, f]));
   // KONDISI BERSIH (permintaan operator — setelah login / "Bersihkan Semua"):
   // store yang belum disentuh siapa pun → TANPA derivasi resolver, TANPA
@@ -342,20 +352,34 @@ export function computeOverlayItems(
       });
       continue;
     }
-    const place = fillTextPlacement(field.line, fit.width);
-    items.push({
-      kind: 'text',
-      role: field.kind === 'input' && !derivedOnInput ? 'input' : 'derived',
-      fieldId: field.id,
-      storeKey: field.storeKey,
-      page: field.page,
-      cx: place.cx,
-      baselineY: place.baselineY,
-      text,
-      size: fit.size,
-      width: fit.width,
-      color: field.kind === 'input' && !derivedOnInput ? 'fill' : 'derived',
-    });
+    fillCandidates.push({ field, text, derivedOnInput, size: fit.size });
+  }
+
+  // Seragamkan besar semua huruf/angka di worksheet aktif mengikuti nilai
+  // terkecil yang diperlukan salah satu isian. Ukur ulang lebar pada ukuran
+  // bersama agar pemusatan layar dan ekspor tetap memakai geometri yang sama.
+  const worksheetFontSize = fillCandidates.length
+    ? Math.min(...fillCandidates.map((candidate) => candidate.size))
+    : null;
+  if (worksheetFontSize !== null) {
+    for (const candidate of fillCandidates) {
+      const { field, text, derivedOnInput } = candidate;
+      const width = helveticaBoldTextWidth(text, worksheetFontSize);
+      const place = fillTextPlacement(field.line, width);
+      items.push({
+        kind: 'text',
+        role: field.kind === 'input' && !derivedOnInput ? 'input' : 'derived',
+        fieldId: field.id,
+        storeKey: field.storeKey,
+        page: field.page,
+        cx: place.cx,
+        baselineY: place.baselineY,
+        text,
+        size: worksheetFontSize,
+        width,
+        color: field.kind === 'input' && !derivedOnInput ? 'fill' : 'derived',
+      });
+    }
   }
 
   // CATATAN PENJABARAN PEMBULATAN B.7 (worksheet ADW, permintaan operator):
