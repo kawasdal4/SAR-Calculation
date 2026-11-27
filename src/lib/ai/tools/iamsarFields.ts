@@ -450,9 +450,9 @@ function normalizeIamsarRowVariation(formId: string, args: Record<string, unknow
         normalizedMap[`awa.A.1-r${r}-spd`] = String(spd);
       }
     } else {
-      const time = row.obsTime ?? row.time;
-      const dir = row.windDirFrom ?? row.dir ?? row.direction;
-      const spd = row.windSpeed ?? row.windSpeedKts ?? row.speed ?? row.spd;
+      const time = row.obsTime ?? row.timeObs ?? row.observationTime ?? row.time;
+      const dir = row.windDirFrom ?? row.windDirection ?? row.windDirectionDeg ?? row.directionDeg ?? row.dir ?? row.direction;
+      const spd = row.windSpeed ?? row.windSpeedKts ?? row.windSpeedKt ?? row.speedKts ?? row.speed ?? row.spd;
       if (time !== undefined && time !== null && time !== '') {
         normalizedMap[`asw.A.1-r${r}-time`] = String(time);
       }

@@ -134,11 +134,14 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
     // Angin lama diikat per JAM OBSERVASI ("0600") — jam obs 00/06/12/18 sama
     // di kedua mode sehingga ganti mode tidak memindah angin antar baris.
     const oldWind = new Map<string, { dir: string; spd: string }>();
+    const oldWindByRow = new Map<number, { dir: string; spd: string }>();
     rows.forEach((r) => {
-      const t = aswNormalizeClockText(v(`asw.A.1-r${r}-time`)) ?? v(`asw.A.1-r${r}-time`).trim();
+      const rawTime = v(`asw.A.1-r${r}-time`);
+      const t = aswNormalizeClockText(rawTime) ?? rawTime.trim();
       const d = v(`asw.A.1-r${r}-dir`).trim();
       const s = v(`asw.A.1-r${r}-spd`).trim();
       if (t && (d || s)) oldWind.set(t, { dir: d, spd: s });
+      else if (d || s) oldWindByRow.set(r, { dir: d, spd: s });
     });
     // Generator menulis "HH.MM" — dinormalkan ke HHMM rapat ("2230") karena
     // engine K-19 membaca interval 4 digit ("22.30" mentah terbaca desimal).
@@ -150,7 +153,7 @@ export default function IamsarAswCalcPanel({ store, results, setValue }: IamsarA
       setValue(`asw.A.1-r${r}-intFrom`, norm(g.timeStart));
       setValue(`asw.A.1-r${r}-intTo`, norm(g.timeEnd));
       setValue(`asw.A.1-r${r}-hours`, String(g.hours));
-      const w = oldWind.get(tObs);
+      const w = oldWind.get(tObs) ?? oldWindByRow.get(r);
       setValue(`asw.A.1-r${r}-dir`, w?.dir ?? '');
       setValue(`asw.A.1-r${r}-spd`, w?.spd ?? '');
     });

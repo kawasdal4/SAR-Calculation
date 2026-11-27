@@ -24,7 +24,7 @@ import {
   toBasarnasDtgZ,
 } from './iamsarAswIntervals';
 import { parseDegText } from './iamsarWs1State';
-import { formatBasarnasDateMmdd, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
+import { formatBasarnasDateMmdd, parseSarTimeToHours, toBasarnasTimeFormat } from '@/methods/aussar/aswTime';
 import { formatDmsDisplay } from '@/methods/iamsar/forms/overlay';
 
 export interface IamsarAiFieldUpdate {
@@ -162,15 +162,18 @@ export function autoEnrichIamsarAswIntervals(
     const time = result[`asw.A.1-r${r}-time`] ?? existingValues[`asw.A.1-r${r}-time`] ?? '';
     const dir = result[`asw.A.1-r${r}-dir`] ?? existingValues[`asw.A.1-r${r}-dir`] ?? '';
     const spd = result[`asw.A.1-r${r}-spd`] ?? existingValues[`asw.A.1-r${r}-spd`] ?? '';
-    if (time && dir && spd) rows.push({ r, obsTime: time, dir, spd });
+    // An AI row can contain valid wind values while its observation-time
+    // cell is absent/unparseable. Keep it by source row so the UI's generated
+    // HHMM label does not make us discard row-1 wind data during alignment.
+    if (dir.trim() !== '' || spd.trim() !== '') rows.push({ r, obsTime: time, dir, spd });
   }
-  if (rows.length < 2) return result;
+  if (rows.length === 0) return result;
 
   // ── Prioritas: potong jendela distress→datum ─────────────────────────
   const distress = (result['asw.distressTime'] ?? existingValues['asw.distressTime'] ?? '').trim();
   const datum = (result['asw.datumTime'] ?? existingValues['asw.datumTime'] ?? '').trim();
   if (distress && datum) {
-    const surface = rows.map((row) => ({
+    const surface = rows.filter((row) => row.obsTime.trim() && row.dir.trim() && row.spd.trim()).map((row) => ({
       obsTime: row.obsTime,
       windDirFrom: parseFloat(row.dir) || 0,
       windSpeedKts: parseFloat(row.spd) || 0,
@@ -183,9 +186,12 @@ export function autoEnrichIamsarAswIntervals(
       // apa adanya ("070" tetap 3 digit, template K-19), persis perilaku
       // panel ASW saat "Potong Jendela".
       const windByObs = new Map<string, { dir: string; spd: string }>();
+      const windBySourceRow = new Map<number, { dir: string; spd: string }>();
       rows.forEach((row) => {
         const t = aswNormalizeClockText(row.obsTime) ?? row.obsTime.trim();
-        if (t) windByObs.set(t, { dir: row.dir, spd: row.spd });
+        const wind = { dir: row.dir, spd: row.spd };
+        if (t && parseSarTimeToHours(row.obsTime)) windByObs.set(t, wind);
+        else windBySourceRow.set(row.r, wind);
       });
       for (let r = 1; r <= 8; r += 1) {
         const wr = winRows[r - 1];
@@ -194,7 +200,7 @@ export function autoEnrichIamsarAswIntervals(
           result[`asw.A.1-r${r}-intFrom`] = wr.intFrom;
           result[`asw.A.1-r${r}-intTo`] = wr.intTo;
           result[`asw.A.1-r${r}-hours`] = String(wr.hours);
-          const w = windByObs.get(wr.timeObs);
+          const w = windByObs.get(wr.timeObs) ?? windBySourceRow.get(r);
           result[`asw.A.1-r${r}-dir`] = w?.dir ?? '';
           result[`asw.A.1-r${r}-spd`] = w?.spd ?? '';
         } else {
