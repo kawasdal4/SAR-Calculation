@@ -1,0 +1,605 @@
+{
+ "figure": "N-3 Leeway rates for power vessels, sailing vessels and person-powered craft",
+ "printed_page": "N-3",
+ "physical_pdf_page": 445,
+ "source_pdf_sha256": "5dae33ffbe22142e25cbe9d1c861fb7eabff0662ff3d6689a641559416e3bd4b",
+ "digitization_method": "PDF vector dash-segment extraction; greedy collinear line grouping; leader/arrowhead geometry for label->curve assignment; visual cross-check on rendered crops (no OCR on curves)",
+ "axis_orientation": "wind speed on vertical (0-34 kt), leeway on horizontal REVERSED (0 right, 3 left)",
+ "n_dash_segments": 326,
+ "curves": [
+  {
+   "id": "C1",
+   "n_dashes": 33,
+   "residual_max_pt": 0.067,
+   "wind_range_kt": [
+    0.0,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.0,
+    1.05
+   ],
+   "slope_kt_per_kt": 0.029995,
+   "slope_pct": 2.999,
+   "intercept_kt": 0.0002,
+   "leeway_at_31.72_kt": 0.9517,
+   "label_via_leader": "Coastal fishing vessel (12.5 m, western Pacific) (+/-50 deg) [0.1 kts]"
+  },
+  {
+   "id": "C2",
+   "n_dashes": 30,
+   "residual_max_pt": 5.749,
+   "wind_range_kt": [
+    -0.09,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.038,
+    1.23
+   ],
+   "slope_kt_per_kt": 0.033963,
+   "slope_pct": 3.396,
+   "intercept_kt": 0.0417,
+   "leeway_at_31.72_kt": 1.119,
+   "label_via_leader": "Skiff, flat-bottom (<6 m) (+/-20 deg) [0.1 kts]"
+  },
+  {
+   "id": "C3",
+   "n_dashes": 30,
+   "residual_max_pt": 0.826,
+   "wind_range_kt": [
+    -0.02,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.008,
+    1.411
+   ],
+   "slope_kt_per_kt": 0.04004,
+   "slope_pct": 4.004,
+   "intercept_kt": 0.0092,
+   "leeway_at_31.72_kt": 1.2792,
+   "label_via_leader": "BRACE spans 'Commercial fishing vessels (14-30 m): Trollers/sampans/longliners (+/-50)[0.25]; Gill-netters (+/-35)[0.1]; Unknown type (+/-50)[0.35]' AND 'Sailing vessels with fin keel, shoal draft (+/-50) [0.25]' - both label groups share this single leader"
+  },
+  {
+   "id": "C4",
+   "n_dashes": 29,
+   "residual_max_pt": 5.199,
+   "wind_range_kt": [
+    0.9,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.105,
+    1.132
+   ],
+   "slope_kt_per_kt": 0.030117,
+   "slope_pct": 3.012,
+   "intercept_kt": 0.0777,
+   "leeway_at_31.72_kt": 1.033,
+   "label_via_leader": "Skiff, V-hull (<6 m) (+/-15 deg) [0.1 kts]"
+  },
+  {
+   "id": "C5",
+   "n_dashes": 28,
+   "residual_max_pt": 8.107,
+   "wind_range_kt": [
+    0.32,
+    33.01
+   ],
+   "leeway_range_kt": [
+    -0.06,
+    2.197
+   ],
+   "slope_kt_per_kt": 0.06905,
+   "slope_pct": 6.905,
+   "intercept_kt": -0.0825,
+   "leeway_at_31.72_kt": 2.1078,
+   "label_via_leader": "Sport boats 4.5-8.5 m cuddy/side console (+/-20 deg) [0.1 kts]"
+  },
+  {
+   "id": "C6",
+   "n_dashes": 25,
+   "residual_max_pt": 0.14,
+   "wind_range_kt": [
+    6.0,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.304,
+    2.595
+   ],
+   "slope_kt_per_kt": 0.079004,
+   "slope_pct": 7.9,
+   "intercept_kt": -0.17,
+   "leeway_at_31.72_kt": 2.336,
+   "label_via_leader": "Raft (2 inner tubes with frame) with sail (+/-35 deg) [0.15 kts]"
+  },
+  {
+   "id": "C7",
+   "n_dashes": 24,
+   "residual_max_pt": 0.064,
+   "wind_range_kt": [
+    0.0,
+    34.0
+   ],
+   "leeway_range_kt": [
+    0.0,
+    0.578
+   ],
+   "slope_kt_per_kt": 0.016987,
+   "slope_pct": 1.699,
+   "intercept_kt": 0.0003,
+   "leeway_at_31.72_kt": 0.5391,
+   "label_via_leader": "Skiff, V-hull, swamped (+/-15 deg) [0.1 kts]"
+  },
+  {
+   "id": "C8",
+   "n_dashes": 21,
+   "residual_max_pt": 0.098,
+   "wind_range_kt": [
+    7.0,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.261,
+    0.905
+   ],
+   "slope_kt_per_kt": 0.023013,
+   "slope_pct": 2.301,
+   "intercept_kt": 0.0998,
+   "leeway_at_31.72_kt": 0.8298,
+   "label_via_leader": "Windsurfer (+/-10 deg) [0.1 kts]"
+  },
+  {
+   "id": "C9",
+   "n_dashes": 18,
+   "residual_max_pt": 0.091,
+   "wind_range_kt": [
+    6.0,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.26,
+    0.695
+   ],
+   "slope_kt_per_kt": 0.015004,
+   "slope_pct": 1.5,
+   "intercept_kt": 0.1701,
+   "leeway_at_31.72_kt": 0.646,
+   "label_via_leader": "Bait/wharf box, full (365 kg) (+/-35)[0.1] or unknown loading (+/-35)[0.15]"
+  },
+  {
+   "id": "C10",
+   "n_dashes": 18,
+   "residual_max_pt": 0.056,
+   "wind_range_kt": [
+    6.0,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.27,
+    2.01
+   ],
+   "slope_kt_per_kt": 0.060005,
+   "slope_pct": 6.0,
+   "intercept_kt": -0.0899,
+   "leeway_at_31.72_kt": 1.8134,
+   "label_via_leader": "Raft (2 inner tubes with frame) no sail (+/-15 deg) [0.1 kts] (long shallow leader; starts at same x as L28 - column ambiguity between adjacent labels 'Raft no sail' and 'Skiff, V-hull, swamped' documented; assignment follows upper-label->long-leader visual trace and leeway-rate plausibility)"
+  }
+ ],
+ "low_wind_stubs": [
+  {
+   "id": "C11",
+   "n_dashes": 8,
+   "residual_max_pt": 0.094,
+   "wind_range_kt": [
+    8.01,
+    26.0
+   ],
+   "leeway_range_kt": [
+    0.29,
+    0.56
+   ],
+   "slope_kt_per_kt": 0.015013,
+   "slope_pct": 1.501,
+   "intercept_kt": 0.1699,
+   "leeway_at_31.72_kt": 0.6462
+  },
+  {
+   "id": "C12",
+   "n_dashes": 5,
+   "residual_max_pt": 0.058,
+   "wind_range_kt": [
+    21.0,
+    35.0
+   ],
+   "leeway_range_kt": [
+    0.357,
+    0.595
+   ],
+   "slope_kt_per_kt": 0.016984,
+   "slope_pct": 1.698,
+   "intercept_kt": 0.0004,
+   "leeway_at_31.72_kt": 0.5391
+  },
+  {
+   "id": "C13",
+   "n_dashes": 5,
+   "residual_max_pt": 0.066,
+   "wind_range_kt": [
+    12.0,
+    24.0
+   ],
+   "leeway_range_kt": [
+    0.63,
+    1.35
+   ],
+   "slope_kt_per_kt": 0.059984,
+   "slope_pct": 5.998,
+   "intercept_kt": -0.0897,
+   "leeway_at_31.72_kt": 1.813
+  },
+  {
+   "id": "C14",
+   "n_dashes": 4,
+   "residual_max_pt": 0.072,
+   "wind_range_kt": [
+    10.0,
+    22.0
+   ],
+   "leeway_range_kt": [
+    0.61,
+    1.438
+   ],
+   "slope_kt_per_kt": 0.069033,
+   "slope_pct": 6.903,
+   "intercept_kt": -0.0805,
+   "leeway_at_31.72_kt": 2.1092
+  },
+  {
+   "id": "C15",
+   "n_dashes": 4,
+   "residual_max_pt": 0.096,
+   "wind_range_kt": [
+    5.01,
+    16.0
+   ],
+   "leeway_range_kt": [
+    0.085,
+    0.272
+   ],
+   "slope_kt_per_kt": 0.017022,
+   "slope_pct": 1.702,
+   "intercept_kt": -0.0,
+   "leeway_at_31.72_kt": 0.5399
+  },
+  {
+   "id": "C16",
+   "n_dashes": 4,
+   "residual_max_pt": 0.065,
+   "wind_range_kt": [
+    17.01,
+    30.0
+   ],
+   "leeway_range_kt": [
+    0.491,
+    0.79
+   ],
+   "slope_kt_per_kt": 0.023041,
+   "slope_pct": 2.304,
+   "intercept_kt": 0.0992,
+   "leeway_at_31.72_kt": 0.8301
+  }
+ ],
+ "unassigned_dash_count": 40,
+ "leader_assignments": [
+  {
+   "id": "L23+arrow24",
+   "start": [
+    197.6,
+    330.2
+   ],
+   "arrow": [
+    203.8,
+    344.7
+   ],
+   "label": "Raft (2 inner tubes with frame) with sail (+/-35 deg) [0.15 kts]",
+   "assigned_curve": "C6",
+   "top_x": 205.05,
+   "arrow_dx_pt": 1.25
+  },
+  {
+   "id": "L19+arrow20",
+   "start": [
+    217.9,
+    330.5
+   ],
+   "arrow": [
+    230.65,
+    344.8
+   ],
+   "label": "Sport boats 4.5-8.5 m cuddy/side console (+/-20 deg) [0.1 kts]",
+   "assigned_curve": "C5",
+   "top_x": 245.61,
+   "arrow_dx_pt": 14.96
+  },
+  {
+   "id": "L34a+arrow35",
+   "start": [
+    243.5,
+    330.5
+   ],
+   "arrow": [
+    263.1,
+    345.1
+   ],
+   "label": "Sport fisher 5-30 m center console/walk-around (+/-20 deg) [0.1 kts]",
+   "assigned_curve": "C10",
+   "top_x": 264.6,
+   "arrow_dx_pt": 1.5
+  },
+  {
+   "id": "L21+arrow22",
+   "start": [
+    285.4,
+    331.7
+   ],
+   "arrow": [
+    323.6,
+    345.1
+   ],
+   "label": "BRACE spans 'Commercial fishing vessels (14-30 m): Trollers/sampans/longliners (+/-50)[0.25]; Gill-netters (+/-35)[0.1]; Unknown type (+/-50)[0.35]' AND 'Sailing vessels with fin keel, shoal draft (+/-50) [0.25]' - both label groups share this single leader",
+   "assigned_curve": "C3",
+   "top_x": 325.6,
+   "arrow_dx_pt": 2.0
+  },
+  {
+   "id": "L15+arrow16",
+   "start": [
+    326.2,
+    327.5
+   ],
+   "arrow": [
+    340.65,
+    343.9
+   ],
+   "label": "Skiff, flat-bottom (<6 m) (+/-20 deg) [0.1 kts]",
+   "assigned_curve": "C2",
+   "top_x": 343.94,
+   "arrow_dx_pt": 3.29
+  },
+  {
+   "id": "L11+arrow12",
+   "start": [
+    342.8,
+    330.5
+   ],
+   "arrow": [
+    352.3,
+    343.8
+   ],
+   "label": "Skiff, V-hull (<6 m) (+/-15 deg) [0.1 kts]",
+   "assigned_curve": "C4",
+   "top_x": 353.98,
+   "arrow_dx_pt": 1.68
+  },
+  {
+   "id": "L25+arrow26",
+   "start": [
+    380.1,
+    330.5
+   ],
+   "arrow": [
+    364.05,
+    345.0
+   ],
+   "label": "Coastal fishing vessel (12.5 m, western Pacific) (+/-50 deg) [0.1 kts]",
+   "assigned_curve": "C1",
+   "top_x": 362.29,
+   "arrow_dx_pt": 1.76
+  },
+  {
+   "id": "L36+L13+arrow14",
+   "start": [
+    404.7,
+    328.1
+   ],
+   "arrow": [
+    379.05,
+    345.6
+   ],
+   "label": "Windsurfer (+/-10 deg) [0.1 kts]",
+   "assigned_curve": "C8",
+   "top_x": 377.02,
+   "arrow_dx_pt": 2.03
+  },
+  {
+   "id": "L32+arrow33",
+   "start": [
+    438.6,
+    330.6
+   ],
+   "arrow": [
+    400.45,
+    345.0
+   ],
+   "label": "Bait/wharf box, full (365 kg) (+/-35)[0.1] or unknown loading (+/-35)[0.15]",
+   "assigned_curve": "C9",
+   "top_x": 398.39,
+   "arrow_dx_pt": 2.06
+  },
+  {
+   "id": "L28+arrow29",
+   "start": [
+    469.4,
+    331.7
+   ],
+   "arrow": [
+    412.25,
+    346.35
+   ],
+   "label": "Skiff, V-hull, swamped (+/-15 deg) [0.1 kts]",
+   "assigned_curve": "C7",
+   "top_x": 410.33,
+   "arrow_dx_pt": 1.92
+  },
+  {
+   "id": "L34b (shares arrow35)",
+   "start": [
+    469.4,
+    328.1
+   ],
+   "arrow": [
+    263.1,
+    345.1
+   ],
+   "label": "Raft (2 inner tubes with frame) no sail (+/-15 deg) [0.1 kts] (long shallow leader; starts at same x as L28 - column ambiguity between adjacent labels 'Raft no sail' and 'Skiff, V-hull, swamped' documented; assignment follows upper-label->long-leader visual trace and leeway-rate plausibility)",
+   "assigned_curve": "C10",
+   "top_x": 264.6,
+   "arrow_dx_pt": 1.5
+  }
+ ],
+ "shared_line_labels": [
+  {
+   "label": "Commercial fishing vessels (14-30 m): all three sub-categories share one speed line",
+   "shares": "C4"
+  },
+  {
+   "label": "Sailing vessels with fin keel, shoal draft (<9 m, sails down) (+/-50)[0.25]",
+   "shares": "C4"
+  },
+  {
+   "label": "Bait/wharf box lightly loaded (90 kg) (<6 m) (+/-15)[0.1]",
+   "shares": "C6 (adjacent; brace [8] spans its column)"
+  },
+  {
+   "label": "Coastal freighter (<=30 m) (+/-50)[0.25]",
+   "shares": "C7 (adjacent; brace [9] spans its column)"
+  },
+  {
+   "label": "Surfboard (+/-15)[0.25] / sea kayak (+/-15)[0.1]",
+   "shares": "C8/C9 region (no dedicated leader found)"
+  },
+  {
+   "label": "F/V debris (+/-10)[0.25]",
+   "shares": "C8 (divergence 10 deg matches Windsurfer leader column)"
+  }
+ ],
+ "fv_sample_mapping": {
+  "search_object_source_description": "75-foot (22.86 m) eastern-rigged side trawler (Q-1 para 4)",
+  "worksheet_label_Q2_Q7": "Medium displacement fishing vessel",
+  "candidate_categories_figure_N3": [
+   {
+    "group": "Commercial fishing vessels (14-30 m)",
+    "sub": "Trollers/sampans/longliners",
+    "divergence_deg": 50,
+    "probable_error_kt": 0.25,
+    "note": "sub-categories share ONE drawn speed line (verified: only one curve exists between the Sport fisher and Skiff flat-bottom lines over wind 17-34 kt)"
+   },
+   {
+    "group": "Commercial fishing vessels (14-30 m)",
+    "sub": "Gill-netters",
+    "divergence_deg": 35,
+    "probable_error_kt": 0.1,
+    "note": "shares the same speed line"
+   },
+   {
+    "group": "Commercial fishing vessels (14-30 m)",
+    "sub": "Unknown type",
+    "divergence_deg": 50,
+    "probable_error_kt": 0.35,
+    "note": "shares the same speed line"
+   }
+  ],
+  "category_mapping": {
+   "source_search_object_description": "75-foot eastern-rigged side trawler (power vessel)",
+   "figure_N2_suitability": "NOT SUITABLE - N-2 covers liferafts, survival craft and PIWs; F/V Sample is a power vessel. N-3 is the applicable figure.",
+   "selected_candidate": "Commercial fishing vessels (14-30 m) - 'Unknown type' as the only non-type-specific sub-category; side trawler is not listed as troller/sampan/longliner or gill-netter",
+   "alternative_candidates": [
+    "Trollers/sampans/longliners (rejected: vessel is a trawler)",
+    "Gill-netters (rejected: vessel is not a gill-netter)"
+   ],
+   "reason_for_selection": "Length 22.86 m falls inside the 14-30 m commercial group; no side-trawler curve exists in Figure N-3 (2022 edition); 'Unknown type' is the only category that does not assert a gear type the vessel does not have.",
+   "planner_confirmation": "PENDING - planner sign-off required before operational use",
+   "confidence": "LOW - mapping is ambiguous",
+   "status": "OBJECT CATEGORY MAPPING REQUIRED"
+  },
+  "digitized_vs_printed": {
+   "commercial_group_line_leeway_at_31.72_kt": 1.2792,
+   "printed_Q7_line3_kt": 1.13,
+   "difference_kt": 0.1492,
+   "digitization_uncertainty_kt": 0.03,
+   "finding": "Printed Q-7 line 3 (1.13 kt) cannot be reproduced from the applicable Commercial fishing vessels line at ASW 31.72 kt. The value matches instead the 'Skiff, flat-bottom (<6 m)' line (1.119 kt), a category inapplicable to a 22.86 m side trawler. Note Q-6 wind current (1.13 kt) equals Q-7 line 3 exactly, indicating a probable worksheet copy-through.",
+   "review_status": "SOURCE_DISCREPANCY"
+  },
+  "divergence_check": {
+   "printed_Q7_line4_deg": 50,
+   "candidates_matching_50_deg": [
+    "Trollers/sampans/longliners (+/-50)",
+    "Unknown type (+/-50)"
+   ],
+   "review_status": "PASS (consistent with Trollers or Unknown type sub-category)"
+  },
+  "probable_leeway_error_check": {
+   "printed_Q7_line7_kt": 0.3,
+   "bracket_values_available_kt": [
+    0.25,
+    0.1,
+    0.35
+   ],
+   "finding": "0.3 kt matches no bracket value printed on Figure N-3 for the applicable group ([0.25] Trollers, [0.1] Gill-netters, [0.35] Unknown type); no documented rounding rule justifies 0.25/0.35 -> 0.3.",
+   "review_status": "SOURCE_DISCREPANCY"
+  }
+ },
+ "uncertainty": {
+  "axis_wind_calibration_kt": 0.0041,
+  "axis_leeway_calibration_kt": 0.0006,
+  "curve_fit_and_dash_quantisation_kt": 0.03,
+  "total_leeway_uncertainty_kt": 0.0303,
+  "axis_wind_calibration": {
+   "m": -11.752786377708984,
+   "b": 757.5584795321639,
+   "max_residual_pt": 0.09167526659780378,
+   "rms_residual_pt": 0.0487233335324763,
+   "n": 18,
+   "ticks_kt": [
+    34,
+    32,
+    30,
+    28,
+    26,
+    24,
+    22,
+    20,
+    18,
+    16,
+    14,
+    12,
+    10,
+    8,
+    6,
+    4,
+    2,
+    0
+   ]
+  },
+  "axis_leeway_calibration": {
+   "m": -101.75,
+   "b": 469.125,
+   "max_residual_pt": 0.10000000000002274,
+   "rms_residual_pt": 0.05669467095138623,
+   "n": 7,
+   "ticks_kt": [
+    3.0,
+    2.5,
+    2.0,
+    1.5,
+    1.0,
+    0.5,
+    0.0
+   ],
+   "note": "axis reversed: 3 kt at left, 0 kt at right"
+  }
+ }
+}

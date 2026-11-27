@@ -1,0 +1,537 @@
+{
+ "figure": "N-10 POD graph - average probabilities of detection over an area for visual searches using parallel sweeps",
+ "printed_page": "N-17",
+ "physical_pdf_page": 459,
+ "source_pdf_sha256": "5dae33ffbe22142e25cbe9d1c861fb7eabff0662ff3d6689a641559416e3bd4b",
+ "digitization_method": "PDF vector polyline extraction (drawing group with both POD curves); curve identity from printed label leader arrows; linear interpolation between digitized vertices at C=0.70; no OCR",
+ "axis_calibration": {
+  "x": {
+   "m": 221.628204048454,
+   "b": 134.77342072193755,
+   "max_residual_pt": 0.7533248967422423,
+   "rms_residual_pt": 0.31657435420864855,
+   "n": 21,
+   "quantity": "coverage factor",
+   "points": [
+    [
+     0.0,
+     134.0200958251953
+    ],
+    [
+     0.1,
+     156.89209747314453
+    ],
+    [
+     0.2,
+     178.8880844116211
+    ],
+    [
+     0.3,
+     201.2680892944336
+    ],
+    [
+     0.4,
+     223.76409149169922
+    ],
+    [
+     0.5,
+     245.64009857177734
+    ],
+    [
+     0.6,
+     268.14012145996094
+    ],
+    [
+     0.7,
+     290.1401062011719
+    ],
+    [
+     0.8,
+     312.13609313964844
+    ],
+    [
+     0.9,
+     334.13209533691406
+    ],
+    [
+     1.0,
+     357.1321105957031
+    ],
+    [
+     1.1,
+     378.36412048339844
+    ],
+    [
+     1.2,
+     401.13612365722656
+    ],
+    [
+     1.3,
+     422.5121307373047
+    ],
+    [
+     1.4,
+     445.0121307373047
+    ],
+    [
+     1.5,
+     467.13612365722656
+    ],
+    [
+     1.6,
+     489.26011657714844
+    ],
+    [
+     1.7,
+     511.8841247558594
+    ],
+    [
+     1.8,
+     533.5120544433594
+    ],
+    [
+     1.9,
+     555.6360473632812
+    ],
+    [
+     2.0,
+     577.8280639648438
+    ]
+   ]
+  },
+  "y": {
+   "m": -2.6385317715731533,
+   "b": 398.76878356933594,
+   "max_residual_pt": 0.5439897017045041,
+   "rms_residual_pt": 0.1846331937926935,
+   "n": 11,
+   "quantity": "POD (%)",
+   "points": [
+    [
+     0.0,
+     398.64222717285156
+    ],
+    [
+     10.0,
+     372.3942413330078
+    ],
+    [
+     20.0,
+     345.8902130126953
+    ],
+    [
+     30.0,
+     319.64222717285156
+    ],
+    [
+     40.0,
+     293.13819885253906
+    ],
+    [
+     50.0,
+     267.3861846923828
+    ],
+    [
+     60.0,
+     240.3861846923828
+    ],
+    [
+     70.0,
+     214.13819885253906
+    ],
+    [
+     80.0,
+     187.63417053222656
+    ],
+    [
+     90.0,
+     161.13014221191406
+    ],
+    [
+     100.0,
+     134.8821563720703
+    ]
+   ]
+  }
+ },
+ "curves": {
+  "ideal": {
+   "n_vertices": 37,
+   "arrow_tip_distance_pt": 5.83,
+   "pod_at_C070_pct": 62.04,
+   "coverage_range": [
+    0.0,
+    1.5
+   ],
+   "digitized_points": [
+    {
+     "coverage": 0.0002,
+     "pod_pct": 0.087
+    },
+    {
+     "coverage": 0.0507,
+     "pod_pct": 5.069
+    },
+    {
+     "coverage": 0.1005,
+     "pod_pct": 10.059
+    },
+    {
+     "coverage": 0.1502,
+     "pod_pct": 14.977
+    },
+    {
+     "coverage": 0.2,
+     "pod_pct": 19.896
+    },
+    {
+     "coverage": 0.2497,
+     "pod_pct": 24.679
+    },
+    {
+     "coverage": 0.3003,
+     "pod_pct": 29.398
+    },
+    {
+     "coverage": 0.3508,
+     "pod_pct": 33.975
+    },
+    {
+     "coverage": 0.4005,
+     "pod_pct": 38.496
+    },
+    {
+     "coverage": 0.4503,
+     "pod_pct": 42.873
+    },
+    {
+     "coverage": 0.4751,
+     "pod_pct": 44.958
+    },
+    {
+     "coverage": 0.5,
+     "pod_pct": 47.051
+    },
+    {
+     "coverage": 0.5498,
+     "pod_pct": 51.094
+    },
+    {
+     "coverage": 0.5755,
+     "pod_pct": 53.045
+    },
+    {
+     "coverage": 0.6003,
+     "pod_pct": 54.93
+    },
+    {
+     "coverage": 0.6508,
+     "pod_pct": 58.576
+    },
+    {
+     "coverage": 0.7005,
+     "pod_pct": 62.077
+    },
+    {
+     "coverage": 0.7503,
+     "pod_pct": 65.38
+    },
+    {
+     "coverage": 0.7752,
+     "pod_pct": 66.996
+    },
+    {
+     "coverage": 0.8,
+     "pod_pct": 68.548
+    },
+    {
+     "coverage": 0.8249,
+     "pod_pct": 70.028
+    },
+    {
+     "coverage": 0.8498,
+     "pod_pct": 71.445
+    },
+    {
+     "coverage": 0.9004,
+     "pod_pct": 74.207
+    },
+    {
+     "coverage": 0.9509,
+     "pod_pct": 76.769
+    },
+    {
+     "coverage": 1.0006,
+     "pod_pct": 79.125
+    },
+    {
+     "coverage": 1.0503,
+     "pod_pct": 81.345
+    },
+    {
+     "coverage": 1.0752,
+     "pod_pct": 82.356
+    },
+    {
+     "coverage": 1.1001,
+     "pod_pct": 83.367
+    },
+    {
+     "coverage": 1.1249,
+     "pod_pct": 84.314
+    },
+    {
+     "coverage": 1.1498,
+     "pod_pct": 85.19
+    },
+    {
+     "coverage": 1.2003,
+     "pod_pct": 86.877
+    },
+    {
+     "coverage": 1.2501,
+     "pod_pct": 88.421
+    },
+    {
+     "coverage": 1.2998,
+     "pod_pct": 89.837
+    },
+    {
+     "coverage": 1.3496,
+     "pod_pct": 91.055
+    },
+    {
+     "coverage": 1.4001,
+     "pod_pct": 92.193
+    },
+    {
+     "coverage": 1.4507,
+     "pod_pct": 93.204
+    },
+    {
+     "coverage": 1.5004,
+     "pod_pct": 94.151
+    }
+   ]
+  },
+  "normal": {
+   "n_vertices": 47,
+   "arrow_tip_distance_pt": 5.93,
+   "pod_at_C070_pct": 50.46,
+   "coverage_range": [
+    0.0,
+    2.0
+   ],
+   "digitized_points": [
+    {
+     "coverage": 0.0002,
+     "pod_pct": 0.087
+    },
+    {
+     "coverage": 0.0251,
+     "pod_pct": 2.506
+    },
+    {
+     "coverage": 0.0507,
+     "pod_pct": 4.869
+    },
+    {
+     "coverage": 0.0756,
+     "pod_pct": 7.297
+    },
+    {
+     "coverage": 0.1005,
+     "pod_pct": 9.582
+    },
+    {
+     "coverage": 0.1254,
+     "pod_pct": 11.81
+    },
+    {
+     "coverage": 0.1502,
+     "pod_pct": 14.03
+    },
+    {
+     "coverage": 0.1751,
+     "pod_pct": 16.124
+    },
+    {
+     "coverage": 0.2,
+     "pod_pct": 18.209
+    },
+    {
+     "coverage": 0.2249,
+     "pod_pct": 20.23
+    },
+    {
+     "coverage": 0.2497,
+     "pod_pct": 22.188
+    },
+    {
+     "coverage": 0.3003,
+     "pod_pct": 26.024
+    },
+    {
+     "coverage": 0.3508,
+     "pod_pct": 29.661
+    },
+    {
+     "coverage": 0.4005,
+     "pod_pct": 33.1
+    },
+    {
+     "coverage": 0.4254,
+     "pod_pct": 34.715
+    },
+    {
+     "coverage": 0.4503,
+     "pod_pct": 36.339
+    },
+    {
+     "coverage": 0.5,
+     "pod_pct": 39.434
+    },
+    {
+     "coverage": 0.5498,
+     "pod_pct": 42.403
+    },
+    {
+     "coverage": 0.6003,
+     "pod_pct": 45.228
+    },
+    {
+     "coverage": 0.6508,
+     "pod_pct": 47.927
+    },
+    {
+     "coverage": 0.7005,
+     "pod_pct": 50.489
+    },
+    {
+     "coverage": 0.7503,
+     "pod_pct": 52.909
+    },
+    {
+     "coverage": 0.8,
+     "pod_pct": 55.201
+    },
+    {
+     "coverage": 0.8498,
+     "pod_pct": 57.357
+    },
+    {
+     "coverage": 0.9004,
+     "pod_pct": 59.451
+    },
+    {
+     "coverage": 0.9509,
+     "pod_pct": 61.472
+    },
+    {
+     "coverage": 1.0006,
+     "pod_pct": 63.359
+    },
+    {
+     "coverage": 1.0503,
+     "pod_pct": 65.173
+    },
+    {
+     "coverage": 1.1001,
+     "pod_pct": 66.86
+    },
+    {
+     "coverage": 1.1498,
+     "pod_pct": 68.476
+    },
+    {
+     "coverage": 1.2003,
+     "pod_pct": 70.028
+    },
+    {
+     "coverage": 1.2501,
+     "pod_pct": 71.445
+    },
+    {
+     "coverage": 1.2998,
+     "pod_pct": 72.861
+    },
+    {
+     "coverage": 1.3496,
+     "pod_pct": 74.206
+    },
+    {
+     "coverage": 1.4001,
+     "pod_pct": 75.488
+    },
+    {
+     "coverage": 1.4507,
+     "pod_pct": 76.697
+    },
+    {
+     "coverage": 1.5004,
+     "pod_pct": 77.844
+    },
+    {
+     "coverage": 1.5502,
+     "pod_pct": 78.926
+    },
+    {
+     "coverage": 1.5998,
+     "pod_pct": 79.937
+    },
+    {
+     "coverage": 1.6495,
+     "pod_pct": 80.947
+    },
+    {
+     "coverage": 1.7001,
+     "pod_pct": 81.887
+    },
+    {
+     "coverage": 1.7506,
+     "pod_pct": 82.762
+    },
+    {
+     "coverage": 1.8004,
+     "pod_pct": 83.637
+    },
+    {
+     "coverage": 1.8501,
+     "pod_pct": 84.449
+    },
+    {
+     "coverage": 1.8999,
+     "pod_pct": 85.189
+    },
+    {
+     "coverage": 1.9496,
+     "pod_pct": 85.93
+    },
+    {
+     "coverage": 2.0001,
+     "pod_pct": 86.606
+    }
+   ]
+  }
+ },
+ "evaluation": {
+  "coverage_factor_Q13": 0.7,
+  "digitized_POD_normal_pct": 50.46,
+  "digitized_POD_ideal_pct": 62.04,
+  "printed_POD_Q13_pct": 50.2,
+  "difference_normal_pct": 0.26,
+  "chart_reading_precision_pct": 1.5,
+  "curve_environment": {
+   "search_conditions_Q1": {
+    "visibility_nm": 5,
+    "ceiling_ft": 1500,
+    "wind": "210T/35 kt",
+    "seas_ft": "3-5"
+   },
+   "curve_selection_rule": "IAMSAR Ch 4.6.14: upper curve may be used in ideal conditions, lower curve should be used in normal conditions, intermediate values when conditions lie between.",
+   "rationale": "F/V Sample on-scene conditions (visibility 5 NM, ceiling 1500 ft, winds 210T/35 kt, seas 3-5 ft, fixed-wing aircraft) are degraded relative to ideal (ideal typically: visibility >=10 NM, ceiling >=3000 ft, calm seas). The NORMAL conditions curve is therefore the applicable curve; the IDEAL curve value is reported for comparison only.",
+   "selected_curve": "normal"
+  },
+  "review_status": "PASS"
+ }
+}

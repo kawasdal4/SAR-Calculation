@@ -1,2421 +1,2529 @@
 {
-  "source": "IAMSAR Manual Vol II (2022), Appendix Q, printed Q-1–Q-13; PDF pp. 485–497",
-  "pages": [
-    {
-      "page": "Q-1",
-      "pdfPage": 485,
-      "sourceVerified": true,
-      "data": {
-        "incident": "F/V Sample distress 25 Jan 2000 2145Z; reported DR 37-10N 065-45W; commence search 26 Jan 2000 1630Z",
-        "facilities": [
-          {
-            "id": "A-1",
-            "type": "C-130 Hercules",
-            "speedKts": 180,
-            "enduranceHours": 3
-          },
-          {
-            "id": "A-2",
-            "type": "P-3 Orion",
-            "speedKts": 200,
-            "enduranceHours": 4
-          }
-        ],
-        "winds": [
-          {
-            "date": "26 Jan",
-            "time": "0000Z",
-            "directionDegT": 175,
-            "speedKts": 32
-          },
-          {
-            "date": "26 Jan",
-            "time": "0600Z",
-            "directionDegT": 190,
-            "speedKts": 30
-          },
-          {
-            "date": "26 Jan",
-            "time": "1200Z",
-            "directionDegT": 210,
-            "speedKts": 35
-          },
-          {
-            "date": "26 Jan",
-            "time": "1800Z",
-            "directionDegT": 205,
-            "speedKts": 37
-          },
-          {
-            "date": "27 Jan",
-            "time": "0000Z",
-            "directionDegT": 200,
-            "speedKts": 32
-          },
-          {
-            "date": "27 Jan",
-            "time": "0600Z",
-            "directionDegT": 195,
-            "speedKts": 30
-          },
-          {
-            "date": "27 Jan",
-            "time": "1200Z",
-            "directionDegT": 195,
-            "speedKts": 30
-          },
-          {
-            "date": "27 Jan",
-            "time": "1800Z",
-            "directionDegT": 200,
-            "speedKts": 28
-          }
-        ],
-        "visibilityNm": 5,
-        "ceilingFt": 1500,
-        "seasFt": [
-          3,
-          5
-        ],
-        "sunriseZ": 1100,
-        "sunsetZ": 2200
-      }
-    },
-    {
-      "page": "Q-2",
-      "pdfPage": 486,
-      "sourceVerified": true,
-      "data": {
-        "caseNumber": "00-001",
-        "planner": "SAR SCHOOL",
-        "datumNumber": 1,
-        "searchPlan": "A",
-        "searchObject": "medium displacement fishing vessel",
-        "startPositionType": "estimated incident position",
-        "positionDateTime": "252145Z JAN 2000",
-        "startingPosition": "37-10N 065-45W",
-        "commenceSearch": "261630Z JAN 2000",
-        "driftIntervalHours": 18.75,
-        "asw": {
-          "directionDegT": 194,
-          "speedKts": 31.72,
-          "errorKts": 0.3
-        },
-        "twc": {
-          "directionDegT": 57,
-          "speedKts": 1.86,
-          "errorKts": 0.42
-        },
-        "leewayLeft": {
-          "directionDegT": 324,
-          "speedKts": 1.3
-        },
-        "leewayRight": {
-          "directionDegT": 64,
-          "speedKts": 1.3
-        },
-        "leewayErrorKts": 0.3
-      }
-    },
-    {
-      "page": "Q-3",
-      "pdfPage": 487,
-      "sourceVerified": true,
-      "data": {
-        "driftLeft": {
-          "directionDegT": 21,
-          "speedKts": 2.21,
-          "distanceNm": 41.49
-        },
-        "driftRight": {
-          "directionDegT": 60,
-          "speedKts": 3.15,
-          "distanceNm": 59.14
-        },
-        "driftVelocityErrorKts": 0.6,
-        "leftDatum": "37-48.7N 065-26.3W",
-        "rightDatum": "37-39.6N 064-40.5W",
-        "divergenceDistanceNm": 37.5,
-        "e2Nm2": 1002.7,
-        "eNm": 31.67,
-        "separationRatio": 1.18
-      }
-    },
-    {
-      "page": "Q-4",
-      "pdfPage": 488,
-      "sourceVerified": true,
-      "data": {
-        "windObservations": [
-          {
-            "intervalHours": 5.25,
-            "directionDegT": 175,
-            "speedKts": 32,
-            "contributionNm": 168
-          },
-          {
-            "intervalHours": 6,
-            "directionDegT": 190,
-            "speedKts": 30,
-            "contributionNm": 180
-          },
-          {
-            "intervalHours": 6,
-            "directionDegT": 210,
-            "speedKts": 35,
-            "contributionNm": 210
-          },
-          {
-            "intervalHours": 1.5,
-            "directionDegT": 205,
-            "speedKts": 37,
-            "contributionNm": 55.5
-          }
-        ],
-        "totalHours": 18.75,
-        "vectorDirectionDegT": 194,
-        "vectorMagnitudeNm": 594.76,
-        "aswSpeedKts": 31.72,
-        "aswErrorKts": 5,
-        "aswDriftVelocityErrorKts": 0.3
-      }
-    },
-    {
-      "page": "Q-5",
-      "pdfPage": 489,
-      "sourceVerified": true,
-      "data": {
-        "seaCurrentSource": "NOOSP NA6 1400",
-        "seaCurrent": {
-          "directionDegT": 75,
-          "speedKts": 0.8,
-          "errorKts": 0.3
-        },
-        "windCurrent": {
-          "directionDegT": 44,
-          "speedKts": 1.13,
-          "errorKts": 0.3
-        },
-        "computedTWC": {
-          "directionDegT": 57,
-          "speedKts": 1.86,
-          "errorKts": 0.42
-        }
-      }
-    },
-    {
-      "page": "Q-6",
-      "pdfPage": 490,
-      "sourceVerified": true,
-      "data": {
-        "downwindDirectionDegT": 14,
-        "windCurrentDivergenceDeg": 30,
-        "windCurrent": {
-          "directionDegT": 44,
-          "speedKts": 1.13,
-          "errorKts": 0.3
-        },
-        "lookupSource": "Figure N-1; chart-derived entries not independently digitized"
-      }
-    },
-    {
-      "page": "Q-7",
-      "pdfPage": 491,
-      "sourceVerified": true,
-      "data": {
-        "leewayDivergenceDeg": 50,
-        "leewaySpeedKts": 1.13,
-        "leftDirectionDegT": 324,
-        "rightDirectionDegT": 64,
-        "leftRightLeewaySpeedKts": 1.3,
-        "leewayErrorKts": 0.3,
-        "lookupSource": "Figure N-2/N-3; chart-derived entries not independently digitized"
-      }
-    },
-    {
-      "page": "Q-8",
-      "pdfPage": 492,
-      "sourceVerified": true,
-      "data": {
-        "initialPositionErrorXNm": 29.6,
-        "fixErrorNm": 2,
-        "drErrorPercent": 15,
-        "drDistanceNm": 184,
-        "drErrorNm": 27.6,
-        "driftIntervalHours": 18.75,
-        "driftVelocityErrorKts": 0.6,
-        "driftErrorDeNm": 11.25,
-        "facilityPositionErrorYNm": 0.1
-      }
-    },
-    {
-      "page": "Q-9",
-      "pdfPage": 493,
-      "sourceVerified": true,
-      "data": {
-        "e2Nm2": 1002.7,
-        "eNm": 31.67
-      }
-    },
-    {
-      "page": "Q-10",
-      "pdfPage": 494,
-      "sourceVerified": true,
-      "data": {
-        "facilities": [
-          {
-            "id": "A-1",
-            "speedKts": 180,
-            "searchEnduranceHours": 2.55,
-            "correctedSweepWidthNm": 4.5,
-            "effortNm2": 2065.5
-          },
-          {
-            "id": "A-2",
-            "speedKts": 200,
-            "searchEnduranceHours": 3.4,
-            "correctedSweepWidthNm": 4.6,
-            "effortNm2": 3128
-          }
-        ],
-        "ztaNm2": 5193.5,
-        "separationRatio": 1.18
-      }
-    },
-    {
-      "page": "Q-11",
-      "pdfPage": 495,
-      "sourceVerified": true,
-      "data": {
-        "eNm": 31.66,
-        "effortFactorNm2": 1002.7,
-        "zr": 5.18,
-        "zrc": 5.18,
-        "normalFs": 1.1,
-        "roNm": 34.83,
-        "aoNm2": 7464,
-        "co": 0.7,
-        "soNm": [
-          6.45,
-          6.45
-        ],
-        "assignedSNm": [
-          6.5,
-          6.5
-        ],
-        "adjustedAreasNm2": [
-          2983.5,
-          4420
-        ],
-        "totalAdjustedAreaNm2": 7403.5,
-        "adjustedRadiusNm": 34.7
-      }
-    },
-    {
-      "page": "Q-12",
-      "pdfPage": 496,
-      "sourceVerified": true,
-      "data": {
-        "adjustedLengthNm": 107,
-        "adjustedWidthNm": 69
-      }
-    },
-    {
-      "page": "Q-13",
-      "pdfPage": 497,
-      "sourceVerified": true,
-      "data": {
-        "monteCarlo": {
-          "areaNm2": 7343,
-          "pocPercent": 70.8,
-          "coverage": 0.7,
-          "podPercent": 50.2,
-          "posPercent": 35.6,
-          "samplesPerColour": 500
-        },
-        "independentMonteCarlo": "NOT_VALIDATED"
-      }
-    }
-  ],
-  "sourceValueRegister": [
-    {
-      "field": "Q-1.facilities[1].speedKts",
-      "iamsarPrintedValue": 180,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 180,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.facilities[1].enduranceHours",
-      "iamsarPrintedValue": 3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 3,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.facilities[2].speedKts",
-      "iamsarPrintedValue": 200,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 200,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.facilities[2].enduranceHours",
-      "iamsarPrintedValue": 4,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 4,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[1].directionDegT",
-      "iamsarPrintedValue": 175,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 175,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[1].speedKts",
-      "iamsarPrintedValue": 32,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 32,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[2].directionDegT",
-      "iamsarPrintedValue": 190,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 190,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[2].speedKts",
-      "iamsarPrintedValue": 30,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 30,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[3].directionDegT",
-      "iamsarPrintedValue": 210,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 210,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[3].speedKts",
-      "iamsarPrintedValue": 35,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 35,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[4].directionDegT",
-      "iamsarPrintedValue": 205,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 205,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[4].speedKts",
-      "iamsarPrintedValue": 37,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 37,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[5].directionDegT",
-      "iamsarPrintedValue": 200,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 200,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[5].speedKts",
-      "iamsarPrintedValue": 32,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 32,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[6].directionDegT",
-      "iamsarPrintedValue": 195,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 195,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[6].speedKts",
-      "iamsarPrintedValue": 30,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 30,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[7].directionDegT",
-      "iamsarPrintedValue": 195,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 195,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[7].speedKts",
-      "iamsarPrintedValue": 30,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 30,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[8].directionDegT",
-      "iamsarPrintedValue": 200,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 200,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.winds[8].speedKts",
-      "iamsarPrintedValue": 28,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 28,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.visibilityNm",
-      "iamsarPrintedValue": 5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 5,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.ceilingFt",
-      "iamsarPrintedValue": 1500,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1500,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.seasFt[1]",
-      "iamsarPrintedValue": 3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 3,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.seasFt[2]",
-      "iamsarPrintedValue": 5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 5,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.sunriseZ",
-      "iamsarPrintedValue": 1100,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1100,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-1.sunsetZ",
-      "iamsarPrintedValue": 2200,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 2200,
-      "difference": null,
-      "sourcePage": "Q-1",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.datumNumber",
-      "iamsarPrintedValue": 1,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.driftIntervalHours",
-      "iamsarPrintedValue": 18.75,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 18.75,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.asw.directionDegT",
-      "iamsarPrintedValue": 194,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 194,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.asw.speedKts",
-      "iamsarPrintedValue": 31.72,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 31.72,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.asw.errorKts",
-      "iamsarPrintedValue": 0.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.3,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.twc.directionDegT",
-      "iamsarPrintedValue": 57,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 57,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.twc.speedKts",
-      "iamsarPrintedValue": 1.86,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.86,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.twc.errorKts",
-      "iamsarPrintedValue": 0.42,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.42,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.leewayLeft.directionDegT",
-      "iamsarPrintedValue": 324,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 324,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.leewayLeft.speedKts",
-      "iamsarPrintedValue": 1.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.3,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.leewayRight.directionDegT",
-      "iamsarPrintedValue": 64,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 64,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.leewayRight.speedKts",
-      "iamsarPrintedValue": 1.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.3,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-2.leewayErrorKts",
-      "iamsarPrintedValue": 0.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.3,
-      "difference": null,
-      "sourcePage": "Q-2",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.driftLeft.directionDegT",
-      "iamsarPrintedValue": 21,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 21,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.driftLeft.speedKts",
-      "iamsarPrintedValue": 2.21,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 2.21,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.driftLeft.distanceNm",
-      "iamsarPrintedValue": 41.49,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 41.49,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.driftRight.directionDegT",
-      "iamsarPrintedValue": 60,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 60,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.driftRight.speedKts",
-      "iamsarPrintedValue": 3.15,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 3.15,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.driftRight.distanceNm",
-      "iamsarPrintedValue": 59.14,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 59.14,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.driftVelocityErrorKts",
-      "iamsarPrintedValue": 0.6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.6,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.divergenceDistanceNm",
-      "iamsarPrintedValue": 37.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 37.5,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.e2Nm2",
-      "iamsarPrintedValue": 1002.7,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1002.7,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.eNm",
-      "iamsarPrintedValue": 31.67,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 31.67,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-3.separationRatio",
-      "iamsarPrintedValue": 1.18,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.18,
-      "difference": null,
-      "sourcePage": "Q-3",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[1].intervalHours",
-      "iamsarPrintedValue": 5.25,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 5.25,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[1].directionDegT",
-      "iamsarPrintedValue": 175,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 175,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[1].speedKts",
-      "iamsarPrintedValue": 32,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 32,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[1].contributionNm",
-      "iamsarPrintedValue": 168,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 168,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[2].intervalHours",
-      "iamsarPrintedValue": 6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 6,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[2].directionDegT",
-      "iamsarPrintedValue": 190,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 190,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[2].speedKts",
-      "iamsarPrintedValue": 30,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 30,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[2].contributionNm",
-      "iamsarPrintedValue": 180,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 180,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[3].intervalHours",
-      "iamsarPrintedValue": 6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 6,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[3].directionDegT",
-      "iamsarPrintedValue": 210,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 210,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[3].speedKts",
-      "iamsarPrintedValue": 35,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 35,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[3].contributionNm",
-      "iamsarPrintedValue": 210,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 210,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[4].intervalHours",
-      "iamsarPrintedValue": 1.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.5,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[4].directionDegT",
-      "iamsarPrintedValue": 205,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 205,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[4].speedKts",
-      "iamsarPrintedValue": 37,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 37,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.windObservations[4].contributionNm",
-      "iamsarPrintedValue": 55.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 55.5,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.totalHours",
-      "iamsarPrintedValue": 18.75,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 18.75,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.vectorDirectionDegT",
-      "iamsarPrintedValue": 194,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 194,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.vectorMagnitudeNm",
-      "iamsarPrintedValue": 594.76,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 594.76,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.aswSpeedKts",
-      "iamsarPrintedValue": 31.72,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 31.72,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.aswErrorKts",
-      "iamsarPrintedValue": 5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 5,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-4.aswDriftVelocityErrorKts",
-      "iamsarPrintedValue": 0.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.3,
-      "difference": null,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.seaCurrent.directionDegT",
-      "iamsarPrintedValue": 75,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 75,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.seaCurrent.speedKts",
-      "iamsarPrintedValue": 0.8,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.8,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.seaCurrent.errorKts",
-      "iamsarPrintedValue": 0.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.3,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.windCurrent.directionDegT",
-      "iamsarPrintedValue": 44,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 44,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.windCurrent.speedKts",
-      "iamsarPrintedValue": 1.13,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.13,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.windCurrent.errorKts",
-      "iamsarPrintedValue": 0.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.3,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.computedTWC.directionDegT",
-      "iamsarPrintedValue": 57,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 57,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.computedTWC.speedKts",
-      "iamsarPrintedValue": 1.86,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.86,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-5.computedTWC.errorKts",
-      "iamsarPrintedValue": 0.42,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.42,
-      "difference": null,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-6.downwindDirectionDegT",
-      "iamsarPrintedValue": 14,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 14,
-      "difference": null,
-      "sourcePage": "Q-6",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-6.windCurrentDivergenceDeg",
-      "iamsarPrintedValue": 30,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 30,
-      "difference": null,
-      "sourcePage": "Q-6",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-6.windCurrent.directionDegT",
-      "iamsarPrintedValue": 44,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 44,
-      "difference": null,
-      "sourcePage": "Q-6",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-6.windCurrent.speedKts",
-      "iamsarPrintedValue": 1.13,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.13,
-      "difference": null,
-      "sourcePage": "Q-6",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-6.windCurrent.errorKts",
-      "iamsarPrintedValue": 0.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.3,
-      "difference": null,
-      "sourcePage": "Q-6",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-7.leewayDivergenceDeg",
-      "iamsarPrintedValue": 50,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 50,
-      "difference": null,
-      "sourcePage": "Q-7",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-7.leewaySpeedKts",
-      "iamsarPrintedValue": 1.13,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.13,
-      "difference": null,
-      "sourcePage": "Q-7",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-7.leftDirectionDegT",
-      "iamsarPrintedValue": 324,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 324,
-      "difference": null,
-      "sourcePage": "Q-7",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-7.rightDirectionDegT",
-      "iamsarPrintedValue": 64,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 64,
-      "difference": null,
-      "sourcePage": "Q-7",
-      "unit": "degT / deg (per source field)",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-7.leftRightLeewaySpeedKts",
-      "iamsarPrintedValue": 1.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.3,
-      "difference": null,
-      "sourcePage": "Q-7",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-7.leewayErrorKts",
-      "iamsarPrintedValue": 0.3,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.3,
-      "difference": null,
-      "sourcePage": "Q-7",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.initialPositionErrorXNm",
-      "iamsarPrintedValue": 29.6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 29.6,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.fixErrorNm",
-      "iamsarPrintedValue": 2,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 2,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.drErrorPercent",
-      "iamsarPrintedValue": 15,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 15,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "%",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.drDistanceNm",
-      "iamsarPrintedValue": 184,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 184,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.drErrorNm",
-      "iamsarPrintedValue": 27.6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 27.6,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.driftIntervalHours",
-      "iamsarPrintedValue": 18.75,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 18.75,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.driftVelocityErrorKts",
-      "iamsarPrintedValue": 0.6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.6,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.driftErrorDeNm",
-      "iamsarPrintedValue": 11.25,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 11.25,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-8.facilityPositionErrorYNm",
-      "iamsarPrintedValue": 0.1,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.1,
-      "difference": null,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-9.e2Nm2",
-      "iamsarPrintedValue": 1002.7,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1002.7,
-      "difference": null,
-      "sourcePage": "Q-9",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-9.eNm",
-      "iamsarPrintedValue": 31.67,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 31.67,
-      "difference": null,
-      "sourcePage": "Q-9",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[1].speedKts",
-      "iamsarPrintedValue": 180,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 180,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[1].searchEnduranceHours",
-      "iamsarPrintedValue": 2.55,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 2.55,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[1].correctedSweepWidthNm",
-      "iamsarPrintedValue": 4.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 4.5,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[1].effortNm2",
-      "iamsarPrintedValue": 2065.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 2065.5,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[2].speedKts",
-      "iamsarPrintedValue": 200,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 200,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "kt",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[2].searchEnduranceHours",
-      "iamsarPrintedValue": 3.4,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 3.4,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "h",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[2].correctedSweepWidthNm",
-      "iamsarPrintedValue": 4.6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 4.6,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.facilities[2].effortNm2",
-      "iamsarPrintedValue": 3128,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 3128,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.ztaNm2",
-      "iamsarPrintedValue": 5193.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 5193.5,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-10.separationRatio",
-      "iamsarPrintedValue": 1.18,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.18,
-      "difference": null,
-      "sourcePage": "Q-10",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.eNm",
-      "iamsarPrintedValue": 31.66,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 31.66,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.effortFactorNm2",
-      "iamsarPrintedValue": 1002.7,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1002.7,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.zr",
-      "iamsarPrintedValue": 5.18,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 5.18,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.zrc",
-      "iamsarPrintedValue": 5.18,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 5.18,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.normalFs",
-      "iamsarPrintedValue": 1.1,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 1.1,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.roNm",
-      "iamsarPrintedValue": 34.83,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 34.83,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.aoNm2",
-      "iamsarPrintedValue": 7464,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 7464,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.co",
-      "iamsarPrintedValue": 0.7,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.7,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.soNm[1]",
-      "iamsarPrintedValue": 6.45,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 6.45,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.soNm[2]",
-      "iamsarPrintedValue": 6.45,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 6.45,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.assignedSNm[1]",
-      "iamsarPrintedValue": 6.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 6.5,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.assignedSNm[2]",
-      "iamsarPrintedValue": 6.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 6.5,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.adjustedAreasNm2[1]",
-      "iamsarPrintedValue": 2983.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 2983.5,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.adjustedAreasNm2[2]",
-      "iamsarPrintedValue": 4420,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 4420,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.totalAdjustedAreaNm2",
-      "iamsarPrintedValue": 7403.5,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 7403.5,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-11.adjustedRadiusNm",
-      "iamsarPrintedValue": 34.7,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 34.7,
-      "difference": null,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-12.adjustedLengthNm",
-      "iamsarPrintedValue": 107,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 107,
-      "difference": null,
-      "sourcePage": "Q-12",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-12.adjustedWidthNm",
-      "iamsarPrintedValue": 69,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 69,
-      "difference": null,
-      "sourcePage": "Q-12",
-      "unit": "NM",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-13.monteCarlo.areaNm2",
-      "iamsarPrintedValue": 7343,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 7343,
-      "difference": null,
-      "sourcePage": "Q-13",
-      "unit": "NM2",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-13.monteCarlo.pocPercent",
-      "iamsarPrintedValue": 70.8,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 70.8,
-      "difference": null,
-      "sourcePage": "Q-13",
-      "unit": "%",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-13.monteCarlo.coverage",
-      "iamsarPrintedValue": 0.7,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 0.7,
-      "difference": null,
-      "sourcePage": "Q-13",
-      "unit": "dimensionless",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-13.monteCarlo.podPercent",
-      "iamsarPrintedValue": 50.2,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 50.2,
-      "difference": null,
-      "sourcePage": "Q-13",
-      "unit": "%",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-13.monteCarlo.posPercent",
-      "iamsarPrintedValue": 35.6,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 35.6,
-      "difference": null,
-      "sourcePage": "Q-13",
-      "unit": "%",
-      "reviewStatus": "NOT_VALIDATED"
-    },
-    {
-      "field": "Q-13.monteCarlo.samplesPerColour",
-      "iamsarPrintedValue": 500,
-      "independentRecalculatedValue": null,
-      "roundedDisplayValue": 500,
-      "difference": null,
-      "sourcePage": "Q-13",
-      "unit": "source unit shown by field/page",
-      "reviewStatus": "NOT_VALIDATED"
-    }
-  ],
-  "independentFormulaComparisons": [
-    {
-      "field": "facilityEffortsNm2",
-      "index": 1,
-      "iamsarPrintedValue": 2065.5,
-      "independentRecalculatedValue": 2065.4999999999995,
-      "difference": -4.547473508864641e-13,
-      "roundedDisplayValue": 2065.5,
-      "sourcePage": "Q-10",
-      "unit": "NM2",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "facilityEffortsNm2",
-      "index": 2,
-      "iamsarPrintedValue": 3128,
-      "independentRecalculatedValue": 3127.9999999999995,
-      "difference": -4.547473508864641e-13,
-      "roundedDisplayValue": 3128.0,
-      "sourcePage": "Q-10",
-      "unit": "NM2",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "totalEffortNm2",
-      "index": 1,
-      "iamsarPrintedValue": 5193.5,
-      "independentRecalculatedValue": 5193.499999999999,
-      "difference": -9.094947017729282e-13,
-      "roundedDisplayValue": 5193.5,
-      "sourcePage": "Q-10",
-      "unit": "NM2",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "e2Nm2",
-      "index": 1,
-      "iamsarPrintedValue": 1002.7,
-      "independentRecalculatedValue": 1002.7325000000001,
-      "difference": 0.032500000000027285,
-      "roundedDisplayValue": 1002.7,
-      "sourcePage": "Q-9",
-      "unit": "NM2",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "eNm",
-      "index": 1,
-      "iamsarPrintedValue": 31.67,
-      "independentRecalculatedValue": 31.66595174631579,
-      "difference": -0.004048253684210579,
-      "roundedDisplayValue": 31.67,
-      "sourcePage": "Q-9",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "eNm",
-      "index": 2,
-      "iamsarPrintedValue": 31.66,
-      "independentRecalculatedValue": 31.66595174631579,
-      "difference": 0.0059517463157909845,
-      "roundedDisplayValue": 31.67,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "REVIEW_REQUIRED"
-    },
-    {
-      "field": "zr",
-      "index": 1,
-      "iamsarPrintedValue": 5.18,
-      "independentRecalculatedValue": 5.179347433138947,
-      "difference": -0.0006525668610528612,
-      "roundedDisplayValue": 5.18,
-      "sourcePage": "Q-11",
-      "unit": "dimensionless",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "zrc",
-      "index": 1,
-      "iamsarPrintedValue": 5.18,
-      "independentRecalculatedValue": 5.179347433138947,
-      "difference": -0.0006525668610528612,
-      "roundedDisplayValue": 5.18,
-      "sourcePage": "Q-11",
-      "unit": "dimensionless",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "fs",
-      "index": 1,
-      "iamsarPrintedValue": 1.1,
-      "independentRecalculatedValue": 1.1,
-      "difference": 0.0,
-      "roundedDisplayValue": 1.1,
-      "sourcePage": "Q-11",
-      "unit": "dimensionless",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "roNm",
-      "index": 1,
-      "iamsarPrintedValue": 34.83,
-      "independentRecalculatedValue": 34.83254692094737,
-      "difference": 0.002546920947374076,
-      "roundedDisplayValue": 34.83,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "aoNm2",
-      "index": 1,
-      "iamsarPrintedValue": 7464,
-      "independentRecalculatedValue": 7465.666319071053,
-      "difference": 1.6663190710532945,
-      "roundedDisplayValue": 7466.0,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "REVIEW_REQUIRED"
-    },
-    {
-      "field": "co",
-      "index": 1,
-      "iamsarPrintedValue": 0.7,
-      "independentRecalculatedValue": 0.695651235675133,
-      "difference": -0.004348764324866972,
-      "roundedDisplayValue": 0.7,
-      "sourcePage": "Q-11",
-      "unit": "dimensionless",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "soNm",
-      "index": 1,
-      "iamsarPrintedValue": 6.45,
-      "independentRecalculatedValue": 6.468758724524837,
-      "difference": 0.018758724524836623,
-      "roundedDisplayValue": 6.47,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "REVIEW_REQUIRED"
-    },
-    {
-      "field": "soNm",
-      "index": 2,
-      "iamsarPrintedValue": 6.45,
-      "independentRecalculatedValue": 6.612508918403166,
-      "difference": 0.16250891840316584,
-      "roundedDisplayValue": 6.61,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "REVIEW_REQUIRED"
-    },
-    {
-      "field": "assignedSNm",
-      "index": 1,
-      "iamsarPrintedValue": 6.5,
-      "independentRecalculatedValue": 6.5,
-      "difference": 0.0,
-      "roundedDisplayValue": 6.5,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "assignedSNm",
-      "index": 2,
-      "iamsarPrintedValue": 6.5,
-      "independentRecalculatedValue": 6.5,
-      "difference": 0.0,
-      "roundedDisplayValue": 6.5,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "facilityAreasNm2",
-      "index": 1,
-      "iamsarPrintedValue": 2983.5,
-      "independentRecalculatedValue": 2983.4999999999995,
-      "difference": -4.547473508864641e-13,
-      "roundedDisplayValue": 2983.5,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "facilityAreasNm2",
-      "index": 2,
-      "iamsarPrintedValue": 4420,
-      "independentRecalculatedValue": 4420.0,
-      "difference": 0.0,
-      "roundedDisplayValue": 4420.0,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "totalAdjustedAreaNm2",
-      "index": 1,
-      "iamsarPrintedValue": 7403.5,
-      "independentRecalculatedValue": 7403.5,
-      "difference": 0.0,
-      "roundedDisplayValue": 7403.5,
-      "sourcePage": "Q-11",
-      "unit": "NM2",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "adjustedRadiusNm",
-      "index": 1,
-      "iamsarPrintedValue": 34.7,
-      "independentRecalculatedValue": 34.65641634106266,
-      "difference": -0.04358365893734373,
-      "roundedDisplayValue": 34.7,
-      "sourcePage": "Q-11",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "adjustedLengthNm",
-      "index": 1,
-      "iamsarPrintedValue": 107,
-      "independentRecalculatedValue": 106.81283268212532,
-      "difference": -0.18716731787468177,
-      "roundedDisplayValue": 107.0,
-      "sourcePage": "Q-12",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "adjustedWidthNm",
-      "index": 1,
-      "iamsarPrintedValue": 69,
-      "independentRecalculatedValue": 69.31283268212532,
-      "difference": 0.31283268212531823,
-      "roundedDisplayValue": 69.0,
-      "sourcePage": "Q-12",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "windContribution[1]",
-      "iamsarPrintedValue": 168,
-      "independentRecalculatedValue": 168.0,
-      "roundedDisplayValue": 168.0,
-      "difference": 0.0,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "windContribution[2]",
-      "iamsarPrintedValue": 180,
-      "independentRecalculatedValue": 180,
-      "roundedDisplayValue": 180,
-      "difference": 0,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "windContribution[3]",
-      "iamsarPrintedValue": 210,
-      "independentRecalculatedValue": 210,
-      "roundedDisplayValue": 210,
-      "difference": 0,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "windContribution[4]",
-      "iamsarPrintedValue": 55.5,
-      "independentRecalculatedValue": 55.5,
-      "roundedDisplayValue": 55.5,
-      "difference": 0.0,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "windVectorMagnitude",
-      "iamsarPrintedValue": 594.76,
-      "independentRecalculatedValue": 594.7551702187675,
-      "roundedDisplayValue": 594.76,
-      "difference": -0.004829781232501773,
-      "sourcePage": "Q-4",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "windVectorDirection",
-      "iamsarPrintedValue": 194,
-      "independentRecalculatedValue": 194.11773393781937,
-      "roundedDisplayValue": 194.0,
-      "difference": 0.11773393781936647,
-      "sourcePage": "Q-4",
-      "unit": "degT",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "averageSurfaceWindSpeed",
-      "iamsarPrintedValue": 31.72,
-      "independentRecalculatedValue": 31.720275745000933,
-      "roundedDisplayValue": 31.72,
-      "difference": 0.00027574500093408005,
-      "sourcePage": "Q-4",
-      "unit": "kt",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "computedTWC.speed",
-      "iamsarPrintedValue": 1.86,
-      "independentRecalculatedValue": 1.861896473939789,
-      "roundedDisplayValue": 1.86,
-      "difference": 0.0018964739397888675,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "computedTWC.direction",
-      "iamsarPrintedValue": 57,
-      "independentRecalculatedValue": 56.78517158459597,
-      "roundedDisplayValue": 57.0,
-      "difference": -0.2148284154040283,
-      "sourcePage": "Q-5",
-      "unit": "degT",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "computedTWC.error",
-      "iamsarPrintedValue": 0.42,
-      "independentRecalculatedValue": 0.4242640687119285,
-      "roundedDisplayValue": 0.42,
-      "difference": 0.004264068711928526,
-      "sourcePage": "Q-5",
-      "unit": "kt",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "downwindDirection",
-      "iamsarPrintedValue": 14,
-      "independentRecalculatedValue": 14,
-      "roundedDisplayValue": 14,
-      "difference": 0,
-      "sourcePage": "Q-6",
-      "unit": "degT",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "windCurrentSet",
-      "iamsarPrintedValue": 44,
-      "independentRecalculatedValue": 44,
-      "roundedDisplayValue": 44,
-      "difference": 0,
-      "sourcePage": "Q-6",
-      "unit": "degT",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "leewayLeftDirection",
-      "iamsarPrintedValue": 324,
-      "independentRecalculatedValue": 324,
-      "roundedDisplayValue": 324,
-      "difference": 0,
-      "sourcePage": "Q-7",
-      "unit": "degT",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "leewayRightDirection",
-      "iamsarPrintedValue": 64,
-      "independentRecalculatedValue": 64,
-      "roundedDisplayValue": 64,
-      "difference": 0,
-      "sourcePage": "Q-7",
-      "unit": "degT",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "separationRatio",
-      "iamsarPrintedValue": 1.18,
-      "independentRecalculatedValue": 1.1840858856962424,
-      "roundedDisplayValue": 1.18,
-      "difference": 0.004085885696242464,
-      "sourcePage": "Q-3",
-      "unit": "dimensionless",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "driftLeft.distanceFromRoundedSpeed",
-      "iamsarPrintedValue": 41.49,
-      "independentRecalculatedValue": 41.4375,
-      "roundedDisplayValue": 41.44,
-      "difference": -0.05250000000000199,
-      "sourcePage": "Q-3",
-      "unit": "NM",
-      "reviewStatus": "REVIEW_REQUIRED"
-    },
-    {
-      "field": "driftRight.distanceFromRoundedSpeed",
-      "iamsarPrintedValue": 59.14,
-      "independentRecalculatedValue": 59.0625,
-      "roundedDisplayValue": 59.06,
-      "difference": -0.07750000000000057,
-      "sourcePage": "Q-3",
-      "unit": "NM",
-      "reviewStatus": "REVIEW_REQUIRED"
-    },
-    {
-      "field": "initialPositionErrorX",
-      "iamsarPrintedValue": 29.6,
-      "independentRecalculatedValue": 29.599999999999998,
-      "roundedDisplayValue": 29.6,
-      "difference": -3.552713678800501e-15,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    },
-    {
-      "field": "totalDriftErrorDe",
-      "iamsarPrintedValue": 11.25,
-      "independentRecalculatedValue": 11.25,
-      "roundedDisplayValue": 11.25,
-      "difference": 0.0,
-      "sourcePage": "Q-8",
-      "unit": "NM",
-      "reviewStatus": "PASS"
-    }
-  ],
-  "independentRecalculation": {
-    "facilityEffortsNm2": [
-      2065.4999999999995,
-      3127.9999999999995
+ "source": "IAMSAR Manual Vol II (2022), Appendix Q, printed Q-1\u2013Q-13; PDF pp. 485\u2013497",
+ "pages": [
+  {
+   "page": "Q-1",
+   "pdfPage": 485,
+   "sourceVerified": true,
+   "data": {
+    "incident": "F/V Sample distress 25 Jan 2000 2145Z; reported DR 37-10N 065-45W; commence search 26 Jan 2000 1630Z",
+    "facilities": [
+     {
+      "id": "A-1",
+      "type": "C-130 Hercules",
+      "speedKts": 180,
+      "enduranceHours": 3
+     },
+     {
+      "id": "A-2",
+      "type": "P-3 Orion",
+      "speedKts": 200,
+      "enduranceHours": 4
+     }
     ],
-    "totalEffortNm2": 5193.499999999999,
-    "e2Nm2": 1002.7325000000001,
-    "eNm": 31.66595174631579,
-    "zr": 5.179347433138947,
-    "zrc": 5.179347433138947,
-    "fs": 1.1,
-    "roNm": 34.83254692094737,
-    "aoNm2": 7465.666319071053,
-    "co": 0.695651235675133,
+    "winds": [
+     {
+      "date": "26 Jan",
+      "time": "0000Z",
+      "directionDegT": 175,
+      "speedKts": 32
+     },
+     {
+      "date": "26 Jan",
+      "time": "0600Z",
+      "directionDegT": 190,
+      "speedKts": 30
+     },
+     {
+      "date": "26 Jan",
+      "time": "1200Z",
+      "directionDegT": 210,
+      "speedKts": 35
+     },
+     {
+      "date": "26 Jan",
+      "time": "1800Z",
+      "directionDegT": 205,
+      "speedKts": 37
+     },
+     {
+      "date": "27 Jan",
+      "time": "0000Z",
+      "directionDegT": 200,
+      "speedKts": 32
+     },
+     {
+      "date": "27 Jan",
+      "time": "0600Z",
+      "directionDegT": 195,
+      "speedKts": 30
+     },
+     {
+      "date": "27 Jan",
+      "time": "1200Z",
+      "directionDegT": 195,
+      "speedKts": 30
+     },
+     {
+      "date": "27 Jan",
+      "time": "1800Z",
+      "directionDegT": 200,
+      "speedKts": 28
+     }
+    ],
+    "visibilityNm": 5,
+    "ceilingFt": 1500,
+    "seasFt": [
+     3,
+     5
+    ],
+    "sunriseZ": 1100,
+    "sunsetZ": 2200
+   }
+  },
+  {
+   "page": "Q-2",
+   "pdfPage": 486,
+   "sourceVerified": true,
+   "data": {
+    "caseNumber": "00-001",
+    "planner": "SAR SCHOOL",
+    "datumNumber": 1,
+    "searchPlan": "A",
+    "searchObject": "medium displacement fishing vessel",
+    "startPositionType": "estimated incident position",
+    "positionDateTime": "252145Z JAN 2000",
+    "startingPosition": "37-10N 065-45W",
+    "commenceSearch": "261630Z JAN 2000",
+    "driftIntervalHours": 18.75,
+    "asw": {
+     "directionDegT": 194,
+     "speedKts": 31.72,
+     "errorKts": 0.3
+    },
+    "twc": {
+     "directionDegT": 57,
+     "speedKts": 1.86,
+     "errorKts": 0.42
+    },
+    "leewayLeft": {
+     "directionDegT": 324,
+     "speedKts": 1.3
+    },
+    "leewayRight": {
+     "directionDegT": 64,
+     "speedKts": 1.3
+    },
+    "leewayErrorKts": 0.3
+   }
+  },
+  {
+   "page": "Q-3",
+   "pdfPage": 487,
+   "sourceVerified": true,
+   "data": {
+    "driftLeft": {
+     "directionDegT": 21,
+     "speedKts": 2.21,
+     "distanceNm": 41.49
+    },
+    "driftRight": {
+     "directionDegT": 60,
+     "speedKts": 3.15,
+     "distanceNm": 59.14
+    },
+    "driftVelocityErrorKts": 0.6,
+    "leftDatum": "37-48.7N 065-26.3W",
+    "rightDatum": "37-39.6N 064-40.5W",
+    "divergenceDistanceNm": 37.5,
+    "e2Nm2": 1002.7,
+    "eNm": 31.67,
+    "separationRatio": 1.18
+   }
+  },
+  {
+   "page": "Q-4",
+   "pdfPage": 488,
+   "sourceVerified": true,
+   "data": {
+    "windObservations": [
+     {
+      "intervalHours": 5.25,
+      "directionDegT": 175,
+      "speedKts": 32,
+      "contributionNm": 168
+     },
+     {
+      "intervalHours": 6,
+      "directionDegT": 190,
+      "speedKts": 30,
+      "contributionNm": 180
+     },
+     {
+      "intervalHours": 6,
+      "directionDegT": 210,
+      "speedKts": 35,
+      "contributionNm": 210
+     },
+     {
+      "intervalHours": 1.5,
+      "directionDegT": 205,
+      "speedKts": 37,
+      "contributionNm": 55.5
+     }
+    ],
+    "totalHours": 18.75,
+    "vectorDirectionDegT": 194,
+    "vectorMagnitudeNm": 594.76,
+    "aswSpeedKts": 31.72,
+    "aswErrorKts": 5,
+    "aswDriftVelocityErrorKts": 0.3
+   }
+  },
+  {
+   "page": "Q-5",
+   "pdfPage": 489,
+   "sourceVerified": true,
+   "data": {
+    "seaCurrentSource": "NOOSP NA6 1400",
+    "seaCurrent": {
+     "directionDegT": 75,
+     "speedKts": 0.8,
+     "errorKts": 0.3
+    },
+    "windCurrent": {
+     "directionDegT": 44,
+     "speedKts": 1.13,
+     "errorKts": 0.3
+    },
+    "computedTWC": {
+     "directionDegT": 57,
+     "speedKts": 1.86,
+     "errorKts": 0.42
+    }
+   }
+  },
+  {
+   "page": "Q-6",
+   "pdfPage": 490,
+   "sourceVerified": true,
+   "data": {
+    "downwindDirectionDegT": 14,
+    "windCurrentDivergenceDeg": 30,
+    "windCurrent": {
+     "directionDegT": 44,
+     "speedKts": 1.13,
+     "errorKts": 0.3
+    },
+    "lookupSource": "Figure N-1; chart-derived entries not independently digitized"
+   }
+  },
+  {
+   "page": "Q-7",
+   "pdfPage": 491,
+   "sourceVerified": true,
+   "data": {
+    "leewayDivergenceDeg": 50,
+    "leewaySpeedKts": 1.13,
+    "leftDirectionDegT": 324,
+    "rightDirectionDegT": 64,
+    "leftRightLeewaySpeedKts": 1.3,
+    "leewayErrorKts": 0.3,
+    "lookupSource": "Figure N-2/N-3; chart-derived entries not independently digitized"
+   }
+  },
+  {
+   "page": "Q-8",
+   "pdfPage": 492,
+   "sourceVerified": true,
+   "data": {
+    "initialPositionErrorXNm": 29.6,
+    "fixErrorNm": 2,
+    "drErrorPercent": 15,
+    "drDistanceNm": 184,
+    "drErrorNm": 27.6,
+    "driftIntervalHours": 18.75,
+    "driftVelocityErrorKts": 0.6,
+    "driftErrorDeNm": 11.25,
+    "facilityPositionErrorYNm": 0.1
+   }
+  },
+  {
+   "page": "Q-9",
+   "pdfPage": 493,
+   "sourceVerified": true,
+   "data": {
+    "e2Nm2": 1002.7,
+    "eNm": 31.67
+   }
+  },
+  {
+   "page": "Q-10",
+   "pdfPage": 494,
+   "sourceVerified": true,
+   "data": {
+    "facilities": [
+     {
+      "id": "A-1",
+      "speedKts": 180,
+      "searchEnduranceHours": 2.55,
+      "correctedSweepWidthNm": 4.5,
+      "effortNm2": 2065.5
+     },
+     {
+      "id": "A-2",
+      "speedKts": 200,
+      "searchEnduranceHours": 3.4,
+      "correctedSweepWidthNm": 4.6,
+      "effortNm2": 3128
+     }
+    ],
+    "ztaNm2": 5193.5,
+    "separationRatio": 1.18
+   }
+  },
+  {
+   "page": "Q-11",
+   "pdfPage": 495,
+   "sourceVerified": true,
+   "data": {
+    "eNm": 31.66,
+    "effortFactorNm2": 1002.7,
+    "zr": 5.18,
+    "zrc": 5.18,
+    "normalFs": 1.1,
+    "roNm": 34.83,
+    "aoNm2": 7464,
+    "co": 0.7,
     "soNm": [
-      6.468758724524837,
-      6.612508918403166
+     6.45,
+     6.45
     ],
     "assignedSNm": [
-      6.5,
-      6.5
+     6.5,
+     6.5
     ],
-    "facilityAreasNm2": [
-      2983.4999999999995,
-      4420.0
+    "adjustedAreasNm2": [
+     2983.5,
+     4420
     ],
     "totalAdjustedAreaNm2": 7403.5,
-    "adjustedRadiusNm": 34.65641634106266,
-    "adjustedLengthNm": 106.81283268212532,
-    "adjustedWidthNm": 69.31283268212532,
-    "registry": [
-      {
-        "field": "facilityEffortsNm2",
-        "index": 1,
-        "iamsarPrintedValue": 2065.5,
-        "independentRecalculatedValue": 2065.4999999999995,
-        "difference": -4.547473508864641e-13,
-        "roundedDisplayValue": 2065.5,
-        "sourcePage": "Q-10",
-        "unit": "NM2",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "facilityEffortsNm2",
-        "index": 2,
-        "iamsarPrintedValue": 3128,
-        "independentRecalculatedValue": 3127.9999999999995,
-        "difference": -4.547473508864641e-13,
-        "roundedDisplayValue": 3128.0,
-        "sourcePage": "Q-10",
-        "unit": "NM2",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "totalEffortNm2",
-        "index": 1,
-        "iamsarPrintedValue": 5193.5,
-        "independentRecalculatedValue": 5193.499999999999,
-        "difference": -9.094947017729282e-13,
-        "roundedDisplayValue": 5193.5,
-        "sourcePage": "Q-10",
-        "unit": "NM2",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "e2Nm2",
-        "index": 1,
-        "iamsarPrintedValue": 1002.7,
-        "independentRecalculatedValue": 1002.7325000000001,
-        "difference": 0.032500000000027285,
-        "roundedDisplayValue": 1002.7,
-        "sourcePage": "Q-9",
-        "unit": "NM2",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "eNm",
-        "index": 1,
-        "iamsarPrintedValue": 31.67,
-        "independentRecalculatedValue": 31.66595174631579,
-        "difference": -0.004048253684210579,
-        "roundedDisplayValue": 31.67,
-        "sourcePage": "Q-9",
-        "unit": "NM",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "eNm",
-        "index": 2,
-        "iamsarPrintedValue": 31.66,
-        "independentRecalculatedValue": 31.66595174631579,
-        "difference": 0.0059517463157909845,
-        "roundedDisplayValue": 31.67,
-        "sourcePage": "Q-11",
-        "unit": "NM",
-        "reviewStatus": "REVIEW_REQUIRED"
-      },
-      {
-        "field": "zr",
-        "index": 1,
-        "iamsarPrintedValue": 5.18,
-        "independentRecalculatedValue": 5.179347433138947,
-        "difference": -0.0006525668610528612,
-        "roundedDisplayValue": 5.18,
-        "sourcePage": "Q-11",
-        "unit": "dimensionless",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "zrc",
-        "index": 1,
-        "iamsarPrintedValue": 5.18,
-        "independentRecalculatedValue": 5.179347433138947,
-        "difference": -0.0006525668610528612,
-        "roundedDisplayValue": 5.18,
-        "sourcePage": "Q-11",
-        "unit": "dimensionless",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "fs",
-        "index": 1,
-        "iamsarPrintedValue": 1.1,
-        "independentRecalculatedValue": 1.1,
-        "difference": 0.0,
-        "roundedDisplayValue": 1.1,
-        "sourcePage": "Q-11",
-        "unit": "dimensionless",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "roNm",
-        "index": 1,
-        "iamsarPrintedValue": 34.83,
-        "independentRecalculatedValue": 34.83254692094737,
-        "difference": 0.002546920947374076,
-        "roundedDisplayValue": 34.83,
-        "sourcePage": "Q-11",
-        "unit": "NM",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "aoNm2",
-        "index": 1,
-        "iamsarPrintedValue": 7464,
-        "independentRecalculatedValue": 7465.666319071053,
-        "difference": 1.6663190710532945,
-        "roundedDisplayValue": 7466.0,
-        "sourcePage": "Q-11",
-        "unit": "NM2",
-        "reviewStatus": "REVIEW_REQUIRED"
-      },
-      {
-        "field": "co",
-        "index": 1,
-        "iamsarPrintedValue": 0.7,
-        "independentRecalculatedValue": 0.695651235675133,
-        "difference": -0.004348764324866972,
-        "roundedDisplayValue": 0.7,
-        "sourcePage": "Q-11",
-        "unit": "dimensionless",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "soNm",
-        "index": 1,
-        "iamsarPrintedValue": 6.45,
-        "independentRecalculatedValue": 6.468758724524837,
-        "difference": 0.018758724524836623,
-        "roundedDisplayValue": 6.47,
-        "sourcePage": "Q-11",
-        "unit": "NM",
-        "reviewStatus": "REVIEW_REQUIRED"
-      },
-      {
-        "field": "soNm",
-        "index": 2,
-        "iamsarPrintedValue": 6.45,
-        "independentRecalculatedValue": 6.612508918403166,
-        "difference": 0.16250891840316584,
-        "roundedDisplayValue": 6.61,
-        "sourcePage": "Q-11",
-        "unit": "NM",
-        "reviewStatus": "REVIEW_REQUIRED"
-      },
-      {
-        "field": "assignedSNm",
-        "index": 1,
-        "iamsarPrintedValue": 6.5,
-        "independentRecalculatedValue": 6.5,
-        "difference": 0.0,
-        "roundedDisplayValue": 6.5,
-        "sourcePage": "Q-11",
-        "unit": "NM",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "assignedSNm",
-        "index": 2,
-        "iamsarPrintedValue": 6.5,
-        "independentRecalculatedValue": 6.5,
-        "difference": 0.0,
-        "roundedDisplayValue": 6.5,
-        "sourcePage": "Q-11",
-        "unit": "NM",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "facilityAreasNm2",
-        "index": 1,
-        "iamsarPrintedValue": 2983.5,
-        "independentRecalculatedValue": 2983.4999999999995,
-        "difference": -4.547473508864641e-13,
-        "roundedDisplayValue": 2983.5,
-        "sourcePage": "Q-11",
-        "unit": "NM2",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "facilityAreasNm2",
-        "index": 2,
-        "iamsarPrintedValue": 4420,
-        "independentRecalculatedValue": 4420.0,
-        "difference": 0.0,
-        "roundedDisplayValue": 4420.0,
-        "sourcePage": "Q-11",
-        "unit": "NM2",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "totalAdjustedAreaNm2",
-        "index": 1,
-        "iamsarPrintedValue": 7403.5,
-        "independentRecalculatedValue": 7403.5,
-        "difference": 0.0,
-        "roundedDisplayValue": 7403.5,
-        "sourcePage": "Q-11",
-        "unit": "NM2",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "adjustedRadiusNm",
-        "index": 1,
-        "iamsarPrintedValue": 34.7,
-        "independentRecalculatedValue": 34.65641634106266,
-        "difference": -0.04358365893734373,
-        "roundedDisplayValue": 34.7,
-        "sourcePage": "Q-11",
-        "unit": "NM",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "adjustedLengthNm",
-        "index": 1,
-        "iamsarPrintedValue": 107,
-        "independentRecalculatedValue": 106.81283268212532,
-        "difference": -0.18716731787468177,
-        "roundedDisplayValue": 107.0,
-        "sourcePage": "Q-12",
-        "unit": "NM",
-        "reviewStatus": "PASS"
-      },
-      {
-        "field": "adjustedWidthNm",
-        "index": 1,
-        "iamsarPrintedValue": 69,
-        "independentRecalculatedValue": 69.31283268212532,
-        "difference": 0.31283268212531823,
-        "roundedDisplayValue": 69.0,
-        "sourcePage": "Q-12",
-        "unit": "NM",
-        "reviewStatus": "PASS"
-      }
-    ]
+    "adjustedRadiusNm": 34.7
+   }
+  },
+  {
+   "page": "Q-12",
+   "pdfPage": 496,
+   "sourceVerified": true,
+   "data": {
+    "adjustedLengthNm": 107,
+    "adjustedWidthNm": 69
+   }
+  },
+  {
+   "page": "Q-13",
+   "pdfPage": 497,
+   "sourceVerified": true,
+   "data": {
+    "monteCarlo": {
+     "areaNm2": 7343,
+     "pocPercent": 70.8,
+     "coverage": 0.7,
+     "podPercent": 50.2,
+     "posPercent": 35.6,
+     "samplesPerColour": 500
+    },
+    "independentMonteCarlo": "NOT_VALIDATED"
+   }
   }
+ ],
+ "sourceValueRegister": [
+  {
+   "field": "Q-1.facilities[1].speedKts",
+   "iamsarPrintedValue": 180,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 180,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.facilities[1].enduranceHours",
+   "iamsarPrintedValue": 3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 3,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.facilities[2].speedKts",
+   "iamsarPrintedValue": 200,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 200,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.facilities[2].enduranceHours",
+   "iamsarPrintedValue": 4,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 4,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[1].directionDegT",
+   "iamsarPrintedValue": 175,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 175,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[1].speedKts",
+   "iamsarPrintedValue": 32,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 32,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[2].directionDegT",
+   "iamsarPrintedValue": 190,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 190,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[2].speedKts",
+   "iamsarPrintedValue": 30,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 30,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[3].directionDegT",
+   "iamsarPrintedValue": 210,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 210,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[3].speedKts",
+   "iamsarPrintedValue": 35,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 35,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[4].directionDegT",
+   "iamsarPrintedValue": 205,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 205,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[4].speedKts",
+   "iamsarPrintedValue": 37,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 37,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[5].directionDegT",
+   "iamsarPrintedValue": 200,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 200,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[5].speedKts",
+   "iamsarPrintedValue": 32,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 32,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[6].directionDegT",
+   "iamsarPrintedValue": 195,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 195,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[6].speedKts",
+   "iamsarPrintedValue": 30,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 30,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[7].directionDegT",
+   "iamsarPrintedValue": 195,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 195,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[7].speedKts",
+   "iamsarPrintedValue": 30,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 30,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[8].directionDegT",
+   "iamsarPrintedValue": 200,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 200,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.winds[8].speedKts",
+   "iamsarPrintedValue": 28,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 28,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.visibilityNm",
+   "iamsarPrintedValue": 5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 5,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.ceilingFt",
+   "iamsarPrintedValue": 1500,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1500,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.seasFt[1]",
+   "iamsarPrintedValue": 3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 3,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.seasFt[2]",
+   "iamsarPrintedValue": 5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 5,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.sunriseZ",
+   "iamsarPrintedValue": 1100,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1100,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-1.sunsetZ",
+   "iamsarPrintedValue": 2200,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 2200,
+   "difference": null,
+   "sourcePage": "Q-1",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.datumNumber",
+   "iamsarPrintedValue": 1,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.driftIntervalHours",
+   "iamsarPrintedValue": 18.75,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 18.75,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.asw.directionDegT",
+   "iamsarPrintedValue": 194,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 194,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.asw.speedKts",
+   "iamsarPrintedValue": 31.72,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 31.72,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.asw.errorKts",
+   "iamsarPrintedValue": 0.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.3,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.twc.directionDegT",
+   "iamsarPrintedValue": 57,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 57,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.twc.speedKts",
+   "iamsarPrintedValue": 1.86,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.86,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.twc.errorKts",
+   "iamsarPrintedValue": 0.42,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.42,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.leewayLeft.directionDegT",
+   "iamsarPrintedValue": 324,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 324,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.leewayLeft.speedKts",
+   "iamsarPrintedValue": 1.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.3,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.leewayRight.directionDegT",
+   "iamsarPrintedValue": 64,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 64,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.leewayRight.speedKts",
+   "iamsarPrintedValue": 1.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.3,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-2.leewayErrorKts",
+   "iamsarPrintedValue": 0.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.3,
+   "difference": null,
+   "sourcePage": "Q-2",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-3.driftLeft.directionDegT",
+   "iamsarPrintedValue": 21,
+   "independentRecalculatedValue": 21.08,
+   "roundedDisplayValue": 21,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "Branch A vector sum (TWC 057/1.86 + leeway 324/1.3) = 021.08; Branch B (1.13 kt per K-29) = 024.93 - see Q-7.leftRightLeewaySpeedKts",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.driftLeft.speedKts",
+   "iamsarPrintedValue": 2.21,
+   "independentRecalculatedValue": 2.213,
+   "roundedDisplayValue": 2.21,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "kt",
+   "reviewStatus": "PASS",
+   "independentNote": "Branch A = 2.213 kt",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.driftLeft.distanceNm",
+   "iamsarPrintedValue": 41.49,
+   "independentRecalculatedValue": 41.49,
+   "roundedDisplayValue": 41.49,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "NM",
+   "reviewStatus": "PASS",
+   "independentNote": "2.213 x 18.75 = 41.49 NM",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.driftRight.directionDegT",
+   "iamsarPrintedValue": 60,
+   "independentRecalculatedValue": 59.88,
+   "roundedDisplayValue": 60,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "Branch A vector sum = 059.88; Branch B = 059.64",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.driftRight.speedKts",
+   "iamsarPrintedValue": 3.15,
+   "independentRecalculatedValue": 3.154,
+   "roundedDisplayValue": 3.15,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "kt",
+   "reviewStatus": "PASS",
+   "independentNote": "Branch A = 3.154 kt",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.driftRight.distanceNm",
+   "iamsarPrintedValue": 59.14,
+   "independentRecalculatedValue": 59.14,
+   "roundedDisplayValue": 59.14,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "NM",
+   "reviewStatus": "PASS",
+   "independentNote": "3.154 x 18.75 = 59.14 NM",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.driftVelocityErrorKts",
+   "iamsarPrintedValue": 0.6,
+   "independentRecalculatedValue": 0.59699,
+   "roundedDisplayValue": 0.6,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "kt",
+   "reviewStatus": "PASS",
+   "independentNote": "sqrt(0.3^2 + 0.42^2 + 0.3^2) = 0.59699 -> printed 0.60",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.divergenceDistanceNm",
+   "iamsarPrintedValue": 37.5,
+   "independentRecalculatedValue": 37.51,
+   "roundedDisplayValue": 37.5,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "NM",
+   "reviewStatus": "PASS",
+   "independentNote": "flat distance between printed datums = 37.51 NM (printed 37.5)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.e2Nm2",
+   "iamsarPrintedValue": 1002.7,
+   "independentRecalculatedValue": 1002.7325,
+   "roundedDisplayValue": 1002.7,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "NM2",
+   "reviewStatus": "PASS",
+   "independentNote": "29.6^2 + 11.25^2 + 0.1^2 = 1002.7325",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.eNm",
+   "iamsarPrintedValue": 31.67,
+   "independentRecalculatedValue": 31.666,
+   "roundedDisplayValue": 31.67,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "NM",
+   "reviewStatus": "PASS",
+   "independentNote": "sqrt(1002.7325) = 31.666 -> printed 31.67 (Q-11 prints 31.66, one-count difference recorded, values untouched)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-3.separationRatio",
+   "iamsarPrintedValue": 1.18,
+   "independentRecalculatedValue": 1.1842,
+   "roundedDisplayValue": 1.18,
+   "difference": null,
+   "sourcePage": "Q-3",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "PASS",
+   "independentNote": "37.5 / 31.666 = 1.1842 -> printed 1.18",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-4.windObservations[1].intervalHours",
+   "iamsarPrintedValue": 5.25,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 5.25,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[1].directionDegT",
+   "iamsarPrintedValue": 175,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 175,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[1].speedKts",
+   "iamsarPrintedValue": 32,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 32,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[1].contributionNm",
+   "iamsarPrintedValue": 168,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 168,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[2].intervalHours",
+   "iamsarPrintedValue": 6,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 6,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[2].directionDegT",
+   "iamsarPrintedValue": 190,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 190,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[2].speedKts",
+   "iamsarPrintedValue": 30,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 30,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[2].contributionNm",
+   "iamsarPrintedValue": 180,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 180,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[3].intervalHours",
+   "iamsarPrintedValue": 6,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 6,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[3].directionDegT",
+   "iamsarPrintedValue": 210,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 210,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[3].speedKts",
+   "iamsarPrintedValue": 35,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 35,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[3].contributionNm",
+   "iamsarPrintedValue": 210,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 210,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[4].intervalHours",
+   "iamsarPrintedValue": 1.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.5,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[4].directionDegT",
+   "iamsarPrintedValue": 205,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 205,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[4].speedKts",
+   "iamsarPrintedValue": 37,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 37,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.windObservations[4].contributionNm",
+   "iamsarPrintedValue": 55.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 55.5,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.totalHours",
+   "iamsarPrintedValue": 18.75,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 18.75,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.vectorDirectionDegT",
+   "iamsarPrintedValue": 194,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 194,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.vectorMagnitudeNm",
+   "iamsarPrintedValue": 594.76,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 594.76,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.aswSpeedKts",
+   "iamsarPrintedValue": 31.72,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 31.72,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.aswErrorKts",
+   "iamsarPrintedValue": 5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 5,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-4.aswDriftVelocityErrorKts",
+   "iamsarPrintedValue": 0.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.3,
+   "difference": null,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.seaCurrent.directionDegT",
+   "iamsarPrintedValue": 75,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 75,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.seaCurrent.speedKts",
+   "iamsarPrintedValue": 0.8,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.8,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.seaCurrent.errorKts",
+   "iamsarPrintedValue": 0.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.3,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.windCurrent.directionDegT",
+   "iamsarPrintedValue": 44,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 44,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.windCurrent.speedKts",
+   "iamsarPrintedValue": 1.13,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.13,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.windCurrent.errorKts",
+   "iamsarPrintedValue": 0.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.3,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.computedTWC.directionDegT",
+   "iamsarPrintedValue": 57,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 57,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.computedTWC.speedKts",
+   "iamsarPrintedValue": 1.86,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.86,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-5.computedTWC.errorKts",
+   "iamsarPrintedValue": 0.42,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.42,
+   "difference": null,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-6.downwindDirectionDegT",
+   "iamsarPrintedValue": 14,
+   "independentRecalculatedValue": 14,
+   "roundedDisplayValue": 14,
+   "difference": null,
+   "sourcePage": "Q-6",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "194 - 180 = 014 (Q-6 line 2)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-6.windCurrentDivergenceDeg",
+   "iamsarPrintedValue": 30,
+   "independentRecalculatedValue": 30,
+   "roundedDisplayValue": 30,
+   "difference": null,
+   "sourcePage": "Q-6",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "Figure N-1 divergence table: 37 N is north of 10 N -> 30 deg right (printed +30)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-6.windCurrent.directionDegT",
+   "iamsarPrintedValue": 44,
+   "independentRecalculatedValue": 44,
+   "roundedDisplayValue": 44,
+   "difference": null,
+   "sourcePage": "Q-6",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "014 + 30 = 044 (K-27 line 5 northern hemisphere rule)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-6.windCurrent.speedKts",
+   "iamsarPrintedValue": 1.13,
+   "independentRecalculatedValue": 1.1328,
+   "roundedDisplayValue": 1.13,
+   "difference": null,
+   "sourcePage": "Q-6",
+   "unit": "kt",
+   "reviewStatus": "PASS",
+   "independentNote": "Figure N-1 digitized vector read at 31.72 kt = 1.1328 +/- 0.0184 kt (see appendix_n_q13/data/N1_digitization.json)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-6.windCurrent.errorKts",
+   "iamsarPrintedValue": 0.3,
+   "independentRecalculatedValue": 0.3,
+   "roundedDisplayValue": 0.3,
+   "difference": null,
+   "sourcePage": "Q-6",
+   "unit": "kt",
+   "reviewStatus": "PASS",
+   "independentNote": "Matches K-27 line 7 default (0.3 kt if no better estimate); N-1 carries no bracket error value",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-7.leewayDivergenceDeg",
+   "iamsarPrintedValue": 50,
+   "independentRecalculatedValue": 50,
+   "roundedDisplayValue": 50,
+   "difference": null,
+   "sourcePage": "Q-7",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "Consistent with N-3 sub-categories 'Trollers/sampans/longliners' or 'Unknown type' (both +/-50 deg)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-7.leewaySpeedKts",
+   "iamsarPrintedValue": 1.13,
+   "independentRecalculatedValue": 1.2792,
+   "roundedDisplayValue": 1.13,
+   "difference": null,
+   "sourcePage": "Q-7",
+   "unit": "kt",
+   "reviewStatus": "SOURCE_DISCREPANCY",
+   "independentNote": "Figure N-3 'Commercial fishing vessels (14-30 m)' speed line read at 31.72 kt = 1.279 kt (+/- 0.03): the printed 1.13 kt is NOT reproducible from any applicable fishing-vessel curve; 1.13 matches the 'Skiff, flat-bottom (<6 m)' line (1.119 kt) and equals Q-6 wind current 1.13 kt exactly (suspected copy-through). Printed value preserved. Category mapping: OBJECT CATEGORY MAPPING REQUIRED (side trawler not listed in N-3; planner confirmation pending).",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-7.leftDirectionDegT",
+   "iamsarPrintedValue": 324,
+   "independentRecalculatedValue": 324,
+   "roundedDisplayValue": 324,
+   "difference": null,
+   "sourcePage": "Q-7",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "014 - 50 + 360 = 324 (K-29 line 5a)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-7.rightDirectionDegT",
+   "iamsarPrintedValue": 64,
+   "independentRecalculatedValue": 64,
+   "roundedDisplayValue": 64,
+   "difference": null,
+   "sourcePage": "Q-7",
+   "unit": "degT / deg (per source field)",
+   "reviewStatus": "PASS",
+   "independentNote": "014 + 50 = 064 (K-29 line 5b)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-7.leftRightLeewaySpeedKts",
+   "iamsarPrintedValue": 1.3,
+   "independentRecalculatedValue": 2.213,
+   "roundedDisplayValue": 1.3,
+   "difference": null,
+   "sourcePage": "Q-7",
+   "unit": "kt",
+   "reviewStatus": "SOURCE_DISCREPANCY",
+   "independentNote": "Printed 1.3 kt conflicts with K-29 line 6a/6b instruction ('speed from line 3' = 1.13 kt). Branch recalculation (appendix_n_q13/results/Q6_Q7_BRANCH_RESULTS.json): printed 1.3 kt reproduces printed Q-3 (021/2.21/41.49 and 060/3.15/59.14); Appendix K instruction value 1.13 kt does NOT (025/2.13/39.85 and 060/2.98/55.96). independentRecalculatedValue shown for the LEFT vector; printed values preserved.",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-7.leewayErrorKts",
+   "iamsarPrintedValue": 0.3,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.3,
+   "difference": null,
+   "sourcePage": "Q-7",
+   "unit": "kt",
+   "reviewStatus": "SOURCE_DISCREPANCY",
+   "independentNote": "Printed 0.3 kt matches no bracket value on the applicable Figure N-3 group ([0.25] Trollers, [0.1] Gill-netters, [0.35] Unknown type); no documented rounding rule maps 0.25 or 0.35 to 0.3",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-8.initialPositionErrorXNm",
+   "iamsarPrintedValue": 29.6,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 29.6,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.fixErrorNm",
+   "iamsarPrintedValue": 2,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 2,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.drErrorPercent",
+   "iamsarPrintedValue": 15,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 15,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "%",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.drDistanceNm",
+   "iamsarPrintedValue": 184,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 184,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.drErrorNm",
+   "iamsarPrintedValue": 27.6,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 27.6,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.driftIntervalHours",
+   "iamsarPrintedValue": 18.75,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 18.75,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.driftVelocityErrorKts",
+   "iamsarPrintedValue": 0.6,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.6,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.driftErrorDeNm",
+   "iamsarPrintedValue": 11.25,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 11.25,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-8.facilityPositionErrorYNm",
+   "iamsarPrintedValue": 0.1,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.1,
+   "difference": null,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-9.e2Nm2",
+   "iamsarPrintedValue": 1002.7,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1002.7,
+   "difference": null,
+   "sourcePage": "Q-9",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-9.eNm",
+   "iamsarPrintedValue": 31.67,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 31.67,
+   "difference": null,
+   "sourcePage": "Q-9",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[1].speedKts",
+   "iamsarPrintedValue": 180,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 180,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[1].searchEnduranceHours",
+   "iamsarPrintedValue": 2.55,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 2.55,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[1].correctedSweepWidthNm",
+   "iamsarPrintedValue": 4.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 4.5,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[1].effortNm2",
+   "iamsarPrintedValue": 2065.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 2065.5,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[2].speedKts",
+   "iamsarPrintedValue": 200,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 200,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "kt",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[2].searchEnduranceHours",
+   "iamsarPrintedValue": 3.4,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 3.4,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "h",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[2].correctedSweepWidthNm",
+   "iamsarPrintedValue": 4.6,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 4.6,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.facilities[2].effortNm2",
+   "iamsarPrintedValue": 3128,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 3128,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.ztaNm2",
+   "iamsarPrintedValue": 5193.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 5193.5,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-10.separationRatio",
+   "iamsarPrintedValue": 1.18,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.18,
+   "difference": null,
+   "sourcePage": "Q-10",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.eNm",
+   "iamsarPrintedValue": 31.66,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 31.66,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.effortFactorNm2",
+   "iamsarPrintedValue": 1002.7,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1002.7,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.zr",
+   "iamsarPrintedValue": 5.18,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 5.18,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.zrc",
+   "iamsarPrintedValue": 5.18,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 5.18,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.normalFs",
+   "iamsarPrintedValue": 1.1,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 1.1,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.roNm",
+   "iamsarPrintedValue": 34.83,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 34.83,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.aoNm2",
+   "iamsarPrintedValue": 7464,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 7464,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.co",
+   "iamsarPrintedValue": 0.7,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 0.7,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.soNm[1]",
+   "iamsarPrintedValue": 6.45,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 6.45,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.soNm[2]",
+   "iamsarPrintedValue": 6.45,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 6.45,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.assignedSNm[1]",
+   "iamsarPrintedValue": 6.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 6.5,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.assignedSNm[2]",
+   "iamsarPrintedValue": 6.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 6.5,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.adjustedAreasNm2[1]",
+   "iamsarPrintedValue": 2983.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 2983.5,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.adjustedAreasNm2[2]",
+   "iamsarPrintedValue": 4420,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 4420,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.totalAdjustedAreaNm2",
+   "iamsarPrintedValue": 7403.5,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 7403.5,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-11.adjustedRadiusNm",
+   "iamsarPrintedValue": 34.7,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 34.7,
+   "difference": null,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-12.adjustedLengthNm",
+   "iamsarPrintedValue": 107,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 107,
+   "difference": null,
+   "sourcePage": "Q-12",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-12.adjustedWidthNm",
+   "iamsarPrintedValue": 69,
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": 69,
+   "difference": null,
+   "sourcePage": "Q-12",
+   "unit": "NM",
+   "reviewStatus": "NOT_VALIDATED"
+  },
+  {
+   "field": "Q-13.monteCarlo.areaNm2",
+   "iamsarPrintedValue": 7343,
+   "independentRecalculatedValue": 7316.0,
+   "roundedDisplayValue": 7343,
+   "difference": null,
+   "sourcePage": "Q-13",
+   "unit": "NM2",
+   "reviewStatus": "REVIEW_REQUIRED",
+   "independentNote": "Plotted Q-13 rectangle vector area = 7316 NM2; printed values disagree among themselves: Q-13 7343, Q-12 rounded dims 107x69 = 7383, nominal (2R+DD)x2R = 7418.9, Q-11 At = 7403.5. No value overwritten; all recorded.",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-13.monteCarlo.pocPercent",
+   "iamsarPrintedValue": 70.8,
+   "independentRecalculatedValue": 70.7,
+   "roundedDisplayValue": 70.8,
+   "difference": null,
+   "sourcePage": "Q-13",
+   "unit": "%",
+   "reviewStatus": "REVIEW_REQUIRED",
+   "independentNote": "Vector point-centre containment of the plotted 1000 final dots = 707/1000 = 70.7% vs printed 70.8% (708/1000); one dot lies within 0.05 NM of the rectangle edge; cannot be resolved at one-dot level (see Q13_vector_extraction.json)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-13.monteCarlo.coverage",
+   "iamsarPrintedValue": 0.7,
+   "independentRecalculatedValue": 0.7,
+   "roundedDisplayValue": 0.7,
+   "difference": null,
+   "sourcePage": "Q-13",
+   "unit": "dimensionless",
+   "reviewStatus": "PASS",
+   "independentNote": "Q-11 line 8 optimal coverage = 0.70",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-13.monteCarlo.podPercent",
+   "iamsarPrintedValue": 50.2,
+   "independentRecalculatedValue": 50.46,
+   "roundedDisplayValue": 50.2,
+   "difference": null,
+   "sourcePage": "Q-13",
+   "unit": "%",
+   "reviewStatus": "PASS",
+   "independentNote": "Figure N-10 NORMAL conditions curve digitized at C=0.70 = 50.46% (ideal curve 62.04%); difference vs printed 50.2% = +0.26 within chart-reading precision (+/-1.5%); normal curve selected per Ch 4.6.14 (vis 5 NM, ceiling 1500 ft, wind 35 kt, seas 3-5 ft are degraded conditions)",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-13.monteCarlo.posPercent",
+   "iamsarPrintedValue": 35.6,
+   "independentRecalculatedValue": 35.5416,
+   "roundedDisplayValue": 35.6,
+   "difference": null,
+   "sourcePage": "Q-13",
+   "unit": "%",
+   "reviewStatus": "REVIEW_REQUIRED",
+   "independentNote": "Printed displayed values 70.8% x 50.2% = 35.5416% -> ordinary rounding gives 35.5%, manual prints 35.6%; consistent with unrounded intermediates; printed values preserved",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-13.monteCarlo.samplesPerColour",
+   "iamsarPrintedValue": 500,
+   "independentRecalculatedValue": 500,
+   "roundedDisplayValue": 500,
+   "difference": null,
+   "sourcePage": "Q-13",
+   "unit": "source unit shown by field/page",
+   "reviewStatus": "PASS",
+   "independentNote": "vector extraction: exactly 500 markers per colour group (initial / left / right) plus 2 datum position marks",
+   "validationRun": "appendix_n_q13 (2026-11 independent validation)"
+  },
+  {
+   "field": "Q-7.line3VsLine6.sourceDiscrepancy",
+   "iamsarPrintedValue": "line 3 = 1.13 kt; line 6a/6b = 1.3 kt",
+   "independentRecalculatedValue": "K-29 instruction requires line 6 speed = line 3",
+   "roundedDisplayValue": null,
+   "difference": null,
+   "sourcePage": "Q-7 / K-29",
+   "unit": "kt",
+   "reviewStatus": "SOURCE_DISCREPANCY",
+   "independentNote": "Both branches recalculated; printed Q-3 downstream matches the 1.3 kt branch, NOT the K-29 instruction branch. See appendix_n_q13/results/Q6_Q7_BRANCH_RESULTS.json"
+  },
+  {
+   "field": "Q-7.categoryMapping.figureN3",
+   "iamsarPrintedValue": "Medium displacement fishing vessel",
+   "independentRecalculatedValue": null,
+   "roundedDisplayValue": null,
+   "difference": null,
+   "sourcePage": "N-3",
+   "unit": null,
+   "reviewStatus": "OBJECT CATEGORY MAPPING REQUIRED",
+   "independentNote": "75-foot side trawler (22.86 m) not listed among N-3 categories; only defensible candidate is the Commercial fishing vessels (14-30 m) group, sub-category 'Unknown type' (+/-50) [0.35]; planner confirmation pending"
+  },
+  {
+   "field": "Q-13.monteCarlo.reconstructionStatus",
+   "iamsarPrintedValue": null,
+   "independentRecalculatedValue": "STATISTICAL_RECONSTRUCTION",
+   "roundedDisplayValue": null,
+   "difference": null,
+   "sourcePage": "Q-13",
+   "unit": null,
+   "reviewStatus": "STATISTICAL_RECONSTRUCTION",
+   "independentNote": "Original RNG/seed/algorithm not published; two independent model implementations (combined-E sampling and paired drift-chain sampling), primary seed 42, 40-seed sensitivity (mean POC 71.8%/71.8%, std 1.47/1.26, printed 70.8% within both 95% intervals). See Q13_MONTE_CARLO_VALIDATION.md"
+  }
+ ],
+ "independentFormulaComparisons": [
+  {
+   "field": "facilityEffortsNm2",
+   "index": 1,
+   "iamsarPrintedValue": 2065.5,
+   "independentRecalculatedValue": 2065.4999999999995,
+   "difference": -4.547473508864641e-13,
+   "roundedDisplayValue": 2065.5,
+   "sourcePage": "Q-10",
+   "unit": "NM2",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "facilityEffortsNm2",
+   "index": 2,
+   "iamsarPrintedValue": 3128,
+   "independentRecalculatedValue": 3127.9999999999995,
+   "difference": -4.547473508864641e-13,
+   "roundedDisplayValue": 3128.0,
+   "sourcePage": "Q-10",
+   "unit": "NM2",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "totalEffortNm2",
+   "index": 1,
+   "iamsarPrintedValue": 5193.5,
+   "independentRecalculatedValue": 5193.499999999999,
+   "difference": -9.094947017729282e-13,
+   "roundedDisplayValue": 5193.5,
+   "sourcePage": "Q-10",
+   "unit": "NM2",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "e2Nm2",
+   "index": 1,
+   "iamsarPrintedValue": 1002.7,
+   "independentRecalculatedValue": 1002.7325000000001,
+   "difference": 0.032500000000027285,
+   "roundedDisplayValue": 1002.7,
+   "sourcePage": "Q-9",
+   "unit": "NM2",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "eNm",
+   "index": 1,
+   "iamsarPrintedValue": 31.67,
+   "independentRecalculatedValue": 31.66595174631579,
+   "difference": -0.004048253684210579,
+   "roundedDisplayValue": 31.67,
+   "sourcePage": "Q-9",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "eNm",
+   "index": 2,
+   "iamsarPrintedValue": 31.66,
+   "independentRecalculatedValue": 31.66595174631579,
+   "difference": 0.0059517463157909845,
+   "roundedDisplayValue": 31.67,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "REVIEW_REQUIRED"
+  },
+  {
+   "field": "zr",
+   "index": 1,
+   "iamsarPrintedValue": 5.18,
+   "independentRecalculatedValue": 5.179347433138947,
+   "difference": -0.0006525668610528612,
+   "roundedDisplayValue": 5.18,
+   "sourcePage": "Q-11",
+   "unit": "dimensionless",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "zrc",
+   "index": 1,
+   "iamsarPrintedValue": 5.18,
+   "independentRecalculatedValue": 5.179347433138947,
+   "difference": -0.0006525668610528612,
+   "roundedDisplayValue": 5.18,
+   "sourcePage": "Q-11",
+   "unit": "dimensionless",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "fs",
+   "index": 1,
+   "iamsarPrintedValue": 1.1,
+   "independentRecalculatedValue": 1.1,
+   "difference": 0.0,
+   "roundedDisplayValue": 1.1,
+   "sourcePage": "Q-11",
+   "unit": "dimensionless",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "roNm",
+   "index": 1,
+   "iamsarPrintedValue": 34.83,
+   "independentRecalculatedValue": 34.83254692094737,
+   "difference": 0.002546920947374076,
+   "roundedDisplayValue": 34.83,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "aoNm2",
+   "index": 1,
+   "iamsarPrintedValue": 7464,
+   "independentRecalculatedValue": 7465.666319071053,
+   "difference": 1.6663190710532945,
+   "roundedDisplayValue": 7466.0,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "REVIEW_REQUIRED"
+  },
+  {
+   "field": "co",
+   "index": 1,
+   "iamsarPrintedValue": 0.7,
+   "independentRecalculatedValue": 0.695651235675133,
+   "difference": -0.004348764324866972,
+   "roundedDisplayValue": 0.7,
+   "sourcePage": "Q-11",
+   "unit": "dimensionless",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "soNm",
+   "index": 1,
+   "iamsarPrintedValue": 6.45,
+   "independentRecalculatedValue": 6.468758724524837,
+   "difference": 0.018758724524836623,
+   "roundedDisplayValue": 6.47,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "REVIEW_REQUIRED"
+  },
+  {
+   "field": "soNm",
+   "index": 2,
+   "iamsarPrintedValue": 6.45,
+   "independentRecalculatedValue": 6.612508918403166,
+   "difference": 0.16250891840316584,
+   "roundedDisplayValue": 6.61,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "REVIEW_REQUIRED"
+  },
+  {
+   "field": "assignedSNm",
+   "index": 1,
+   "iamsarPrintedValue": 6.5,
+   "independentRecalculatedValue": 6.5,
+   "difference": 0.0,
+   "roundedDisplayValue": 6.5,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "assignedSNm",
+   "index": 2,
+   "iamsarPrintedValue": 6.5,
+   "independentRecalculatedValue": 6.5,
+   "difference": 0.0,
+   "roundedDisplayValue": 6.5,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "facilityAreasNm2",
+   "index": 1,
+   "iamsarPrintedValue": 2983.5,
+   "independentRecalculatedValue": 2983.4999999999995,
+   "difference": -4.547473508864641e-13,
+   "roundedDisplayValue": 2983.5,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "facilityAreasNm2",
+   "index": 2,
+   "iamsarPrintedValue": 4420,
+   "independentRecalculatedValue": 4420.0,
+   "difference": 0.0,
+   "roundedDisplayValue": 4420.0,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "totalAdjustedAreaNm2",
+   "index": 1,
+   "iamsarPrintedValue": 7403.5,
+   "independentRecalculatedValue": 7403.5,
+   "difference": 0.0,
+   "roundedDisplayValue": 7403.5,
+   "sourcePage": "Q-11",
+   "unit": "NM2",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "adjustedRadiusNm",
+   "index": 1,
+   "iamsarPrintedValue": 34.7,
+   "independentRecalculatedValue": 34.65641634106266,
+   "difference": -0.04358365893734373,
+   "roundedDisplayValue": 34.7,
+   "sourcePage": "Q-11",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "adjustedLengthNm",
+   "index": 1,
+   "iamsarPrintedValue": 107,
+   "independentRecalculatedValue": 106.81283268212532,
+   "difference": -0.18716731787468177,
+   "roundedDisplayValue": 107.0,
+   "sourcePage": "Q-12",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "adjustedWidthNm",
+   "index": 1,
+   "iamsarPrintedValue": 69,
+   "independentRecalculatedValue": 69.31283268212532,
+   "difference": 0.31283268212531823,
+   "roundedDisplayValue": 69.0,
+   "sourcePage": "Q-12",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "windContribution[1]",
+   "iamsarPrintedValue": 168,
+   "independentRecalculatedValue": 168.0,
+   "roundedDisplayValue": 168.0,
+   "difference": 0.0,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "windContribution[2]",
+   "iamsarPrintedValue": 180,
+   "independentRecalculatedValue": 180,
+   "roundedDisplayValue": 180,
+   "difference": 0,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "windContribution[3]",
+   "iamsarPrintedValue": 210,
+   "independentRecalculatedValue": 210,
+   "roundedDisplayValue": 210,
+   "difference": 0,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "windContribution[4]",
+   "iamsarPrintedValue": 55.5,
+   "independentRecalculatedValue": 55.5,
+   "roundedDisplayValue": 55.5,
+   "difference": 0.0,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "windVectorMagnitude",
+   "iamsarPrintedValue": 594.76,
+   "independentRecalculatedValue": 594.7551702187675,
+   "roundedDisplayValue": 594.76,
+   "difference": -0.004829781232501773,
+   "sourcePage": "Q-4",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "windVectorDirection",
+   "iamsarPrintedValue": 194,
+   "independentRecalculatedValue": 194.11773393781937,
+   "roundedDisplayValue": 194.0,
+   "difference": 0.11773393781936647,
+   "sourcePage": "Q-4",
+   "unit": "degT",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "averageSurfaceWindSpeed",
+   "iamsarPrintedValue": 31.72,
+   "independentRecalculatedValue": 31.720275745000933,
+   "roundedDisplayValue": 31.72,
+   "difference": 0.00027574500093408005,
+   "sourcePage": "Q-4",
+   "unit": "kt",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "computedTWC.speed",
+   "iamsarPrintedValue": 1.86,
+   "independentRecalculatedValue": 1.861896473939789,
+   "roundedDisplayValue": 1.86,
+   "difference": 0.0018964739397888675,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "computedTWC.direction",
+   "iamsarPrintedValue": 57,
+   "independentRecalculatedValue": 56.78517158459597,
+   "roundedDisplayValue": 57.0,
+   "difference": -0.2148284154040283,
+   "sourcePage": "Q-5",
+   "unit": "degT",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "computedTWC.error",
+   "iamsarPrintedValue": 0.42,
+   "independentRecalculatedValue": 0.4242640687119285,
+   "roundedDisplayValue": 0.42,
+   "difference": 0.004264068711928526,
+   "sourcePage": "Q-5",
+   "unit": "kt",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "downwindDirection",
+   "iamsarPrintedValue": 14,
+   "independentRecalculatedValue": 14,
+   "roundedDisplayValue": 14,
+   "difference": 0,
+   "sourcePage": "Q-6",
+   "unit": "degT",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "windCurrentSet",
+   "iamsarPrintedValue": 44,
+   "independentRecalculatedValue": 44,
+   "roundedDisplayValue": 44,
+   "difference": 0,
+   "sourcePage": "Q-6",
+   "unit": "degT",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "leewayLeftDirection",
+   "iamsarPrintedValue": 324,
+   "independentRecalculatedValue": 324,
+   "roundedDisplayValue": 324,
+   "difference": 0,
+   "sourcePage": "Q-7",
+   "unit": "degT",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "leewayRightDirection",
+   "iamsarPrintedValue": 64,
+   "independentRecalculatedValue": 64,
+   "roundedDisplayValue": 64,
+   "difference": 0,
+   "sourcePage": "Q-7",
+   "unit": "degT",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "separationRatio",
+   "iamsarPrintedValue": 1.18,
+   "independentRecalculatedValue": 1.1840858856962424,
+   "roundedDisplayValue": 1.18,
+   "difference": 0.004085885696242464,
+   "sourcePage": "Q-3",
+   "unit": "dimensionless",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "driftLeft.distanceFromRoundedSpeed",
+   "iamsarPrintedValue": 41.49,
+   "independentRecalculatedValue": 41.4375,
+   "roundedDisplayValue": 41.44,
+   "difference": -0.05250000000000199,
+   "sourcePage": "Q-3",
+   "unit": "NM",
+   "reviewStatus": "REVIEW_REQUIRED"
+  },
+  {
+   "field": "driftRight.distanceFromRoundedSpeed",
+   "iamsarPrintedValue": 59.14,
+   "independentRecalculatedValue": 59.0625,
+   "roundedDisplayValue": 59.06,
+   "difference": -0.07750000000000057,
+   "sourcePage": "Q-3",
+   "unit": "NM",
+   "reviewStatus": "REVIEW_REQUIRED"
+  },
+  {
+   "field": "initialPositionErrorX",
+   "iamsarPrintedValue": 29.6,
+   "independentRecalculatedValue": 29.599999999999998,
+   "roundedDisplayValue": 29.6,
+   "difference": -3.552713678800501e-15,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  },
+  {
+   "field": "totalDriftErrorDe",
+   "iamsarPrintedValue": 11.25,
+   "independentRecalculatedValue": 11.25,
+   "roundedDisplayValue": 11.25,
+   "difference": 0.0,
+   "sourcePage": "Q-8",
+   "unit": "NM",
+   "reviewStatus": "PASS"
+  }
+ ],
+ "independentRecalculation": {
+  "facilityEffortsNm2": [
+   2065.4999999999995,
+   3127.9999999999995
+  ],
+  "totalEffortNm2": 5193.499999999999,
+  "e2Nm2": 1002.7325000000001,
+  "eNm": 31.66595174631579,
+  "zr": 5.179347433138947,
+  "zrc": 5.179347433138947,
+  "fs": 1.1,
+  "roNm": 34.83254692094737,
+  "aoNm2": 7465.666319071053,
+  "co": 0.695651235675133,
+  "soNm": [
+   6.468758724524837,
+   6.612508918403166
+  ],
+  "assignedSNm": [
+   6.5,
+   6.5
+  ],
+  "facilityAreasNm2": [
+   2983.4999999999995,
+   4420.0
+  ],
+  "totalAdjustedAreaNm2": 7403.5,
+  "adjustedRadiusNm": 34.65641634106266,
+  "adjustedLengthNm": 106.81283268212532,
+  "adjustedWidthNm": 69.31283268212532,
+  "registry": [
+   {
+    "field": "facilityEffortsNm2",
+    "index": 1,
+    "iamsarPrintedValue": 2065.5,
+    "independentRecalculatedValue": 2065.4999999999995,
+    "difference": -4.547473508864641e-13,
+    "roundedDisplayValue": 2065.5,
+    "sourcePage": "Q-10",
+    "unit": "NM2",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "facilityEffortsNm2",
+    "index": 2,
+    "iamsarPrintedValue": 3128,
+    "independentRecalculatedValue": 3127.9999999999995,
+    "difference": -4.547473508864641e-13,
+    "roundedDisplayValue": 3128.0,
+    "sourcePage": "Q-10",
+    "unit": "NM2",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "totalEffortNm2",
+    "index": 1,
+    "iamsarPrintedValue": 5193.5,
+    "independentRecalculatedValue": 5193.499999999999,
+    "difference": -9.094947017729282e-13,
+    "roundedDisplayValue": 5193.5,
+    "sourcePage": "Q-10",
+    "unit": "NM2",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "e2Nm2",
+    "index": 1,
+    "iamsarPrintedValue": 1002.7,
+    "independentRecalculatedValue": 1002.7325000000001,
+    "difference": 0.032500000000027285,
+    "roundedDisplayValue": 1002.7,
+    "sourcePage": "Q-9",
+    "unit": "NM2",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "eNm",
+    "index": 1,
+    "iamsarPrintedValue": 31.67,
+    "independentRecalculatedValue": 31.66595174631579,
+    "difference": -0.004048253684210579,
+    "roundedDisplayValue": 31.67,
+    "sourcePage": "Q-9",
+    "unit": "NM",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "eNm",
+    "index": 2,
+    "iamsarPrintedValue": 31.66,
+    "independentRecalculatedValue": 31.66595174631579,
+    "difference": 0.0059517463157909845,
+    "roundedDisplayValue": 31.67,
+    "sourcePage": "Q-11",
+    "unit": "NM",
+    "reviewStatus": "REVIEW_REQUIRED"
+   },
+   {
+    "field": "zr",
+    "index": 1,
+    "iamsarPrintedValue": 5.18,
+    "independentRecalculatedValue": 5.179347433138947,
+    "difference": -0.0006525668610528612,
+    "roundedDisplayValue": 5.18,
+    "sourcePage": "Q-11",
+    "unit": "dimensionless",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "zrc",
+    "index": 1,
+    "iamsarPrintedValue": 5.18,
+    "independentRecalculatedValue": 5.179347433138947,
+    "difference": -0.0006525668610528612,
+    "roundedDisplayValue": 5.18,
+    "sourcePage": "Q-11",
+    "unit": "dimensionless",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "fs",
+    "index": 1,
+    "iamsarPrintedValue": 1.1,
+    "independentRecalculatedValue": 1.1,
+    "difference": 0.0,
+    "roundedDisplayValue": 1.1,
+    "sourcePage": "Q-11",
+    "unit": "dimensionless",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "roNm",
+    "index": 1,
+    "iamsarPrintedValue": 34.83,
+    "independentRecalculatedValue": 34.83254692094737,
+    "difference": 0.002546920947374076,
+    "roundedDisplayValue": 34.83,
+    "sourcePage": "Q-11",
+    "unit": "NM",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "aoNm2",
+    "index": 1,
+    "iamsarPrintedValue": 7464,
+    "independentRecalculatedValue": 7465.666319071053,
+    "difference": 1.6663190710532945,
+    "roundedDisplayValue": 7466.0,
+    "sourcePage": "Q-11",
+    "unit": "NM2",
+    "reviewStatus": "REVIEW_REQUIRED"
+   },
+   {
+    "field": "co",
+    "index": 1,
+    "iamsarPrintedValue": 0.7,
+    "independentRecalculatedValue": 0.695651235675133,
+    "difference": -0.004348764324866972,
+    "roundedDisplayValue": 0.7,
+    "sourcePage": "Q-11",
+    "unit": "dimensionless",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "soNm",
+    "index": 1,
+    "iamsarPrintedValue": 6.45,
+    "independentRecalculatedValue": 6.468758724524837,
+    "difference": 0.018758724524836623,
+    "roundedDisplayValue": 6.47,
+    "sourcePage": "Q-11",
+    "unit": "NM",
+    "reviewStatus": "REVIEW_REQUIRED"
+   },
+   {
+    "field": "soNm",
+    "index": 2,
+    "iamsarPrintedValue": 6.45,
+    "independentRecalculatedValue": 6.612508918403166,
+    "difference": 0.16250891840316584,
+    "roundedDisplayValue": 6.61,
+    "sourcePage": "Q-11",
+    "unit": "NM",
+    "reviewStatus": "REVIEW_REQUIRED"
+   },
+   {
+    "field": "assignedSNm",
+    "index": 1,
+    "iamsarPrintedValue": 6.5,
+    "independentRecalculatedValue": 6.5,
+    "difference": 0.0,
+    "roundedDisplayValue": 6.5,
+    "sourcePage": "Q-11",
+    "unit": "NM",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "assignedSNm",
+    "index": 2,
+    "iamsarPrintedValue": 6.5,
+    "independentRecalculatedValue": 6.5,
+    "difference": 0.0,
+    "roundedDisplayValue": 6.5,
+    "sourcePage": "Q-11",
+    "unit": "NM",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "facilityAreasNm2",
+    "index": 1,
+    "iamsarPrintedValue": 2983.5,
+    "independentRecalculatedValue": 2983.4999999999995,
+    "difference": -4.547473508864641e-13,
+    "roundedDisplayValue": 2983.5,
+    "sourcePage": "Q-11",
+    "unit": "NM2",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "facilityAreasNm2",
+    "index": 2,
+    "iamsarPrintedValue": 4420,
+    "independentRecalculatedValue": 4420.0,
+    "difference": 0.0,
+    "roundedDisplayValue": 4420.0,
+    "sourcePage": "Q-11",
+    "unit": "NM2",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "totalAdjustedAreaNm2",
+    "index": 1,
+    "iamsarPrintedValue": 7403.5,
+    "independentRecalculatedValue": 7403.5,
+    "difference": 0.0,
+    "roundedDisplayValue": 7403.5,
+    "sourcePage": "Q-11",
+    "unit": "NM2",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "adjustedRadiusNm",
+    "index": 1,
+    "iamsarPrintedValue": 34.7,
+    "independentRecalculatedValue": 34.65641634106266,
+    "difference": -0.04358365893734373,
+    "roundedDisplayValue": 34.7,
+    "sourcePage": "Q-11",
+    "unit": "NM",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "adjustedLengthNm",
+    "index": 1,
+    "iamsarPrintedValue": 107,
+    "independentRecalculatedValue": 106.81283268212532,
+    "difference": -0.18716731787468177,
+    "roundedDisplayValue": 107.0,
+    "sourcePage": "Q-12",
+    "unit": "NM",
+    "reviewStatus": "PASS"
+   },
+   {
+    "field": "adjustedWidthNm",
+    "index": 1,
+    "iamsarPrintedValue": 69,
+    "independentRecalculatedValue": 69.31283268212532,
+    "difference": 0.31283268212531823,
+    "roundedDisplayValue": 69.0,
+    "sourcePage": "Q-12",
+    "unit": "NM",
+    "reviewStatus": "PASS"
+   }
+  ]
+ },
+ "appendixNQ13IndependentValidation": {
+  "runDate": "2026-11",
+  "harness": "tools/independent-iamsar-validation/appendix_n_q13 (independent of src/)",
+  "artifacts": [
+   "appendix_n_q13/APPENDIX_N_DIGITIZATION.json",
+   "appendix_n_q13/APPENDIX_N_DIGITIZATION_REPORT.md",
+   "appendix_n_q13/Q13_MONTE_CARLO_VALIDATION.md",
+   "appendix_n_q13/Q13_MONTE_CARLO_REPLICATION.json",
+   "appendix_n_q13/results/Q6_Q7_BRANCH_RESULTS.json",
+   "appendix_n_q13/results/MC_TEST_RESULTS.json",
+   "appendix_n_q13/plots/"
+  ],
+  "summary": {
+   "Q6": "PASS (wind current 1.1328 +/- 0.0184 vs printed 1.13; set 044 from 014+30)",
+   "Q7": "SOURCE_DISCREPANCY (line 3 not reproducible from applicable N-3 curve; line 6 conflicts with K-29; LWe 0.3 matches no bracket)",
+   "Q13": "REVIEW_REQUIRED / STATISTICAL_RECONSTRUCTION (POC 707/1000 vs 708; area values disagree; POD 50.46 vs 50.2 PASS; POS 35.5416->35.5 vs printed 35.6)"
+  },
+  "printedValuesPreserved": true
+ }
 }
