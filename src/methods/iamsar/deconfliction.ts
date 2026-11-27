@@ -45,6 +45,13 @@ import {
   findManualSharedBoundaryCandidates,
 } from './searchAreaTopology';
 import {
+  classifySharedBoundary,
+  primarySharedBoundaryLine,
+  significantOverlapAreaNm2,
+  IAMSAR_BOUNDARY_RELATION_LABELS,
+  type IamsarBoundaryRelation,
+} from './sharedBoundary';
+import {
   assetSearchAreaPolygon,
   convexOverlapAreaNm2,
   pointInIamsarPolygon,
@@ -52,6 +59,7 @@ import {
   validateIamsarPolygon,
   type IamsarMultiUnit,
 } from './multiUnit';
+import { validateIamsarRoute } from './routeValidation';
 
 // ---------------------------------------------------------------------------
 // Konstanta panduan IAMSAR & konstanta aplikasi (dipisah eksplisit)
@@ -122,13 +130,35 @@ export interface IamsarAdjacentPair {
   sruBId: string;
   subAreaAId: string;
   subAreaBId: string;
-  detection: 'exact-edge' | 'collinear-candidate';
-  /** Garis boundary yang dipakai [start, end] — hasil deteksi, tanpa snap. */
+  detection: 'exact-edge' | 'computed-shared-segment' | 'connector-review';
+  /**
+   * Klasifikasi koreksi terarah (master prompt §3.2): hanya
+   * 'true-shared-boundary' yang boleh menjadi dasar Coordination Zone.
+   * 'near-adjacent' = Planner Review dengan jarak aktual.
+   */
+  relation: IamsarBoundaryRelation;
+  /**
+   * Untuk true-shared-boundary: garis batas bersama.
+   * Untuk near-adjacent: GARIS PENGHUBUNG visual (bukan klaim shared boundary).
+   */
   boundaryLine: [LatLng, LatLng];
   boundaryLengthNm: number;
+  /** Jarak antarbatas aktual (NM) — hanya near-adjacent; 0 untuk true-shared. */
+  gapNm: number | null;
   /** Hanya untuk collinear-candidate: ukuran keterpisahan endpoint (NM). */
   endpointSeparationNm: number | null;
   overlapLengthNm: number;
+}
+
+/** Pasangan polygon yang BUKAN kandidat adjacency (konflik/bukan berbatasan). */
+export interface IamsarPairGeometryFinding {
+  sruAId: string;
+  sruBId: string;
+  subAreaAId: string;
+  subAreaBId: string;
+  relation: IamsarBoundaryRelation;
+  relationLabel: string;
+  detail: string;
 }
 
 /** Exact shared edge: pasangan edge dengan endpoint identik (±toleransi pembulatan). */
@@ -182,44 +212,74 @@ function collinearMidline(edgeA: [LatLng, LatLng], edgeB: [LatLng, LatLng]): { l
   };
 }
 
-/** Deteksi pasangan sub-area aircraft yang adjacent (exact atau kandidat kolinear). */
-export function detectAdjacentAircraftPairs(aircraft: ReadonlyArray<IamsarDeconflictionAircraft>): IamsarAdjacentPair[] {
+/**
+ * Klasifikasi SEMUA pasangan polygon sub-area aircraft (koreksi terarah §3.2):
+ * adjacency kandidat (true-shared-boundary / near-adjacent) menjadi pasangan;
+ * overlapping / point-touch / separate / invalid dilaporkan sebagai temuan
+ * geometri terpisah — tanpa membuat adjacency palsu.
+ */
+export function classifyAircraftPairGeometries(aircraft: ReadonlyArray<IamsarDeconflictionAircraft>): {
+  pairs: IamsarAdjacentPair[];
+  findings: IamsarPairGeometryFinding[];
+} {
   const pairs: IamsarAdjacentPair[] = [];
+  const findings: IamsarPairGeometryFinding[] = [];
   for (let i = 0; i < aircraft.length; i++) {
     for (let j = i + 1; j < aircraft.length; j++) {
       const a = aircraft[i];
       const b = aircraft[j];
       if (!a.polygon || !b.polygon) continue;
-      const exactEdge = findExactSharedEdge(a.polygon, b.polygon);
-      if (exactEdge && sharedBoundaryLengthNm(a.polygon, b.polygon) > 0) {
-        pairs.push({
-          sruAId: a.sruId, sruBId: b.sruId, subAreaAId: a.subAreaId, subAreaBId: b.subAreaId,
-          detection: 'exact-edge',
-          boundaryLine: exactEdge,
-          boundaryLengthNm: distanceNm(exactEdge[0], exactEdge[1]),
-          endpointSeparationNm: null,
-          overlapLengthNm: distanceNm(exactEdge[0], exactEdge[1]),
-        });
-        continue;
-      }
-      const candidates = findManualSharedBoundaryCandidates(a.polygon, b.polygon, APPLICATION_ADJACENCY_DETECTION_NM);
-      const best = candidates[0];
-      if (best && best.collinearWithinDetectionNm) {
-        const mid = collinearMidline(best.edgeA, best.edgeB);
-        if (mid) {
+      const classification = classifySharedBoundary(a.polygon, b.polygon);
+      if (classification.relation === 'true-shared-boundary') {
+        const exact = findExactSharedEdge(a.polygon, b.polygon);
+        const line = primarySharedBoundaryLine(classification) ?? exact;
+        if (line) {
           pairs.push({
             sruAId: a.sruId, sruBId: b.sruId, subAreaAId: a.subAreaId, subAreaBId: b.subAreaId,
-            detection: 'collinear-candidate',
-            boundaryLine: mid.line,
-            boundaryLengthNm: distanceNm(mid.line[0], mid.line[1]),
-            endpointSeparationNm: best.endpointSeparationNm,
-            overlapLengthNm: mid.overlapNm,
+            detection: exact ? 'exact-edge' : 'computed-shared-segment', relation: 'true-shared-boundary',
+            boundaryLine: line,
+            boundaryLengthNm: classification.sharedBoundaryLengthNm,
+            gapNm: 0, endpointSeparationNm: null,
+            overlapLengthNm: classification.sharedBoundaryLengthNm,
           });
         }
+        continue;
       }
+      if (classification.relation === 'near-adjacent') {
+        // Garis penghubung untuk REVIEW — bukan klaim shared boundary. Sumber
+        // garis: kandidat kolinear terpanjang bila ada, jika tidak: titik
+        // terdekat antarbatas (closest points).
+        const candidates = findManualSharedBoundaryCandidates(a.polygon, b.polygon, APPLICATION_ADJACENCY_DETECTION_NM);
+        const best = candidates[0];
+        const mid = best ? collinearMidline(best.edgeA, best.edgeB) : null;
+        const connector = mid ? mid.line : classification.closestPoints;
+        if (connector) {
+          pairs.push({
+            sruAId: a.sruId, sruBId: b.sruId, subAreaAId: a.subAreaId, subAreaBId: b.subAreaId,
+            detection: 'connector-review', relation: 'near-adjacent',
+            boundaryLine: connector,
+            boundaryLengthNm: distanceNm(connector[0], connector[1]),
+            gapNm: classification.minGapNm,
+            endpointSeparationNm: best?.endpointSeparationNm ?? null,
+            overlapLengthNm: mid?.overlapNm ?? 0,
+          });
+        }
+        continue;
+      }
+      findings.push({
+        sruAId: a.sruId, sruBId: b.sruId, subAreaAId: a.subAreaId, subAreaBId: b.subAreaId,
+        relation: classification.relation,
+        relationLabel: IAMSAR_BOUNDARY_RELATION_LABELS[classification.relation],
+        detail: classification.interpretation,
+      });
     }
   }
-  return pairs;
+  return { pairs, findings };
+}
+
+/** Deteksi pasangan sub-area aircraft yang adjacent (koreksi §3: relation eksplisit). */
+export function detectAdjacentAircraftPairs(aircraft: ReadonlyArray<IamsarDeconflictionAircraft>): IamsarAdjacentPair[] {
+  return classifyAircraftPairGeometries(aircraft).pairs;
 }
 
 // ---------------------------------------------------------------------------
@@ -251,8 +311,14 @@ export interface IamsarZoneCandidateGeometry {
  * simetris terhadap boundary. Interpretasi lebar (terdokumentasi): widthNm =
  * LEBAR TOTAL zona, boundary berada di tengah strip (±width/2 ke tiap
  * sub-area). Offset geodesik memakai upsDirect WGS-84 (bukan derajat).
+ *
+ * KOREKSI TERARAH §3.3: zona hanya dihasilkan dari pasangan
+ * true-shared-boundary. Near Adjacent (jarak ≤ 0,5 NM, toleransi aplikasi)
+ * TIDAK menghasilkan polygon zona otomatis — batas yang tidak berimpit tidak
+ * menjadi dasar zona, dan offset garis tengah tidak diterapkan diam-diam.
  */
 export function buildZonePolygonFromBoundary(pair: IamsarAdjacentPair, widthNm: number): IamsarZoneCandidateGeometry | null {
+  if (pair.relation !== 'true-shared-boundary') return null;
   if (!(widthNm > 0)) return null;
   const [start, end] = pair.boundaryLine;
   const brg = bearingDeg(start, end);
@@ -573,7 +639,21 @@ export interface IamsarNoFlyConfig {
 
 export interface IamsarDeconflictionOption {
   method: IamsarDeconflictionMethod;
+  /**
+   * Status kompatibilitas (turunan): 'recommended' bila recommendation =
+   * recommended; selain itu mengikuti feasibility. Dipertahankan agar UI/test
+   * lama tetap berfungsi — nilai operasional yang sebenarnya ada di tiga
+   * kategori terpisah di bawah (master prompt §5.5).
+   */
   status: IamsarDeconflictionStatus;
+  /** A. Kelayakan metode — terpisah dari rekomendasi dan keselamatan. */
+  feasibility: IamsarDeconflictionStatus;
+  /** B. Rekomendasi — keputusan aplikasi berbasis kondisi on-scene aktual. */
+  recommendation: 'recommended' | 'alternative' | 'not-recommended';
+  recommendationReasons: string[];
+  /** C. Safety Findings — aturan keselamatan wajib, bukan skor. */
+  safety: 'clear' | 'warning' | 'critical-review';
+  safetyFindings: string[];
   reasons: string[];
   strengths: string[];
   limitations: string[];
@@ -594,6 +674,8 @@ export interface IamsarDeconflictionResult {
   requiredReason: string;
   aircraftCount: number;
   adjacentPairs: IamsarAdjacentPair[];
+  /** Pasangan yang BUKAN adjacency (overlap/point-touch/separate/invalid). */
+  geometryFindings: IamsarPairGeometryFinding[];
   altitudeChecks: IamsarAltitudePairCheck[];
   options: IamsarDeconflictionOption[];
   computedAt: string;
@@ -695,17 +777,34 @@ function toAircraft(units: ReadonlyArray<IamsarMultiUnit>): IamsarDeconflictionA
 /**
  * DECISION ENGINE — hitung 4 opsi dari data sumber.
  *
- * Prioritas rekomendasi algoritmik APLIKASI (terdokumentasi, bukan formula
- * IAMSAR; aturan keselamatan wajib tidak pernah lewat skor):
- *   1. Flow Methods Recommended bila aircraft adjacent selaras + waktu lengkap
- *      + tanpa konflik (pemisahan paling sederhana saat data lengkap).
- *   2. Coordination Zones Recommended bila Flow tidak memenuhi syarat namun
- *      shared boundary terdeteksi dan polygon zona valid.
- *   3. Visual Methods Recommended hanya bila visibilitas diketahui baik
- *      (data visibilitas HANYA dari input planner — tidak pernah diasumsikan).
- *   4. No Fly Zones direkomendasikan hanya sebagai pilihan terakhir bila
- *      metode lain tidak memenuhi syarat (metode paling restriktif).
- * Data kurang → Needs Data; syarat struktural tidak terpenuhi → Not Suitable.
+ * KOREKSI TERARAH (master prompt §5): kelayakan (Feasibility), rekomendasi
+ * (Recommendation), dan temuan keselamatan (Safety Findings) dipisah eksplisit
+ * per opsi — TIDAK digabung menjadi satu skor. Rekomendasi berbasis KONDISI
+ * ON-SCENE AKTUAL mengikuti panduan kondisi IAMSAR §7.5.3 (urutan: Visual
+ * saat cuaca baik → Flow saat sedikit lebih buruk → Coordination Zones saat
+ * perlu zona → No Fly Zones saat perlu pembatasan ketat) — BUKAN ranking
+ * metode yang tetap meskipun kondisi berubah, dan BUKAN formula scoring
+ * numerik IAMSAR. Aturan keselamatan wajib (vertical separation 150 m / 500
+ * ft, §5.10.11) dievaluasi TERPISAH dan tidak pernah lewat skor.
+ *
+ *   - Visual Methods direkomendasikan bila visibilitas baik (input planner)
+ *     dan tidak ada temuan keselamatan yang menghalangi.
+ *   - Flow Methods direkomendasikan bila kondisi visual tidak mendukung
+ *     pemisahan (moderate/belum diketahui dengan catatan) NAMUN pola adjacent
+ *     selaras, waktu lengkap, dan tanpa konflik — pemisahan via alur.
+ *   - Coordination Zones direkomendasikan bila pola/tidak ada pemisahan alur
+ *     yang memenuhi syarat NAMUN ada True Shared Boundary dengan polygon zona
+ *     valid (fleksibilitas operasi area berdekatan dengan syarat masuk).
+ *   - No Fly Zones DAPAT direkomendasikan bila kondisi on-scene memang
+ *     membutuhkan pembatasan ketat (visibilitas buruk / separation tidak
+ *     dapat dipenuhi / konflik lintasan dengan pola tidak selaras) — tidak
+ *     lagi otomatis pilihan terakhir; tetap membawa kewajiban penanganan
+ *     area terpengaruh (Restricted/Unsearched + Search Disposition).
+ *
+ * Saat data tidak cukup untuk menentukan metode terbaik, TIDAK ada opsi yang
+ * dipaksakan Recommended (semua Needs Data / Alternative). Satu rekomendasi
+ * utama dipilih hanya bila bukti memadai; preferensi antar-kualifikasi
+ * mengikuti kondisi di atas (terdokumentasi di kode, bukan angka IAMSAR).
  */
 export function computeDeconflictionOptions(
   units: ReadonlyArray<IamsarMultiUnit>,
@@ -715,7 +814,13 @@ export function computeDeconflictionOptions(
   const aircraft = toAircraft(units);
   const plansById = new Map(units.filter((u) => u.type === 'fixed-wing-aircraft' || u.type === 'helicopter').map((u) => [u.id, u.plan] as const));
   const finalSnmById = new Map(units.filter((u) => u.type === 'fixed-wing-aircraft' || u.type === 'helicopter').map((u) => [u.id, u.finalSnm ?? null] as const));
-  const adjacentPairs = detectAdjacentAircraftPairs(aircraft);
+  // Klasifikasi geometri penuh per pasangan (koreksi §3): adjacency kandidat
+  // (true-shared / near-adjacent) + temuan non-adjacency (overlap dll).
+  const pairGeometries = classifyAircraftPairGeometries(aircraft);
+  const adjacentPairs = pairGeometries.pairs;
+  const geometryFindings = pairGeometries.findings;
+  const trueSharedPairs = adjacentPairs.filter((p) => p.relation === 'true-shared-boundary');
+  const nearAdjacentPairs = adjacentPairs.filter((p) => p.relation === 'near-adjacent');
   const altitudeChecks = validateAircraftAltitudeSeparation(aircraft, input.altitudeReference, adjacentPairs);
   const required = aircraft.length >= 2;
   const requiredReason = required
@@ -729,8 +834,10 @@ export function computeDeconflictionOptions(
   const computedAt = new Date().toISOString();
   const sourceFingerprint = computeDeconflictionSourceFingerprint(aircraft, input, null);
   const geometryReady = aircraft.length > 0 && aircraft.every((a) => a.polygon !== null);
-  const zoneCandidates = required && geometryReady && adjacentPairs.length > 0
-    ? adjacentPairs.map((pair) => buildZonePolygonFromBoundary(pair, zoneWidthNm)).filter((z): z is IamsarZoneCandidateGeometry => z !== null)
+  // KOREKSI §3.3: kandidat zona HANYA dari True Shared Boundary. Near Adjacent
+  // (jarak ≤ 0,5 NM, toleransi aplikasi) tidak menghasilkan polygon zona.
+  const zoneCandidates = required && geometryReady && trueSharedPairs.length > 0
+    ? trueSharedPairs.map((pair) => buildZonePolygonFromBoundary(pair, zoneWidthNm)).filter((z): z is IamsarZoneCandidateGeometry => z !== null)
     : [];
   const validZoneCandidates = zoneCandidates.filter((z) => z.polygonValid);
   const crossings = validZoneCandidates.length ? zoneCrossingPoints(validZoneCandidates, units) : [];
@@ -748,21 +855,22 @@ export function computeDeconflictionOptions(
     const reasons: string[] = [];
     const strengths: string[] = ['Tidak menambah struktur koordinasi tambahan — separation via alokasi area dan penglihatan langsung (IAMSAR §7.5.4).'];
     const limitations: string[] = ['Bergantung kondisi visual on-scene dan disiplin cockpit crew.'];
-    let status: IamsarDeconflictionStatus;
+    const safetyFindings: string[] = [];
+    let feasibility: IamsarDeconflictionStatus;
     if (!required) {
-      status = 'not-suitable';
+      feasibility = 'not-suitable';
       reasons.push('Deconfliction tidak diperlukan — hanya satu aircraft atau tidak ada aircraft.');
     } else if (input.visibility === null) {
-      status = 'needs-data';
+      feasibility = 'needs-data';
       reasons.push('Kondisi visibilitas/cuaca belum tersedia — masukkan sebagai Conditional Input planner; sistem tidak mengasumsikan kondisi visual baik.');
     } else if (input.visibility === 'poor') {
-      status = 'not-suitable';
+      feasibility = 'not-suitable';
       reasons.push('Visibilitas dilaporkan buruk oleh planner — penghindaran visual tidak layak sebagai metode utama.');
     } else if (missingReference || missingAltitude) {
-      status = 'needs-data';
+      feasibility = 'needs-data';
       reasons.push('Altitude/Common Altitude Reference belum lengkap — pemeriksaan §5.10.11 belum dapat dilakukan.');
     } else {
-      status = 'available';
+      feasibility = 'available';
       reasons.push(input.visibility === 'good' ? 'Visibilitas baik (input planner) — penghindaran visual layak dipertimbangkan.' : 'Visibilitas moderat (input planner) — penghindaran visual mungkin; pertimbangkan metode pendukung.');
       if (input.acoAssigned) strengths.push('ACO sudah ditunjuk — pengawasan visual antar-aircraft terkoordinasi.');
       else limitations.push('ACO belum ditunjuk — beberapa aircraft berdekatan perlu peninjauan penunjukan ACO.');
@@ -776,11 +884,42 @@ export function computeDeconflictionOptions(
     for (let i = 0; i < aircraft.length; i++) for (let j = i + 1; j < aircraft.length; j++) {
       const a = aircraft[i], b = aircraft[j];
       if (!a.polygon || !b.polygon) continue;
-      const overlap = convexOverlapAreaNm2(a.polygon, b.polygon);
-      if (overlap > 1e-8) overlapChecks.push(`Overlap ${overlap.toFixed(2)} NM² antara ${a.subAreaId} (${a.callSign || a.sruId}) dan ${b.subAreaId} (${b.callSign || b.sruId}) — konfirmasi kesengajaan/waktu pada planner review.`);
+      // KOREKSI §3: hanya overlap SIGNIFIKAN (sliver konstruksi geodesik bukan konflik).
+      const overlap = significantOverlapAreaNm2(a.polygon, b.polygon);
+      if (overlap > 0) overlapChecks.push(`Overlap ${overlap.toFixed(2)} NM² antara ${a.subAreaId} (${a.callSign || a.sruId}) dan ${b.subAreaId} (${b.callSign || b.sruId}) — konfirmasi kesengajaan/waktu pada planner review.`);
+    }
+    // B. Rekomendasi (kondisi aktual — IAMSAR §7.5.3: cuaca baik → visual).
+    let recommendation: IamsarDeconflictionOption['recommendation'];
+    const recommendationReasons: string[] = [];
+    if (feasibility !== 'available') {
+      recommendation = 'not-recommended';
+      recommendationReasons.push(feasibility === 'needs-data'
+        ? 'Kelayakan belum dapat dinilai (Needs Data) — tidak ada metode yang dipaksakan Recommended saat bukti tidak cukup.'
+        : 'Kelayakan tidak terpenuhi (Not Suitable) untuk kondisi on-scene saat ini.');
+    } else if (input.visibility === 'good' && !insufficientSeparation && overlapChecks.length === 0) {
+      recommendation = 'recommended';
+      recommendationReasons.push('DIREKOMENDASIKAN: visibilitas baik (input planner), vertical separation tervalidasi, dan tanpa konflik geometri — kondisi on-scene sesuai pemakaian Visual Methods pada IAMSAR §7.5.3.');
+    } else {
+      recommendation = 'alternative';
+      recommendationReasons.push(overlapChecks.length > 0
+        ? 'Ada konflik geometri sub-area (overlap) — selesaikan pembagian area sebelum metode ini menjadi pilihan utama.'
+        : insufficientSeparation
+          ? 'Vertical separation belum memenuhi §5.10.11 — metode visual tetap dapat mendukung namun bukan pilihan utama sebelum altitude disesuaikan.'
+          : 'Visibilitas moderat — Visual Methods dapat mendukung; metode lain layak menjadi pilihan utama.');
+    }
+    // C. Safety findings.
+    let safety: IamsarDeconflictionOption['safety'] = 'clear';
+    if (insufficientSeparation) {
+      safety = 'warning';
+      safetyFindings.push('SAFETY §5.10.11: vertical separation < 150 m pada aircraft adjacent — wajib disesuaikan planner/ACO terlepas dari metode yang dipilih.');
+    }
+    for (const finding of overlapChecks) {
+      safety = 'warning';
+      safetyFindings.push(`GEOMETRY: ${finding}`);
     }
     options.push({
-      method: 'visual', status, reasons, strengths, limitations,
+      method: 'visual', status: feasibility, feasibility, recommendation, recommendationReasons, safety, safetyFindings,
+      reasons, strengths, limitations,
       affectedAircraftIds: affectedIds,
       config: { visual: { assignments, overlapChecks, altitudeChecks } },
       audit: baseAudit(['jumlah aircraft', 'visibilitas (input planner)', 'altitude assignment', 'Common Altitude Reference', 'overlap area', 'status ACO']),
@@ -792,78 +931,153 @@ export function computeDeconflictionOptions(
     const reasons: string[] = [];
     const strengths: string[] = ['Pemisahan via alur pergerakan: keselarasan pola, CSP, Direction of Creep, dan waktu (IAMSAR §7.5.5).', 'Tidak menambah zona pembatasan ruang udara.'];
     const limitations: string[] = ['Memerlukan keselarasan pola dan kedisiplinan waktu antar aircraft.'];
-    let status: IamsarDeconflictionStatus;
+    const safetyFindings: string[] = [];
+    let feasibility: IamsarDeconflictionStatus;
     if (!required) {
-      status = 'not-suitable';
+      feasibility = 'not-suitable';
       reasons.push('Deconfliction tidak diperlukan — hanya satu aircraft atau tidak ada aircraft.');
     } else {
       const missingCreep = aircraft.filter((a) => a.directionOfCreepDeg === null);
       const missingTime = aircraft.filter((a) => !a.commenceTime);
       if (adjacentPairs.length === 0) {
-        status = 'not-suitable';
-        reasons.push('Tidak ada sub-area aircraft yang adjacent — Flow Methods memerlukan area bersebelahan (IAMSAR §7.5.5).');
+        feasibility = 'not-suitable';
+        reasons.push('Tidak ada sub-area aircraft yang adjacent (true shared boundary maupun near-adjacent) — Flow Methods memerlukan area bersebelahan (IAMSAR §7.5.5).');
       } else if (missingCreep.length || missingTime.length) {
-        status = 'needs-data';
+        feasibility = 'needs-data';
         if (missingCreep.length) reasons.push(`Direction of Creep belum tersedia untuk ${missingCreep.map((a) => a.callSign || a.sruId).join(', ')} — pola PS/CS wajib dipilih pada worksheet Search Pattern.`);
         if (missingTime.length) reasons.push(`Waktu mulai pencarian belum lengkap untuk ${missingTime.map((a) => a.callSign || a.sruId).join(', ')}.`);
       } else if (missingReference || missingAltitude) {
-        status = 'needs-data';
+        feasibility = 'needs-data';
         reasons.push('Altitude/Common Altitude Reference belum lengkap — pemeriksaan §5.10.11 belum dapat dilakukan.');
       } else {
         const flow = buildFlowConfig(aircraft, plansById, finalSnmById, adjacentPairs);
+        const adjacencyNotes = nearAdjacentPairs.length
+          ? ` Adjacency mencakup ${nearAdjacentPairs.length} pasangan Near Adjacent (jarak ${nearAdjacentPairs.map((p) => p.gapNm?.toFixed(3) ?? '?').join(', ')} NM — toleransi kandidat aplikasi; periksa topologi area).`
+          : '';
         if (flow.aligned && !flow.conflicts.length) {
-          status = 'available';
-          reasons.push('Pola aircraft adjacent selaras dan waktu lengkap — Flow Methods layak dipilih.');
+          feasibility = 'available';
+          reasons.push('Pola aircraft adjacent selaras dan waktu lengkap — Flow Methods layak dipilih.' + adjacencyNotes);
         } else if (flow.aligned) {
-          status = 'available';
-          reasons.push('Pola selaras namun ada catatan konflik — tinjau daftar konflik sebelum memilih.');
+          feasibility = 'available';
+          reasons.push('Pola selaras namun ada catatan konflik — tinjau daftar konflik sebelum memilih.' + adjacencyNotes);
         } else {
-          status = 'available';
-          reasons.push('Pola aircraft adjacent belum selaras — usulan perbaikan disiapkan (before/after); tanpa persetujuan planner tidak ada data sumber yang diubah.');
+          feasibility = 'available';
+          reasons.push('Pola aircraft adjacent belum selaras — usulan perbaikan disiapkan (before/after); tanpa persetujuan planner tidak ada data sumber yang diubah.' + adjacencyNotes);
         }
         if (insufficientSeparation) limitations.push('Flow Methods tidak menyelesaikan vertical separation < 150 m — altitude tetap harus disesuaikan planner.');
         if (!input.acoAssigned) limitations.push('ACO belum ditunjuk — Flow Methods dengan beberapa aircraft biasanya memerlukan ACO (IAMSAR §1.2.5).');
       }
     }
-    const flowConfig = required && status !== 'not-suitable'
+    const flowConfig = required && feasibility !== 'not-suitable'
       ? buildFlowConfig(aircraft, plansById, finalSnmById, adjacentPairs)
       : undefined;
+    // B. Rekomendasi: Flow menjadi pilihan utama bila kondisi visual tidak
+    // menjadi dasar pemisahan (moderate) NAMUN alur selarat tanpa konflik —
+    // IAMSAR §7.5.3: Flow membantu pemisahan dalam kondisi sedikit lebih buruk.
+    const flow = flowConfig;
+    let recommendation: IamsarDeconflictionOption['recommendation'];
+    const recommendationReasons: string[] = [];
+    if (feasibility !== 'available') {
+      recommendation = 'not-recommended';
+      recommendationReasons.push(feasibility === 'needs-data'
+        ? 'Kelayakan belum dapat dinilai (Needs Data) — tidak ada metode yang dipaksakan Recommended saat bukti tidak cukup.'
+        : 'Kelayakan tidak terpenuhi (Not Suitable) untuk kondisi on-scene saat ini.');
+    } else if (flow?.aligned && !flow.conflicts.length && !insufficientSeparation) {
+      recommendation = 'recommended';
+      recommendationReasons.push(input.visibility === 'good'
+        ? 'DIREKOMENDASIKAN sebagai ALTERNATIF UTAMA bila pengawasan visual dinilai tidak memadai: pola adjacent selaras, waktu lengkap, tanpa konflik (IAMSAR §7.5.3 — Flow membantu pemisahan saat kondisi sedikit lebih buruk).'
+        : 'DIREKOMENDASIKAN: pola adjacent selaras, waktu lengkap, tanpa konflik — pemisahan via alur sesuai kondisi on-scene (IAMSAR §7.5.5).');
+    } else {
+      recommendation = 'alternative';
+      recommendationReasons.push(flow?.aligned
+        ? flow.conflicts.length
+          ? 'Ada catatan konflik lintasan/waktu — selesaikan sebelum Flow menjadi pilihan utama.'
+          : 'Vertical separation belum memenuhi §5.10.11 — selesaikan altitude terlebih dahulu.'
+        : 'CSP/Direction of Creep belum selaras — lihat usulan before/after; Flow belum menjadi pilihan utama.');
+    }
+    // C. Safety findings.
+    let safety: IamsarDeconflictionOption['safety'] = 'clear';
+    if (insufficientSeparation) {
+      safety = 'warning';
+      safetyFindings.push('SAFETY §5.10.11: vertical separation < 150 m pada aircraft adjacent — Flow tidak menyediakan vertical separation; altitude wajib disesuaikan planner/ACO.');
+    }
+    for (const conflict of flow?.conflicts ?? []) {
+      safety = 'warning';
+      safetyFindings.push(`CONFLICT: ${conflict}`);
+    }
     options.push({
-      method: 'flow', status, reasons, strengths, limitations,
+      method: 'flow', status: feasibility, feasibility, recommendation, recommendationReasons, safety, safetyFindings,
+      reasons, strengths, limitations,
       affectedAircraftIds: affectedIds,
       config: { flow: flowConfig },
       audit: baseAudit(['CSP', 'Direction of Creep', 'ETA/waktu mulai', 'keselarasan orientasi', 'shared boundary', 'Track Spacing', 'konflik lintasan', 'status ACO']),
     });
   }
 
+  // Hasil Flow Methods (opsi 2) — dipakai oleh penilaian rekomendasi zona & no-fly.
+  const flowResult = options.find((o) => o.method === 'flow')?.config.flow ?? undefined;
   // ---- OPTION 3 — COORDINATION ZONES (§7.5.7–7.5.8) ----
   {
     const reasons: string[] = [];
     const strengths: string[] = ['Boundary pemisahan eksplisit dengan prosedur komunikasi masuk/keluar (IAMSAR §7.5.7–7.5.8).', 'Polygon di-generate otomatis dari shared boundary — planner tidak mengetik koordinat.'];
     const limitations: string[] = ['Menambah kewajiban koordinasi komunikasi saat melintasi zona.'];
-    let status: IamsarDeconflictionStatus;
+    const safetyFindings: string[] = [];
+    let feasibility: IamsarDeconflictionStatus;
     if (!required) {
-      status = 'not-suitable';
+      feasibility = 'not-suitable';
       reasons.push('Deconfliction tidak diperlukan — hanya satu aircraft atau tidak ada aircraft.');
     } else if (!geometryReady) {
-      status = 'needs-data';
+      feasibility = 'needs-data';
       reasons.push('Geometri Search Sub-area belum tersedia — lengkapi pusat/dimensi pada worksheet Search Pattern.');
     } else if (adjacentPairs.length === 0) {
-      status = 'not-suitable';
-      reasons.push('Shared boundary tidak ditemukan antar sub-area aircraft — zona tidak dibuat palsu; periksa topologi area atau gunakan metode lain.');
+      feasibility = 'not-suitable';
+      reasons.push('Tidak ada pasangan area yang adjacent — zona tidak dibuat palsu; periksa topologi area atau gunakan metode lain.');
+    } else if (trueSharedPairs.length === 0) {
+      // KOREKSI §3: hanya Near Adjacent — bukan shared boundary yang berimpit.
+      feasibility = 'not-suitable';
+      reasons.push(`Hanya ada pasangan Near Adjacent (jarak antarbatas ${nearAdjacentPairs.map((p) => p.gapNm?.toFixed(3) ?? '?').join(', ')} NM ≤ toleransi KANDIDAT APLIKASI 0,5 NM) — bukan True Shared Boundary. Coordination Zone TIDAK dihasilkan dari asumsi batas yang tidak berimpit; perbaiki pembagian sub-area pada worksheet sumber bila kedua area memang seharusnya berbatasan, atau gunakan metode lain.`);
     } else if (!validZoneCandidates.length) {
-      status = 'needs-data';
-      reasons.push('Kandidat zona dihasilkan namun polygon belum valid: ' + zoneCandidates.flatMap((z) => z.polygonErrors).join('; '));
+      feasibility = 'needs-data';
+      reasons.push('Kandidat zona dihasilkan dari True Shared Boundary namun polygon belum valid: ' + zoneCandidates.flatMap((z) => z.polygonErrors).join('; '));
     } else {
-      status = 'available';
-      reasons.push(`${validZoneCandidates.length} kandidat zona dihasilkan dari shared boundary (lebar awal panduan ${zoneWidthNm} NM, dapat diubah planner).`);
+      feasibility = 'available';
+      reasons.push(`${validZoneCandidates.length} kandidat zona dihasilkan dari True Shared Boundary (lebar awal panduan ${zoneWidthNm} NM — zona memanjang ±${(zoneWidthNm / 2).toFixed(1)} NM ke tiap sisi; dapat diubah planner).`);
       if (crossings.length) strengths.push('Titik/segmen masuk dan keluar zona dapat ditentukan dari lintasan pola yang tersedia.');
       else limitations.push('Titik masuk/keluar zona belum dapat ditentukan dari lintasan saat ini.');
       if (insufficientSeparation) strengths.push('Coordination Zones dapat dikombinasikan dengan pengaturan altitude oleh planner untuk memenuhi §5.10.11.');
       if (!input.acoAssigned) limitations.push('ACO belum ditunjuk — koordinasi zona perlu peninjauan ACO (IAMSAR §1.2.5).');
     }
+    // B. Rekomendasi: zona menjadi pilihan utama bila pemisahan alur/visual
+    // tidak memenuhi syarat NAMUN geometri zona valid tersedia.
+    let recommendation: IamsarDeconflictionOption['recommendation'];
+    const recommendationReasons: string[] = [];
+    if (feasibility !== 'available') {
+      recommendation = 'not-recommended';
+      recommendationReasons.push(feasibility === 'needs-data'
+        ? 'Kelayakan belum dapat dinilai (Needs Data) — tidak ada metode yang dipaksakan Recommended saat bukti tidak cukup.'
+        : 'Tidak ada geometri yang memungkinkan pembentukan zona yang valid (Not Suitable) — lihat alasan kelayakan.');
+    } else if (insufficientSeparation || !flowResult?.aligned || (flowResult.conflicts.length ?? 0) > 0) {
+      recommendation = 'recommended';
+      recommendationReasons.push('DIREKOMENDASIKAN: True Shared Boundary tersedia untuk zona eksplisit sementara pemisahan via alur/visual belum memenuhi syarat — Coordination Zones memberi fleksibilitas operasi area berdekatan dengan syarat masuk (IAMSAR §7.5.3).');
+    } else {
+      recommendation = 'alternative';
+      recommendationReasons.push('Flow/visual sudah menyediakan pemisahan yang memenuhi syarat — zona tetap tersedia sebagai alternatif dengan kewajiban koordinasi tambahan.');
+    }
+    // C. Safety findings.
+    let safety: IamsarDeconflictionOption['safety'] = 'clear';
+    if (insufficientSeparation) {
+      safety = 'warning';
+      safetyFindings.push('SAFETY §5.10.11: vertical separation < 150 m — zona tidak menggantikan pengaturan altitude oleh planner/ACO.');
+    }
+    for (const finding of geometryFindings) {
+      if (finding.relation === 'overlapping-areas' || finding.relation === 'invalid-geometry') {
+        safety = 'warning';
+        safetyFindings.push(`GEOMETRY (${finding.relationLabel}): ${finding.detail}`);
+      }
+    }
     options.push({
-      method: 'coordination-zones', status, reasons, strengths, limitations,
+      method: 'coordination-zones', status: feasibility, feasibility, recommendation, recommendationReasons, safety, safetyFindings,
+      reasons, strengths, limitations,
       affectedAircraftIds: affectedIds,
       config: {
         coordinationZones: {
@@ -878,7 +1092,7 @@ export function computeDeconflictionOptions(
           },
         },
       },
-      audit: baseAudit(['shared boundary (exact/collinear-candidate)', 'lebar zona pilihan planner', 'validitas polygon', 'lintasan pola', 'status ACO']),
+      audit: baseAudit(['True Shared Boundary (segmen berimpit)', 'lebar zona pilihan planner', 'validitas polygon', 'lintasan pola', 'status ACO']),
     });
   }
 
@@ -887,22 +1101,27 @@ export function computeDeconflictionOptions(
     const reasons: string[] = [];
     const strengths: string[] = ['Pembatasan paling ketat — aircraft dilarang melintasi zona selama pencarian adjacent berlangsung (IAMSAR §7.5.9).'];
     const limitations: string[] = ['Zona aktif menghasilkan area Restricted/Unsearched — wajib ditangani dalam Search Action Plan.', 'Perlu koordinasi SMC, OSC, dan ACO serta tercatat pada Search Action Plan.'];
-    let status: IamsarDeconflictionStatus;
+    const safetyFindings: string[] = [];
+    let feasibility: IamsarDeconflictionStatus;
     if (!required) {
-      status = 'not-suitable';
+      feasibility = 'not-suitable';
       reasons.push('Deconfliction tidak diperlukan — hanya satu aircraft atau tidak ada aircraft.');
     } else if (!geometryReady) {
-      status = 'needs-data';
+      feasibility = 'needs-data';
       reasons.push('Geometri Search Sub-area belum tersedia — kandidat zona tidak dikarang tanpa geometri.');
     } else if (adjacentPairs.length === 0) {
-      status = 'not-suitable';
-      reasons.push('Shared boundary tidak ditemukan — No Fly Zone pada boundary antar area tidak dapat dibentuk dari geometri saat ini.');
+      feasibility = 'not-suitable';
+      reasons.push('Tidak ada pasangan area yang adjacent — No Fly Zone pada boundary antar area tidak dapat dibentuk dari geometri saat ini.');
+    } else if (trueSharedPairs.length === 0) {
+      // KOREKSI §3: hanya Near Adjacent — zona tidak dibentuk dari batas palsu.
+      feasibility = 'not-suitable';
+      reasons.push(`Hanya ada pasangan Near Adjacent (jarak ${nearAdjacentPairs.map((p) => p.gapNm?.toFixed(3) ?? '?').join(', ')} NM — toleransi kandidat aplikasi, bukan IAMSAR) — No Fly Zone pada boundary tidak dibentuk dari geometri yang tidak berimpit.`);
     } else if (!validZoneCandidates.length) {
-      status = 'needs-data';
+      feasibility = 'needs-data';
       reasons.push('Kandidat zona belum valid: ' + zoneCandidates.flatMap((z) => z.polygonErrors).join('; '));
     } else {
-      status = 'available';
-      reasons.push(`${validZoneCandidates.length} kandidat No Fly Zone disiapkan dari geometri boundary (dimensi serupa Coordination Zones; ukuran bukan angka wajib).`);
+      feasibility = 'available';
+      reasons.push(`${validZoneCandidates.length} kandidat No Fly Zone disiapkan dari True Shared Boundary (dimensi serupa Coordination Zones; ukuran bukan angka wajib).`);
       limitations.push('Planner wajib meninjau lokasi dan ukuran zona sebelum dikonfirmasi.');
     }
     const crossingWarnings: string[] = [];
@@ -923,60 +1142,90 @@ export function computeDeconflictionOptions(
         }
       }
     }
+    // B. Rekomendasi (koreksi §5.4): No Fly Zones TIDAK lagi otomatis pilihan
+    // terakhir. Direkomendasikan bila kondisi on-scene membutuhkan pembatasan
+    // ketat: visibilitas buruk, vertical separation tidak dapat dipenuhi dan
+    // alur tidak selarat, atau konflik lintasan dengan pola tidak selarat.
+    const strictRestrictionNeeded = input.visibility === 'poor'
+      || (insufficientSeparation && !(flowResult?.aligned ?? false))
+      || (crossingWarnings.length > 0 && !(flowResult?.aligned ?? false));
+    let recommendation: IamsarDeconflictionOption['recommendation'];
+    const recommendationReasons: string[] = [];
+    if (feasibility !== 'available') {
+      recommendation = 'not-recommended';
+      recommendationReasons.push(feasibility === 'needs-data'
+        ? 'Kelayakan belum dapat dinilai (Needs Data) — tidak ada metode yang dipaksakan Recommended saat bukti tidak cukup.'
+        : 'Tidak ada geometri yang memungkinkan pembentukan zona yang valid (Not Suitable) — lihat alasan kelayakan.');
+    } else if (strictRestrictionNeeded) {
+      recommendation = 'recommended';
+      recommendationReasons.push('DIREKOMENDASIKAN: kondisi on-scene membutuhkan pembatasan ketat — ' + (input.visibility === 'poor'
+        ? 'visibilitas buruk (input planner); '
+        : '') + (insufficientSeparation && !(flowResult?.aligned ?? false) ? 'vertical separation belum memenuhi §5.10.11 dan alur tidak selarat; ' : '') + (crossingWarnings.length > 0 ? 'ada konflik lintasan pola dengan zona; ' : '') + 'No Fly Zones menyediakan pembatasan akses eksplisit (IAMSAR §7.5.3).');
+    } else {
+      // Koreksi §5.4: bukan 'Not Recommended' hanya karena restriktif.
+      recommendation = 'alternative';
+      recommendationReasons.push('Kondisi on-scene saat ini belum menuntut pembatasan ketat — No Fly Zones bukan Not Recommended hanya karena sifatnya restriktif: metode ini tetap tersedia sebagai alternatif yang lebih restriktif, dan pilihan akhir tetap pada planner.');
+    }
+    // C. Safety findings — kewajiban penanganan area terpengaruh.
+    let safety: IamsarDeconflictionOption['safety'];
+    if (crossingWarnings.length > 0) {
+      safety = 'critical-review';
+      crossingWarnings.forEach((w) => safetyFindings.push(`REQUIRES REVIEW: ${w}`));
+      safetyFindings.push('Area No Fly Zone tetap harus punya rencana penanganan: status zona dipantau (Active / Released for Search / Search Completed), area terpengaruh ditandai Restricted/Unsearched, dan planner menentukan kapan zona dilepaskan untuk pencarian.');
+    } else if (unhandledArea.length > 0) {
+      safety = 'warning';
+      safetyFindings.push('WARNING: zona menutup sebagian assigned area — area terpengaruh tetap memerlukan Search Disposition dan tidak dihitung sebagai searched sampai ditangani.');
+    } else {
+      safety = 'clear';
+      safetyFindings.push('Kandidat zona tidak memotong assigned area — tetap kelola jendela aktif dan prosedur pelepasan zona.');
+    }
     options.push({
-      method: 'no-fly-zones', status, reasons, strengths, limitations,
+      method: 'no-fly-zones', status: feasibility, feasibility, recommendation, recommendationReasons, safety, safetyFindings,
+      reasons, strengths, limitations,
       affectedAircraftIds: affectedIds,
       config: {
         noFlyZones: {
           candidates: validZoneCandidates,
           crossingWarnings,
           unhandledArea,
-          reminder: 'No Fly Zone aktif = area Restricted/Unsearched: koordinasikan dengan SMC, OSC, dan ACO; tandai Search Disposition dan pastikan area tetap ditangani dalam Search Action Plan.',
+          reminder: 'No Fly Zone aktif = area Restricted/Unsearched: koordinasikan dengan SMC, OSC, dan ACO; tandai Search Disposition dan pastikan area tetap ditangani dalam Search Action Plan. Status zona dipantau sampai penanganan selesai (Active / Released for Search / Search Completed).',
           statuses: ['Active / No Flight Allowed', 'Released for Search', 'Search Completed'],
         },
       },
-      audit: baseAudit(['shared boundary', 'geometri sub-area', 'potongan lintasan pola', 'area belum ditangani']),
+      audit: baseAudit(['True Shared Boundary', 'geometri sub-area', 'potongan lintasan pola', 'area belum ditangani', 'kebutuhan pembatasan ketat (visibilitas/separation/konflik)']),
     });
   }
 
-  // ---- Pemilihan rekomendasi (algoritmik aplikasi, terdokumentasi) ----
+  // ---- Rekomendasi utama (koreksi §5.2–§5.4) ----
+  // Rekomendasi per opsi SUDAH dihitung berbasis kondisi aktual di atas.
+  // Bila lebih dari satu opsi berkualifikasi Recommended, pilih SATU metode
+  // utama mengikuti kondisi on-scene (urutan panduan IAMSAR §7.5.3,
+  // terdokumentasi sebagai preferensi aplikasi — bukan formula):
+  // pembatasan ketat dibutuhkan → No Fly Zones; cuaca baik → Visual;
+  // kondisi sedikit lebih buruk → Flow; sisanya → Coordination Zones.
+  // Bila TIDAK ada yang berkualifikasi (data kurang), tidak ada yang
+  // dipaksakan Recommended.
   const byMethod = Object.fromEntries(options.map((o) => [o.method, o])) as Record<IamsarDeconflictionMethod, IamsarDeconflictionOption>;
-  const flow = byMethod['flow'];
-  const zones = byMethod['coordination-zones'];
-  const visual = byMethod['visual'];
-  const noFly = byMethod['no-fly-zones'];
-  const demote = (option: IamsarDeconflictionOption | undefined) => {
-    if (option?.status === 'recommended') option.status = 'available';
-  };
-  if (required) {
-    let recommended: IamsarDeconflictionMethod | null = null;
-    if (flow.status === 'available' && flow.config.flow?.aligned && !flow.config.flow.conflicts.length) recommended = 'flow';
-    else if (zones.status === 'available') recommended = 'coordination-zones';
-    else if (visual.status === 'available') recommended = 'visual';
-    else if (noFly.status === 'available') recommended = 'no-fly-zones';
-  if (recommended) {
-    byMethod[recommended].status = 'recommended';
-    byMethod[recommended].reasons.unshift('DIREKOMENDASIKAN aplikasi: ' + (recommended === 'flow'
-      ? 'pola adjacent selaras dengan waktu lengkap dan tanpa konflik — separation paling sederhana tanpa zona tambahan.'
-      : recommended === 'coordination-zones'
-        ? insufficientSeparation || (flow.config.flow && flow.config.flow.aligned === false)
-          ? 'shared boundary tersedia untuk zona eksplisit sementara Flow/altitude belum memenuhi syarat.'
-          : 'shared boundary tersedia dan polygon zona valid.'
-        : recommended === 'visual'
-          ? 'visibilitas baik (input planner) dan altitude tervalidasi.'
-          : 'metode lain belum memenuhi syarat; No Fly Zone tetap wajib review planner.'));
-    // Satu metode utama saja — opsi lain tetap Available (tidak digabung diam-diam).
+  const pickOrder: IamsarDeconflictionMethod[] = ['no-fly-zones', 'visual', 'flow', 'coordination-zones'];
+  const primary = pickOrder.find((method) => byMethod[method].recommendation === 'recommended');
+  if (primary) {
     for (const option of options) {
-      if (option.method === recommended) continue;
-      demote(option);
+      if (option.method === primary || option.recommendation !== 'recommended') continue;
+      option.recommendation = 'alternative';
+      option.recommendationReasons.unshift('Kualifikasi terpenuhi namun bukan rekomendasi utama: kondisi on-scene saat ini lebih sesuai metode lain (pilihan akhir tetap pada planner).');
     }
+    byMethod[primary].recommendationReasons.unshift('REKOMENDASI UTAMA aplikasi berdasarkan kondisi on-scene (IAMSAR §7.5.3 panduan kondisi, bukan formula).');
   }
+  // Status kompatibilitas = turunan: 'recommended' bila rekomendasi utama,
+  // selain itu mengikuti feasibility (UI/test lama tetap berfungsi).
+  for (const option of options) {
+    option.status = option.recommendation === 'recommended' ? 'recommended' : option.feasibility;
   }
 
   return {
     required, requiredReason,
     aircraftCount: aircraft.length,
-    adjacentPairs, altitudeChecks, options,
+    adjacentPairs, geometryFindings, altitudeChecks, options,
     computedAt, sourceFingerprint,
   };
 }
@@ -1000,13 +1249,17 @@ export function proposeSurfaceSupportCenterlineRoute(
   const half = plan.lengthNm / 2;
   const start = upsDirect(plan.center, (plan.orientationDeg + 180) % 360, half);
   const end = upsDirect(plan.center, plan.orientationDeg, half);
-  // Containment dinilai dari titik TENGAH rute — ujung rute memang berada di
-  // tepi area (ray-casting titik tepi tidak reliable).
-  const inside = pointInIamsarPolygon(plan.center, polygon);
-  return {
-    points: [start, end],
-    basis: inside
-      ? 'Usulan aplikasi: rute tengah sepanjang major axis assigned area. Bukan formula IAMSAR — keselamatan navigasi, posisi SRU lain, batas area, dan rencana evakuasi tetap ditinjau planner.'
-      : 'Usulan rute keluar dari area referensi — planner wajib meninjau dan mengedit pada peta sebelum dikonfirmasi.',
-  };
+  // KOREKSI TERARAH §4.2: containment dinilai dari VALIDASI LINESTRING PENUH
+  // (seluruh segmen + titik ujung diuji terhadap polygon pada frame AEQD) —
+  // BUKAN dari titik tengah rute. Rute on-scene-support wajib berada di dalam
+  // area referensi; potongan keluar dilaporkan eksplisit.
+  const validation = validateIamsarRoute([start, end], 'on-scene-support', [
+    { id: 'reference', label: 'area referensi', polygon },
+  ]);
+  const basis = validation.status === 'valid'
+    ? 'Usulan aplikasi: rute tengah sepanjang major axis assigned area — seluruh segmen tervalidasi di dalam area referensi (LineString penuh, bukan midpoint). Bukan formula IAMSAR — keselamatan navigasi, posisi SRU lain, batas area, dan rencana evakuasi tetap ditinjau planner.'
+    : validation.status === 'not-evaluated'
+      ? 'Usulan rute tengah major axis — area referensi belum tersedia sehingga containment belum dapat dievaluasi (Not Evaluated). Planner wajib meninjau pada peta sebelum dikonfirmasi.'
+      : `Usulan rute tengah major axis — validasi LineString penuh menemukan ${validation.outsidePortions.length} potongan keluar area (total ${validation.outsideLengthNm.toFixed(3)} NM): ${validation.outsidePortions.map((p) => `${p.from.lat.toFixed(4)},${p.from.lng.toFixed(4)} → ${p.to.lat.toFixed(4)},${p.to.lng.toFixed(4)} (${p.lengthNm.toFixed(3)} NM)`).join('; ')}. Planner wajib meninjau dan mengedit pada peta sebelum dikonfirmasi.`;
+  return { points: [start, end], basis };
 }

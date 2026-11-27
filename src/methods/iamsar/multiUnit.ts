@@ -14,6 +14,9 @@ import {
 } from './cscSimulation';
 import type { CanonicalSearchAreaGeometry } from './searchAreaTopology';
 import { measureSubAreaTopology } from './searchAreaTopology';
+import type { IamsarAcoAuditEntry, IamsarAcoDecision } from './acoDecision';
+import { evaluateAcoDecisionCompleteness, sanitizeAcoAudit, sanitizeAcoDecision } from './acoDecision';
+import { IAMSAR_ROUTE_KIND_LABELS, validateIamsarRoute, type IamsarRouteKind } from './routeValidation';
 
 export type IamsarOperationMode = 'single' | 'multi';
 export type IamsarCoordinationMethod = 'visual' | 'flow' | 'csc' | 'independent-sector' | 'surface-parallel' | 'electronic-visual';
@@ -49,6 +52,14 @@ export interface IamsarEvacuationRoute {
   confirmed: boolean;
   confirmedAt: string;
   confirmedBy: string;
+  /**
+   * KOREKSI TERARAH §4.3 (aditif, backward-compatible; data lama = 'evacuation'):
+   * transit — pangkalan ⇄ lokasi operasi (tidak wajib di dalam Search Area);
+   * on-scene-support — dukungan di lokasi pencarian (wajib di area/corridor);
+   * evacuation — menuju/dari titik pickup (endpoint di luar area dinyatakan
+   * eksplisit sebagai endpoint-exception).
+   */
+  kind?: IamsarRouteKind;
 }
 /** Rekam jejak pemilihan metode deconfliction (master prompt §7.4). */
 export interface IamsarDeconflictionSelection {
@@ -65,8 +76,12 @@ export interface IamsarDeconflictionSelection {
   sourceFingerprint: string;
   computedAt: string;
 }
-/** 6-decimal WGS84 entry/display rounding (~0.00006 NM latitude); numeric QA only, never an operational safety buffer. */
-export const IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM = 0.0002;
+/** 6-decimal WGS84 entry/display rounding (~0.00006 NM latitude); numeric QA only, never an operational safety buffer.
+ * Definisi kanonik kini di searchAreaTopology (modul leaf) agar modul turunan
+ * (sharedBoundary/acoDecision) tidak menimbulkan import melingkar; re-export
+ * mempertahankan jalur impor lama. */
+export { IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM } from './searchAreaTopology';
+import { IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM } from './searchAreaTopology';
 const AREA_NUMERIC_EPSILON_NM2 = 1e-8;
 
 export interface IamsarOperationGroup {
@@ -81,6 +96,15 @@ export interface IamsarOperationGroup {
   /** Link OSC ke SRU asal bila OSC adalah pimpinan salah satu SRU (§3.2). */
   oscSruId: string;
   aco: string;
+  /**
+   * KOREKSI TERARAH §6 (aditif): keputusan eksplisit ACO — status operasional,
+   * bukan sekadar kelalaian input. null = data lama sebelum field ini ada;
+   * readiness menilai sebagai Pending Assessment (field kosong TIDAK berarti
+   * ACO tidak diperlukan).
+   */
+  acoDecision: IamsarAcoDecision | null;
+  /** Audit trail keputusan ACO — append-only, riwayat tidak pernah dihapus. */
+  acoAudit: IamsarAcoAuditEntry[];
   /** Legacy field (label lama "Frekuensi koordinasi") — tetap tersimpan. */
   coordinationFrequency: string;
   /** Primary Communication Channel (pengganti label frekuensi, §3.2). */
@@ -129,7 +153,7 @@ export const IAMSAR_OPERATION_GROUP_CHANGED_EVENT = 'sar:iamsar-operation-group-
 
 export const EMPTY_IAMSAR_OPERATION_GROUP: IamsarOperationGroup = {
   operationId: '', caseId: '', datumId: '', searchPlanId: '', mode: 'single',
-  method: 'visual', smc: '', osc: '', oscSruId: '', aco: '', coordinationFrequency: '',
+  method: 'visual', smc: '', osc: '', oscSruId: '', aco: '', acoDecision: null, acoAudit: [], coordinationFrequency: '',
   primaryChannel: '', secondaryChannel: '', sitrepSchedule: '', altitudeReference: 'MSL',
   sruRoles: {}, evacuationRoutes: {}, deconfliction: null, operationStatus: 'draft',
   cscPlannedVesselSpeedKts: 0, cscAircraftTasKts: 0, cscTurnTimeMinutes: 0, cscVesselTrackStart: null, cscVesselTrackEnd: null, zones: [], audit: [],
@@ -159,7 +183,10 @@ export function sanitizeIamsarOperationGroup(value: unknown): IamsarOperationGro
       if (!key || !r || !Array.isArray(r.points)) continue;
       const points = r.points.filter((p): p is LatLng => Boolean(p && Number.isFinite(p.lat) && Number.isFinite(p.lng))).map((p) => ({ lat: p.lat, lng: p.lng }));
       if (points.length < 2) continue;
-      routes[key] = { points, basis: r.basis ?? '', confirmed: r.confirmed === true, confirmedAt: r.confirmedAt ?? '', confirmedBy: r.confirmedBy ?? '' };
+      // kind aditif (koreksi §4.3): data lama tanpa kind TIDAK dikarang —
+      // biarkan undefined (validasi & UI memperlakukan undefined = evacuation).
+      routes[key] = { points, basis: r.basis ?? '', confirmed: r.confirmed === true, confirmedAt: r.confirmedAt ?? '', confirmedBy: r.confirmedBy ?? '',
+        kind: ['transit', 'on-scene-support', 'evacuation'].includes(r.kind ?? '') ? r.kind as IamsarRouteKind : undefined };
     }
   }
   const deconfliction: IamsarDeconflictionSelection | null = (() => {
@@ -184,7 +211,11 @@ export function sanitizeIamsarOperationGroup(value: unknown): IamsarOperationGro
   return {
     operationId: v.operationId ?? '', caseId: v.caseId ?? '', datumId: v.datumId ?? '', searchPlanId: v.searchPlanId ?? '',
     mode: v.mode === 'multi' ? 'multi' : 'single', method,
-    smc: v.smc ?? '', osc: v.osc ?? '', oscSruId: v.oscSruId ?? '', aco: v.aco ?? '', coordinationFrequency,
+    smc: v.smc ?? '', osc: v.osc ?? '', oscSruId: v.oscSruId ?? '', aco: v.aco ?? '',
+    // KOREKSI TERARAH §6: keputusan ACO aditif; data lama tanpa field → null
+    // (readiness menilai Pending Assessment). Audit append-only — tidak dipotong.
+    acoDecision: sanitizeAcoDecision(v.acoDecision), acoAudit: sanitizeAcoAudit(v.acoAudit),
+    coordinationFrequency,
     primaryChannel: v.primaryChannel ?? (coordinationFrequency || ''), secondaryChannel: v.secondaryChannel ?? '',
     sitrepSchedule: v.sitrepSchedule ?? '', altitudeReference: v.altitudeReference ?? 'MSL',
     sruRoles: roles, evacuationRoutes: routes, deconfliction, operationStatus,
@@ -500,6 +531,11 @@ export interface IamsarReadinessContext {
   /** Identitas dari sumber kebenarannya (worksheet Identity: id.caseNumber dst). */
   identity: { caseId: string; datumId: string; searchPlanId: string };
   overallAreaReady: boolean;
+  /**
+   * KOREKSI TERARAH §4 (aditif): polygon Overall Search Area untuk validasi
+   * rute LineString penuh — null = area belum tersedia (rute → Not Evaluated).
+   */
+  overallPolygon?: ReadonlyArray<LatLng> | null;
   /** Hasil validateIamsarSubAreas (geometri + topologi). */
   geometryErrors: string[];
   /** Temuan engine deconfliction terkait altitude. */
@@ -547,11 +583,30 @@ export function evaluateIamsarOperationReadiness(group: IamsarOperationGroup, un
   for (const item of context.geometryErrors) push(`geometry-${items.length}`, 'warning', item, 'Worksheet Search Pattern', 'Perbaiki geometri sub-area pada worksheet sumber.');
   const aircraftMissingAltitude = aircraft.filter((u) => !(u.plan.searchAltitudeM > 0));
   if (aircraft.length && aircraftMissingAltitude.length) push('altitude-missing', 'error', `Assigned Altitude belum tersedia untuk aircraft: ${aircraftMissingAltitude.map((u) => u.plan.callSign || u.name).join(', ')}.`, 'Worksheet Alokasi Aset (SRU Assignment)', 'Tetapkan ketinggian pencarian pada lembar SRU terkait — tanpa default otomatis.', aircraftMissingAltitude.map((u) => u.id));
-  if (aircraft.length >= 2) {
-    if (!group.altitudeReference.trim()) push('altitude-reference', 'error', 'Common Altitude Reference belum dipilih planner.', 'Multi-Unit Planner (Bagian C)', 'Pilih referensi altitude bersama pada Bagian C — semua aircraft wajib memakai referensi yang sama.');
-    context.altitudeIssues.forEach((issue, index) => push(`altitude-${index}`, issue.includes('INSUFFICIENT') || issue.includes('belum lengkap') || issue.includes('belum dapat divalidasi') ? 'error' : 'warning', issue, 'Worksheet Alokasi Aset / Multi-Unit Planner (Bagian C)', 'Sesuaikan altitude melalui keputusan planner/ACO — sistem tidak mengubah altitude otomatis.'));
-    if (aircraft.length > 1 && !group.aco.trim()) push('aco-review', 'warning', 'Beberapa aircraft beroperasi berdekatan namun ACO belum ditunjuk — tinjau kebutuhan penunjukan ACO (IAMSAR §1.2.5); field kosong tidak berarti ACO tidak diperlukan.', 'Multi-Unit Planner (Bagian A)', 'Tunjuk ACO atau catat keputusan SMC bahwa ACO tidak diperlukan.');
-  }
+    if (aircraft.length >= 2) {
+      if (!group.altitudeReference.trim()) push('altitude-reference', 'error', 'Common Altitude Reference belum dipilih planner.', 'Multi-Unit Planner (Bagian C)', 'Pilih referensi altitude bersama pada Bagian C — semua aircraft wajib memakai referensi yang sama.');
+      context.altitudeIssues.forEach((issue, index) => push(`altitude-${index}`, issue.includes('INSUFFICIENT') || issue.includes('belum lengkap') || issue.includes('belum dapat divalidasi') ? 'error' : 'warning', issue, 'Worksheet Alokasi Aset / Multi-Unit Planner (Bagian C)', 'Sesuaikan altitude melalui keputusan planner/ACO — sistem tidak mengubah altitude otomatis.'));
+      // KOREKSI TERARAH §6: keputusan ACO eksplisit — field kosong TIDAK berarti
+      // ACO tidak diperlukan; status mencerminkan keputusan operasional.
+      const acoDecision = group.acoDecision;
+      if (!acoDecision) {
+        push('aco-review', 'warning', `Keputusan ACO belum dinilai (Pending Assessment) — ${aircraft.length} aircraft beroperasi; field ACO kosong tidak berarti ACO tidak diperlukan (IAMSAR §5.10.11).`, 'Multi-Unit Planner (Bagian A)', 'Lakukan penilaian kebutuhan ACO pada Bagian A: sistem mendeteksi kebutuhan dari kedekatan aircraft, lalu SMC menunjuk ACO atau mencatat keputusan tidak menunjuk beserta alasannya.');
+      } else if (acoDecision.status === 'required') {
+        push('aco-review', 'warning', 'ACO REQUIRED oleh deteksi sistem: beberapa aircraft beroperasi berdekatan (IAMSAR §5.10.11) — keputusan belum ditindaklanjuti.', 'Multi-Unit Planner (Bagian A)', 'Tunjuk ACO (nama + saluran komunikasi utama) atau catat keputusan SMC tidak menunjuk beserta alasan; keputusan tidak menunjuk saat proximity terdeteksi menjadi Needs SMC Review.');
+      } else if (acoDecision.status === 'not-appointed') {
+        if (acoDecision.needsSmcReview) {
+          push('aco-review', 'error', 'ACO TIDAK ditunjuk padahal sistem mendeteksi aircraft beroperasi berdekatan — keputusan ini memerlukan NEEDS SMC REVIEW dan konfigurasi tidak dianggap siap diterapkan.', 'Multi-Unit Planner (Bagian A) / SMC', 'SMC meninjau ulang: tunjuk ACO atau sahkan keputusan dengan dasar pertimbangan + pengaturan keselamatan alternatif yang eksplisit.');
+        }
+        if (!evaluateAcoDecisionCompleteness(acoDecision).complete) {
+          push('aco-decision-incomplete', 'error', `Keputusan ACO Not Appointed belum lengkap: ${evaluateAcoDecisionCompleteness(acoDecision).missing.join(' ')}`, 'Multi-Unit Planner (Bagian A)', 'Lengkapi alasan, dasar pertimbangan, pihak pengambil keputusan, dan waktu keputusan pada Bagian A.');
+        }
+      } else if (acoDecision.status === 'appointed') {
+        if (!evaluateAcoDecisionCompleteness(acoDecision).complete) {
+          push('aco-decision-incomplete', 'error', `Penunjukan ACO belum lengkap: ${evaluateAcoDecisionCompleteness(acoDecision).missing.join(' ')}`, 'Multi-Unit Planner (Bagian A)', 'Lengkapi identitas ACO dan Primary Communication Channel pada Bagian A.');
+        }
+        if (!group.aco.trim() && acoDecision.appointed.name.trim()) push('aco-field-sync', 'info', 'Field ACO pada struktur komando belum mengikuti nama ACO yang ditunjuk — sinkronkan identitas.', 'Multi-Unit Planner (Bagian A)', 'Isi field ACO sama dengan nama ACO yang ditunjuk (sinkronisasi manual, tanpa perubahan otomatis).');
+      }
+    }
   if (group.mode === 'multi') {
     if (!group.smc.trim()) push('smc', 'error', 'SMC belum tercatat — struktur koordinasi belum lengkap.', 'Multi-Unit Planner (Bagian A)', 'Pilih personel SMC yang valid.');
     if (!group.osc.trim()) push('osc', 'warning', 'OSC belum ditunjuk — koordinasi on-scene perlu penunjukan oleh SMC (IAMSAR §1.2.4).', 'Multi-Unit Planner (Bagian A)', 'Tunjuk OSC; bila OSC berasal dari SRU, pilih SRU asalnya.');
@@ -562,14 +617,36 @@ export function evaluateIamsarOperationReadiness(group: IamsarOperationGroup, un
     for (const unit of units) {
       if (group.sruRoles[unit.id] !== 'surface-support-evacuation') continue;
       const route = group.evacuationRoutes[unit.id];
-      if (!route) push(`evacuation-route-${unit.id}`, 'warning', `SRU ${unit.plan.callSign || unit.name} ber-role Surface Support / Evacuation namun belum memiliki rute pendukung — kapal evakuasi tidak mengikuti pola pencarian pesawat dan memerlukan rute tersendiri.`, 'Multi-Unit Planner (Bagian B)', 'Usulkan rute pada Bagian B, tinjau pada peta (keselamatan navigasi, batas area), lalu konfirmasi geometrinya.', [unit.id]);
-      else if (!route.confirmed) push(`evacuation-route-${unit.id}`, 'warning', `Rute Surface Support / Evacuation SRU ${unit.plan.callSign || unit.name} belum dikonfirmasi planner.`, 'Multi-Unit Planner (Bagian B)', 'Tinjau rute pada peta (keselamatan navigasi, batas area) lalu konfirmasi geometrinya.', [unit.id]);
+      const callSign = unit.plan.callSign || unit.name;
+      if (!route) {
+        push(`evacuation-route-${unit.id}`, 'warning', `SRU ${callSign} ber-role Surface Support / Evacuation namun belum memiliki rute pendukung — kapal evakuasi tidak mengikuti pola pencarian pesawat dan memerlukan rute tersendiri.`, 'Multi-Unit Planner (Bagian B)', 'Usulkan rute pada Bagian B, tinjau pada peta (keselamatan navigasi, batas area), lalu konfirmasi geometrinya.', [unit.id]);
+        continue;
+      }
+      // KOREKSI TERARAH §4.2: validasi LineString PENUH (bukan midpoint) per
+      // jenis rute — seluruh segmen, titik belok, dan potongan keluar area.
+      // Referensi: Overall Search Area + area operasi kapal yang ditentukan
+      // (assigned pattern area — §4.3B).
+      const kind: IamsarRouteKind = route.kind ?? 'evacuation';
+      const operationArea = assetSearchAreaPolygon(unit.plan);
+      const validation = validateIamsarRoute(route.points, kind, [
+        { id: 'overall', label: 'Overall Search Area', polygon: context.overallPolygon ?? null },
+        { id: 'operation', label: 'Area operasi kapal (assigned pattern)', polygon: operationArea },
+      ]);
+      if (validation.status === 'invalid-geometry') {
+        push(`route-geometry-${unit.id}`, 'error', `Rute ${IAMSAR_ROUTE_KIND_LABELS[kind]} SRU ${callSign} invalid: ${validation.geometryErrors.join('; ')}`, 'Multi-Unit Planner (Bagian B)', 'Perbaiki titik rute pada peta Bagian E (koordinat lengkap, tidak ada segmen nol panjang).', [unit.id]);
+      } else if (validation.status === 'needs-planner-review') {
+        const portions = validation.outsidePortions.map((p) => `${p.classification === 'endpoint-exception' ? 'endpoint-exception' : 'segmen'} keluar ${p.areaLabel} ${p.lengthNm.toFixed(2)} NM${p.exitBoundary ? ` (keluar di ${p.exitBoundary.lat.toFixed(4)}, ${p.exitBoundary.lng.toFixed(4)})` : ''}`).join('; ');
+        push(`route-outside-${unit.id}`, 'warning', `Rute SRU ${callSign} (${IAMSAR_ROUTE_KIND_LABELS[kind]}) Needs Planner Review: ${portions}. Keselamatan navigasi tetap diperiksa planner.`, 'Multi-Unit Planner (Bagian B)', 'Tinjau segmen keluar pada peta Bagian E; perbaiki rute atau nyatakan endpoint-exception sebagai bagian evakuasi/transit yang direncanakan, lalu konfirmasi.', [unit.id]);
+      } else if (validation.status === 'not-evaluated') {
+        push(`route-ref-${unit.id}`, 'info', `Rute SRU ${callSign}: ${validation.reasons.join(' ')}`, 'Multi-Unit Planner (Bagian B)', 'Hitung Overall Search Area pada worksheet EA agar rute dapat dievaluasi terhadap batas area.', [unit.id]);
+      }
+      if (!route.confirmed) push(`evacuation-route-confirm-${unit.id}`, 'warning', `Rute SRU ${callSign} belum dikonfirmasi planner.`, 'Multi-Unit Planner (Bagian B)', 'Tinjau rute pada peta (keselamatan navigasi, batas area) lalu konfirmasi geometrinya.', [unit.id]);
     }
   }
   const errors = items.filter((item) => item.severity === 'error');
   const canConfirm = errors.length === 0;
   // "Keputusan" = ada isian planner riil (bukan sekadar mode multi).
-  const hasAnyDecision = Boolean(group.smc || group.osc || group.deconfliction || group.primaryChannel || Object.keys(group.sruRoles).length);
+  const hasAnyDecision = Boolean(group.smc || group.osc || group.deconfliction || group.primaryChannel || Object.keys(group.sruRoles).length || group.acoDecision);
   // Status mengikuti keputusan planner yang tersimpan; error menurunkannya
   // (Confirmed tidak boleh bertahan atas data yang bermasalah). Warning tidak
   // memblokir konfirmasi — keputusan akhir tetap pada planner.

@@ -55,6 +55,18 @@ import {
   type IamsarDeconflictionMethod, type IamsarDeconflictionOption, type IamsarDeconflictionStatus,
   type IamsarZoneCandidateGeometry,
 } from '@/methods/iamsar/deconfliction';
+import {
+  assessAcoRequirement, buildInitialAcoDecision, evaluateAcoDecisionCompleteness,
+  IAMSAR_ACO_DECISION_LABELS, makeAcoAuditEntry,
+  type IamsarAcoDecisionStatus,
+} from '@/methods/iamsar/acoDecision';
+import {
+  IAMSAR_BOUNDARY_RELATION_LABELS, classifySharedBoundary,
+} from '@/methods/iamsar/sharedBoundary';
+import {
+  IAMSAR_ROUTE_KIND_LABELS, IAMSAR_ROUTE_STATUS_LABELS, validateIamsarRoute,
+  type IamsarRouteKind,
+} from '@/methods/iamsar/routeValidation';
 import { computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrackSpacing } from '@/methods/iamsar/assetPattern';
 import type { IamsarMultiUnit } from '@/methods/iamsar/multiUnit';
 // Peta Leaflet WAJIB client-only (pola IamsarWorksheetMedia): modul leaflet
@@ -229,8 +241,9 @@ export function useIamsarMultiUnitPlannerState() {
   const computed = useMemo(() => computeDeconflictionOptions(units, {
     altitudeReference: group.altitudeReference,
     visibility,
-    acoAssigned: Boolean(group.aco.trim()),
-  }, zoneWidthNm > 0 ? zoneWidthNm : IAMSAR_COORDINATION_ZONE_GUIDE_WIDTH_NM), [units, group.altitudeReference, group.aco, visibility, zoneWidthNm, revision]);
+    // KOREKSI TERARAH §6: status ACO mengikuti keputusan eksplisit (bukan field kosong).
+    acoAssigned: group.acoDecision?.status === 'appointed' || (!group.acoDecision && Boolean(group.aco.trim())),
+  }, zoneWidthNm > 0 ? zoneWidthNm : IAMSAR_COORDINATION_ZONE_GUIDE_WIDTH_NM), [units, group.altitudeReference, group.aco, group.acoDecision, visibility, zoneWidthNm, revision]);
   const stale = isDeconflictionConfigurationStale(group.deconfliction, computed.sourceFingerprint);
   const geometryChecks = useMemo(() => validateIamsarSubAreas(units, overallPolygon ?? undefined, group.zones), [units, overallPolygon, group.zones]);
   const geometryErrors = geometryChecks.filter((c) => c.status !== 'PASS').map((c) => c.message);
@@ -238,12 +251,39 @@ export function useIamsarMultiUnitPlannerState() {
   const readiness = useMemo(() => evaluateIamsarOperationReadiness(group, units, {
     identity: { caseId: identity.caseId || group.caseId, datumId: identity.datumId || group.datumId, searchPlanId: identity.searchPlanId || group.searchPlanId },
     overallAreaReady: Boolean(overallPolygon),
+    overallPolygon,
     geometryErrors,
     altitudeIssues: computed.altitudeChecks.filter((c) => c.status !== 'pass' && c.status !== 'not-adjacent').map((c) => c.message),
     deconflictionRequired: computed.required,
     deconflictionStale: stale,
     zoneWarnings,
   }), [group, units, identity, overallPolygon, geometryErrors, computed.altitudeChecks, computed.required, stale, zoneWarnings]);
+
+  // ---- KOREKSI TERARAH §6: keputusan ACO eksplisit + audit append-only ----
+  const acoAssessment = useMemo(() => assessAcoRequirement(units), [units]);
+  const setAcoDecisionStatus = (next: IamsarAcoDecisionStatus, reason: string) => {
+    setGroup((prev) => {
+      const from = prev.acoDecision?.status ?? '';
+      const base = prev.acoDecision ?? buildInitialAcoDecision(units, new Date().toISOString());
+      const decision = { ...base, status: next, assessedAt: new Date().toISOString() };
+      // Koreksi §6.5: not-appointed saat proximity terdeteksi → Needs SMC Review.
+      if (next === 'not-appointed') {
+        decision.needsSmcReview = acoAssessment.required && acoAssessment.aircraftCount >= 2;
+      }
+      if (next === 'appointed' && decision.appointed.name.trim()) {
+        decision.appointed = { ...decision.appointed };
+      }
+      return {
+        ...prev,
+        acoDecision: decision,
+        aco: next === 'appointed' ? (decision.appointed.name.trim() || prev.aco) : prev.aco,
+        acoAudit: [...prev.acoAudit, makeAcoAuditEntry(new Date().toISOString(), identity.plannerName || '(planner belum teridentifikasi)', from, next, reason, prev.acoAudit.length)],
+      };
+    });
+  };
+  const patchAcoDecision = (patch: Partial<NonNullable<IamsarOperationGroup['acoDecision']>>) => {
+    setGroup((prev) => ({ ...prev, acoDecision: { ...(prev.acoDecision ?? buildInitialAcoDecision(units, new Date().toISOString())), ...patch } }));
+  };
 
   // ---- Aksi group + audit trail (append-only, identitas & waktu planner) ----
   const patchGroup = (patch: Partial<IamsarOperationGroup>, auditMessage: string, decision: string) => {
@@ -372,7 +412,7 @@ export function useIamsarMultiUnitPlannerState() {
     patchGroup({ operationStatus: 'needs-planner-review' }, 'Batalkan status Confirmed by Planner', 'Planner menarik konfirmasi untuk revisi konfigurasi.');
   };
 
-  return { open, setOpen, group, units, identity, overlay, overallPolygon, computed, stale, readiness, geometryChecks, zoneWarnings, patchGroup, selectDeconflictionMethod, recomputeSelection, saveZoneFromCandidate, proposeRoute, updateRoutePoints, confirmRoute, confirmOperation, revokeConfirmation, status, setStatus, visibility, setVisibility, zoneWidthText, setZoneWidthText, previewMethod, setPreviewMethod, zoneDrafts, setZoneDrafts, fitKey, setFitKey, layers, setLayers, zoneWindowFrom, setZoneWindowFrom, zoneWindowUntil, setZoneWindowUntil, zoneEntryText, setZoneEntryText, zoneCommsText, setZoneCommsText, zoneExitText, setZoneExitText, zoneDisposition, setZoneDisposition, zoneConfirmChecked, setZoneConfirmChecked };
+  return { open, setOpen, group, units, identity, overlay, overallPolygon, computed, stale, readiness, geometryChecks, zoneWarnings, patchGroup, setAcoDecisionStatus, patchAcoDecision, selectDeconflictionMethod, recomputeSelection, saveZoneFromCandidate, proposeRoute, updateRoutePoints, confirmRoute, confirmOperation, revokeConfirmation, status, setStatus, visibility, setVisibility, zoneWidthText, setZoneWidthText, previewMethod, setPreviewMethod, zoneDrafts, setZoneDrafts, fitKey, setFitKey, layers, setLayers, zoneWindowFrom, setZoneWindowFrom, zoneWindowUntil, setZoneWindowUntil, zoneEntryText, setZoneEntryText, zoneCommsText, setZoneCommsText, zoneExitText, setZoneExitText, zoneDisposition, setZoneDisposition, zoneConfirmChecked, setZoneConfirmChecked };
 }
 
 type PlannerState = ReturnType<typeof useIamsarMultiUnitPlannerState>;
@@ -422,6 +462,31 @@ function buildPlannerOverlay(planner: PlannerState): { markers: IamsarMapMarker[
       route.points.forEach((point, i) => markers.push({ position: point, label: `${i === 0 ? 'Start' : 'End'} route ${unit.plan.callSign || unit.name}`, color: '#ea580c', showLabel: true, source: 'Multi-Unit Planner Bagian B' }));
     }
   });
+  // KOREKSI TERARAH §3.2B: Near Adjacent — garis penghubung + indikasi jarak
+  // (bukan shared boundary, tanpa zona). Digambar saat layer coordination aktif.
+  if (layers.coordination) {
+    for (const pair of computed.adjacentPairs.filter((p) => p.relation === 'near-adjacent')) {
+      lines.push({ from: pair.boundaryLine[0], to: pair.boundaryLine[1], color: '#f59e0b', dashed: true, weight: 2, arrow: false, label: `Near Adjacent ${pair.subAreaAId} ↔ ${pair.subAreaBId}: jarak ${pair.gapNm?.toFixed(3)} NM (Planner Review — bukan shared boundary, tidak ada zona otomatis)`, source: 'Near Adjacent review (koreksi §3.2B)' });
+    }
+    for (const finding of computed.geometryFindings) {
+      if (finding.relation === 'overlapping-areas') {
+        const a = units.find((u) => u.id === finding.sruAId);
+        const b = units.find((u) => u.id === finding.sruBId);
+        const pa = a ? assetSearchAreaPolygon(a.plan) : null;
+        const pb = b ? assetSearchAreaPolygon(b.plan) : null;
+        if (pa) polygons.push({ points: pa, color: '#dc2626', fillColor: '#dc2626', fillOpacity: 0.08, label: `${finding.subAreaAId}: Overlapping Areas — geometry conflict`, source: 'Geometry conflict (koreksi §3.2E)' });
+        if (pb) polygons.push({ points: pb, color: '#dc2626', fillColor: '#dc2626', fillOpacity: 0.08, label: `${finding.subAreaBId}: Overlapping Areas — geometry conflict`, source: 'Geometry conflict (koreksi §3.2E)' });
+      }
+    }
+  }
+  // KOREKSI TERARAH §4.4: segmen rute yang keluar area digambar merah tebal.
+  for (const [unitId, route] of Object.entries(group.evacuationRoutes)) {
+    const kind: IamsarRouteKind = route.kind ?? 'evacuation';
+    const validation = validateIamsarRoute(route.points, kind, [{ id: 'overall', label: 'Overall Search Area', polygon: overallPolygon }]);
+    for (const portion of validation.outsidePortions) {
+      lines.push({ from: portion.from, to: portion.to, color: '#dc2626', dashed: false, weight: 5, arrow: false, label: `${portion.classification === 'endpoint-exception' ? 'ENDPOINT-EXCEPTION' : 'SEGMENT KELUAR'} ${portion.areaLabel} · ${portion.lengthNm.toFixed(3)} NM`, source: `Validasi rute ${kind} (koreksi §4.4)` });
+    }
+  }
   // Kandidat zona opsi yang dipreview (editable di peta Bagian E).
   const zoneOption = previewMethod ? computed.options.find((o) => o.method === previewMethod) : null;
   const zoneColor = previewMethod === 'no-fly-zones' ? '#dc2626' : '#7c3aed';
@@ -459,6 +524,7 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
     zoneWindowFrom, setZoneWindowFrom, zoneWindowUntil, setZoneWindowUntil,
     zoneEntryText, setZoneEntryText, zoneCommsText, setZoneCommsText, zoneExitText, setZoneExitText,
     zoneDisposition, setZoneDisposition, zoneConfirmChecked, setZoneConfirmChecked,
+    patchGroup, setAcoDecisionStatus, patchAcoDecision,
   } = planner;
   const aircraftUnits = units.filter((u) => u.type === 'fixed-wing-aircraft' || u.type === 'helicopter');
   const vesselUnits = units.filter((u) => !(u.type === 'fixed-wing-aircraft' || u.type === 'helicopter'));
@@ -549,6 +615,89 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                 {aircraftUnits.length > 1 && !group.aco.trim() && <span className="mt-1 block text-[10px] text-amber-800">Beberapa aircraft berdekatan: field kosong TIDAK berarti ACO tidak diperlukan — SMC perlu memutuskan (IAMSAR §1.2.5).</span>}
                 {aircraftUnits.length <= 1 && <span className="mt-1 block text-[10px] text-slate-500">Satu aircraft: ACO biasanya tidak diperlukan; tetap merupakan keputusan SMC/OSC.</span>}
               </label>
+              {/* ============ KOREKSI TERARAH §6: KEPUTUSAN ACO EKSPLISIT ============ */}
+              <div className="rounded-lg border border-cyan-300 bg-cyan-50/60 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-cyan-900 px-2 py-0.5 text-[10px] font-bold text-white">ACO DECISION STATUS</span>
+                  <span className={`rounded border px-2 py-0.5 text-[10px] font-extrabold ${!group.acoDecision ? 'border-slate-300 bg-white text-slate-700' : group.acoDecision.status === 'appointed' ? 'border-emerald-300 bg-emerald-100 text-emerald-900' : group.acoDecision.status === 'required' ? 'border-amber-400 bg-amber-100 text-amber-950' : group.acoDecision.status === 'not-appointed' ? 'border-rose-300 bg-rose-100 text-rose-950' : 'border-slate-300 bg-white text-slate-700'}`}>
+                    {group.acoDecision ? IAMSAR_ACO_DECISION_LABELS[group.acoDecision.status] : 'Pending Assessment (belum dinilai)'}
+                  </span>
+                  {group.acoDecision?.needsSmcReview && <span className="rounded border border-rose-400 bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-950">NEEDS SMC REVIEW — proximity terdeteksi, konfigurasi tidak siap diterapkan</span>}
+                  {aircraftUnits.length > 1 && !group.acoDecision && (
+                    <button type="button" onClick={() => patchGroup(
+                      { acoDecision: buildInitialAcoDecision(units, new Date().toISOString()) },
+                      'Nilai kebutuhan ACO (ACO Decision Assessment)',
+                      'Deteksi kebutuhan ACO dari jumlah aircraft, kedekatan sub-area, overlap, dan waktu operasi (IAMSAR Ch 5 §5.10.11) — status awal mengikuti hasil deteksi.',
+                    )} className="inline-flex items-center gap-1 rounded bg-cyan-800 px-2 py-1 font-bold text-white"><RefreshCw className="h-3 w-3"/> Nilai kebutuhan ACO</button>
+                  )}
+                </div>
+                {group.acoDecision && <>
+                  <div className="mt-2 grid gap-1 text-[10px] text-slate-700">
+                    {group.acoDecision.detectionReasons.map((reason, i) => <p key={i}>• {reason}</p>)}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {(['appointed', 'not-appointed', 'pending-assessment'] as IamsarAcoDecisionStatus[]).map((next) => (
+                      <button key={next} type="button"
+                        onClick={() => setAcoDecisionStatus(next, next === 'appointed'
+                          ? 'SMC menunjuk ACO (identitas & saluran diisi planner).'
+                          : next === 'not-appointed'
+                            ? 'SMC memutuskan TIDAK menunjuk ACO — alasan & dasar pertimbangan wajib diisi.'
+                            : 'Keputusan dikembalikan ke Pending Assessment oleh planner.')}
+                        className={`rounded px-2 py-1 text-[10px] font-bold ${group.acoDecision!.status === next ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-300'}`}>
+                        {next === 'appointed' ? 'Tunjuk ACO' : next === 'not-appointed' ? 'Tidak menunjuk ACO (justifikasi wajib)' : 'Pending Assessment'}
+                      </button>
+                    ))}
+                  </div>
+                  {group.acoDecision.status === 'appointed' && <div className="mt-2 grid gap-2">
+                    <label className="block text-xs font-semibold text-slate-700">Nama / identitas ACO (riil — tidak boleh fiktif)
+                      <input className={INPUT_CLASS} value={group.acoDecision.appointed.name} onChange={(e) => patchAcoDecision({ appointed: { ...group.acoDecision!.appointed, name: e.target.value } })} placeholder="Nama personel ACO" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-700">SRU / fasilitas ACO (jika relevan)
+                      <input className={INPUT_CLASS} value={group.acoDecision.appointed.facility} onChange={(e) => patchAcoDecision({ appointed: { ...group.acoDecision!.appointed, facility: e.target.value } })} placeholder="SRU tempat ACO bertugas" />
+                    </label>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="block text-xs font-semibold text-slate-700">Primary Communication Channel ACO
+                        <input className={INPUT_CLASS} value={group.acoDecision.appointed.primaryChannel} onChange={(e) => patchAcoDecision({ appointed: { ...group.acoDecision!.appointed, primaryChannel: e.target.value } })} placeholder="Kanal utama ACO" />
+                      </label>
+                      <label className="block text-xs font-semibold text-slate-700">Secondary Communication Channel ACO
+                        <input className={INPUT_CLASS} value={group.acoDecision.appointed.secondaryChannel} onChange={(e) => patchAcoDecision({ appointed: { ...group.acoDecision!.appointed, secondaryChannel: e.target.value } })} placeholder="Kanal cadangan" />
+                      </label>
+                    </div>
+                    <label className="block text-xs font-semibold text-slate-700">Catatan tugas / instruksi koordinasi
+                      <input className={INPUT_CLASS} value={group.acoDecision.appointed.notes} onChange={(e) => patchAcoDecision({ appointed: { ...group.acoDecision!.appointed, notes: e.target.value } })} placeholder="Instruksi koordinasi ACO" />
+                    </label>
+                    {group.acoDecision.appointed.name.trim() && group.aco !== group.acoDecision.appointed.name.trim() && <p className="text-[10px] text-amber-800">Field ACO pada struktur komando belum sama dengan nama ACO yang ditunjuk — sinkronkan di atas (tanpa perubahan otomatis).</p>}
+                    {!evaluateAcoDecisionCompleteness(group.acoDecision).complete && <p className="text-[10px] text-rose-800">Kelengkapan: {evaluateAcoDecisionCompleteness(group.acoDecision).missing.join(' ')}</p>}
+                  </div>}
+                  {group.acoDecision.status === 'not-appointed' && <div className="mt-2 grid gap-2">
+                    <label className="block text-xs font-semibold text-slate-700">Alasan tidak menunjuk ACO (wajib)
+                      <input className={INPUT_CLASS} value={group.acoDecision.notAppointed.reason} onChange={(e) => patchAcoDecision({ notAppointed: { ...group.acoDecision!.notAppointed, reason: e.target.value } })} placeholder="Alasan keputusan SMC" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-700">Dasar pertimbangan (wajib)
+                      <input className={INPUT_CLASS} value={group.acoDecision.notAppointed.basis} onChange={(e) => patchAcoDecision({ notAppointed: { ...group.acoDecision!.notAppointed, basis: e.target.value } })} placeholder="Dasar pertimbangan keputusan" />
+                    </label>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="block text-xs font-semibold text-slate-700">Pihak pengambil keputusan (wajib)
+                        <input className={INPUT_CLASS} value={group.acoDecision.notAppointed.decidedBy} onChange={(e) => patchAcoDecision({ notAppointed: { ...group.acoDecision!.notAppointed, decidedBy: e.target.value } })} placeholder="Nama SMC/OSC" />
+                      </label>
+                      <label className="block text-xs font-semibold text-slate-700">Waktu keputusan (wajib)
+                        <input className={INPUT_CLASS} type="datetime-local" value={group.acoDecision.notAppointed.decidedAt.slice(0, 16)} onChange={(e) => patchAcoDecision({ notAppointed: { ...group.acoDecision!.notAppointed, decidedAt: e.target.value ? new Date(e.target.value).toISOString() : '' } })} />
+                      </label>
+                    </div>
+                    <label className="block text-xs font-semibold text-slate-700">Pengaturan keselamatan alternatif (jika ada)
+                      <input className={INPUT_CLASS} value={group.acoDecision.notAppointed.alternativeSafetyNotes} onChange={(e) => patchAcoDecision({ notAppointed: { ...group.acoDecision!.notAppointed, alternativeSafetyNotes: e.target.value } })} placeholder="Misal: pemantauan radio ketat oleh OSC" />
+                    </label>
+                    {group.acoDecision.needsSmcReview && <p className="text-[10px] font-bold text-rose-800">NEEDS SMC REVIEW: sistem mendeteksi aircraft beroperasi berdekatan — keputusan tidak menunjuk ACO tidak boleh dianggap konfigurasi siap diterapkan.</p>}
+                    {!evaluateAcoDecisionCompleteness(group.acoDecision).complete && <p className="text-[10px] text-rose-800">Kelengkapan: {evaluateAcoDecisionCompleteness(group.acoDecision).missing.join(' ')}</p>}
+                  </div>}
+                  {group.acoAudit.length > 0 && <div className="mt-2">
+                    <p className="text-[10px] font-bold text-slate-700">Audit trail keputusan ACO (append-only):</p>
+                    <ul className="mt-1 space-y-0.5 text-[10px] text-slate-600">
+                      {group.acoAudit.map((entry) => <li key={entry.id}>{new Date(entry.at).toLocaleString()} · {entry.user} · {entry.from ? IAMSAR_ACO_DECISION_LABELS[entry.from] : '(belum ada status)'} → {IAMSAR_ACO_DECISION_LABELS[entry.to]} · {entry.reason}</li>)}
+                    </ul>
+                  </div>}
+                </>}
+              </div>
               <div className="grid gap-2">
                 <label className="block text-xs font-semibold text-slate-700">Primary Communication Channel
                   <input className={INPUT_CLASS} value={group.primaryChannel} onChange={(e) => planner.patchGroup({ primaryChannel: e.target.value }, 'Isi Primary Communication Channel', 'Kanal yang benar-benar dialokasikan — tidak dikarang sistem.')} placeholder="Kanal utama koordinasi on-scene" />
@@ -604,12 +753,47 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
               <p className="text-[11px] font-semibold text-slate-700">Surface Support / Evacuation Unit — rute pendukung (bukan search legs):</p>
               {vesselUnits.filter((u) => group.sruRoles[u.id] === 'surface-support-evacuation').map((u) => {
                 const route = group.evacuationRoutes[u.id];
+                // KOREKSI TERARAH §4: validasi LineString PENUH per jenis rute.
+                // Referensi: Overall Search Area (bila tersedia) + Area operasi
+                // kapal yang ditentukan (assigned pattern area — §4.3B).
+                const kind: IamsarRouteKind = route?.kind ?? 'evacuation';
+                const operationArea = assetSearchAreaPolygon(u.plan);
+                const validation = route ? validateIamsarRoute(route.points, kind, [
+                  { id: 'overall', label: 'Overall Search Area', polygon: overallPolygon },
+                  { id: 'operation', label: 'Area operasi kapal (assigned pattern)', polygon: operationArea },
+                ]) : null;
                 return <div key={u.id} className="rounded border border-orange-200 bg-orange-50 p-2 text-[10px]">
                   <p className="font-bold text-orange-950">{u.plan.callSign || u.name} — Surface Support / Evacuation Unit</p>
                   <p className="mt-1 text-orange-950">Kapal tidak dihitung sebagai aircraft search coverage dan tidak menerima sweep width/track spacing/POD dari pola pesawat. Rute divisualisasikan terpisah pada peta (Bagian E).</p>
                   {route ? <div className="mt-1">
-                    <p>Rute: {route.points.length} titik · {route.points.map((p, i) => `${i === 0 ? 'A' : 'B'}: ${fmtPoint(p)}`).join(' → ')}</p>
+                    <label className="block font-semibold text-slate-700">Jenis rute (menentukan aturan validasi — bukan formula IAMSAR)
+                      <select className={INPUT_CLASS} value={kind} onChange={(e) => planner.patchGroup(
+                        { evacuationRoutes: { ...group.evacuationRoutes, [u.id]: { ...route, kind: e.target.value as IamsarRouteKind, confirmed: false } } },
+                        `Set jenis rute SRU ${u.plan.callSign || u.name}: ${e.target.value}`,
+                        'Transit tidak wajib di dalam Search Area; on-scene-support wajib di area/corridor; evacuation endpoint di luar area dinyatakan eksplisit.',
+                      )}>
+                        {(['transit', 'on-scene-support', 'evacuation'] as IamsarRouteKind[]).map((k) => <option key={k} value={k}>{IAMSAR_ROUTE_KIND_LABELS[k]}</option>)}
+                      </select>
+                    </label>
+                    <p>Rute: {route.points.length} titik · {route.points.map((p, i) => `${i === 0 ? 'A' : 'B'}: ${fmtPoint(p)}`).join(' → ')} · total {validation?.totalLengthNm.toFixed(2) ?? '—'} NM</p>
                     <p className="mt-0.5 text-slate-600">{route.basis}</p>
+                    {/* Status validasi LineString penuh (koreksi §4.4) */}
+                    {validation && <div className={`mt-1 rounded border p-2 ${validation.status === 'valid' ? 'border-emerald-300 bg-emerald-50 text-emerald-950' : validation.status === 'needs-planner-review' ? 'border-amber-300 bg-amber-50 text-amber-950' : validation.status === 'invalid-geometry' ? 'border-rose-300 bg-rose-50 text-rose-950' : 'border-slate-300 bg-slate-100 text-slate-700'}`}>
+                      <p className="font-extrabold">VALIDASI RUTE ({IAMSAR_ROUTE_STATUS_LABELS[validation.status]})</p>
+                      {validation.geometryErrors.length > 0 && <p className="mt-0.5 font-bold">Geometri: {validation.geometryErrors.join('; ')}</p>}
+                      <ul className="mt-0.5 space-y-0.5">
+                        {validation.reasons.map((reason, i) => <li key={i}>• {reason}</li>)}
+                      </ul>
+                      {validation.outsidePortions.length > 0 && <div className="mt-1">
+                        <p className="font-bold">Segmen keluar area ({validation.outsidePortions.length}):</p>
+                        <ul className="space-y-0.5">
+                          {validation.outsidePortions.map((p, i) => <li key={i} className={p.classification === 'interior-violation' ? 'text-rose-800 font-semibold' : ''}>
+                            • [{p.classification === 'endpoint-exception' ? 'ENDPOINT-EXCEPTION (bagian evakuasi/transit direncanakan)' : p.classification === 'fully-outside' ? 'SELURUH RUTE DI LUAR' : 'SEGMENT KELUAR'}] {p.areaLabel}: {p.from.lat.toFixed(4)}, {p.from.lng.toFixed(4)} → {p.to.lat.toFixed(4)}, {p.to.lng.toFixed(4)} · {p.lengthNm.toFixed(3)} NM{p.exitBoundary ? ` · keluar di ${p.exitBoundary.lat.toFixed(4)}, ${p.exitBoundary.lng.toFixed(4)}` : ''}
+                          </li>)}
+                        </ul>
+                      </div>}
+                      <p className="mt-1 text-[9px] text-slate-600">{validation.navigationDisclaimer}</p>
+                    </div>}
                     <p className="mt-0.5">{route.confirmed ? <span className="font-bold text-emerald-800">Geometri rute dikonfirmasi planner {route.confirmedAt ? `(${new Date(route.confirmedAt).toLocaleString()})` : ''}</span> : <span className="font-bold text-amber-800">Menunggu konfirmasi geometri planner — edit vertex pada peta Bagian E.</span>}</p>
                     {!route.confirmed && <button type="button" onClick={() => planner.confirmRoute(u.id)} className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-700 px-2 py-1 font-bold text-white"><Check className="h-3 w-3"/> Konfirmasi geometri rute</button>}
                   </div> : <button type="button" onClick={() => planner.proposeRoute(u.id)} className="mt-1 inline-flex items-center gap-1 rounded bg-orange-700 px-2 py-1 font-bold text-white"><Route className="h-3 w-3"/> Usulkan rute tengah area (usulan aplikasi)</button>}
@@ -668,10 +852,22 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                 <p className="max-w-xs text-[10px] text-slate-500">Lebar diinterpretasikan sebagai lebar TOTAL strip zona; shared boundary di tengah (±½ lebar ke tiap sub-area). Mengubah lebar menghitung ulang kandidat.</p>
               </div>
               <div className="mt-2 grid gap-2 lg:grid-cols-2">
-                {computed.options.map((option) => <div key={option.method} className={`rounded-lg border bg-white p-3 ${option.status === 'recommended' ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200'}`}>
+                {computed.options.map((option) => <div key={option.method} className={`rounded-lg border bg-white p-3 ${option.recommendation === 'recommended' ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200'}`}>
                   <div className="flex flex-wrap items-center justify-between gap-1">
                     <p className="text-xs font-bold text-slate-900">{IAMSAR_DECONFLICTION_METHOD_LABELS[option.method]}</p>
                     <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${STATUS_BADGE[option.status]}`}>{IAMSAR_DECONFLICTION_STATUS_LABELS[option.status]}</span>
+                  </div>
+                  {/* KOREKSI TERARAH §5.5: kelayakan / rekomendasi / keselamatan TERPISAH */}
+                  <div className="mt-1 grid gap-1 text-[10px]">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-bold text-slate-700">KELAYAKAN: {IAMSAR_DECONFLICTION_STATUS_LABELS[option.feasibility]}</span>
+                      <span className={`rounded border px-1.5 py-0.5 font-bold ${option.recommendation === 'recommended' ? 'border-emerald-300 bg-emerald-100 text-emerald-900' : option.recommendation === 'alternative' ? 'border-sky-300 bg-sky-100 text-sky-900' : 'border-slate-300 bg-slate-100 text-slate-700'}`}>REKOMENDASI: {option.recommendation === 'recommended' ? 'Recommended' : option.recommendation === 'alternative' ? 'Alternative' : 'Not Recommended'}</span>
+                      <span className={`rounded border px-1.5 py-0.5 font-bold ${option.safety === 'clear' ? 'border-emerald-300 bg-emerald-100 text-emerald-900' : option.safety === 'warning' ? 'border-amber-300 bg-amber-100 text-amber-950' : 'border-rose-300 bg-rose-100 text-rose-950'}`}>SAFETY: {option.safety === 'clear' ? 'Clear' : option.safety === 'warning' ? 'Warning' : 'Critical / Requires Review'}</span>
+                    </div>
+                    <ul className="space-y-0.5 text-slate-800">{option.recommendationReasons.map((reason, i) => <li key={i} className="text-sky-950">▸ {reason}</li>)}</ul>
+                    {option.safetyFindings.length > 0 && <ul className={`space-y-0.5 rounded border p-1 ${option.safety === 'critical-review' ? 'border-rose-300 bg-rose-50 text-rose-950' : option.safety === 'warning' ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-emerald-200 bg-emerald-50 text-emerald-950'}`}>
+                      {option.safetyFindings.map((finding, i) => <li key={i}>⚠ {finding}</li>)}
+                    </ul>}
                   </div>
                   <p className="mt-1 text-[10px] text-slate-600">{METHOD_SHORT_DESC[option.method]}</p>
                   <ul className="mt-1 space-y-0.5 text-[10px] text-slate-800">{option.reasons.map((reason, i) => <li key={i}>• {reason}</li>)}</ul>
@@ -686,6 +882,16 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                   </div>
                 </div>)}
               </div>
+              {/* KOREKSI TERARAH §3: klasifikasi boundary per pasangan (Non-adjacency & Near Adjacent dilaporkan, tanpa zona palsu) */}
+              {(computed.geometryFindings.length > 0 || computed.adjacentPairs.some((p) => p.relation === 'near-adjacent')) && <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[10px]">
+                <p className="text-xs font-bold text-amber-950">KLASIFIKASI BOUNDARY ANTAR SUB-AREA (Planner Review)</p>
+                <ul className="mt-1 space-y-0.5 text-amber-950">
+                  {computed.adjacentPairs.filter((p) => p.relation === 'near-adjacent').map((p) => <li key={`na-${p.sruAId}-${p.sruBId}`}>
+                    <b>{IAMSAR_BOUNDARY_RELATION_LABELS[p.relation]}</b> · {p.subAreaAId} ↔ {p.subAreaBId} · jarak antarbatas <b>{p.gapNm?.toFixed(3)} NM</b> (≤ 0,5 NM toleransi KANDIDAT APLIKASI — bukan IAMSAR, bukan shared boundary). Tidak ada Coordination Zone yang dibuat dari asumsi batas ini.
+                  </li>)}
+                  {computed.geometryFindings.map((f) => <li key={`${f.sruAId}-${f.sruBId}`}><b>{f.relationLabel}</b> · {f.subAreaAId} ↔ {f.subAreaBId} · {f.detail}</li>)}
+                </ul>
+              </div>}
               {group.deconfliction && <div className="mt-2 rounded-lg border border-cyan-300 bg-white p-3 text-[10px]">
                 <p className="text-xs font-bold text-slate-900">Metode utama terpilih: {IAMSAR_DECONFLICTION_METHOD_LABELS[group.deconfliction.method]}</p>
                 <p>Dipilih {new Date(group.deconfliction.selectedAt).toLocaleString()} oleh {group.deconfliction.selectedBy} · status saat pemilihan: {IAMSAR_DECONFLICTION_STATUS_LABELS[group.deconfliction.statusAtSelection]} · fingerprint sumber: <span className="font-mono">{group.deconfliction.sourceFingerprint}</span></p>
@@ -713,7 +919,7 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                     const crossings = option.config.coordinationZones?.crossings.filter((c) => c.point && (candidate.sruAId === c.sruId || candidate.sruBId === c.sruId)) ?? [];
                     return <div key={candidate.id} className="mt-2 rounded border border-slate-200 bg-slate-50 p-2 text-[10px]">
                       <p className="font-bold text-slate-900">{candidate.id} · {candidate.subAreaAId} ↔ {candidate.subAreaBId}</p>
-                      <p>Shared boundary: {candidate.detection === 'exact-edge' ? 'exact edge (koordinat identik)' : `kandidat kolinear (ambang deteksi aplikasi; endpoint separation ${candidate.endpointSeparationNm?.toFixed(3)} NM)`} · panjang {candidate.boundaryLengthNm.toFixed(2)} NM</p>
+                      <p>Shared boundary: {candidate.detection === 'exact-edge' ? 'exact edge (koordinat identik)' : candidate.detection === 'computed-shared-segment' ? 'segmen bersama terhitung geometris (True Shared Boundary — edge pasangan berimpit)' : 'garis penghubung review (Near Adjacent — bukan shared boundary)'} · panjang {candidate.boundaryLengthNm.toFixed(2)} NM</p>
                       {previewMethod === 'coordination-zones' && <p>Lebar: {candidate.widthNm} NM — {candidate.widthInterpretation}</p>}
                       <p>Luas zona: {check.areaNm2.toFixed(2)} NM² · validitas: {check.valid ? <span className="font-bold text-emerald-800">VALID</span> : <span className="font-bold text-rose-800">INVALID ({check.errors.join('; ')})</span>}</p>
                       <p>Aircraft terdampak: {candidate.sruAId}, {candidate.sruBId}</p>

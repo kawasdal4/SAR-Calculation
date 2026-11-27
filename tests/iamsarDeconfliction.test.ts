@@ -154,7 +154,12 @@ describe('Test 4 — Flow Methods', () => {
     expect(flow.config.flow!.entryOrder[0].allocationNote).toContain('lebih jauh searah creep');
     expect(flow.config.flow!.proposedWindows.every((window) => window.enter === '08:00' || window.enter === '08:10')).toBe(true);
     expect(flow.config.flow!.proposedWindows.every((window) => window.exit !== null)).toBe(true);
-    expect(flow.status).toBe('recommended'); // satu-satunya layak penuh → direkomendasikan aplikasi
+    // KOREKSI TERARAH §5.2: rekomendasi mengikuti kondisi on-scene (IAMSAR
+    // §7.5.3) — visibilitas 'good' pada fixture ini menjadikan VISUAL metode
+    // utama; Flow tetap Available + Alternative (bukan ranking tetap flow-dulu).
+    expect(flow.status).toBe('available');
+    expect(flow.feasibility).toBe('available');
+    expect(flow.recommendation).toBe('alternative');
   });
 
   it('pola tidak selaras → usulan perbaikan before/after TANPA mengubah data sumber', () => {
@@ -265,7 +270,15 @@ describe('Test 7 — perbandingan empat metode & pemilihan planner', () => {
     }
     const recommended = result.options.filter((o) => o.status === 'recommended');
     expect(recommended.length).toBe(1);
-    expect(recommended[0].method).toBe('flow');
+    // KOREKSI TERARAH §5.2: rekomendasi utama mengikuti kondisi aktual. Fixture
+    // ini memakai altitude identik 600 m pada kedua aircraft → vertical
+    // separation §5.10.11 GAGAL → Visual/Flow tidak layak menjadi pilihan
+    // utama sebelum altitude disesuaikan; Coordination Zones (True Shared
+    // Boundary + polygon valid) menjadi rekomendasi utama. Bukan lagi ranking
+    // tetap flow-dulu.
+    expect(recommended[0].method).toBe('coordination-zones');
+    expect(recommended[0].feasibility).toBe('available');
+    expect(recommended[0].safety).toBe('warning');
     // Metode lain tidak otomatis jadi aktif — tetap available/needs-data.
     expect(result.options.filter((o) => o.status === 'available').length).toBeGreaterThanOrEqual(2);
   });

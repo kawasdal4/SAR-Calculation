@@ -576,3 +576,12 @@ export function validatePolygonCategories(
     errors: [...new Set(errors)],
   };
 }
+
+/**
+ * 6-decimal WGS84 entry/display rounding (~0.00006 NM latitude); numeric QA
+ * only, never an operational safety buffer. Definisi kanonik aplikasi —
+ * dipindah ke modul leaf ini agar modul turunan (sharedBoundary, acoDecision)
+ * dapat memakainya tanpa import melingkar dengan multiUnit.ts (yang lama
+ * mendefinisikan konstanta ini dan kini me-re-export nilai yang sama).
+ */
+export const IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM = 0.0002;
