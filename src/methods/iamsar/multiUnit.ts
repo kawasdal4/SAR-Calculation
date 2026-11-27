@@ -2,9 +2,15 @@
  * Planner choices are recorded as inputs; checks warn and never auto-assign.
  */
 import type { IamsarAssetPatternPlan } from './assetPattern';
+import { bearingDeg, distanceNm, type LatLng } from '@/lib/sar/geo';
+import { upsDirect } from '@/lib/sar/upsGeodesic';
+import { cscSurfaceSpeedKts, computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrackSpacing } from './assetPattern';
 
 export type IamsarOperationMode = 'single' | 'multi';
 export type IamsarCoordinationMethod = 'visual' | 'flow' | 'csc' | 'independent-sector' | 'surface-parallel' | 'electronic-visual';
+/** 6-decimal WGS84 entry/display rounding (~0.00006 NM latitude); numeric QA only, never an operational safety buffer. */
+export const IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM = 0.0002;
+const AREA_NUMERIC_EPSILON_NM2 = 1e-8;
 
 export interface IamsarOperationGroup {
   operationId: string;
@@ -18,13 +24,39 @@ export interface IamsarOperationGroup {
   aco: string;
   coordinationFrequency: string;
   altitudeReference: string;
+  cscPlannedVesselSpeedKts: number;
+  cscAircraftTasKts: number;
+  cscTurnTimeMinutes: number;
+  cscVesselTrackStart: LatLng | null;
+  cscVesselTrackEnd: LatLng | null;
+  zones: IamsarOperationalZone[];
+  audit: Array<{ id: string; at: string; message: string; decision: string }>;
+}
+
+export interface IamsarOperationalZone {
+  id: string;
+  type: 'coordination' | 'no-fly';
+  polygon: LatLng[];
+  widthNm: number | null;
+  adjacentSubAreas: string[];
+  participatingSruIds: string[];
+  activeFrom: string;
+  activeUntil: string;
+  reason: string;
+  entryConditions: string;
+  communicationProcedure: string;
+  exitReporting: string;
+  disposition: 'deferred' | 'alternate' | 'authorized-window' | 'reassessment' | 'resolved' | '';
+  confirmed: boolean;
 }
 
 export const IAMSAR_OPERATION_GROUP_KEY = 'sar.iamsar.operationGroup.v1';
+export const IAMSAR_OPERATION_GROUP_CHANGED_EVENT = 'sar:iamsar-operation-group-changed';
 
 export const EMPTY_IAMSAR_OPERATION_GROUP: IamsarOperationGroup = {
   operationId: '', caseId: '', datumId: '', searchPlanId: '', mode: 'single',
   method: 'visual', smc: '', osc: '', aco: '', coordinationFrequency: '', altitudeReference: 'MSL',
+  cscPlannedVesselSpeedKts: 0, cscAircraftTasKts: 0, cscTurnTimeMinutes: 0, cscVesselTrackStart: null, cscVesselTrackEnd: null, zones: [], audit: [],
 };
 
 export function sanitizeIamsarOperationGroup(value: unknown): IamsarOperationGroup {
@@ -37,10 +69,201 @@ export function sanitizeIamsarOperationGroup(value: unknown): IamsarOperationGro
     mode: v.mode === 'multi' ? 'multi' : 'single', method,
     smc: v.smc ?? '', osc: v.osc ?? '', aco: v.aco ?? '', coordinationFrequency: v.coordinationFrequency ?? '',
     altitudeReference: v.altitudeReference ?? 'MSL',
+    cscPlannedVesselSpeedKts: Number.isFinite(v.cscPlannedVesselSpeedKts) ? v.cscPlannedVesselSpeedKts! : 0,
+    cscAircraftTasKts: Number.isFinite(v.cscAircraftTasKts) ? v.cscAircraftTasKts! : 0,
+    cscTurnTimeMinutes: Number.isFinite(v.cscTurnTimeMinutes) ? v.cscTurnTimeMinutes! : 0,
+    cscVesselTrackStart: v.cscVesselTrackStart && Number.isFinite(v.cscVesselTrackStart.lat) && Number.isFinite(v.cscVesselTrackStart.lng) ? v.cscVesselTrackStart : null,
+    cscVesselTrackEnd: v.cscVesselTrackEnd && Number.isFinite(v.cscVesselTrackEnd.lat) && Number.isFinite(v.cscVesselTrackEnd.lng) ? v.cscVesselTrackEnd : null,
+    zones: Array.isArray(v.zones) ? v.zones.filter((z): z is IamsarOperationalZone => Boolean(z && typeof z.id === 'string' && (z.type === 'coordination' || z.type === 'no-fly') && Array.isArray(z.polygon))).map((z) => ({
+      id: z.id, type: z.type, polygon: z.polygon.filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)).map((p) => ({ lat: p.lat, lng: p.lng })),
+      widthNm: Number.isFinite(z.widthNm) ? z.widthNm : null, adjacentSubAreas: Array.isArray(z.adjacentSubAreas) ? z.adjacentSubAreas : [],
+      participatingSruIds: Array.isArray(z.participatingSruIds) ? z.participatingSruIds : [], activeFrom: z.activeFrom ?? '', activeUntil: z.activeUntil ?? '',
+      reason: z.reason ?? '', entryConditions: z.entryConditions ?? '', communicationProcedure: z.communicationProcedure ?? '', exitReporting: z.exitReporting ?? '',
+      disposition: z.disposition ?? '', confirmed: z.confirmed === true,
+    })) : [],
+    audit: Array.isArray(v.audit) ? v.audit.filter((a) => a && typeof a.id === 'string').slice(-100) : [],
   };
 }
 
-export interface IamsarMultiUnit { id: string; name: string; type: string; plan: IamsarAssetPatternPlan }
+export interface PolygonCheck { valid: boolean; areaNm2: number; errors: string[]; }
+
+/** Local equirectangular plane centered on the operation polygon; NM units. */
+function projectLocal(point: LatLng, origin: LatLng): [number, number] {
+  const cos = Math.cos(origin.lat * Math.PI / 180);
+  return [(point.lng - origin.lng) * 60 * cos, (point.lat - origin.lat) * 60];
+}
+
+function cross(a: [number,number], b: [number,number], c: [number,number]): number {
+  return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+}
+
+function segmentsIntersect(a: [number,number], b: [number,number], c: [number,number], d: [number,number], eps = 1e-8): boolean {
+  const ab1 = cross(a,b,c); const ab2 = cross(a,b,d); const cd1 = cross(c,d,a); const cd2 = cross(c,d,b);
+  return ab1 * ab2 < -eps && cd1 * cd2 < -eps;
+}
+
+function planarPolygon(polygon: ReadonlyArray<LatLng>): Array<[number,number]> {
+  const origin = { lat: polygon.reduce((sum,p) => sum+p.lat,0)/polygon.length, lng: polygon.reduce((sum,p) => sum+p.lng,0)/polygon.length };
+  return polygon.map((p) => projectLocal(p, origin));
+}
+
+export function validateIamsarPolygon(polygon: ReadonlyArray<LatLng>): PolygonCheck {
+  const errors: string[] = [];
+  const points = [...polygon];
+  if (points.length > 1 && points[0].lat === points[points.length-1].lat && points[0].lng === points[points.length-1].lng) points.pop();
+  if (points.length < 3) return { valid: false, areaNm2: 0, errors: ['Polygon memerlukan sedikitnya tiga titik berbeda.'] };
+  if (points.some((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat)>90 || Math.abs(p.lng)>180)) errors.push('Koordinat di luar rentang latitude/longitude.');
+  const seen = new Set<string>();
+  points.forEach((p) => { const key = `${p.lat.toFixed(8)},${p.lng.toFixed(8)}`; if (seen.has(key)) errors.push('Ada titik polygon duplikat.'); seen.add(key); });
+  const planar = planarPolygon(points);
+  let twiceArea = 0;
+  for (let i=0;i<planar.length;i++) { const a=planar[i], b=planar[(i+1)%planar.length]; twiceArea += a[0]*b[1]-b[0]*a[1]; }
+  const areaNm2 = Math.abs(twiceArea)/2;
+  if (areaNm2 <= 1e-8) errors.push('Polygon memiliki luas nol.');
+  for (let i=0;i<planar.length;i++) for(let j=i+1;j<planar.length;j++) {
+    if (j===i || j===(i+1)%planar.length || i===(j+1)%planar.length) continue;
+    if (segmentsIntersect(planar[i],planar[(i+1)%planar.length],planar[j],planar[(j+1)%planar.length])) errors.push('Polygon berpotongan dengan dirinya sendiri.');
+  }
+  return { valid: errors.length===0, areaNm2, errors: [...new Set(errors)] };
+}
+
+export function assetSearchAreaPolygon(plan: IamsarAssetPatternPlan): LatLng[] | null {
+  if (!plan.center || !['PS','CS','CSC'].includes(plan.code) || plan.lengthNm<=0 || plan.widthNm<=0) return null;
+  const b=plan.orientationDeg, l=plan.lengthNm/2, w=plan.widthNm/2;
+  return [
+    upsDirect(upsDirect(plan.center,b,l),b+90,w), upsDirect(upsDirect(plan.center,b+90,w),b+180,l),
+    upsDirect(upsDirect(plan.center,b+180,l),b+270,w), upsDirect(upsDirect(plan.center,b+270,w),b,l),
+  ];
+}
+
+export function sharedBoundaryLengthNm(a: ReadonlyArray<LatLng>, b: ReadonlyArray<LatLng>): number {
+  if(a.length<3||b.length<3)return 0;let length=0;
+  for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++){
+    const a1=a[i],a2=a[(i+1)%a.length],b1=b[j],b2=b[(j+1)%b.length];
+    const same=distanceNm(a1,b2)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM&&distanceNm(a2,b1)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM;const direct=distanceNm(a1,b1)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM&&distanceNm(a2,b2)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM;
+    if(same||direct)length=Math.max(length,distanceNm(a1,a2));
+  }return length;
+}
+
+/** Propose a CZ polygon only when two planner-entered rectangles share an edge. */
+export function proposeCoordinationZone(a: IamsarAssetPatternPlan, b: IamsarAssetPatternPlan, widthNm: number): LatLng[] | null {
+  if (!(widthNm > 0)) return null;
+  const pa=assetSearchAreaPolygon(a),pb=assetSearchAreaPolygon(b);if(!pa||!pb)return null;
+  for(let i=0;i<pa.length;i++)for(let j=0;j<pb.length;j++){
+    const a1=pa[i],a2=pa[(i+1)%pa.length],b1=pb[j],b2=pb[(j+1)%pb.length];
+    const same=distanceNm(a1,b2)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM&&distanceNm(a2,b1)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM;
+    const direct=distanceNm(a1,b1)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM&&distanceNm(a2,b2)<=IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM;
+    if(!same&&!direct)continue;
+    const start={lat:(a1.lat+(direct?b1.lat:b2.lat))/2,lng:(a1.lng+(direct?b1.lng:b2.lng))/2};
+    const end={lat:(a2.lat+(direct?b2.lat:b1.lat))/2,lng:(a2.lng+(direct?b2.lng:b1.lng))/2};
+    const brg=bearingDeg(start,end);const half=widthNm/2;
+    return [upsDirect(start,brg+90,half),upsDirect(end,brg+90,half),upsDirect(end,brg-90,half),upsDirect(start,brg-90,half)];
+  }
+  return null;
+}
+
+export function pointInIamsarPolygon(point:LatLng, polygon:ReadonlyArray<LatLng>):boolean{
+  if(polygon.length<3)return false;const pts=planarPolygon(polygon);const origin={lat:polygon.reduce((s,p)=>s+p.lat,0)/polygon.length,lng:polygon.reduce((s,p)=>s+p.lng,0)/polygon.length};const p=projectLocal(point,origin);let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if(((a[1]>p[1])!==(b[1]>p[1]))&&(p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]))inside=!inside;}return inside;
+}
+
+function lineIntersectsIamsarPolygon(from:LatLng,to:LatLng,polygon:ReadonlyArray<LatLng>):boolean{
+  if(pointInIamsarPolygon(from,polygon)||pointInIamsarPolygon(to,polygon))return true;
+  const origin={lat:polygon.reduce((s,p)=>s+p.lat,0)/polygon.length,lng:polygon.reduce((s,p)=>s+p.lng,0)/polygon.length};const a=projectLocal(from,origin),b=projectLocal(to,origin);
+  return polygon.some((point,index)=>segmentsIntersect(a,b,projectLocal(point,origin),projectLocal(polygon[(index+1)%polygon.length],origin)));
+}
+
+export function validateZoneIntersections(group:IamsarOperationGroup,units:ReadonlyArray<IamsarMultiUnit>):string[]{
+  const warnings:string[]=[];
+  for(const zone of group.zones){const check=validateIamsarPolygon(zone.polygon);if(!check.valid){warnings.push(`${zone.id}: geometri zona tidak valid (${check.errors.join('; ')}).`);continue;}
+    if(!zone.confirmed)warnings.push(`${zone.id}: geometri menunggu konfirmasi planner.`);
+    if(zone.type==='coordination'&&(!zone.entryConditions||!zone.communicationProcedure||!zone.exitReporting))warnings.push(`${zone.id}: lengkapi syarat masuk, prosedur komunikasi, dan laporan keluar sebelum SRU memakai Coordination Zone.`);
+    if(zone.type==='no-fly'&&(!zone.reason||!zone.disposition||!zone.activeFrom||!zone.activeUntil))warnings.push(`${zone.id}: lengkapi alasan, jendela aktif, dan Search Disposition; area ini tetap restricted/unsearched.`);
+    for(const unit of units){if(zone.participatingSruIds.length&&!zone.participatingSruIds.includes(unit.id))continue;const spacing=resolveEffectiveTrackSpacing(unit.plan,unit.finalSnm??null);const geometry=computeAssetPatternGeometry(unit.plan,spacing.sNm);const segments:Array<{from:LatLng;to:LatLng;kind:string}>=(geometry.result?.segments??[]).map((s)=>({from:s.from,to:s.to,kind:`search leg ${s.legIndex}`}));const points=effectivePlanPoints(unit.plan,geometry,spacing.sNm);if(points.csp)segments.push({from:unit.plan.departurePos??unit.plan.center??points.csp,to:points.csp,kind:'Transit Go'});if(points.exit)segments.push({from:points.exit,to:unit.plan.returnPos??unit.plan.center??points.exit,kind:'Transit Back'});
+      const crossed=segments.filter((s)=>lineIntersectsIamsarPolygon(s.from,s.to,zone.polygon));
+      if(crossed.length){const timing=unit.plan.commenceTime;const active=(!zone.activeFrom||!zone.activeUntil||!timing)||(zone.activeFrom<=zone.activeUntil?timing>=zone.activeFrom&&timing<=zone.activeUntil:timing>=zone.activeFrom||timing<=zone.activeUntil);
+        if(active&&zone.type==='no-fly')warnings.push(`NO FLY ZONE CONFLICT · ${zone.id} · SRU ${unit.id} · ${crossed.map((s)=>s.kind).join(', ')} berpotongan; waktu lintasan lengkap perlu diverifikasi.`);
+        if(active&&zone.type==='coordination'){
+          const authorized=zone.participatingSruIds.includes(unit.id)&&Boolean(zone.entryConditions&&zone.communicationProcedure&&zone.exitReporting);
+          warnings.push(`Coordination Zone ${zone.id} · SRU ${unit.id} · ${crossed.map((s)=>s.kind).join(', ')} memotong zona. ${authorized?'Periksa syarat masuk, active window, dan laporan keluar; ini bukan clearance otomatis.':'SRU belum tercatat berwenang atau prosedur entry/exit belum lengkap.'}`);
+        }
+      }
+    }
+  }return warnings;
+}
+
+function planarArea(poly: Array<[number,number]>): number {
+  let a=0; for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];a+=p[0]*q[1]-q[0]*p[1];} return Math.abs(a)/2;
+}
+
+/** Convex polygon intersection area; intended for planner's rectangular sub-areas. */
+export function convexOverlapAreaNm2(a: ReadonlyArray<LatLng>, b: ReadonlyArray<LatLng>): number {
+  if(a.length<3||b.length<3) return 0;
+  const origin={lat:[...a,...b].reduce((s,p)=>s+p.lat,0)/(a.length+b.length),lng:[...a,...b].reduce((s,p)=>s+p.lng,0)/(a.length+b.length)};
+  let output=a.map((p)=>projectLocal(p,origin)); const clip=b.map((p)=>projectLocal(p,origin));
+  const orientation=Math.sign(clip.reduce((sum,p,i)=>sum+p[0]*clip[(i+1)%clip.length][1]-clip[(i+1)%clip.length][0]*p[1],0))||1;
+  for(let i=0;i<clip.length;i++){
+    const c=clip[i],d=clip[(i+1)%clip.length]; const input=output; output=[]; if(!input.length) break;
+    const inside=(p:[number,number])=>orientation*cross(c,d,p)>=-1e-8;
+    const intersection=(p:[number,number],q:[number,number]):[number,number]=>{const r:[number,number]=[q[0]-p[0],q[1]-p[1]],s:[number,number]=[d[0]-c[0],d[1]-c[1]],den=r[0]*s[1]-r[1]*s[0];if(Math.abs(den)<1e-12)return q;const t=((c[0]-p[0])*s[1]-(c[1]-p[1])*s[0])/den;return[p[0]+t*r[0],p[1]+t*r[1]];};
+    let prev=input[input.length-1]; for(const curr of input){const ci=inside(curr),pi=inside(prev);if(ci){if(!pi)output.push(intersection(prev,curr));output.push(curr);}else if(pi)output.push(intersection(prev,curr));prev=curr;}
+  }
+  return output.length>=3?planarArea(output):0;
+}
+
+export interface IamsarGeometryCheck { id: string; status: 'PASS'|'WARNING'|'MISSING'; message: string; areaNm2?: number; units?: string[]; }
+export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, overallPolygon?: ReadonlyArray<LatLng>, zones: ReadonlyArray<IamsarOperationalZone> = []): IamsarGeometryCheck[] {
+  const checks: IamsarGeometryCheck[]=[];
+  const polygons=units.map((u)=>({unit:u,polygon:assetSearchAreaPolygon(u.plan)})).filter((v):v is {unit:IamsarMultiUnit;polygon:LatLng[]}=>Boolean(v.polygon));
+  for(const {unit,polygon} of polygons){const check=validateIamsarPolygon(polygon);if(!check.valid)checks.push({id:`invalid-${unit.id}`,status:'WARNING',message:`Polygon ${unit.plan.subAreaId} (${unit.name}) tidak valid: ${check.errors.join('; ')}`,units:[unit.id]});}
+  if(polygons.length!==units.filter((u)=>['PS','CS','CSC'].includes(u.plan.code)).length) checks.push({id:'area-input',status:'MISSING',message:'Sebagian sub-area rectangle belum memiliki pusat dan dimensi; geometri tersebut belum dapat dibandingkan.'});
+  let assignedWithinOverall=0;
+  if(overallPolygon){const overallArea=validateIamsarPolygon(overallPolygon).areaNm2;for(const {unit,polygon} of polygons){const contained=polygon.every((point)=>pointInIamsarPolygon(point,overallPolygon));const areaWithin=convexOverlapAreaNm2(polygon,overallPolygon);assignedWithinOverall+=areaWithin;if(!contained)checks.push({id:`containment-${unit.id}`,status:'WARNING',message:`Sub-area ${unit.plan.subAreaId} (${unit.name}) sebagian berada di luar Overall Search Area; planner review diperlukan.`,areaNm2:Math.max(0,validateIamsarPolygon(polygon).areaNm2-areaWithin),units:[unit.id]});}
+    if(polygons.length){const pairOverlap=polygons.reduce((sum,a,i)=>sum+polygons.slice(i+1).reduce((s,b)=>s+convexOverlapAreaNm2(a.polygon,b.polygon),0),0);const gapEstimate=Math.max(0,overallArea-assignedWithinOverall+pairOverlap);if(gapEstimate>AREA_NUMERIC_EPSILON_NM2)checks.push({id:'unassigned-area',status:'WARNING',message:`Perkiraan area Overall Search Area yang belum dialokasikan: ${gapEstimate.toFixed(2)} NM². Tidak ada polygon yang dipindah otomatis.`,areaNm2:gapEstimate});}
+  }else checks.push({id:'overall-area',status:'MISSING',message:'Overall Search Area polygon belum tersedia; containment dan luas unassigned belum dapat dihitung.'});
+  for(let i=0;i<polygons.length;i++)for(let j=i+1;j<polygons.length;j++){
+    const a=polygons[i],b=polygons[j]; const overlap=convexOverlapAreaNm2(a.polygon,b.polygon);
+    if(overlap>AREA_NUMERIC_EPSILON_NM2) checks.push({id:`overlap-${a.unit.id}-${b.unit.id}`,status:'WARNING',message:`Overlap terdeteksi antara ${a.unit.plan.subAreaId} (${a.unit.name}) dan ${b.unit.plan.subAreaId} (${b.unit.name}); tentukan apakah direncanakan dan apakah waktunya bersamaan.`,areaNm2:overlap,units:[a.unit.id,b.unit.id]});
+  }
+  for(const unit of units){const polygon=assetSearchAreaPolygon(unit.plan);if(!polygon||!['PS','CS','CSC'].includes(unit.plan.code))continue;const s=unit.finalSnm??(unit.plan.prelimSnm>0?unit.plan.prelimSnm:null);const geometry=computeAssetPatternGeometry(unit.plan,s);if(geometry.result){const escapes=geometry.result.segments.some((segment)=>[segment.from,segment.to,upsDirect(segment.from,bearingDeg(segment.from,segment.to),distanceNm(segment.from,segment.to)/2)].some((point)=>!pointInIamsarPolygon(point,polygon)));if(escapes)checks.push({id:`pattern-fit-${unit.id}`,status:'WARNING',message:`Search Pattern ${unit.plan.code} SRU ${unit.id} memiliki leg/titik tengah yang keluar dari rectangle assigned area.`,units:[unit.id]});}}
+  for(const zone of zones.filter((item)=>item.type==='no-fly')){const restricted=polygons.reduce((sum,item)=>sum+convexOverlapAreaNm2(item.polygon,zone.polygon),0);if(restricted>0)checks.push({id:`restricted-${zone.id}`,status:'WARNING',message:`No Fly Zone ${zone.id} menutupi sekitar ${restricted.toFixed(2)} NM² pada assigned area. Tandai Restricted/Unsearched dan tentukan Search Disposition dengan SMC/OSC; area ini tidak dihitung sebagai searched.`,areaNm2:restricted,units:polygons.filter((item)=>convexOverlapAreaNm2(item.polygon,zone.polygon)>0).map((item)=>item.unit.id)});}
+  if(polygons.length>1&&checks.every((c)=>c.status==='PASS')) checks.push({id:'subarea-pairs',status:'PASS',message:'Tidak ditemukan overlap rectangle antar-SRU di atas toleransi komputasi 0.01 NM²; gap/coverage overall tetap perlu diperiksa terhadap Overall Search Area.'});
+  return checks;
+}
+
+export interface IamsarCscCheck { status:'PASS'|'WARNING'|'MISSING'; requiredSpeedKts:number|null; plannedSpeedKts:number|null; speedDifferenceKts:number|null; missing:string[]; warnings:string[]; midpointCrossings:Array<{leg:number; aircraftMidpoint:LatLng; vesselPosition:LatLng; separationNm:number}>; }
+export function validateIamsarCsc(input:{aircraft:IamsarMultiUnit|undefined;vessel:IamsarMultiUnit|undefined;finalSnm:number|null;aircraftTasKts:number|null;plannedVesselSpeedKts:number|null;aircraftStartTime:string;vesselStartTime:string;turnTimeMinutes:number;vesselTrackStart:LatLng|null;vesselTrackEnd:LatLng|null}):IamsarCscCheck{
+  const missing:string[]=[];const warnings:string[]=[];const aircraft=input.aircraft;const vessel=input.vessel;
+  if(!aircraft)missing.push('SRU aircraft');if(!vessel)missing.push('SRU vessel');
+  if(aircraft?.plan.code!=='CS')missing.push('pattern aircraft = CS');if(!(input.finalSnm&&input.finalSnm>0))missing.push('Final S dari Effort Allocation baris 10');
+  if(!aircraft?.plan.center||!(aircraft.plan.widthNm>0))missing.push('geometri area CS dan panjang leg L');if(!(aircraft && aircraft.plan.callSign))missing.push('identitas aircraft/call sign');if(!(input.aircraftTasKts&&input.aircraftTasKts>0))missing.push('Aircraft TAS (Va) terkonfirmasi');
+  if(!input.plannedVesselSpeedKts||input.plannedVesselSpeedKts<=0)missing.push('kecepatan kapal yang direncanakan');if(!input.aircraftStartTime)missing.push('waktu mulai aircraft');if(!input.vesselStartTime)missing.push('waktu mulai vessel');
+  if(!input.vesselTrackStart||!input.vesselTrackEnd||!(distanceNm(input.vesselTrackStart,input.vesselTrackEnd)>0))missing.push('titik awal dan akhir track vessel yang berbeda');
+  if(!(input.turnTimeMinutes>0))missing.push('waktu maneuver/turn antar-leg dari data kemampuan atau PIC');
+  let requiredSpeedKts:number|null=null;let planned=input.plannedVesselSpeedKts;
+  let geometry=undefined as ReturnType<typeof computeAssetPatternGeometry>|undefined;
+  if(aircraft&&input.finalSnm&&aircraft.plan.widthNm>0){const eff=resolveEffectiveTrackSpacing(aircraft.plan,input.finalSnm);geometry=computeAssetPatternGeometry(aircraft.plan,eff.sNm);const leg=geometry.result?.segments.find((s)=>s.legIndex===1)?.distanceNm;if(leg&&input.aircraftTasKts){requiredSpeedKts=cscSurfaceSpeedKts(input.finalSnm,input.aircraftTasKts,leg);}else if(!leg)missing.push('panjang leg CS yang dihasilkan engine');}
+  const vesselBearing=input.vesselTrackStart&&input.vesselTrackEnd?bearingDeg(input.vesselTrackStart,input.vesselTrackEnd):null;
+  if(vesselBearing!==null&&aircraft&&Math.abs(((vesselBearing-aircraft.plan.orientationDeg+540)%360)-180)>0.01)warnings.push('Track vessel tidak sejajar major-axis bearing yang direncanakan aircraft CS (pemeriksaan numerik 0.01°).');
+  if(vesselBearing!==null&&geometry?.result?.segments.some((segment)=>{const d=Math.abs(((bearingDeg(segment.from,segment.to)-vesselBearing+540)%360)-180);return Math.abs(d-90)>0.01;}))warnings.push('Ada search leg aircraft yang tidak tegak lurus terhadap track vessel (pemeriksaan numerik 0.01°; bukan toleransi operasional).');
+  if(vessel&&aircraft&&vessel.plan.center&&aircraft.plan.center&&distanceNm(vessel.plan.center,aircraft.plan.center)>IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM)warnings.push('Titik referensi track vessel berbeda dari pusat geometri aircraft; periksa keselarasan major axis.');
+  if(input.aircraftStartTime!==input.vesselStartTime)warnings.push('Waktu mulai aircraft dan vessel berbeda; midpoint crossing dihitung terhadap selisih waktu yang dicatat, planner perlu memastikan phase start.');
+  const speedDifferenceKts=requiredSpeedKts!==null&&planned!==null?planned-requiredSpeedKts:null;
+  if(speedDifferenceKts!==null&&Math.abs(speedDifferenceKts)>0.01)warnings.push(`Kecepatan kapal berbeda dari nilai teoritis CSC sebesar ${speedDifferenceKts.toFixed(2)} kt; CSC speed requirement belum terpenuhi.`);
+  const midpointCrossings:Array<{leg:number;aircraftMidpoint:LatLng;vesselPosition:LatLng;separationNm:number}>=[];
+  const tas = input.aircraftTasKts;
+  if(geometry?.result&&tas&&tas>0&&input.plannedVesselSpeedKts&&input.vesselTrackStart&&input.vesselTrackEnd){
+    const trackBearing=bearingDeg(input.vesselTrackStart,input.vesselTrackEnd);let priorNm=0;
+    const parseTime=(value:string)=>{const [h,m]=value.split(':').map(Number);return Number.isFinite(h)&&Number.isFinite(m)?h*60+m:null;};
+    const airStart=parseTime(input.aircraftStartTime);const vesselStart=parseTime(input.vesselStartTime);const phase=(airStart!==null&&vesselStart!==null)?Math.max(0,airStart-vesselStart):0;
+    geometry.result.segments.forEach((segment)=>{const legBearing=bearingDeg(segment.from,segment.to);const midDistance=segment.distanceNm/2;const airMid=upsDirect(segment.from,legBearing,midDistance);const minutes=phase+(priorNm+midDistance)/tas*60+Math.max(0,segment.legIndex-1)*Math.max(0,input.turnTimeMinutes);const vesselPos=upsDirect(input.vesselTrackStart!,trackBearing,input.plannedVesselSpeedKts!*minutes/60);midpointCrossings.push({leg:segment.legIndex,aircraftMidpoint:airMid,vesselPosition:vesselPos,separationNm:distanceNm(airMid,vesselPos)});priorNm+=segment.distanceNm;});
+    if(midpointCrossings.some((point)=>point.separationNm>IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM))warnings.push('CSC MIDPOINT CROSSING MISMATCH · lihat selisih posisi per leg; ambang hanya pembulatan koordinat, bukan toleransi operasi. Tidak ada timing/geometri yang dikoreksi otomatis.');
+  }
+  if(!midpointCrossings.length)missing.push('data lengkap untuk simulasi midpoint crossing (waktu, TAS, speed, vessel track, dan geometry CS)');
+  return{status:missing.length?'MISSING':warnings.length?'WARNING':'PASS',requiredSpeedKts,plannedSpeedKts:planned,speedDifferenceKts,missing,warnings,midpointCrossings};
+}
+
+export interface IamsarMultiUnit { id: string; name: string; type: string; searchSpeedKts?: number; finalSnm?: number | null; plan: IamsarAssetPatternPlan }
 
 /** Warnings are actionable planner prompts; no configuration is silently corrected. */
 export function validateIamsarMultiUnit(group: IamsarOperationGroup, units: ReadonlyArray<IamsarMultiUnit>): string[] {
@@ -57,6 +280,13 @@ export function validateIamsarMultiUnit(group: IamsarOperationGroup, units: Read
     if (ps.length !== aircraft.length) warnings.push('Flow Method standar di sini hanya ditandai siap jika setiap aircraft memakai PS; periksa penugasan pola.');
     if (new Set(ps.map((u) => u.plan.orientationDeg)).size > 1) warnings.push('Bearing/orientasi PS berbeda; verifikasi alignment legs sebelum menyetujui Flow Method.');
     if (new Set(ps.map((u) => u.plan.subAreaId.trim().toLowerCase())).size !== ps.length) warnings.push('Sub-area aircraft belum unik; Flow Method memerlukan area adjacent yang ditetapkan terpisah.');
+    if (new Set(ps.map((u) => u.plan.searchSequence)).size !== ps.length) warnings.push('Urutan Search Sequence aircraft belum unik.');
+    const ordered=[...ps].sort((a,b)=>a.plan.searchSequence-b.plan.searchSequence);
+    for(let i=0;i<ordered.length-1;i++){
+      const a=assetSearchAreaPolygon(ordered[i].plan),b=assetSearchAreaPolygon(ordered[i+1].plan);
+      if(!a||!b)warnings.push(`Geometri ${ordered[i].plan.subAreaId}/${ordered[i+1].plan.subAreaId} belum lengkap untuk adjacency check.`);
+      else if(sharedBoundaryLengthNm(a,b)===0)warnings.push(`Tidak ditemukan shared boundary antar ${ordered[i].plan.subAreaId} dan ${ordered[i+1].plan.subAreaId}; periksa gap/topologi koordinat.`);
+    }
     if (ps.some((u) => !u.plan.commenceTime)) warnings.push('Isi waktu mulai pencarian tiap aircraft untuk memeriksa urutan dan pemisahan waktu.');
     if (ps.some((u) => u.plan.searchSequence < 1)) warnings.push('Tetapkan urutan Flow Method secara eksplisit; aircraft pertama tiba mendapat area terjauh searah creep setelah planner memeriksa peta.');
     warnings.push('Periksa pada peta bahwa sub-area benar-benar adjacent tanpa gap/overlap, CSP terpisah, arah creep sama, dan urutan aircraft pertama sesuai IAMSAR 7.5.5. Pemeriksaan otomatis belum menyertifikasi topologi area.');

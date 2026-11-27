@@ -298,13 +298,14 @@ export default function IamsarAssetPatternPanel({
 
       {/* Identitas dan jadwal koordinasi per Search Unit (Appendix H/T). */}
       <div className="grid grid-cols-2 gap-2 rounded border border-cyan-200 bg-cyan-50/70 p-2 md:grid-cols-5">
-        <div><label className={labelCls}>SRU Call Sign</label><input value={plan.callSign} onChange={(e) => onUpdate({ callSign: e.target.value })} className={inputCls} placeholder="Call sign"/></div>
-        <div><label className={labelCls}>Search Altitude (m)</label><input type="number" min="0" value={plan.searchAltitudeM || ''} onChange={(e) => onUpdate({ searchAltitudeM: Number(e.target.value) || 0 })} className={inputCls} placeholder="ditetapkan planner"/></div>
-        <div><label className={labelCls}>ETA On-scene</label><input type="time" value={plan.arrivalTime} onChange={(e) => onUpdate({ arrivalTime: e.target.value })} className={inputCls}/></div>
-        <div><label className={labelCls}>Commence Search</label><input type="time" value={plan.commenceTime} onChange={(e) => onUpdate({ commenceTime: e.target.value })} className={inputCls}/></div>
-        <div><label className={labelCls}>Urutan Search</label><input type="number" min="0" step="1" value={plan.searchSequence || ''} onChange={(e) => onUpdate({ searchSequence: Number(e.target.value) || 0 })} className={inputCls}/></div>
-        <div><label className={labelCls}>Peran / sensor</label><select value={plan.searchRole} onChange={(e) => onUpdate({ searchRole: (e.target.value || '') as IamsarAssetPatternPlan['searchRole'] })} className={inputCls}><option value="">— pilih —</option><option value="visual">Visual</option><option value="electronic">Electronic</option><option value="surface">Surface lookout</option></select></div>
-        <p className="col-span-2 self-end text-[9px] text-slate-600 md:col-span-4">Acuan ketinggian dan waktu ditetapkan planner/ACO. Kolom ini merekam koordinasi; tidak mengatur clearance operasi.</p>
+        <div><label className={labelCls}>SRU Call Sign</label><input readOnly value={plan.callSign} className={`${inputCls} bg-slate-100`} placeholder="Atur melalui Notifikasi"/></div>
+        <div><label className={labelCls}>Search Altitude (m)</label><input readOnly type="number" value={plan.searchAltitudeM || ''} className={`${inputCls} bg-slate-100`} placeholder="Atur melalui Notifikasi"/></div>
+        <div><label className={labelCls}>ETA On-scene</label><input readOnly type="time" value={plan.arrivalTime} className={`${inputCls} bg-slate-100`}/></div>
+        <div><label className={labelCls}>Commence Search</label><input readOnly type="time" value={plan.commenceTime} className={`${inputCls} bg-slate-100`}/></div>
+        <div><label className={labelCls}>Urutan Search</label><input readOnly type="number" value={plan.searchSequence || ''} className={`${inputCls} bg-slate-100`}/></div>
+        <div><label className={labelCls}>Peran / sensor</label><input readOnly value={plan.searchRole || ''} className={`${inputCls} bg-slate-100`} placeholder="Atur melalui Notifikasi"/></div>
+        <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-decisions'))} className="col-span-2 justify-self-start rounded bg-cyan-800 px-2 py-1 text-[10px] font-bold text-white md:col-span-5">Ubah identitas dan jadwal melalui popup Keputusan IAMSAR</button>
+        <p className="col-span-2 self-end text-[9px] text-slate-600 md:col-span-4">Data ini dicatat untuk koordinasi; bukan clearance atau actual track.</p>
       </div>
 
       {/* ================= Baris 2: track spacing ================= */}

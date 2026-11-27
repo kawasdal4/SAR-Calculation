@@ -30,7 +30,8 @@ import { distanceNm, bearingDeg } from '@/lib/sar/geo';
 import { upsDirect } from '@/lib/sar/upsGeodesic';
 import { readIamsarAssetAllocPersist } from './iamsarAssetAllocStore';
 import { computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrackSpacing } from '@/methods/iamsar/assetPattern';
-import { sanitizeIamsarOperationGroup, validateIamsarMultiUnit, IAMSAR_OPERATION_GROUP_KEY } from '@/methods/iamsar/multiUnit';
+import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
+import { sanitizeIamsarOperationGroup, validateIamsarMultiUnit, validateIamsarSubAreas, validateZoneIntersections, IAMSAR_OPERATION_GROUP_KEY } from '@/methods/iamsar/multiUnit';
 import { parseDegText } from './iamsarWs1State';
 import type { IamsarAeroPlot } from '@/lib/ai/iamsarCasePlan';
 import {
@@ -725,8 +726,8 @@ export function buildIamsarMapOverlay(
         const aircraft = units.find(({ asset, plan }) => (asset.type === 'fixed-wing-aircraft' || asset.type === 'helicopter') && plan?.code === 'CS' && plan.center && plan.lengthNm > 0);
         const vessel = units.find(({ asset }) => !['fixed-wing-aircraft','helicopter'].includes(asset.type));
         if (aircraft?.plan?.center && vessel) {
-          const start = upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg + 180, aircraft.plan.lengthNm / 2);
-          const end = upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg, aircraft.plan.lengthNm / 2);
+          const start = group.cscVesselTrackStart ?? upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg + 180, aircraft.plan.lengthNm / 2);
+          const end = group.cscVesselTrackEnd ?? upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg, aircraft.plan.lengthNm / 2);
           const color = '#0369a1';
           lines.push({ from: start, to: end, color, weight: 3, arrow: true, label: `${vessel.asset.name || vessel.asset.id} · CSC surface track (planner review)`, source: 'Derivasi geometri dari major axis area CS; arah creep dan koordinasi akhir harus diverifikasi planner' });
           markers.push({ position: start, label: `${vessel.plan?.callSign || vessel.asset.name || vessel.asset.id} · CSC track start`, color, showLabel: true, source: 'CSC · track pendamping derivasi geometri' });
@@ -735,8 +736,17 @@ export function buildIamsarMapOverlay(
           warnings.push('Multi-unit CSC: lengkapi aircraft CS dengan pusat, panjang, dan orientation serta satu vessel agar track major-axis dapat diproyeksikan.');
         }
       }
-      const issues = validateIamsarMultiUnit(group, units.map(({ asset, plan }) => ({ id: asset.id, name: asset.name, type: asset.type, plan: plan ?? ({ assetId: asset.id, code: '', subAreaId: asset.assignedSubArea ?? '-', callSign: '', searchAltitudeM: 0, commenceTime: '', searchRole: '' } as never) })));
+      group.zones.forEach((zone) => {
+        const color = zone.type === 'no-fly' ? '#dc2626' : '#d97706';
+        polygons.push({ points: zone.polygon, color, fillColor: color, fillOpacity: zone.type === 'no-fly' ? 0.2 : 0.14, label: `${zone.type === 'no-fly' ? 'NO FLY / RESTRICTED' : 'COORDINATION ZONE'} · ${zone.id}`, designation: zone.id, source: zone.type === 'no-fly' ? `Restricted/unsearched · ${zone.reason || 'alasan belum diisi'} · disposition ${zone.disposition || 'belum ditentukan'} · ${zone.activeFrom || 'awal?'}–${zone.activeUntil || 'akhir?'}` : `Border zone · lebar planner ${zone.widthNm ?? '—'} NM · entry ${zone.entryConditions || 'belum ditentukan'} · comms ${zone.communicationProcedure || 'belum ditentukan'}` });
+        const centerPoint = { lat: zone.polygon.reduce((sum,p)=>sum+p.lat,0)/zone.polygon.length, lng: zone.polygon.reduce((sum,p)=>sum+p.lng,0)/zone.polygon.length };
+        markers.push({ position: centerPoint, label: zone.id, showLabel: true, color, source: `${zone.type === 'no-fly' ? 'No Fly Zone — tidak dihitung searched' : 'Coordination Zone — tidak dihitung searched'}` });
+      });
+      const multiUnits = units.map(({ asset, plan }) => ({ id: asset.id, name: asset.name, type: asset.type, searchSpeedKts: asset.searchSpeedKts, finalSnm: plan?.eaColumn ? (() => { try { const form=JSON.parse(window.localStorage.getItem('sar.iamsar.forms.v2')??'null') as {values?:Record<string,string>}|null;const n=Number.parseFloat(form?.values?.[`ea.c${plan.eaColumn}.s`]??'');return Number.isFinite(n)&&n>0?n:null;}catch{return null;} })() : null, plan: plan ?? emptyAssetPatternPlan(asset.id) }));
+      const issues = validateIamsarMultiUnit(group, multiUnits);
       warnings.push(...issues.map((warning) => `Multi-unit: ${warning}`));
+      warnings.push(...validateZoneIntersections(group, multiUnits).map((warning) => `Zona: ${warning}`));
+      warnings.push(...validateIamsarSubAreas(multiUnits, searchArea?.corners, group.zones).filter((check) => check.status !== 'PASS').map((check) => `Geometri: ${check.message}`));
       warnings.push('Garis pola adalah geometri rencana. Catat actual track dan area yang belum dicari secara terpisah setelah pelaksanaan.');
     }
   }

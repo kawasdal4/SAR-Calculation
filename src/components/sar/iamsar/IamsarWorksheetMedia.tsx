@@ -47,6 +47,7 @@ import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
 import { buildIamsarMapOverlay, iamsarWarningLink, type IamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { IAMSAR_ASSET_ALLOC_CHANGED_EVENT } from '@/lib/sar/iamsarAssetAllocStore';
+import { IAMSAR_OPERATION_GROUP_CHANGED_EVENT } from '@/methods/iamsar/multiUnit';
 import { resolveIamsarMapDomainPlan, iamsarOverlayMediaForDomain } from '@/lib/sar/iamsarMapDomain';
 import { detectLkpEnvironment } from '@/lib/sar/iamsarLandDetect';
 import IamsarTabLink from './IamsarTabLink';
@@ -243,8 +244,9 @@ export default function IamsarWorksheetMedia({
   useEffect(() => {
     const refresh = () => setAssetOverlayRevision((value) => value + 1);
     window.addEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh);
+    window.addEventListener(IAMSAR_OPERATION_GROUP_CHANGED_EVENT, refresh);
     window.addEventListener('storage', refresh);
-    return () => { window.removeEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh); window.removeEventListener('storage', refresh); };
+    return () => { window.removeEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh); window.removeEventListener(IAMSAR_OPERATION_GROUP_CHANGED_EVENT, refresh); window.removeEventListener('storage', refresh); };
   }, []);
   const overlay = useMemo(
     () => buildIamsarMapOverlay(effectiveStore, effectiveResults),
@@ -324,16 +326,18 @@ export default function IamsarWorksheetMedia({
       };
     }
     const isSub = (p: (typeof overlay.polygons)[number]) => Boolean(p.facility || (p.designation ?? '').includes('-'));
+    const isZone = (p: (typeof overlay.polygons)[number]) => p.label?.startsWith('COORDINATION ZONE') || p.label?.startsWith('NO FLY / RESTRICTED');
     const filtered: IamsarMapOverlay = {
       ...overlay,
       markers: overlay.markers.filter((m) => {
+        if (m.label.startsWith('CZ-') || m.label.startsWith('NFZ-')) return true;
         if (m.label.startsWith('CSP')) return layers.subarea;
         if (m.source?.includes('L-23')) return layers.area;
         if (m.label === 'Splash (B.14)') return layers.vektor;
         return layers.datum;
       }),
       lines: overlay.lines.filter(() => layers.vektor),
-      polygons: overlay.polygons.filter((p) => (isSub(p) ? layers.subarea : layers.area)),
+      polygons: overlay.polygons.filter((p) => isZone(p) || (isSub(p) ? layers.subarea : layers.area)),
       circles: overlay.circles.filter((c) => (c.color === '#f59e0b' ? layers.vektor : layers.konstruksi)),
     };
     return filtered;
@@ -512,6 +516,12 @@ export default function IamsarWorksheetMedia({
                       Overlay LKP/datum/search area/ADW berasal dari store form &amp; engine IAMSAR yang
                       sama dengan worksheet (bukan peta bersih); klik elemen untuk melihat sumber
                       worksheet/field (data lineage).
+                    </span>
+                  )}
+                  {activeShowsOverlay && (overlay.polygons.some((p) => p.label?.startsWith('COORDINATION ZONE')) || overlay.polygons.some((p) => p.label?.startsWith('NO FLY / RESTRICTED'))) && (
+                    <span className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold">
+                      {overlay.polygons.some((p) => p.label?.startsWith('COORDINATION ZONE')) && <span className="rounded bg-amber-100 px-2 py-1 text-amber-900">■ Coordination Zone · amber · masuk hanya sesuai prosedur</span>}
+                      {overlay.polygons.some((p) => p.label?.startsWith('NO FLY / RESTRICTED')) && <span className="rounded bg-red-100 px-2 py-1 text-red-900">■ No Fly Zone · merah · Restricted/Unsearched</span>}
                     </span>
                   )}
                 </p>
