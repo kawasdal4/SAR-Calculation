@@ -65,7 +65,6 @@ import {
 import {
   calculateIamsarAssetAllocationSummary,
   type IamsarAssetRoutesByAsset,
-  type IamsarAssetRoute,
 } from '@/methods/iamsar/assetAllocation';
 import {
   emptyAssetPatternPlan,
@@ -75,8 +74,12 @@ import {
   resolveChainStatus,
   recordChainIteration,
   countTrackSpacingChanges,
+  detectOscillation,
   iterationSignature,
+  excelGlobalReferenceCheck,
+  IAMSAR_EXCEL_GLOBAL_NOTICE,
   type IamsarAssetPatternPlan,
+  type ExcelGlobalRefFacility,
 } from '@/methods/iamsar/assetPattern';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import IamsarAssetPatternPanel from './IamsarAssetPatternPanel';
@@ -226,37 +229,52 @@ export default function IamsarAssetAllocationWorksheet({
      
   }, [formResults.ea, formStore.values]);
 
-  /** Rute transit satu lembar dari rencana pola (undefined = fallback global). */
-  const routeOfPlan = (asset: SruAssetInput, plan: IamsarAssetPatternPlan | undefined): IamsarAssetRoute | undefined => {
+  /**
+   * Titik rute efektif satu rencana pola (geometri/Planner Override):
+   *  - `undefined` = tanpa rencana (code '') → fallback CSP/Exit global (legacy §12);
+   *  - `null` = rencana AKTIF tetapi titik belum lengkap (mis. Contour Search
+   *    OS tanpa Planner Override) → FAIL-CLOSED §18.1 — pemanggil JANGAN
+   *    jatuh ke CSP/Exit global (tanpa perkiraan geometri).
+   */
+  const planRoutePoints = (plan: IamsarAssetPatternPlan | undefined): { csp: LatLng; exit: LatLng } | null | undefined => {
     if (!plan || plan.code === '') return undefined;
     const eaS = plan.eaColumn >= 1 ? eaColumnSnm(plan.eaColumn) : null;
     const effS = resolveEffectiveTrackSpacing(plan, eaS);
     const geometry = computeAssetPatternGeometry(plan, effS.sNm);
     const points = effectivePlanPoints(plan, geometry, effS.sNm);
-    if (!points.csp || !points.exit) return undefined;
-    return {
-      csp: points.csp,
-      exitPoint: points.exit,
-      goFrom: plan.departurePos ?? undefined,
-      backTo: plan.returnPos ?? undefined,
-      goSpeedKts: plan.transitSpeedGoKts > 0 ? plan.transitSpeedGoKts : undefined,
-      backSpeedKts: plan.transitSpeedBackKts > 0 ? plan.transitSpeedBackKts : undefined,
-    };
+    if (!points.csp || !points.exit) return null;
+    return { csp: points.csp, exit: points.exit };
   };
 
-  const routesByAsset = useMemo<IamsarAssetRoutesByAsset>(() => {
+  // Rute per lembar + daftar lembar DIBLOKIR (rencana aktif titik belum
+  // lengkap — fail-closed §18.1, tidak boleh memakai CSP/Exit global).
+  const routePlans = useMemo<{ routes: IamsarAssetRoutesByAsset; blockedAssetIds: Set<string> }>(() => {
     const routes: IamsarAssetRoutesByAsset = {};
+    const blockedAssetIds = new Set<string>();
     for (const a of assets) {
-      const route = routeOfPlan(a, plansByAsset[a.id]);
-      if (route) routes[a.id] = route;
+      const pts = planRoutePoints(plansByAsset[a.id]);
+      if (pts === undefined) continue; // tanpa rencana → fallback global (legacy)
+      if (pts === null) {
+        blockedAssetIds.add(a.id); // fail-closed §18.1 — transit tidak dihitung
+        continue;
+      }
+      const plan = plansByAsset[a.id]!;
+      routes[a.id] = {
+        csp: pts.csp,
+        exitPoint: pts.exit,
+        goFrom: plan.departurePos ?? undefined,
+        backTo: plan.returnPos ?? undefined,
+        goSpeedKts: plan.transitSpeedGoKts > 0 ? plan.transitSpeedGoKts : undefined,
+        backSpeedKts: plan.transitSpeedBackKts > 0 ? plan.transitSpeedBackKts : undefined,
+      };
     }
-    return routes;
-     
+    return { routes, blockedAssetIds };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assets, plansByAsset, formStore.values['ea.c1.s'], formStore.values['ea.c2.s'], formStore.values['ea.c3.s'], formStore.values['ea.c4.s'], formStore.values['ea.c5.s']]);
 
   const summary = useMemo(() => {
-    return calculateIamsarAssetAllocationSummary(assets, csp, exitPoint, ao, routesByAsset);
-  }, [assets, csp, exitPoint, ao, routesByAsset]);
+    return calculateIamsarAssetAllocationSummary(assets, csp, exitPoint, ao, routePlans.routes, routePlans.blockedAssetIds);
+  }, [assets, csp, exitPoint, ao, routePlans]);
   const hasValidAssets = summary.perAsset.some((result) => result.isValid);
   const activeAsset = assets.find((asset) => asset.id === activeAssetId) ?? assets[0];
   const activeResult = activeAsset
@@ -280,8 +298,15 @@ export default function IamsarAssetAllocationWorksheet({
      
   }, [activePlan, formStore.values['ea.c1.s'], formStore.values['ea.c2.s'], formStore.values['ea.c3.s'], formStore.values['ea.c4.s'], formStore.values['ea.c5.s']]);
 
-  // Signature hasil berjalan (S, CSP, Exit, TrGo, TrBack, OSE) — perubahan
-  // apapun = satu iterasi baru pada riwayat berbatas (master prompt §11).
+  // Kolom Zta fasilitas aktif dari engine Zta yang SAMA (formResults.zta,
+  // derivasi via snapshot alokasi — bukan duplikasi engine): dampak perubahan
+  // rantai terhadap Z (baris 13, NM²) dicatat di riwayat iterasi (§18.2.3).
+  const ztaColumnForActive = activeAsset && formResults.zta
+    ? formResults.zta.columns.find((col) => col.allocation?.assetId === activeAsset.id) ?? null
+    : null;
+
+  // Signature hasil berjalan (S, CSP, Exit, TrGo/TrBack jarak & waktu, OSE, Z)
+  // — perubahan apapun = satu iterasi baru pada riwayat berbatas (§18.2).
   const iterValues = activePattern && activePlan && activePlan.code !== ''
     && activePattern.points.csp !== null && activePattern.points.exit !== null
     ? {
@@ -291,7 +316,10 @@ export default function IamsarAssetAllocationWorksheet({
       exit: activePattern.points.exit,
       transitGoNm: activeResult && activeResult.transitGoDistanceNm > 0 ? activeResult.transitGoDistanceNm : null,
       transitBackNm: activeResult && activeResult.transitBackDistanceNm > 0 ? activeResult.transitBackDistanceNm : null,
+      transitGoMin: activeResult && activeResult.transitGoHours > 0 ? activeResult.transitGoHours * 60 : null,
+      transitBackMin: activeResult && activeResult.transitBackHours > 0 ? activeResult.transitBackHours * 60 : null,
       oseMinutes: activeResult?.oseMinutes ?? null,
+      ztaNm2: ztaColumnForActive?.zNm2 ?? null,
     }
     : null;
   const currentSig = iterValues ? iterationSignature(iterValues) : null;
@@ -302,6 +330,7 @@ export default function IamsarAssetAllocationWorksheet({
       sSource: activePattern.effS.source,
       pointsOk: activePattern.points.csp !== null && activePattern.points.exit !== null,
       sChangeCount: countTrackSpacingChanges(activePlan),
+      oscillating: detectOscillation(activePlan),
       lastRecordedSig: activePlan.history.length > 0
         ? iterationSignature(activePlan.history[activePlan.history.length - 1])
         : null,
@@ -344,8 +373,9 @@ export default function IamsarAssetAllocationWorksheet({
       [assetId]: { ...(prev[assetId] ?? emptyAssetPatternPlan(assetId)), ...patch },
     }));
   };
-  /** Simpan override CSP/Exit TERPISAH dari geometri + alasan + S saat disimpan. */
-  const setPointOverride = (assetId: string, kind: 'csp' | 'exit', pos: LatLng, reason: string) => {
+  /** Simpan override CSP/Exit TERPISAH dari geometri + alasan + identitas
+   *  planner + waktu + S saat disimpan (metadata §18.1.6). */
+  const setPointOverride = (assetId: string, kind: 'csp' | 'exit', pos: LatLng, reason: string, by: string) => {
     setPlansByAsset((prev) => {
       const base = prev[assetId] ?? emptyAssetPatternPlan(assetId);
       const eaS = base.eaColumn >= 1 ? eaColumnSnm(base.eaColumn) : null;
@@ -354,7 +384,13 @@ export default function IamsarAssetAllocationWorksheet({
         ...prev,
         [assetId]: {
           ...base,
-          [kind === 'csp' ? 'cspOverride' : 'exitOverride']: { pos, reason, ackSnm: effS.sNm ?? 0, setAt: new Date().toISOString() },
+          [kind === 'csp' ? 'cspOverride' : 'exitOverride']: {
+            pos,
+            reason,
+            by: by.trim(),
+            ackSnm: effS.sNm ?? 0,
+            setAt: new Date().toISOString(),
+          },
         },
       };
     });
@@ -368,7 +404,16 @@ export default function IamsarAssetAllocationWorksheet({
   const toggleConfirmPlan = (assetId: string) => {
     setPlansByAsset((prev) => {
       const base = prev[assetId] ?? emptyAssetPatternPlan(assetId);
-      return { ...prev, [assetId]: { ...base, confirmed: !base.confirmed } };
+      if (base.confirmed) {
+        // Batal konfirmasi — hasil kembali mengikuti rantai iterasi normal.
+        return { ...prev, [assetId]: { ...base, confirmed: false, confirmedSig: null } };
+      }
+      // §18.2.7: konfirmasi MENGUNCI signature iterasi yang dilihat planner —
+      // perubahan apa pun setelah ini = rencana TIDAK final lagi (ditampilkan,
+      // menunggu konfirmasi ulang; tidak dikunci otomatis — §18.2.8).
+      const sig = currentSig
+        ?? (base.history.length > 0 ? iterationSignature(base.history[base.history.length - 1]) : null);
+      return { ...prev, [assetId]: { ...base, confirmed: true, confirmedSig: sig } };
     });
   };
 
@@ -433,6 +478,17 @@ export default function IamsarAssetAllocationWorksheet({
     }));
   };
 
+  // §18.3 — status batasan ekspor untuk banner UI (rute live domain ini):
+  // ekspor Excel TETAP memakai pasangan CSP/Exit GLOBAL; peringatan bila
+  // fasilitas memiliki pasangan berbeda. Template tidak diubah.
+  const excelCheckLive = useMemo(() => {
+    const facilities: ExcelGlobalRefFacility[] = Object.entries(routePlans.routes).map(([assetId, r]) => {
+      const a = assets.find((x) => x.id === assetId);
+      return { assetId, label: a?.name?.trim() || assetId, csp: r.csp, exit: r.exitPoint };
+    });
+    return excelGlobalReferenceCheck(facilities, csp, exitPoint);
+  }, [routePlans, assets, csp, exitPoint]);
+
   // Unduh file Excel TEMPLATE ASLI (Formula_IAMSAR.xlsx — bukan generate
   // ulang): nilai lembar EST kedua domain di-INPUT ke sel milik template
   // (patch in-place, formula asli tetap hidup). 1 alut = 1 lembar EST Air /
@@ -450,6 +506,29 @@ export default function IamsarAssetAllocationWorksheet({
         : other.exitPoint;
       const aoNm2 = current.ao > 0 ? current.ao : other.ao;
       const allAssets = [...current.assets, ...other.assets];
+      // §18.3.4/§18.3.5 — informasi batasan ekspor GLOBAL + peringatan
+      // konsistensi bila ada fasilitas dengan pasangan CSP/Exit berbeda
+      // (kedua domain diperiksa — file Excel menampung SEMUA lembar).
+      const pairOf = (persistPlans: Record<string, IamsarAssetPatternPlan> | undefined, list: readonly SruAssetInput[]): ExcelGlobalRefFacility[] => {
+        const out: ExcelGlobalRefFacility[] = [];
+        for (const a of list) {
+          const pts = planRoutePoints(persistPlans?.[a.id]);
+          if (pts) out.push({ assetId: a.id, label: a.name?.trim() || a.id, csp: pts.csp, exit: pts.exit });
+        }
+        return out;
+      };
+      const excelCheck = excelGlobalReferenceCheck(
+        [...pairOf(current.plansByAsset, current.assets), ...pairOf(other.plansByAsset, other.assets)],
+        csp,
+        exitPoint,
+      );
+      toast.info(excelCheck.notice, { duration: 7000 });
+      if (excelCheck.multiPairWarning) {
+        toast.warning(
+          `CSP/Exit Point berbeda antar Search Facility (${excelCheck.differingLabels.join(', ') || 'beberapa lembar'}) — file Excel tetap memakai pasangan GLOBAL. Periksa konsistensi nilai pada file Excel (batasan kompatibilitas §18.3).`,
+          { duration: 10000 },
+        );
+      }
       const res = await fetch(EST_TEMPLATE_PATH);
       if (!res.ok) throw new Error(`Template EST tidak dapat dimuat (HTTP ${res.status}).`);
       const source = new Uint8Array(await res.arrayBuffer());
@@ -543,6 +622,24 @@ export default function IamsarAssetAllocationWorksheet({
               Lembar EST Template Asli — 1 Worksheet = 1 SRU
             </h3>
             <IamsarEstOriginalSheet domain={domain} asset={activeAsset} result={activeResult} />
+          </div>
+
+          {/* §18.3 — batasan kompatibilitas ekspor Excel: CSP/Exit Point masih
+              GLOBAL (referensi sel template asli — tidak diubah). Keterbatasan
+              ditampilkan jelas; ekspor per Search Facility = pekerjaan terpisah. */}
+          <div className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[9px] text-slate-700 space-y-1">
+            <p>
+              <span className="font-bold text-slate-800">Batasan ekspor Excel (template asli Formula_IAMSAR):</span>{' '}
+              {IAMSAR_EXCEL_GLOBAL_NOTICE} Formula &amp; struktur template dipertahankan — hasil perhitungan pada file Excel tidak diubah secara diam-diam.
+            </p>
+            {excelCheckLive.multiPairWarning && (
+              <p className="rounded border border-rose-300 bg-rose-50 px-2 py-1 text-rose-900">
+                <b>Peringatan konsistensi (§18.3.5):</b> beberapa Search Facility memiliki CSP/Exit Point berbeda
+                {excelCheckLive.differingLabels.length > 0 ? ` (${excelCheckLive.differingLabels.join(', ')})` : ''}
+                {' '}— file Excel hasil ekspor tetap memakai pasangan GLOBAL. Periksa konsistensi nilai pada file Excel;
+                worksheet aplikasi sendiri tetap memakai CSP/Exit per lembar (bukan salah hitung).
+              </p>
+            )}
           </div>
 
           {/* Konteks operasi — DIISI MANUAL (hasil worksheet IAMSAR: Datum
@@ -899,7 +996,7 @@ export default function IamsarAssetAllocationWorksheet({
                   status={patternStatus}
                   sChangeCount={countTrackSpacingChanges(activePlan)}
                   onUpdate={(patch) => updatePlan(activeAsset.id, patch)}
-                  onSetOverride={(kind, pos, reason) => setPointOverride(activeAsset.id, kind, pos, reason)}
+                  onSetOverride={(kind, pos, reason, by) => setPointOverride(activeAsset.id, kind, pos, reason, by)}
                   onClearOverride={(kind) => clearPointOverride(activeAsset.id, kind)}
                   onToggleConfirm={() => toggleConfirmPlan(activeAsset.id)}
                 />

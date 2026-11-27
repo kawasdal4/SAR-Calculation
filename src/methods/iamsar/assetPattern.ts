@@ -37,6 +37,23 @@
  *    `Planner Review Required` (hasil TIDAK dikunci otomatis).
  *  - Konfirmasi planner → `Confirmed Final Plan`.
  *
+ * Ketentuan §18 (hasil implementasi, batasan & known limitations — pelaporan
+ * transparan):
+ *  - OS fail-closed: TIDAK ada CSP/Exit otomatis dari perkiraan geometri —
+ *    wajib Planner Override (koordinat + alasan + identitas planner + waktu)
+ *    dengan status `Contour Search (OS): Manual CSP / Exit Point Required`.
+ *    Transit Go/Back final tidak dihitung sebelum kedua koordinat tersedia.
+ *  - Iterasi event-driven BERBATAS: setiap perubahan S (prev → baru), CSP,
+ *    Exit Point, jarak & waktu transit, OSE, dan Z dicatat sebagai satu
+ *    iterasi; osilasi/lewat batas → `Planner Review Required`; konfirmasi
+ *    planner diperlukan sebelum hasil iterasi berikutnya menjadi rencana
+ *    final (perubahan setelah konfirmasi = tidak final lagi).
+ *  - Ekspor Excel TETAP memakai SATU pasangan CSP/Exit GLOBAL (referensi sel
+ *    template asli tidak diubah) — keterbatasan kompatibilitas ekspor,
+ *    BUKAN dukungan per-SRU; peringatan muncul bila fasilitas berbeda.
+ *  - Lembar dengan rencana pola aktif yang titiknya belum lengkap TIDAK
+ *    jatuh ke CSP/Exit global (fail-closed — tanpa perkiraan geometri).
+ *
  * MURNI (tanpa React/store) — persist & wiring UI di
  * lib/sar/iamsarAssetAllocStore.ts dan worksheet alokasi aset.
  */
@@ -93,6 +110,8 @@ export interface IamsarAssetPointOverride {
   /** S efektif saat override dibuat — deteksi override tidak sesuai geometri baru. */
   ackSnm: number;
   setAt: string;
+  /** Identitas planner yang membuat override (ketentuan §18.1.6). */
+  by: string;
 }
 
 /** Satu iterasi kalkulasi rantai (berstempel waktu — riwayat perubahan). */
@@ -101,12 +120,24 @@ export interface IamsarAssetChainIteration {
   at: string;
   /** S efektif yang dipakai geometri iterasi ini. */
   sNm: number | null;
+  /** S efektif iterasi SEBELUMNYA (prev → baru — ketentuan §18.2.2). */
+  prevSnm: number | null;
   sSource: 'preliminary' | 'ea-final';
   csp: LatLng | null;
   exit: LatLng | null;
   transitGoNm: number | null;
   transitBackNm: number | null;
+  /** Waktu transit Go (menit) — dampak perubahan tercatat (§18.2.3). */
+  transitGoMin: number | null;
+  /** Waktu transit Back (menit) — dampak perubahan tercatat (§18.2.3). */
+  transitBackMin: number | null;
   oseMinutes: number | null;
+  /**
+   * Z kolom fasilitas ini (baris 13, NM²) dari engine Zta yang SAMA
+   * (formResults.zta via assetAlloc snapshot — bukan duplikasi engine);
+   * null bila worksheet Zta belum menghasilkan kolom untuk fasilitas ini.
+   */
+  ztaNm2: number | null;
   /** Pemicu iterasi: 'preliminary' | 'ea-final' | 'planner-override' | 'parameter'. */
   trigger: string;
 }
@@ -157,6 +188,13 @@ export interface IamsarAssetPatternPlan {
   exitOverride: IamsarAssetPointOverride | null;
   /* --- Konfirmasi & iterasi --- */
   confirmed: boolean;
+  /**
+   * Signature iterasi saat planner mengonfirmasi (§18.2.7/§18.2.8) —
+   * perubahan apa pun setelah konfirmasi = hasil TIDAK final lagi
+   * (ditampilkan, tetapi menunggu konfirmasi ulang; tidak dikunci otomatis).
+   * null = data lama sebelum §18 (perilaku legacy: confirmed tetap final).
+   */
+  confirmedSig: string | null;
   maxIterations: number;
   history: IamsarAssetChainIteration[];
 }
@@ -190,8 +228,38 @@ export function emptyAssetPatternPlan(assetId: string): IamsarAssetPatternPlan {
     cspOverride: null,
     exitOverride: null,
     confirmed: false,
+    confirmedSig: null,
     maxIterations: 5,
     history: [],
+  };
+}
+
+/** Normalisasi entri riwayat lama/bercak (field §18 bisa belum ada di persist). */
+function normalizeHistoryEntry(raw: unknown): IamsarAssetChainIteration {
+  const it = (raw ?? {}) as Partial<IamsarAssetChainIteration>;
+  const num = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? v : null;
+  const pos = (v: unknown): LatLng | null =>
+    v && typeof v === 'object'
+      && typeof (v as LatLng).lat === 'number' && Number.isFinite((v as LatLng).lat)
+      && typeof (v as LatLng).lng === 'number' && Number.isFinite((v as LatLng).lng)
+      ? { lat: (v as LatLng).lat, lng: (v as LatLng).lng }
+      : null;
+  return {
+    n: typeof it.n === 'number' && Number.isFinite(it.n) ? it.n : 0,
+    at: typeof it.at === 'string' ? it.at : '',
+    sNm: num(it.sNm),
+    prevSnm: num(it.prevSnm),
+    sSource: it.sSource === 'ea-final' ? 'ea-final' : 'preliminary',
+    csp: pos(it.csp),
+    exit: pos(it.exit),
+    transitGoNm: num(it.transitGoNm),
+    transitBackNm: num(it.transitBackNm),
+    transitGoMin: num(it.transitGoMin),
+    transitBackMin: num(it.transitBackMin),
+    oseMinutes: num(it.oseMinutes),
+    ztaNm2: num(it.ztaNm2),
+    trigger: typeof it.trigger === 'string' && it.trigger !== '' ? it.trigger : 'preliminary',
   };
 }
 
@@ -210,7 +278,13 @@ export function sanitizeAssetPatternPlan(raw: unknown, assetId: string): IamsarA
   const over = (v: unknown): IamsarAssetPointOverride | null => {
     const o = v as Partial<IamsarAssetPointOverride> | null;
     return o && pos(o.pos) && typeof o.reason === 'string' && o.reason.trim() !== ''
-      ? { pos: pos(o.pos)!, reason: o.reason.trim(), ackSnm: num(o.ackSnm), setAt: typeof o.setAt === 'string' ? o.setAt : '' }
+      ? {
+        pos: pos(o.pos)!,
+        reason: o.reason.trim(),
+        ackSnm: num(o.ackSnm),
+        setAt: typeof o.setAt === 'string' ? o.setAt : '',
+        by: typeof o.by === 'string' ? o.by.trim() : '',
+      }
       : null;
   };
   return {
@@ -240,8 +314,9 @@ export function sanitizeAssetPatternPlan(raw: unknown, assetId: string): IamsarA
     cspOverride: over(p.cspOverride),
     exitOverride: over(p.exitOverride),
     confirmed: p.confirmed === true,
+    confirmedSig: typeof p.confirmedSig === 'string' && p.confirmedSig !== '' ? p.confirmedSig : null,
     maxIterations: num(p.maxIterations) > 0 ? Math.round(num(p.maxIterations)) : 5,
-    history: Array.isArray(p.history) ? p.history.slice(-48) : [],
+    history: Array.isArray(p.history) ? p.history.slice(-48).map(normalizeHistoryEntry) : [],
   };
 }
 
@@ -429,6 +504,87 @@ export function effectivePlanPoints(
 }
 
 /* ============================================================
+ * §18.1 — Contour Search (OS) fail-closed + blok rute aktif
+ * ========================================================== */
+
+/** Status yang ditampilkan untuk pattern OS (ketentuan §18.1). */
+export const IAMSAR_OS_STATUS = 'Contour Search (OS): Manual CSP / Exit Point Required';
+
+/** Pattern Contour Search (OS) aktif — status line di panel/worksheet. */
+export function isContourSearchOs(code: IamsarAssetPatternCode | ''): boolean {
+  return code === 'OS';
+}
+
+/**
+ * Rencana pola AKTIF (code ≠ '') tetapi CSP/Exit belum lengkap → rute transit
+ * DIBLOKIR (fail-closed §18.1): pemanggil JANGAN jatuh ke CSP/Exit global —
+ * tanpa perkiraan geometri, tanpa koordinat rekaan. undefined/'' = tanpa
+ * rencana → fallback global legacy tetap boleh (perilaku lama §12).
+ */
+export function isPlanRouteBlocked(
+  plan: IamsarAssetPatternPlan | undefined,
+  points: { csp: LatLng | null; exit: LatLng | null },
+): boolean {
+  if (!plan || plan.code === '') return false;
+  return points.csp === null || points.exit === null;
+}
+
+/* ============================================================
+ * §18.3 — Ekspor Excel: CSP & Exit Point masih GLOBAL
+ * ========================================================== */
+
+/** Informasi batasan ekspor (selalu tampil saat ekspor — §18.3.4). */
+export const IAMSAR_EXCEL_GLOBAL_NOTICE =
+  'Ekspor Excel EST masih memakai SATU pasangan CSP & Exit Point GLOBAL '
+  + '(referensi sel template Excel asli) — CSP/Exit per Search Facility belum '
+  + 'ditulis per SRU. Template & formula asli tidak diubah.';
+
+export interface ExcelGlobalRefFacility {
+  assetId: string;
+  label: string;
+  csp: LatLng;
+  exit: LatLng;
+}
+
+export interface ExcelGlobalRefCheck {
+  /** Fasilitas dengan CSP/Exit BERBEDA dari pasangan global (periksa konsistensi). */
+  differingAssetIds: string[];
+  differingLabels: string[];
+  /** ≥ 2 pasangan unik dalam satu operasi → peringatan konsistensi (§18.3.5). */
+  multiPairWarning: boolean;
+  distinctPairs: string[];
+  /** Informasi batasan (IAMSAR_EXCEL_GLOBAL_NOTICE). */
+  notice: string;
+}
+
+/** Periksa konsistensi pasangan CSP/Exit per fasilitas terhadap pasangan GLOBAL ekspor. */
+export function excelGlobalReferenceCheck(
+  facilities: ReadonlyArray<ExcelGlobalRefFacility>,
+  globalCsp: LatLng | null,
+  globalExit: LatLng | null,
+): ExcelGlobalRefCheck {
+  const hasGlobal = globalCsp !== null && globalExit !== null;
+  const distinct = new Set<string>();
+  if (hasGlobal) distinct.add(`${ptKey(globalCsp)}→${ptKey(globalExit)}`);
+  const differingAssetIds: string[] = [];
+  const differingLabels: string[] = [];
+  for (const f of facilities) {
+    distinct.add(`${ptKey(f.csp)}→${ptKey(f.exit)}`);
+    if (hasGlobal && (ptKey(f.csp) !== ptKey(globalCsp) || ptKey(f.exit) !== ptKey(globalExit))) {
+      differingAssetIds.push(f.assetId);
+      differingLabels.push(f.label);
+    }
+  }
+  return {
+    differingAssetIds,
+    differingLabels,
+    multiPairWarning: distinct.size > 1,
+    distinctPairs: [...distinct],
+    notice: IAMSAR_EXCEL_GLOBAL_NOTICE,
+  };
+}
+
+/* ============================================================
  * CSC — hubungan kecepatan koordinasi (§5.5.13, HANYA untuk CSC)
  * ========================================================== */
 
@@ -442,41 +598,60 @@ export function cscSurfaceSpeedKts(sNm: number, aircraftSpeedKts: number, legLen
  * Status chain + iterasi berbatas (master prompt §10/§11)
  * ========================================================== */
 
-/** Kuantisasi banding nilai iterasi (hindari noise float). */
-const q4 = (v: number | null): string => (v === null ? '—' : v.toFixed(4));
+/** Kuantisasi banding nilai iterasi (hindari noise float; undefined = null). */
+const q4 = (v: number | null | undefined): string => (v === null || v === undefined ? '—' : v.toFixed(4));
 const ptKey = (p: LatLng | null): string => (p ? `${q4(p.lat)},${q4(p.lng)}` : '—');
 
 /** Signature hasil satu iterasi — perubahan apapun = iterasi baru. */
-export function iterationSignature(entry: Omit<IamsarAssetChainIteration, 'n' | 'at' | 'trigger'>): string {
+export function iterationSignature(
+  entry: Omit<IamsarAssetChainIteration, 'n' | 'at' | 'trigger' | 'prevSnm'>
+    & Partial<Pick<IamsarAssetChainIteration, 'prevSnm' | 'transitGoMin' | 'transitBackMin' | 'ztaNm2'>>,
+): string {
   return [
     q4(entry.sNm), entry.sSource, ptKey(entry.csp), ptKey(entry.exit),
-    q4(entry.transitGoNm), q4(entry.transitBackNm), q4(entry.oseMinutes),
+    q4(entry.transitGoNm), q4(entry.transitBackNm),
+    q4(entry.transitGoMin), q4(entry.transitBackMin),
+    q4(entry.oseMinutes), q4(entry.ztaNm2),
   ].join('|');
 }
 
 /**
- * Status chain (machine §11). Argumen dihitung di worksheet (useMemo) dari
- * plan + geometri + hasil EST; riwayat & batas iterasi disimpan di plan.
+ * Status chain (machine §11 + §18.2). Argumen dihitung di worksheet (useMemo)
+ * dari plan + geometri + hasil EST; riwayat & batas iterasi disimpan di plan.
+ * `oscillating` = deteksi osilasi hasil (A→B→A) dari riwayat iterasi.
  */
 export function resolveChainStatus(args: {
   plan: IamsarAssetPatternPlan;
   sNm: number | null;
   sSource: 'preliminary' | 'ea-final';
   pointsOk: boolean;
-  /** Jumlah pergantian nilai S pada history (iterasi S). */
+  /** Jumlah pergantian NILAI S pada history (semua sumber — §18.2). */
   sChangeCount: number;
+  /** True bila riwayat menunjukkan pola osilasi A→B→A (§18.2.4). */
+  oscillating?: boolean;
   /** Signature iterasi terakhir yang sudah dicatat (null = belum ada). */
   lastRecordedSig: string | null;
   /** Signature hasil perhitungan berjalan. */
   currentSig: string | null;
 }): IamsarAssetChainStatus {
-  const { plan, sNm, sSource, pointsOk, sChangeCount, lastRecordedSig, currentSig } = args;
+  const { plan, sNm, sSource, pointsOk, sChangeCount, oscillating, lastRecordedSig, currentSig } = args;
   const needsS = patternNeedsTrackSpacing(plan.code);
   if (plan.code === '' || (needsS && sNm === null) || !pointsOk) return 'initial-estimate';
-  if (plan.confirmed) return 'confirmed';
-  // Tidak stabil: S terus berubah melewati batas iterasi → planner review
-  // (hasil terbaru TETAP ditampilkan — tidak dikunci otomatis).
-  if (sSource === 'ea-final' && sChangeCount > plan.maxIterations) return 'planner-review';
+  if (plan.confirmed) {
+    // §18.2.8: perubahan setelah konfirmasi = hasil TIDAK final lagi (jangan
+    // mengunci final selama ada perubahan yang belum dikonfirmasi) — hasil
+    // terakhir tetap ditampilkan dan menunggu konfirmasi ulang.
+    // Pembanding = signature HASIL BERJALAN (bukan yang tercatat — riwayat
+    // bisa lag satu peristiwa terhadap nilai yang sedang dihitung); bila
+    // tidak ada hasil berjalan (pattern kosong) pakai entri terakhir.
+    if (plan.confirmedSig === null) return 'confirmed'; // data lama §18 — legacy
+    const sigToCompare = currentSig ?? lastRecordedSig;
+    if (sigToCompare !== null && sigToCompare === plan.confirmedSig) return 'confirmed';
+  }
+  // Tidak stabil: pergantian S melewati batas iterasi ATAU pola osilasi
+  // (A→B→A) → planner review (hasil terbaru TETAP ditampilkan — tidak
+  // dikunci otomatis; §18.2.5/§18.2.6).
+  if (sChangeCount > plan.maxIterations || oscillating === true) return 'planner-review';
   if (lastRecordedSig !== null && currentSig !== null && currentSig !== lastRecordedSig) {
     return sSource === 'ea-final' ? 'final-s-applied' : 'recalc-required';
   }
@@ -485,13 +660,20 @@ export function resolveChainStatus(args: {
   return 'preliminary-transit';
 }
 
+/** Input pencatatan iterasi — field dampak §18 boleh null/absen (old caller). */
+type ChainIterationInput = Omit<IamsarAssetChainIteration, 'n' | 'at' | 'trigger' | 'prevSnm'>
+  & Partial<Pick<IamsarAssetChainIteration, 'prevSnm' | 'transitGoMin' | 'transitBackMin' | 'ztaNm2'>>
+  & { trigger?: string };
+
 /**
  * Catat satu iterasi bila signature berubah terhadap entri terakhir
- * (riwayat berbatas — maksimum 48 entri; n berurut). MURNI — hasil plan baru.
+ * (riwayat berbatas — maksimum 48 entri; n berurut). Setiap entri menyimpan
+ * S sebelumnya (prev → baru, §18.2.2) dan dampak CSP/Exit/transit (jarak &
+ * waktu)/OSE/Z (§18.2.3). MURNI — hasil plan baru.
  */
 export function recordChainIteration(
   plan: IamsarAssetPatternPlan,
-  entry: Omit<IamsarAssetChainIteration, 'n' | 'at' | 'trigger'> & { trigger?: string },
+  entry: ChainIterationInput,
 ): IamsarAssetPatternPlan {
   const sig = iterationSignature(entry);
   const last = plan.history[plan.history.length - 1];
@@ -500,6 +682,10 @@ export function recordChainIteration(
     ?? (entry.sSource === 'ea-final' ? 'ea-final' : 'preliminary');
   const next: IamsarAssetChainIteration = {
     ...entry,
+    prevSnm: entry.prevSnm !== undefined ? entry.prevSnm : (last?.sNm ?? null),
+    transitGoMin: entry.transitGoMin ?? null,
+    transitBackMin: entry.transitBackMin ?? null,
+    ztaNm2: entry.ztaNm2 ?? null,
     trigger,
     n: (last?.n ?? 0) + 1,
     at: new Date().toISOString(),
@@ -507,16 +693,27 @@ export function recordChainIteration(
   return { ...plan, history: [...plan.history, next].slice(-48) };
 }
 
-/** Jumlah pergantian S pada history (dipakai deteksi tidak stabil). */
+/**
+ * Jumlah PENGANTIAN NILAI S pada history — SEMUA sumber (preliminary &
+ * ea-final) memicu iterasi tercatat (§18.2.1); dipakai deteksi tidak stabil.
+ */
 export function countTrackSpacingChanges(plan: IamsarAssetPatternPlan): number {
   let count = 0;
-  let prev: string | null = null;
+  let prev: number | null | undefined; // undefined = belum ada entri riwayat
   for (const it of plan.history) {
-    const key = q4(it.sNm) + '|' + it.sSource;
-    if (prev !== null && key !== prev) count += 1;
-    prev = key;
+    if (prev !== undefined && it.sNm !== prev) count += 1;
+    prev = it.sNm;
   }
   return count;
+}
+
+/** Deteksi osilasi hasil (A→B→A dalam entri terakhir) — §18.2.4. */
+export function detectOscillation(plan: IamsarAssetPatternPlan): boolean {
+  const sigs = plan.history.slice(-5).map((it) => iterationSignature(it));
+  for (let i = 2; i < sigs.length; i += 1) {
+    if (sigs[i] === sigs[i - 2] && sigs[i] !== sigs[i - 1]) return true;
+  }
+  return false;
 }
 
 /** Label katalog pola (katalog patternsN — satu sumber dengan Search Action Plan). */

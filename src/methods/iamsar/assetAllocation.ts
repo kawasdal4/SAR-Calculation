@@ -135,6 +135,40 @@ export function calculateIamsarSruAsset(
   };
 }
 
+/**
+ * Hasil FAIL-CLOSED untuk lembar dengan rencana Search Pattern AKTIF yang
+ * CSP/Exit Point-nya belum lengkap (mis. Contour Search OS tanpa Planner
+ * Override — §18.1): transit TIDAK dihitung dan TIDAK memakai CSP/Exit
+ * global (tanpa perkiraan geometri, tanpa koordinat rekaan). Nilai nol/null
+ * berarti belum dihitung, bukan hasil nol sah.
+ */
+export function calculateIamsarSruAssetBlocked(asset: SruAssetInput, reason: string): IamsarAssetCalculation {
+  return {
+    asset,
+    transitGoDistanceNm: 0,
+    transitGoHours: 0,
+    transitBackDistanceNm: 0,
+    transitBackHours: 0,
+    totalTransitHours: 0,
+    tsfMinutes: null,
+    variableTransitMinutes: null,
+    reserveMinutes: null,
+    tafMinutes: null,
+    enduranceMinutes: asset.enduranceHours > 0 ? asset.enduranceHours * 60 : 0,
+    oseMinutes: null,
+    oseHours: null,
+    searchTimeHours: 0,
+    sweepAreaNm2: 0,
+    assignedAreaNm2: asset.assignedAreaNm2 ?? 0,
+    sweepTimeNeededHours: null,
+    timeDeficitHours: null,
+    notes: [reason],
+    isValid: false,
+    isEnduranceDeficit: false,
+    statusMessage: reason,
+  };
+}
+
 /** Rekapitulasi seluruh aset terhadap Ao (lembar EST IAMSAR tanpa EST 0.85). */
 export function calculateIamsarAssetAllocationSummary(
   assets: SruAssetInput[],
@@ -142,12 +176,21 @@ export function calculateIamsarAssetAllocationSummary(
   exitPoint: LatLng,
   requiredAreaAoNm2: number,
   routesByAsset?: IamsarAssetRoutesByAsset,
+  /** Asset ID dengan rencana aktif yang titiknya belum lengkap — fail-closed §18.1. */
+  blockedAssetIds?: ReadonlySet<string>,
 ): IamsarAssetAllocationSummary {
   // Ao diteruskan ke tiap lembar untuk fallback luas area pada baris NOTES
   // (lembar tanpa sub-area tertentu dinilai terhadap Ao penuh). Rute per
   // lembar (routesByAsset) menang atas CSP/Exit global — multi-SRU §12.
+  // Lembar dengan rencana aktif yang titiknya belum lengkap DIBLOKIR
+  // (fail-closed §18.1) — TIDAK jatuh ke CSP/Exit global.
   const perAsset = assets.map((a) =>
-    calculateIamsarSruAsset(a, csp, exitPoint, requiredAreaAoNm2, routesByAsset?.[a.id]),
+    blockedAssetIds?.has(a.id)
+      ? calculateIamsarSruAssetBlocked(
+        a,
+        'Fail-closed: CSP/Exit Point rencana Search Pattern belum lengkap (Contour Search OS wajib Planner Override) — Transit Go/Back tidak dihitung dan tidak memakai CSP/Exit global (§18.1).',
+      )
+      : calculateIamsarSruAsset(a, csp, exitPoint, requiredAreaAoNm2, routesByAsset?.[a.id]),
   );
   const totalSweepAreaNm2 = perAsset.filter((r) => r.isValid).reduce((sum, r) => sum + r.sweepAreaNm2, 0);
   const Ao = requiredAreaAoNm2;

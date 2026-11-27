@@ -619,16 +619,20 @@ export function readIamsarAssetAllocSnapshot(): IamsarAssetAllocSnapshot {
  */
 /**
  * Rute transit per-SRU dari rencana Search Pattern lembar itu (master prompt
- * §7/§8/§12): CSP/Exit Point hasil geometri pattern (atau Planner Override),
- * departure/return yang bisa berbeda dari pangkalan, dan kecepatan transit
- * go/back terpisah. Tanpa plan (atau geometri gagal) → undefined → fallback
- * CSP/Exit global persist (fail-closed — tanpa koordinat rekaan).
+ * §7/§8/§12 + §18.1 fail-closed): CSP/Exit Point hasil geometri pattern (atau
+ * Planner Override), departure/return yang bisa berbeda dari pangkalan, dan
+ * kecepatan transit go/back terpisah.
+ *  - `undefined` = tanpa plan → fallback CSP/Exit global persist (legacy).
+ *  - `null` = rencana AKTIF (code ≠ '') tetapi CSP/Exit belum lengkap (mis.
+ *    Contour Search OS tanpa Planner Override) → PEMANGGIL WAJIB berhenti
+ *    (fail-closed): JANGAN jatuh ke CSP/Exit global — tanpa perkiraan
+ *    geometri, tanpa koordinat rekaan (§18.1.1-§18.1.2).
  */
 function assetRouteForPlan(
   persist: IamsarAssetAllocPersist,
   assetId: string,
   eaColumnSnmFor?: (eaColumn: number) => number | null,
-): IamsarAssetRoute | undefined {
+): IamsarAssetRoute | null | undefined {
   const raw = persist.plansByAsset?.[assetId];
   if (!raw) return undefined;
   const plan = sanitizeAssetPatternPlan(raw, assetId);
@@ -637,7 +641,7 @@ function assetRouteForPlan(
   const eff = resolveEffectiveTrackSpacing(plan, eaS);
   const geom = computeAssetPatternGeometry(plan, eff.sNm);
   const pts = effectivePlanPoints(plan, geom, eff.sNm);
-  if (!pts.csp || !pts.exit) return undefined;
+  if (!pts.csp || !pts.exit) return null; // fail-closed §18.1 — bukan fallback global
   return {
     csp: pts.csp,
     exitPoint: pts.exit,
@@ -685,10 +689,13 @@ function matchAssetAllocation(
     if (!matched) continue;
     depTime = (persist.depTimeByAsset?.[matched.id] ?? '').trim();
     // Rute per-SRU (CSP/Exit/departure/return dari geometri pattern lembar)
-    // — tanpa plan → fallback CSP/Exit global persist (perilaku lama).
+    // — tanpa plan → fallback CSP/Exit global persist (perilaku lama);
+    // rencana AKTIF yang titiknya belum lengkap → null = fail-closed §18.1
+    // (tidak ada derivasi — kolom Zta memakai input manual, tanpa global).
     const route = eaColumnSnmFor
       ? assetRouteForPlan(persist, matched.id, eaColumnSnmFor)
       : assetRouteForPlan(persist, matched.id);
+    if (route === null) return null;
     const calc = calculateIamsarSruAsset(matched, persist.csp, persist.exitPoint, 0, route);
     return {
       assetId: matched.id,

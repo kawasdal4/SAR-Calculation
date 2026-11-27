@@ -32,7 +32,9 @@ import { type LatLng, project } from '@/lib/sar/sarCalculations';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import {
   IAMSAR_ASSET_CHAIN_STATUS_LABELS,
+  IAMSAR_OS_STATUS,
   cscSurfaceSpeedKts,
+  detectOscillation,
   patternNeedsTrackSpacing,
   type AssetPatternGeometry,
   type EffectivePlanPoints,
@@ -57,7 +59,7 @@ export interface IamsarAssetPatternPanelProps {
   status: IamsarAssetChainStatus;
   sChangeCount: number;
   onUpdate: (patch: Partial<IamsarAssetPatternPlan>) => void;
-  onSetOverride: (kind: 'csp' | 'exit', pos: LatLng, reason: string) => void;
+  onSetOverride: (kind: 'csp' | 'exit', pos: LatLng, reason: string, by: string) => void;
   onClearOverride: (kind: 'csp' | 'exit') => void;
   onToggleConfirm: () => void;
 }
@@ -248,6 +250,16 @@ export default function IamsarAssetPatternPanel({
         CSP/Exit Point berasal dari geometri pattern engine IAMSAR Vol II (2022) §5.5/§5.6 — bukan datum/pusat area/pangkalan.
         Track spacing final = baris 10 Effort Allocation (So baris 9 tidak pernah dipakai sebagai S).
       </p>
+
+      {/* §18.1 — Contour Search (OS) fail-closed: tanpa geometri otomatis */}
+      {plan.code === 'OS' && (
+        <div className="rounded border border-rose-400 bg-rose-100 px-2.5 py-2 text-[9px] leading-snug text-rose-950">
+          <b>{IAMSAR_OS_STATUS}</b> — Contour Search (kontur gunung/lembah; katalog <span className="font-mono">geometric: false</span>) belum memiliki
+          geometry engine terverifikasi: TIDAK ada CSP/Exit Point otomatis dan tidak ada perkiraan geometri. Tentukan kedua koordinat
+          melalui <b>Planner Override</b> (wajib — dengan koordinat, alasan, dan identitas planner). Perhitungan Transit Go/Back
+          final baru berjalan setelah kedua koordinat override tersedia; lembar ini tidak memakai CSP/Exit global (fail-closed).
+        </div>
+      )}
 
       {/* ================= Baris 1: identitas & pattern ================= */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -457,11 +469,23 @@ export default function IamsarAssetPatternPanel({
             </div>
             <span className="mt-0.5 block font-mono text-[9px] text-slate-900">Geometri: {dms(row.geo)}</span>
             <span className="block font-mono text-[9px] font-bold text-violet-900">Dipakai transit: {dms(row.eff)}</span>
-            {row.src === 'override' && (
-              <span className="block text-[9px] text-pink-800">Alasan: {(row.kind === 'csp' ? plan.cspOverride?.reason : plan.exitOverride?.reason) || '—'}</span>
-            )}
+            {row.src === 'override' && (() => {
+              const ov = row.kind === 'csp' ? plan.cspOverride : plan.exitOverride;
+              return (
+                <span className="block text-[9px] leading-snug text-pink-800">
+                  Alasan: {ov?.reason || '—'}
+                  {ov?.by ? ` · Planner: ${ov.by}` : ''}
+                  {ov?.setAt ? ` · Diubah ${ov.setAt.slice(0, 19).replace('T', ' ')} UTC` : ''}
+                  {ov ? ` · S saat override ${ov.ackSnm} NM` : ''}
+                </span>
+              );
+            })()}
             <div className="mt-1">
-              <span className="block text-[9px] font-bold uppercase tracking-wide text-slate-500">Override planner (opsional — koordinat geometri asli tetap tersimpan)</span>
+              <span className="block text-[9px] font-bold uppercase tracking-wide text-slate-500">
+                {plan.code === 'OS'
+                  ? 'Override planner — WAJIB untuk Contour Search (tanpa geometri otomatis)'
+                  : 'Override planner (opsional — koordinat geometri asli tetap tersimpan)'}
+              </span>
               <OverrideEditor
                 key={`${row.kind}-${row.src}`}
                 kind={row.kind}
@@ -557,12 +581,23 @@ export default function IamsarAssetPatternPanel({
         )}
       </div>
 
-      {/* ================= Riwayat iterasi (berbatas) ================= */}
+      {/* §18.2 — deteksi ketidakstabilan hasil iterasi */}
+      {status === 'planner-review' && (
+        <div className="rounded border border-rose-400 bg-rose-100 px-2.5 py-2 text-[9px] leading-snug text-rose-950">
+          <b>Planner Review Required</b> — hasil perhitungan tidak stabil: pergantian nilai S tercatat {sChangeCount}×
+          (batas iterasi {plan.maxIterations}){detectOscillation(plan) ? ' dan/atau terdeteksi pola osilasi hasil (A→B→A)' : ''}.
+          Recalculation TIDAK berjalan sebagai loop tanpa batas (event-driven per perubahan nilai). Hasil terakhir TETAP
+          ditampilkan dan tidak dikunci otomatis; planner wajib meninjau lalu mengonfirmasi sebelum hasil iterasi
+          berikutnya diterapkan sebagai rencana final — selama ada perubahan yang belum dikonfirmasi, rencana final TIDAK dikunci.
+        </div>
+      )}
+
+      {/* ================= Riwayat iterasi (berbatas, event-driven §18.2) ================= */}
       {plan.history.length > 0 && (
         <div className="rounded border border-slate-300 bg-white px-2 py-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="font-bold text-slate-800">Riwayat Iterasi Kalkulasi ({plan.history.length} entri — pergantian S: {sChangeCount}×, batas {plan.maxIterations})</span>
-            <span className="text-[9px] text-slate-500">Preliminary → geometri → CSP/Exit → transit → OSE → Zta → EA → S final</span>
+            <span className="font-bold text-slate-800">Riwayat Iterasi Kalkulasi ({plan.history.length} entri — pergantian nilai S: {sChangeCount}×, batas {plan.maxIterations})</span>
+            <span className="text-[9px] text-slate-500">Event-driven: setiap perubahan S/CSP/Exit/transit/OSE/Z = 1 iterasi tercatat (prev → baru)</span>
           </div>
           <div className="mt-1 overflow-x-auto">
             <table className="w-full border-collapse text-[9px]">
@@ -570,13 +605,16 @@ export default function IamsarAssetPatternPanel({
                 <tr className="bg-slate-100 text-left text-slate-700">
                   <th className="border border-slate-200 px-1.5 py-1">#</th>
                   <th className="border border-slate-200 px-1.5 py-1">Waktu (UTC)</th>
-                  <th className="border border-slate-200 px-1.5 py-1">S (NM)</th>
+                  <th className="border border-slate-200 px-1.5 py-1">S−1 → S (NM)</th>
                   <th className="border border-slate-200 px-1.5 py-1">Sumber</th>
                   <th className="border border-slate-200 px-1.5 py-1">CSP</th>
                   <th className="border border-slate-200 px-1.5 py-1">Exit</th>
                   <th className="border border-slate-200 px-1.5 py-1">Tr Go (NM)</th>
                   <th className="border border-slate-200 px-1.5 py-1">Tr Back (NM)</th>
-                  <th className="border border-slate-200 px-1.5 py-1">OSE (min)</th>
+                  <th className="border border-slate-200 px-1.5 py-1">Tr Go (menit)</th>
+                  <th className="border border-slate-200 px-1.5 py-1">Tr Back (menit)</th>
+                  <th className="border border-slate-200 px-1.5 py-1">OSE (menit)</th>
+                  <th className="border border-slate-200 px-1.5 py-1">Z kolom (NM²)</th>
                   <th className="border border-slate-200 px-1.5 py-1">Pemicu</th>
                 </tr>
               </thead>
@@ -585,13 +623,18 @@ export default function IamsarAssetPatternPanel({
                   <tr key={it.n} className="border-t border-slate-200">
                     <td className="border border-slate-200 px-1.5 py-1">{it.n}</td>
                     <IterationTime at={it.at} />
-                    <td className="border border-slate-200 px-1.5 py-1">{it.sNm != null ? it.sNm.toFixed(2) : '—'}</td>
+                    <td className="border border-slate-200 px-1.5 py-1">
+                      {it.prevSnm != null ? `${it.prevSnm.toFixed(2)} → ` : ''}{it.sNm != null ? it.sNm.toFixed(2) : '—'}
+                    </td>
                     <td className="border border-slate-200 px-1.5 py-1">{it.sSource === 'ea-final' ? 'FINAL (EA b.10)' : 'PRELIMINARY'}</td>
                     <td className="border border-slate-200 px-1.5 py-1">{dms(it.csp)}</td>
                     <td className="border border-slate-200 px-1.5 py-1">{dms(it.exit)}</td>
                     <td className="border border-slate-200 px-1.5 py-1">{it.transitGoNm != null ? it.transitGoNm.toFixed(1) : '—'}</td>
                     <td className="border border-slate-200 px-1.5 py-1">{it.transitBackNm != null ? it.transitBackNm.toFixed(1) : '—'}</td>
+                    <td className="border border-slate-200 px-1.5 py-1">{it.transitGoMin != null ? it.transitGoMin.toFixed(1) : '—'}</td>
+                    <td className="border border-slate-200 px-1.5 py-1">{it.transitBackMin != null ? it.transitBackMin.toFixed(1) : '—'}</td>
                     <td className="border border-slate-200 px-1.5 py-1">{it.oseMinutes != null ? it.oseMinutes.toFixed(1) : '—'}</td>
+                    <td className="border border-slate-200 px-1.5 py-1">{it.ztaNm2 != null ? it.ztaNm2.toFixed(2) : '—'}</td>
                     <td className="border border-slate-200 px-1.5 py-1">{it.trigger}</td>
                   </tr>
                 ))}
@@ -608,12 +651,13 @@ export default function IamsarAssetPatternPanel({
 function OverrideEditor({ kind, plan, onSetOverride, onClearOverride }: {
   kind: 'csp' | 'exit';
   plan: IamsarAssetPatternPlan;
-  onSetOverride: (kind: 'csp' | 'exit', pos: LatLng, reason: string) => void;
+  onSetOverride: (kind: 'csp' | 'exit', pos: LatLng, reason: string, by: string) => void;
   onClearOverride: (kind: 'csp' | 'exit') => void;
 }) {
   const current = kind === 'csp' ? plan.cspOverride : plan.exitOverride;
   const [pos, setPos] = useState<LatLng>(current?.pos ?? { lat: 0, lng: 0 });
   const [reason, setReason] = useState('');
+  const [by, setBy] = useState('');
   return (
     <div className="mt-0.5 flex flex-wrap items-end gap-1.5">
       <div className="flex grow gap-1">
@@ -627,6 +671,13 @@ function OverrideEditor({ kind, plan, onSetOverride, onClearOverride }: {
         className="grow rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[9px]"
         suppressHydrationWarning
       />
+      <input
+        value={by}
+        onChange={(e) => setBy(e.target.value)}
+        placeholder={current?.by ? `Planner: ${current.by}` : 'Identitas planner (wajib)'}
+        className="w-36 shrink-0 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[9px]"
+        suppressHydrationWarning
+      />
       <span className="flex shrink-0 flex-col gap-1">
         <button
           type="button"
@@ -636,11 +687,16 @@ function OverrideEditor({ kind, plan, onSetOverride, onClearOverride }: {
               window.alert('Alasan override wajib diisi (ketentuan Planner Override §6.2).');
               return;
             }
+            const byTrim = by.trim() || current?.by?.trim() || '';
+            if (byTrim === '') {
+              window.alert('Identitas planner wajib diisi (ketentuan §18.1.6 — sumber & identitas perubahan koordinat disimpan).');
+              return;
+            }
             if (!(pos.lat !== 0 || pos.lng !== 0)) {
               window.alert('Koordinat override belum diisi — tanpa koordinat rekaan.');
               return;
             }
-            onSetOverride(kind, pos, trimmed);
+            onSetOverride(kind, pos, trimmed, byTrim);
           }}
           className="rounded bg-pink-700 px-1.5 py-0.5 text-[9px] font-bold text-white hover:bg-pink-600"
         >

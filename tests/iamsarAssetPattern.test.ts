@@ -438,8 +438,8 @@ describe('Test F — Final Track Spacing Update', () => {
   test('Pola tanpa S (OS) + override planner → status tidak terjebak initial-estimate', () => {
     const osPlan = planFor({
       code: 'OS',
-      cspOverride: { pos: AREA_CENTER, reason: 'titik kontur awal puncak', ackSnm: 0, setAt: '2026-11-26T00:00:00Z' },
-      exitOverride: { pos: { lat: 3.6, lng: 127.4 }, reason: 'keluar lembah terakhir', ackSnm: 0, setAt: '2026-11-26T00:00:00Z' },
+      cspOverride: { pos: AREA_CENTER, reason: 'titik kontur awal puncak', ackSnm: 0, setAt: '2026-11-26T00:00:00Z', by: 'Planner Uji' },
+      exitOverride: { pos: { lat: 3.6, lng: 127.4 }, reason: 'keluar lembah terakhir', ackSnm: 0, setAt: '2026-11-26T00:00:00Z', by: 'Planner Uji' },
     });
     const geom = computeAssetPatternGeometry(osPlan, null);
     expect(geom.error).toContain('Planner Override'); // fail-closed tanpa koordinat rekaan
@@ -460,7 +460,7 @@ describe('Test F — Final Track Spacing Update', () => {
 describe('Planner Override & persist rencana', () => {
   const plan = planFor({
     code: 'PS', prelimSnm: 3, orientationDeg: 45, lengthNm: 30, widthNm: 12, center: AREA_CENTER,
-    cspOverride: { pos: { lat: 3.6, lng: 127.4 }, reason: 'hindari lalu lintas kapal', ackSnm: 3, setAt: 't0' },
+    cspOverride: { pos: { lat: 3.6, lng: 127.4 }, reason: 'hindari lalu lintas kapal', ackSnm: 3, setAt: 't0', by: 'Planner Uji' },
   });
   const geom = computeAssetPatternGeometry(plan, 3);
 
