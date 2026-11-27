@@ -25,7 +25,7 @@ const Worksheet4LandMap = dynamic(() => import('@/components/sar/worksheets/Work
 // Studio peta hasil scan (unggahan) — versi scan untuk peta ONC & peta darat.
 const ScannedChartStudioMount = dynamic(() => import('@/components/sar/ScannedChartStudio'), {
   ssr: false,
-  loading: () => <div className="flex h-64 items-center justify-center text-xs text-slate-500">Memuat studio peta hasil scan&hellip;</div>,
+  loading: () => <div className="flex h-64 items-center justify-center text-[9px] text-slate-500">Memuat studio peta hasil scan&hellip;</div>,
 });
 import type { LandPatternForMap } from '@/components/sar/worksheets/Worksheet4LandMap';
 import type { ScanPrintBoxData } from '@/lib/sar/scanPrint';
@@ -392,24 +392,24 @@ export default function Worksheet4({
     <Card className="border-slate-800 shadow-sm bg-white overflow-hidden text-slate-900 font-sans print:border-none">
       <CardContent className="p-4 sm:p-6 space-y-4">
         {/* Printable / Viewable Official Appendix K Header */}
-        <div className="flex items-center justify-between border-b-2 border-slate-800 pb-1 text-[11px] font-bold text-slate-700">
+        <div className="flex items-center justify-between border-b-2 border-slate-800 pb-1 text-[9px] font-bold text-slate-700">
           <span>Appendix K – Worksheets</span>
           <button
             type="button"
             onClick={handlePrint}
-            className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
+            className="flex items-center gap-1 text-[9px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
           >
             <Printer className="h-3 w-3" /> Cetak Lembar Ini
           </button>
         </div>
 
         {/* Outer Authentic Form Border */}
-        <div className="border-2 border-slate-900 rounded bg-white text-xs">
+        <div className="border-2 border-slate-900 rounded bg-white text-[9px]">
           {/* Top Title Grid */}
           <div className="grid grid-cols-12 border-b-2 border-slate-900">
             {/* Left: Incident Reference */}
             <div className="col-span-3 p-2.5 border-r border-slate-800 flex flex-col justify-between">
-              <span className="font-bold text-slate-700 uppercase tracking-wide text-[11px]">
+              <span className="font-bold text-slate-700 uppercase tracking-wide text-[9px]">
                 Incident Reference
               </span>
               <input
@@ -418,22 +418,22 @@ export default function Worksheet4({
                 disabled={readOnly}
                 suppressHydrationWarning
                 onChange={(e) => setCaseTitle(e.target.value)}
-                className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-full mt-1"
+                className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-[9px] w-full mt-1"
               />
             </div>
 
             {/* Center: Search and Rescue - Worksheet No. 4 (Search Radius) */}
             <div className="col-span-5 p-2.5 text-center flex flex-col items-center justify-center border-r border-slate-800 bg-slate-50/70">
-              <div className="text-base font-black tracking-wide text-slate-950 uppercase">
+              <div className="text-[9px] font-black tracking-wide text-slate-950 uppercase">
                 Search and Rescue
               </div>
-              <div className="text-xs font-bold text-slate-800 uppercase mt-0.5">
+              <div className="text-[9px] font-bold text-slate-800 uppercase mt-0.5">
                 Worksheet No. 4 (Search Radius)
               </div>
             </div>
 
             {/* Right: Compiled By & Date */}
-            <div className="col-span-4 p-2.5 flex flex-col justify-between text-[11px] space-y-1">
+            <div className="col-span-4 p-2.5 flex flex-col justify-between text-[9px] space-y-1">
               <div>
                 <span className="text-slate-600">Compiled By: </span>
                 <input
@@ -442,7 +442,7 @@ export default function Worksheet4({
                   disabled={readOnly}
                   suppressHydrationWarning
                   onChange={(e) => setPlannerName(e.target.value)}
-                  className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-2/3"
+                  className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-[9px] w-2/3"
                 />
               </div>
               <div>
@@ -453,14 +453,14 @@ export default function Worksheet4({
                   disabled={readOnly}
                   suppressHydrationWarning
                   onChange={(e) => setSearchDate(e.target.value)}
-                  className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-2/3 font-mono"
+                  className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-[9px] w-2/3 font-mono"
                 />
               </div>
             </div>
           </div>
 
           {/* Top 4-Column Box: Distress Position & Search Identification */}
-          <div className="grid grid-cols-1 md:grid-cols-4 border-b-2 border-slate-900 text-[11px]">
+          <div className="grid grid-cols-1 md:grid-cols-4 border-b-2 border-slate-900 text-[9px]">
             {/* Box 1: Reported Distress Position */}
             <div className="p-2.5 border-r border-slate-800 space-y-1 bg-slate-50/30">
               <span className="font-bold text-slate-800 block">Reported Distress Position:</span>
@@ -485,22 +485,22 @@ export default function Worksheet4({
 
             {/* Box 2: [or] Fix Positions 1, 2, 3, 4 */}
             <div className="p-2.5 border-r border-slate-800 space-y-1 bg-white">
-              <span className="text-[10px] text-slate-500 font-bold block">[ or Positions ]</span>
+              <span className="text-[9px] text-slate-500 font-bold block">[ or Positions ]</span>
               <div className="truncate">
                 <span className="text-slate-600">A. Initial point: </span>
-                <span className="font-bold text-blue-900 font-mono text-[10px]">{routePoints[0].name}</span>
+                <span className="font-bold text-blue-900 font-mono text-[9px]">{routePoints[0].name}</span>
               </div>
               <div className="truncate">
                 <span className="text-slate-600">B. Last Reported Posn: </span>
-                <span className="font-bold text-blue-900 font-mono text-[10px]">{routePoints[1].name}</span>
+                <span className="font-bold text-blue-900 font-mono text-[9px]">{routePoints[1].name}</span>
               </div>
               <div className="truncate">
                 <span className="text-slate-600">C. Missed position: </span>
-                <span className="font-bold text-blue-900 font-mono text-[10px]">{routePoints[2].name}</span>
+                <span className="font-bold text-blue-900 font-mono text-[9px]">{routePoints[2].name}</span>
               </div>
               <div className="truncate">
                 <span className="text-slate-600">D. Next Posn / Destination: </span>
-                <span className="font-bold text-blue-900 font-mono text-[10px]">{routePoints[3].name}</span>
+                <span className="font-bold text-blue-900 font-mono text-[9px]">{routePoints[3].name}</span>
               </div>
             </div>
 
@@ -532,7 +532,7 @@ export default function Worksheet4({
                   className="font-bold text-blue-900 bg-white border-b border-dotted border-slate-500 px-1 w-20 font-mono"
                 />
               </div>
-              <div className="text-[10px] text-slate-500 pt-0.5 border-t border-slate-200">
+              <div className="text-[9px] text-slate-500 pt-0.5 border-t border-slate-200">
                 <span>Prev Search: </span>
                 <span className="font-mono">{prevSearchNo} ({prevCommenceUtc})</span>
               </div>
@@ -547,9 +547,9 @@ export default function Worksheet4({
                 disabled={readOnly}
                 suppressHydrationWarning
                 onChange={(e) => setCallsign(e.target.value)}
-                className="font-bold text-blue-900 bg-blue-50/60 border border-slate-300 rounded px-2 py-1 text-xs w-full font-mono mt-1"
+                className="font-bold text-blue-900 bg-blue-50/60 border border-slate-300 rounded px-2 py-1 text-[9px] w-full font-mono mt-1"
               />
-              <label className="text-[10px] text-slate-600 font-mono mt-1 flex items-center gap-1">
+              <label className="text-[9px] text-slate-600 font-mono mt-1 flex items-center gap-1">
                 Nav Error (y):
                 <select
                   value={ySource}
@@ -577,7 +577,7 @@ export default function Worksheet4({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 border-b-2 border-slate-900 bg-slate-50/50 p-3 text-[11px]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 border-b-2 border-slate-900 bg-slate-50/50 p-3 text-[9px]">
             <section className="space-y-2">
               <h3 className="font-bold text-slate-800">Perhitungan Tr Kumulatif</h3>
               <label className="flex flex-wrap items-center gap-2">
@@ -605,7 +605,7 @@ export default function Worksheet4({
                   </label>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-500">Tr B = Tr A + jarak A–B; Tr C dan D meneruskan penjumlahan setiap segmen rute.</p>
+              <p className="text-[9px] text-slate-500">Tr B = Tr A + jarak A–B; Tr C dan D meneruskan penjumlahan setiap segmen rute.</p>
             </section>
 
             <section className="space-y-2">
@@ -649,18 +649,18 @@ export default function Worksheet4({
                   <option value="custom">Nilai x₀ manual planner (SMC)</option>
                 </select>
               </label>
-              {targetNavigationType === 'custom' && <div className="text-[10px] text-slate-600">Masukkan x₀ tiap posisi di baris x (Appendix J: nilai minimum boleh dinaikkan SMC). DR 10% × Tr tidak ditambahkan otomatis pada mode ini.</div>}
-              {targetNavigationType === 'gps' && <p className="text-[10px] text-slate-600">x = 5 NM + 10% × Tr (DR{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-3', rowKey: 'aircraft', colKey: 'dre', sourceLabel: 'Worksheet 4 — DR error pesawat (Tabel J-3)', currentValueLabel: 'Aircraft: galat fix terakhir + 10% jarak (DR)' }}>Tabel J-3</TableRefText> pesawat, tetap diterapkan).</p>}
-              {targetNavigationType === 'non-gps' && <p className="text-[10px] text-slate-600">x = 10 NM + 10% × Tr (DR{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-3', rowKey: 'aircraft', colKey: 'dre', sourceLabel: 'Worksheet 4 — DR error pesawat (Tabel J-3)', currentValueLabel: 'Aircraft: galat fix terakhir + 10% jarak (DR)' }}>Tabel J-3</TableRefText> pesawat, tetap diterapkan).</p>}
-              <p className="text-[10px] text-slate-500">x₀ mengikuti{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-2', colKey: 'error', sourceLabel: 'Worksheet 4 — x₀ (Tabel J-2)' }}>Tabel J-2</TableRefText> (pesawat): GPS/self-contained 5 NM, non-GPS 10 NM. Error navigasi SRU (y) diisi dari{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-1', colKey: 'error', sourceLabel: 'Worksheet 4 — y navigasi SRU (Tabel J-1)' }}>Tabel J-1</TableRefText>.</p>
+              {targetNavigationType === 'custom' && <div className="text-[9px] text-slate-600">Masukkan x₀ tiap posisi di baris x (Appendix J: nilai minimum boleh dinaikkan SMC). DR 10% × Tr tidak ditambahkan otomatis pada mode ini.</div>}
+              {targetNavigationType === 'gps' && <p className="text-[9px] text-slate-600">x = 5 NM + 10% × Tr (DR{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-3', rowKey: 'aircraft', colKey: 'dre', sourceLabel: 'Worksheet 4 — DR error pesawat (Tabel J-3)', currentValueLabel: 'Aircraft: galat fix terakhir + 10% jarak (DR)' }}>Tabel J-3</TableRefText> pesawat, tetap diterapkan).</p>}
+              {targetNavigationType === 'non-gps' && <p className="text-[9px] text-slate-600">x = 10 NM + 10% × Tr (DR{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-3', rowKey: 'aircraft', colKey: 'dre', sourceLabel: 'Worksheet 4 — DR error pesawat (Tabel J-3)', currentValueLabel: 'Aircraft: galat fix terakhir + 10% jarak (DR)' }}>Tabel J-3</TableRefText> pesawat, tetap diterapkan).</p>}
+              <p className="text-[9px] text-slate-500">x₀ mengikuti{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-2', colKey: 'error', sourceLabel: 'Worksheet 4 — x₀ (Tabel J-2)' }}>Tabel J-2</TableRefText> (pesawat): GPS/self-contained 5 NM, non-GPS 10 NM. Error navigasi SRU (y) diisi dari{'\u200b'} <TableRefText disabled={readOnly} request={{ docId: 'appendix-j', page: 1, tableId: 'J-1', colKey: 'error', sourceLabel: 'Worksheet 4 — y navigasi SRU (Tabel J-1)' }}>Tabel J-1</TableRefText>.</p>
             </section>
           </div>
 
           <section className="border-b-2 border-slate-900 p-3">
-            <h3 className="mb-2 text-[11px] font-bold text-slate-800">Waypoint / posisi kandidat untuk peta ONC</h3>
+            <h3 className="mb-2 text-[9px] font-bold text-slate-800">Waypoint / posisi kandidat untuk peta ONC</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
               {routePoints.map((waypoint, index) => (
-                <div key={index} className="space-y-1 rounded border border-slate-200 bg-white p-2 text-[10px]">
+                <div key={index} className="space-y-1 rounded border border-slate-200 bg-white p-2 text-[9px]">
                   <label className="block font-semibold text-slate-700">Posisi {String.fromCharCode(65 + index)}
                     <input type="text" value={waypoint.name} disabled={readOnly} onChange={(e) => setRoutePoints((prev) => { const next = [...prev] as typeof prev; next[index] = { ...next[index], name: e.target.value, active: true }; return next; })} className="ml-1 w-[70%] border-b border-dotted border-slate-400 px-1 text-blue-900" />
                   </label>
@@ -672,7 +672,7 @@ export default function Worksheet4({
           </section>
 
           {/* Main Calculation Table: Positions A, B, C, D */}
-          <table className="w-full border-collapse text-xs table-fixed">
+          <table className="w-full border-collapse text-[9px] table-fixed">
             <thead>
               <tr className="bg-slate-200/90 text-slate-900 font-bold border-b-2 border-slate-800">
                 <th className="py-2 px-3 text-left w-[44%] border-r border-slate-300">
@@ -692,7 +692,7 @@ export default function Worksheet4({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-300 text-[11px]">
+            <tbody className="divide-y divide-slate-300 text-[9px]">
               {/* Row 1: Track distance since last Positive Fix (Tr) */}
               <tr>
                 <td className="py-2 px-3 font-medium text-slate-800 border-r border-slate-300">
@@ -701,7 +701,7 @@ export default function Worksheet4({
                 {trList.map((tr, i) => (
                   <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono">
                     <span className="font-bold text-blue-900">{tr.toFixed(2)}</span>{' '}
-                    <span className="text-slate-500 text-[10px]">NM</span>
+                    <span className="text-slate-500 text-[9px]">NM</span>
                   </td>
                 ))}
               </tr>
@@ -710,13 +710,13 @@ export default function Worksheet4({
               <tr>
                 <td className="py-2 px-3 font-medium text-slate-800 border-r border-slate-300">
                   <div>Target Navigation Error (x)</div>
-                  <div className="text-[10px] text-slate-500 font-mono">
+                  <div className="text-[9px] text-slate-500 font-mono">
                     {targetNavigationType === 'gps' ? 'x = 5 NM + 0.10 × Tr (Tabel J-2 + J-3)' : targetNavigationType === 'non-gps' ? 'x = 10 NM + 0.10 × Tr (Tabel J-2 + J-3)' : targetNavigationType === 'custom' ? 'x = x₀ manual planner (SMC)' : 'Pilih navigasi pesawat target'}
                   </div>
                 </td>
                 {xValues.map((x, i) => (
                   <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-900">
-                    <div>{x.toFixed(1)} <span className="text-[10px] font-normal text-slate-600">NM</span></div>
+                    <div>{x.toFixed(1)} <span className="text-[9px] font-normal text-slate-600">NM</span></div>
                     {targetNavigationType === 'custom' && <label className="mt-1 flex items-center justify-center gap-1 text-[9px] font-normal text-slate-500">
                       x₀
                       <input type="number" min="0" step="0.1" value={fixErrors[i]} disabled={readOnly} onChange={(e) => {
@@ -735,7 +735,7 @@ export default function Worksheet4({
                 </td>
                 {trList.map((_, i) => (
                   <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-blue-900">
-                    {yNavError.toFixed(1)} <span className="text-[10px] font-normal text-slate-600">NM</span>
+                    {yNavError.toFixed(1)} <span className="text-[9px] font-normal text-slate-600">NM</span>
                   </td>
                 ))}
               </tr>
@@ -745,13 +745,13 @@ export default function Worksheet4({
                 <td className="py-2.5 px-3 font-bold text-indigo-950 border-r border-slate-300">
                   <div className="flex items-center gap-2">
                     <span>Probable Error of Position (e)</span>
-                    <span className="text-xs font-mono font-bold bg-white px-2 py-0.5 rounded border border-indigo-200">
+                    <span className="text-[9px] font-mono font-bold bg-white px-2 py-0.5 rounded border border-indigo-200">
                       e = √(x² + y²)
                     </span>
                   </div>
                 </td>
                 {eValues.map((eVal, i) => (
-                  <td key={i} className="py-2.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-indigo-900 text-xs">
+                  <td key={i} className="py-2.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-bold text-indigo-900 text-[9px]">
                     <div>√({xValues[i]}² + {yNavError}²)</div>
                     <div className="text-blue-950 font-black mt-0.5">{eVal.toFixed(2)} NM</div>
                   </td>
@@ -762,7 +762,7 @@ export default function Worksheet4({
               <tr>
                 <td className="py-2 px-3 font-medium text-slate-800 border-r border-slate-300">
                   <div>Safety Factor for this search (fs)</div>
-                  <div className="text-[10px] text-slate-500 font-mono">Pencarian ke-1…ke-5: 1.1; 1.8; 2.0; 2.3; 2.6</div>
+                  <div className="text-[9px] text-slate-500 font-mono">Pencarian ke-1…ke-5: 1.1; 1.8; 2.0; 2.3; 2.6</div>
                 </td>
                 {trList.map((_, i) => (
                   <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0">
@@ -772,7 +772,7 @@ export default function Worksheet4({
                         disabled={readOnly}
                         suppressHydrationWarning
                         onChange={(e) => setSafetyFactor(Number(e.target.value) || 0)}
-                        className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 py-0.5 text-xs font-mono"
+                        className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1 py-0.5 text-[9px] font-mono"
                       >
                         <option value="0">-</option>
                         {LAND_FS_OPTIONS.map((option, index) => (
@@ -792,8 +792,8 @@ export default function Worksheet4({
                   Search Radius (R) = (e) × (fs) (R)
                 </td>
                 {rValues.map((r, i) => (
-                  <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-emerald-900 text-xs">
-                    {r.toFixed(2)} <span className="text-[10px] font-normal text-slate-600">NM</span>
+                  <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-emerald-900 text-[9px]">
+                    {r.toFixed(2)} <span className="text-[9px] font-normal text-slate-600">NM</span>
                   </td>
                 ))}
               </tr>
@@ -804,15 +804,15 @@ export default function Worksheet4({
                   Rounded up Radius
                 </td>
                 {roundedRValues.map((rr, i) => (
-                  <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-blue-950 text-sm">
-                    {rr} <span className="text-[10px] font-normal text-slate-600">NM</span>
+                  <td key={i} className="py-2 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-blue-950 text-[9px]">
+                    {rr} <span className="text-[9px] font-normal text-slate-600">NM</span>
                   </td>
                 ))}
               </tr>
             </tbody>
           </table>
 
-          {(!targetNavigationType || yNavError <= 0 || safetyFactor <= 0 || (targetNavigationType === 'custom' && fixErrors.some((value) => value <= 0))) && <div role="status" className="border-b border-amber-300 bg-amber-50 px-3 py-2 text-[10px] text-amber-900">
+          {(!targetNavigationType || yNavError <= 0 || safetyFactor <= 0 || (targetNavigationType === 'custom' && fixErrors.some((value) => value <= 0))) && <div role="status" className="border-b border-amber-300 bg-amber-50 px-3 py-2 text-[9px] text-amber-900">
             {[
               !targetNavigationType && 'Pilih navigasi pesawat target (Tabel J-2).',
               targetNavigationType === 'custom' && fixErrors.some((value) => value <= 0) && 'Masukkan x₀ manual pada setiap posisi untuk mode SMC.',
@@ -824,19 +824,19 @@ export default function Worksheet4({
           <section className="border-b-2 border-slate-900 p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Bentuk &amp; Luas Search Area (Trapesium)</h3>
-                <p className="text-[10px] text-slate-600">Possibility area: lingkaran R di tiap titik. Search area: trapesium dari dua garis singgung luar + dua garis penutup tegak lurus rute (slide 9 &amp; 13), bukan persegi 2R.</p>
+                <h3 className="text-[9px] font-bold text-slate-900">Bentuk &amp; Luas Search Area (Trapesium)</h3>
+                <p className="text-[9px] text-slate-600">Possibility area: lingkaran R di tiap titik. Search area: trapesium dari dua garis singgung luar + dua garis penutup tegak lurus rute (slide 9 &amp; 13), bukan persegi 2R.</p>
               </div>
               <div className="rounded bg-teal-50 border border-teal-200 px-3 py-1.5 text-right">
-                <div className="text-[10px] font-semibold text-teal-800 uppercase tracking-wide">Total luas search area</div>
-                <div className="text-sm font-black font-mono text-teal-900">{totalSearchAreaSqNm.toFixed(2)} NM²</div>
+                <div className="text-[9px] font-semibold text-teal-800 uppercase tracking-wide">Total luas search area</div>
+                <div className="text-[9px] font-black font-mono text-teal-900">{totalSearchAreaSqNm.toFixed(2)} NM²</div>
               </div>
             </div>
             {singlePointIndex !== null && roundedRValues[singlePointIndex] > 0 && (
-              <p className="text-[11px] text-slate-700">Satu titik aktif ({String.fromCharCode(65 + singlePointIndex)}): possibility area = lingkaran R = {roundedRValues[singlePointIndex]} NM, luas = πR² = {possibilityCircleAreaSqNm(roundedRValues[singlePointIndex]).toFixed(2)} NM².</p>
+              <p className="text-[9px] text-slate-700">Satu titik aktif ({String.fromCharCode(65 + singlePointIndex)}): possibility area = lingkaran R = {roundedRValues[singlePointIndex]} NM, luas = πR² = {possibilityCircleAreaSqNm(roundedRValues[singlePointIndex]).toFixed(2)} NM².</p>
             )}
             {legGeometries.length > 0 && (
-              <table className="w-full border-collapse text-[11px] mt-1">
+              <table className="w-full border-collapse text-[9px] mt-1">
                 <thead>
                   <tr className="bg-slate-100 text-slate-700">
                     <th className="border border-slate-300 px-2 py-1 text-left">Leg</th>
@@ -865,17 +865,17 @@ export default function Worksheet4({
                 </tbody>
               </table>
             )}
-            <p className="mt-2 text-[10px] text-slate-500">a, b, dan h dihitung dari geometri trapesium eksak (setara pengukuran trapesium di peta dengan skala sesuai langkah gambar 1–7 panduan), bukan dari 2R. Rute lebih dari dua titik: luas tiap trapesium dihitung terpisah lalu dijumlahkan.</p>
+            <p className="mt-2 text-[9px] text-slate-500">a, b, dan h dihitung dari geometri trapesium eksak (setara pengukuran trapesium di peta dengan skala sesuai langkah gambar 1–7 panduan), bukan dari 2R. Rute lebih dari dua titik: luas tiap trapesium dihitung terpisah lalu dijumlahkan.</p>
           </section>
 
           <section className="border-b-2 border-slate-900 p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Peta udara Worksheet 4 · OpenAIP</h3>
-                <p className="text-[10px] text-slate-600">Peta ini berdiri sendiri dan tidak berbagi layer dengan peta Worksheet 1. Lingkaran memakai Rounded up Radius; trapesium search area digambar dari garis singgung luar kedua lingkaran.</p>
+                <h3 className="text-[9px] font-bold text-slate-900">Peta udara Worksheet 4 · OpenAIP</h3>
+                <p className="text-[9px] text-slate-600">Peta ini berdiri sendiri dan tidak berbagi layer dengan peta Worksheet 1. Lingkaran memakai Rounded up Radius; trapesium search area digambar dari garis singgung luar kedua lingkaran.</p>
               </div>
               <div className="flex items-center gap-2 print:hidden">
-                <div className="inline-flex overflow-hidden rounded border border-slate-300 text-xs" role="group" aria-label="Sumber peta ONC">
+                <div className="inline-flex overflow-hidden rounded border border-slate-300 text-[9px]" role="group" aria-label="Sumber peta ONC">
                   <button
                     type="button"
                     onClick={() => setWs4OncMode('digital')}
@@ -909,7 +909,7 @@ export default function Worksheet4({
                   type="button"
                   onClick={toggleOncFullscreen}
                   title="Keluar layar penuh (Esc)"
-                  className="print:hidden absolute top-2 right-14 z-[1300] inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow hover:bg-slate-100"
+                  className="print:hidden absolute top-2 right-14 z-[1300] inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[9px] font-semibold text-slate-700 shadow hover:bg-slate-100"
                 >
                   <Minimize2 className="h-3.5 w-3.5" /> Keluar layar penuh
                 </button>
@@ -941,9 +941,9 @@ export default function Worksheet4({
                 />
               )}
             </div>
-            {activeMappedPoints.length === 0 && <p className="mt-2 text-[10px] text-amber-800">Masukkan koordinat waypoint A–D agar radius dan area koridor dapat ditampilkan.</p>}
-            <p className="mt-2 text-[10px] text-slate-500">Garis dan jarak segmen dapat ditelusuri dari waypoint. Trapesium search area (hijau) dibentuk dari dua garis singgung luar lingkaran possibility area dan dua garis penutup tegak lurus garis rute.</p>
-            <p className="mt-1 text-[10px] text-amber-800">OpenAIP dikelola komunitas. Verifikasi data dengan AIP Indonesia; peta ini alat bantu dan tidak menggantikan penilaian SAR Mission Coordinator maupun prosedur resmi.</p>
+            {activeMappedPoints.length === 0 && <p className="mt-2 text-[9px] text-amber-800">Masukkan koordinat waypoint A–D agar radius dan area koridor dapat ditampilkan.</p>}
+            <p className="mt-2 text-[9px] text-slate-500">Garis dan jarak segmen dapat ditelusuri dari waypoint. Trapesium search area (hijau) dibentuk dari dua garis singgung luar lingkaran possibility area dan dua garis penutup tegak lurus garis rute.</p>
+            <p className="mt-1 text-[9px] text-amber-800">OpenAIP dikelola komunitas. Verifikasi data dengan AIP Indonesia; peta ini alat bantu dan tidak menggantikan penilaian SAR Mission Coordinator maupun prosedur resmi.</p>
           </section>
 
           {/* PETA DARAT — hanya Worksheet 4 (instansi Leaflet sendiri, basemap
@@ -954,10 +954,10 @@ export default function Worksheet4({
           <section className="border-b-2 border-slate-900 p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Peta darat Worksheet 4 · OpenTopoMap (skala 1:25.000)</h3>
-                <p className="text-[10px] text-slate-600">Instansi peta sendiri — hanya ada di Worksheet 4, di bawah peta ONC. Memuat grid UTM + graticule + label tepi, skala cetak 1:25.000 (1.000 m = 40 mm), legenda, panah utara, Kantor SAR, dan Batas KANSAR. Hasil WS 4 (teal) dan pola darat dari nilai S Worksheet 3 (amber) digambar pada peta ini selain pada peta ONC di atas.</p>
+                <h3 className="text-[9px] font-bold text-slate-900">Peta darat Worksheet 4 · OpenTopoMap (skala 1:25.000)</h3>
+                <p className="text-[9px] text-slate-600">Instansi peta sendiri — hanya ada di Worksheet 4, di bawah peta ONC. Memuat grid UTM + graticule + label tepi, skala cetak 1:25.000 (1.000 m = 40 mm), legenda, panah utara, Kantor SAR, dan Batas KANSAR. Hasil WS 4 (teal) dan pola darat dari nilai S Worksheet 3 (amber) digambar pada peta ini selain pada peta ONC di atas.</p>
               </div>
-              <div className="inline-flex overflow-hidden rounded border border-slate-300 text-xs print:hidden" role="group" aria-label="Sumber peta darat">
+              <div className="inline-flex overflow-hidden rounded border border-slate-300 text-[9px] print:hidden" role="group" aria-label="Sumber peta darat">
                 <button
                   type="button"
                   onClick={() => setWs4LandMode('digital')}
@@ -1000,14 +1000,14 @@ export default function Worksheet4({
                 height="560px"
               />
             )}
-            {activeMappedPoints.length === 0 && <p className="mt-2 text-[10px] text-amber-800">Masukkan koordinat waypoint A–D agar hasil WS 4 tampil di peta darat.</p>}
-            {landPattern && landPattern.segments.length > 0 && <p className="mt-2 text-[10px] text-slate-500">Pola darat (amber) digambar dari nilai track spacing S Worksheet 3 — {landPattern.sruName}{landPattern.spacingNm > 0 ? ` · S ${landPattern.spacingNm} NM (${landPattern.spacingLabel})` : ''}. Konfigurasi pola di tab Pola &amp; Rute.</p>}
-            {!landPattern && <p className="mt-2 text-[10px] text-slate-500">Pola darat nilai S dari Worksheet 3 belum dikonfigurasi — pola muncul di sini dan di peta ONC setelah diatur di tab Pola &amp; Rute (sumber Worksheet 3).</p>}
-            <p className="mt-1 text-[10px] text-slate-500">© OpenTopoMap (CC-BY-SA), data © OpenStreetMap contributors — peta darat ini tidak menggantikan penilaian SMC maupun prosedur resmi.</p>
+            {activeMappedPoints.length === 0 && <p className="mt-2 text-[9px] text-amber-800">Masukkan koordinat waypoint A–D agar hasil WS 4 tampil di peta darat.</p>}
+            {landPattern && landPattern.segments.length > 0 && <p className="mt-2 text-[9px] text-slate-500">Pola darat (amber) digambar dari nilai track spacing S Worksheet 3 — {landPattern.sruName}{landPattern.spacingNm > 0 ? ` · S ${landPattern.spacingNm} NM (${landPattern.spacingLabel})` : ''}. Konfigurasi pola di tab Pola &amp; Rute.</p>}
+            {!landPattern && <p className="mt-2 text-[9px] text-slate-500">Pola darat nilai S dari Worksheet 3 belum dikonfigurasi — pola muncul di sini dan di peta ONC setelah diatur di tab Pola &amp; Rute (sumber Worksheet 3).</p>}
+            <p className="mt-1 text-[9px] text-slate-500">© OpenTopoMap (CC-BY-SA), data © OpenStreetMap contributors — peta darat ini tidak menggantikan penilaian SMC maupun prosedur resmi.</p>
           </section>
 
           {/* Form Footer */}
-          <div className="p-2 bg-slate-100 flex items-center justify-between text-[11px] text-slate-600">
+          <div className="p-2 bg-slate-100 flex items-center justify-between text-[9px] text-slate-600">
             <span className="italic">Appendix K-5</span>
             <span className="font-bold font-mono">K-5</span>
           </div>

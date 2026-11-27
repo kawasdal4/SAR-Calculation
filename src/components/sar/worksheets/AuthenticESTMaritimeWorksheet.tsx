@@ -47,22 +47,22 @@ export default function AuthenticESTMaritimeWorksheet({
   const areaA = validCalculation && estHrs !== null ? estHrs * searchSpeed * spacingS : null;
 
   return (
-    <div className="border-2 border-slate-800 rounded bg-white shadow-2xs font-sans text-xs overflow-x-auto ">
+    <div className="border-2 border-slate-800 rounded bg-white shadow-2xs font-sans text-[10px] overflow-x-auto ">
       {/* Header Banner */}
       <div className="bg-[#1e3a5f] text-white p-3 text-center border-b-2 border-slate-800">
-        <div className="text-sm font-black tracking-wider uppercase">
+        <div className="text-[10px] font-black tracking-wider uppercase">
           ON SCENE ENDURANCE (OSE) & EFFECTIVE SEARCH TIME (EST)
         </div>
-        <div className="text-xs font-bold text-sky-200 uppercase mt-0.5">
+        <div className="text-[10px] font-bold text-sky-200 uppercase mt-0.5">
           WORKSHEET FOR MARITIME ASSET (VESSEL / RIB / SEA RIDER)
         </div>
-        <div className="text-[11px] text-slate-300 font-mono mt-1">
+        <div className="text-[10px] text-slate-300 font-mono mt-1">
           Berdasarkan Kurikulum Diklat SAR Spesialis SAR Planning Basarnas (EST Formula_s.xlsx)
         </div>
       </div>
 
       {/* Asset Identification Section */}
-      <div className="p-3 bg-slate-50 border-b-2 border-slate-700 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
+      <div className="p-3 bg-slate-50 border-b-2 border-slate-700 grid grid-cols-2 md:grid-cols-4 gap-3 text-[10px] font-mono">
         <div>
           <span className="text-slate-600 font-sans font-semibold block">SRU NAME:</span>
           <span className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-2 py-0.5 block mt-0.5">
@@ -77,7 +77,7 @@ export default function AuthenticESTMaritimeWorksheet({
         </div>
         <div>
           <span className="text-slate-600 font-sans font-semibold block">PANGKALAN ASAL:</span>
-          <span className="text-[11px] font-medium text-slate-800 truncate block mt-0.5" title={asset.homeBaseName}>
+          <span className="text-[10px] font-medium text-slate-800 truncate block mt-0.5" title={asset.homeBaseName}>
             {asset.homeBaseName}
           </span>
         </div>
@@ -88,8 +88,8 @@ export default function AuthenticESTMaritimeWorksheet({
           </span>
         </div>
       </div>
-      {!validInputs && <div className="mx-3 mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900">{'Lengkapi Endurance (E), Speed (V), Search Speed, dan Spacing (S); TSF laut dihitung otomatis dari Tr Go + Tr Back.'} Perhitungan kapasitas belum tersedia hingga data wajib terisi.</div>}
-      {validInputs && oseMins !== null && oseMins <= 0 && <div className="mx-3 mt-3 rounded border border-rose-300 bg-rose-50 p-2 text-[11px] font-semibold text-rose-900">OSE = {oseMins.toFixed(2)} menit. OSE harus positif; Sweep Width Area tidak dihitung.</div>}
+      {!validInputs && <div className="mx-3 mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] text-amber-900">{'Lengkapi Endurance (E), Speed (V), Search Speed, dan Spacing (S); TSF laut dihitung otomatis dari Tr Go + Tr Back.'} Perhitungan kapasitas belum tersedia hingga data wajib terisi.</div>}
+      {validInputs && oseMins !== null && oseMins <= 0 && <div className="mx-3 mt-3 rounded border border-rose-300 bg-rose-50 p-2 text-[10px] font-semibold text-rose-900">OSE = {oseMins.toFixed(2)} menit. OSE harus positif; Sweep Width Area tidak dihitung.</div>}
 
       {/* Base Parameters (Endurance, Speeds) */}
       <table className="w-full border-collapse">
@@ -103,7 +103,7 @@ export default function AuthenticESTMaritimeWorksheet({
                 {enduranceMins}
               </span>{' '}
               <span className="text-slate-600 font-sans font-medium">Mins</span>{' '}
-              <span className="text-slate-400 font-sans text-[11px] ml-2">
+              <span className="text-slate-400 font-sans text-[10px] ml-2">
                 ({asset.enduranceHours} Jam)
               </span>
             </td>
@@ -155,7 +155,7 @@ export default function AuthenticESTMaritimeWorksheet({
                 {trGoMins.toFixed(2)}
               </span>{' '}
               <span className="text-slate-600 font-sans font-medium">Mins</span>{' '}
-              <span className="text-slate-500 font-sans text-[11px] ml-2">
+              <span className="text-slate-500 font-sans text-[10px] ml-2">
                 ({(trGoMins / 60).toFixed(2)} jam)
               </span>
             </td>
@@ -172,7 +172,7 @@ export default function AuthenticESTMaritimeWorksheet({
                 {trBackMins.toFixed(2)}
               </span>{' '}
               <span className="text-slate-600 font-sans font-medium">Mins</span>{' '}
-              <span className="text-slate-500 font-sans text-[11px] ml-2">
+              <span className="text-slate-500 font-sans text-[10px] ml-2">
                 ({(trBackMins / 60).toFixed(2)} jam)
               </span>
             </td>
@@ -186,7 +186,7 @@ export default function AuthenticESTMaritimeWorksheet({
               <span className="font-bold text-indigo-900 bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-200">
                 {tsfMins.toFixed(2)} Mins
               </span>{' '}
-              <span className="text-slate-500 font-sans text-[11px] ml-2">
+              <span className="text-slate-500 font-sans text-[10px] ml-2">
                 ({(tsfMins / 60).toFixed(4)} jam)
               </span>
               <span className="block mt-1 text-[10px] text-slate-600 font-sans">TSF laut adalah total transit (Tr Go + Tr Back); tidak diinput manual.</span>
@@ -236,10 +236,10 @@ export default function AuthenticESTMaritimeWorksheet({
             </td>
             <td className="py-2.5 px-3" colSpan={3}>
               <span className="text-slate-600 font-sans font-mono">0.85 × {oseHrs?.toFixed(4) ?? '—'} Jam =</span>{' '}
-              <span className="font-black text-amber-950 bg-amber-100 text-sm px-3 py-1 rounded border-2 border-amber-400 ml-2">
+              <span className="font-black text-amber-950 bg-amber-100 text-[10px] px-3 py-1 rounded border-2 border-amber-400 ml-2">
                 {estHrs?.toFixed(4) ?? '—'} Jam (Hours)
               </span>
-              <span className="text-slate-500 font-sans text-[11px] ml-3 italic">
+              <span className="text-slate-500 font-sans text-[10px] ml-3 italic">
                 (85% waktu efektif pencarian di lokasi, 15% manuver & navigasi)
               </span>
             </td>
@@ -270,15 +270,15 @@ export default function AuthenticESTMaritimeWorksheet({
             </td>
           </tr>
           <tr className="bg-emerald-50/60 font-mono">
-            <td className="py-3 px-3 font-sans font-bold text-emerald-950 border-r border-slate-300 text-sm">
+            <td className="py-3 px-3 font-sans font-bold text-emerald-950 border-r border-slate-300 text-[10px]">
               Sweep Width Area (A) = EST × V search × S
             </td>
             <td className="py-3 px-3" colSpan={3}>
               <span className="text-slate-700 font-sans">{estHrs?.toFixed(4) ?? '—'} × {searchSpeed} × {spacingS} =</span>{' '}
-              <span className="font-black text-emerald-950 bg-emerald-100 text-base px-3.5 py-1 rounded border-2 border-emerald-500 shadow-2xs ml-2">
+              <span className="font-black text-emerald-950 bg-emerald-100 text-[10px] px-3.5 py-1 rounded border-2 border-emerald-500 shadow-2xs ml-2">
                 {areaA?.toFixed(2) ?? '—'} Nm²
               </span>
-              <span className="text-slate-600 font-sans text-[11px] ml-3 italic">
+              <span className="text-slate-600 font-sans text-[10px] ml-3 italic">
                 (Sweep coverage capacity of unit {asset.name})
               </span>
             </td>

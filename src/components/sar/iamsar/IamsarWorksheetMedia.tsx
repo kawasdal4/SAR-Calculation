@@ -396,9 +396,9 @@ export default function IamsarWorksheetMedia({
               media lewat sub-tab kecil di kepala kontainer. */}
           <Tabs value={active} onValueChange={(v) => setActive(v as MediaKind)} className={`gap-0 ${cardFs ? 'flex flex-col flex-1 min-h-0' : ''}`}>
             <CardHeader className={`pb-2 ${cardFs ? 'shrink-0' : ''}`}>
-              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-[8px]">
                 <MapIcon className="h-4 w-4 text-slate-500" /> Media Plot Worksheet
-                <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[8px] font-semibold text-slate-600">
                   {IAMSAR_PLOT_MEDIA_PROVENANCE} · spesifikasi plotting IAMSAR 2022
                 </span>
                 {/* Fitur disetarakan dengan kartu peta Leaflet: cetak A3/A4
@@ -408,7 +408,7 @@ export default function IamsarWorksheetMedia({
                     type="button"
                     onClick={() => setPrintKind(active as MediaPrintKind)}
                     title="Cetak peta aktif full-page (A3/A4 Landscape)"
-                    className="print:hidden inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                    className="print:hidden inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[8px] font-semibold text-emerald-700 hover:bg-emerald-50"
                   >
                     <Printer className="h-3 w-3" /> Cetak A3/A4
                   </button>
@@ -420,7 +420,7 @@ export default function IamsarWorksheetMedia({
                   <TabsTrigger
                     key={k}
                     value={k}
-                    className="h-7 flex-none px-2.5 text-xs font-semibold"
+                    className="h-7 flex-none px-2.5 text-[8px] font-semibold"
                   >
                     {MEDIA_TAB_LABEL[k]}
                     {domainPlan.primary === k && (
@@ -437,7 +437,7 @@ export default function IamsarWorksheetMedia({
                       key={g}
                       type="button"
                       onClick={() => setLayers((prev) => ({ ...prev, [g]: !prev[g] }))}
-                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[8px] font-semibold ${
                         layers[g]
                           ? 'border-slate-300 bg-white text-slate-700'
                           : 'border-slate-200 bg-slate-100 text-slate-400 line-through'
@@ -450,7 +450,7 @@ export default function IamsarWorksheetMedia({
                   <button
                     type="button"
                     onClick={() => setShowPatternOverlay((v) => !v)}
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[8px] font-semibold ${
                       showPatternOverlay && patternOverlay
                         ? 'border-violet-300 bg-violet-50 text-violet-700'
                         : 'border-slate-200 bg-slate-100 text-slate-400'
@@ -464,7 +464,7 @@ export default function IamsarWorksheetMedia({
             </CardHeader>
             <CardContent className={`space-y-3 ${cardFs ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
               {/* Aturan pemilihan peta berdasarkan LKP (prompt §2) — bukan SRU. */}
-              <div className={`flex items-start gap-2 rounded-lg border p-2.5 text-[11px] leading-relaxed ${
+              <div className={`flex items-start gap-2 rounded-lg border p-2.5 text-[8px] leading-relaxed ${
                 domainPlan.domain
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                   : domainPlan.effective
@@ -492,13 +492,13 @@ export default function IamsarWorksheetMedia({
                       storeKey="map.domain"
                     />
                   </span>
-                  <div className="mt-0.5 text-[10px] opacity-80">{domainPlan.sourceNote}</div>
+                  <div className="mt-0.5 text-[8px] opacity-80">{domainPlan.sourceNote}</div>
                 </div>
               </div>
               {/* Media tidak sesuai ketentuan domain → dasar peta saja TANPA
                   overlay vektor (permintaan operator §2). */}
               {leafletActive && !activeShowsOverlay && (
-                <div className={`flex items-start gap-2 rounded-lg border border-slate-300 bg-slate-100 p-2.5 text-[11px] text-slate-700 ${cardFs ? 'shrink-0' : ''}`}>
+                <div className={`flex items-start gap-2 rounded-lg border border-slate-300 bg-slate-100 p-2.5 text-[8px] text-slate-700 ${cardFs ? 'shrink-0' : ''}`}>
                   <EyeOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <p>
                     <b>Overlay vektor tidak ditampilkan pada peta ini</b> — peta tidak sesuai
@@ -507,7 +507,7 @@ export default function IamsarWorksheetMedia({
                   </p>
                 </div>
               )}
-              <div className={`flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900 ${cardFs ? 'shrink-0' : ''}`}>
+              <div className={`flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-[8px] text-sky-900 ${cardFs ? 'shrink-0' : ''}`}>
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <p>
                   <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
@@ -519,7 +519,7 @@ export default function IamsarWorksheetMedia({
                     </span>
                   )}
                   {activeShowsOverlay && (overlay.polygons.some((p) => p.label?.startsWith('COORDINATION ZONE')) || overlay.polygons.some((p) => p.label?.startsWith('NO FLY / RESTRICTED'))) && (
-                    <span className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold">
+                    <span className="mt-2 flex flex-wrap gap-2 text-[8px] font-semibold">
                       {overlay.polygons.some((p) => p.label?.startsWith('COORDINATION ZONE')) && <span className="rounded bg-amber-100 px-2 py-1 text-amber-900">■ Coordination Zone · amber · masuk hanya sesuai prosedur</span>}
                       {overlay.polygons.some((p) => p.label?.startsWith('NO FLY / RESTRICTED')) && <span className="rounded bg-red-100 px-2 py-1 text-red-900">■ No Fly Zone · merah · Restricted/Unsearched</span>}
                     </span>
@@ -527,7 +527,7 @@ export default function IamsarWorksheetMedia({
                 </p>
               </div>
               {overlay.warnings.length > 0 && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[8px] text-amber-900">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <div className="space-y-1">
                     <b>Data media belum lengkap:</b>
@@ -576,7 +576,7 @@ export default function IamsarWorksheetMedia({
                     ))}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[8px] text-amber-900">
                     <p className="font-bold">Papan manuver menunggu hasil perhitungan worksheet</p>
                     <p className="mt-0.5">
                       {mbEmptyHint ||
@@ -682,12 +682,12 @@ export default function IamsarWorksheetMedia({
                         pw={overlay.aero.parachuteWindVector ?? undefined}
                         pp={overlay.aero.parachuteResultVector ?? undefined}
                       />
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[8px] text-slate-500">
                         Di bawah: lembar UPS scan template asli — alat bantu plotting manual.
                       </p>
                     </div>
                   ) : (
-                    <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                    <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[8px] text-amber-900">
                       <p className="font-bold">UPS Digital hasil ADW menunggu data</p>
                       <p className="mt-0.5">
                         Lembar digital (dg B.8/B.9, dd B.11, da B.12 — skala otomatis 3′–60′) digambar

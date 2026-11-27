@@ -897,6 +897,15 @@ export default function AIChatPanel({
           // airEngineType/tafCondition (TSF IAMSAR = Tr Go + Tr Back otomatis;
           // TAF tidak dipakai) — payload di luar itu diabaikan.
           const dataIamsar = args as unknown as AssetAllocationCaseInput;
+          // TAF dari soal dinormalisasi (paritas jalur AusSAR) — lembar EST
+          // asli alut udara membutuhkannya untuk komponen TSF.
+          if (dataIamsar.tafCondition !== undefined) {
+            dataIamsar.tafCondition = normalizeTafCondition(dataIamsar.tafCondition);
+          }
+          if (dataIamsar.airEngineType !== undefined
+            && !['piston', 'turbine'].includes(String(dataIamsar.airEngineType))) {
+            delete dataIamsar.airEngineType; // nilai di luar enum → abaikan, operator melengkapi
+          }
           attempted = true;
           // Nama pangkalan kosong dari model → default deterministik (soal
           // lazimnya hanya memberi KOORDINAT lokasi aset tanpa nama pangkalan —

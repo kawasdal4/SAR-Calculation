@@ -223,14 +223,14 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
     <div className={`space-y-4 ${className}`}>
       <Card className="border-slate-200 shadow-sm bg-white">
         <CardHeader className="bg-slate-50 border-b border-slate-200 py-3 px-4 flex flex-row items-center justify-between">
-          <CardTitle className="text-base flex items-center gap-2 text-slate-800">
+          <CardTitle className="text-[10px] flex items-center gap-2 text-slate-800">
             <Target className="h-4 w-4 text-rose-600" /> Intercept Calculator
           </CardTitle>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={reset} className="inline-flex items-center gap-1.5 text-xs rounded border border-slate-300 px-2.5 py-1.5 text-slate-700 hover:bg-white">
+            <button type="button" onClick={reset} className="inline-flex items-center gap-1.5 text-[10px] rounded border border-slate-300 px-2.5 py-1.5 text-slate-700 hover:bg-white">
               <RotateCcw className="h-3.5 w-3.5" /> Reset
             </button>
-            <button type="button" onClick={() => printActiveWorksheetFit()} className="inline-flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1.5 rounded print:hidden">
+            <button type="button" onClick={() => printActiveWorksheetFit()} className="inline-flex items-center gap-1.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1.5 rounded print:hidden">
               <Printer className="h-3.5 w-3.5" /> Cetak
             </button>
           </div>
@@ -239,23 +239,23 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Intercept Method</label>
+                <label className="mb-1 block text-[10px] font-semibold text-slate-700">Intercept Method</label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {METHODS.map((item) => (
-                    <button key={item} type="button" onClick={() => setMethod(item)} className={`rounded border px-2 py-2 text-xs font-semibold ${method === item ? 'border-rose-500 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700'}`}>
+                    <button key={item} type="button" onClick={() => setMethod(item)} className={`rounded border px-2 py-2 text-[10px] font-semibold ${method === item ? 'border-rose-500 bg-rose-50 text-rose-800' : 'border-slate-300 bg-white text-slate-700'}`}>
                       {METHOD_DETAILS[item].label}
                     </button>
                   ))}
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-600">{METHOD_DETAILS[method].guidance}</p>
+                <p className="mt-1.5 text-[10px] text-slate-600">{METHOD_DETAILS[method].guidance}</p>
               </div>
-              <label className="block text-xs font-semibold text-slate-700">Reference Time — posisi A dan B harus pada waktu yang sama
+              <label className="block text-[10px] font-semibold text-slate-700">Reference Time — posisi A dan B harus pada waktu yang sama
                 <input type="datetime-local" value={inputData.referenceTime ?? ''} onChange={(event) => setInputData((current) => ({ ...current, referenceTime: event.target.value }))} className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 font-normal" />
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-2 rounded border border-blue-200 bg-white p-2.5">
-                  <h3 className="text-xs font-bold text-blue-800">A · Target Position / Track</h3>
-                  <input aria-label="Nama Target" placeholder="Nama / Call Sign Target" value={inputData.target.name} onChange={(event) => setInputData((current) => ({ ...current, target: { ...current.target, name: event.target.value } }))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs" />
+                  <h3 className="text-[10px] font-bold text-blue-800">A · Target Position / Track</h3>
+                  <input aria-label="Nama Target" placeholder="Nama / Call Sign Target" value={inputData.target.name} onChange={(event) => setInputData((current) => ({ ...current, target: { ...current.target, name: event.target.value } }))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-[10px]" />
                   <div className="grid grid-cols-1 gap-2">
                     <div>
                       <span className="mb-1 block text-[10px] font-medium text-slate-600">Latitude</span>
@@ -270,8 +270,8 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
                   {method === 'beam-on' && <NumberInput label="Target Heading · True Bearing (°T)" value={heading ?? ''} min={0} max={359.999} onChange={(value) => { const text = String(value); setHeadingText(text); setInputData((current) => ({ ...current, target: { ...current.target, courseDeg: value === '' ? 0 : Number(value) } })); }} />}
                 </div>
                 <div className="space-y-2 rounded border border-orange-200 bg-white p-2.5">
-                  <h3 className="text-xs font-bold text-orange-800">B · SRU Position</h3>
-                  <input aria-label="Nama SRU" placeholder="Nama / Call Sign SRU" value={inputData.sru.name} onChange={(event) => setInputData((current) => ({ ...current, sru: { ...current.sru, name: event.target.value } }))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs" />
+                  <h3 className="text-[10px] font-bold text-orange-800">B · SRU Position</h3>
+                  <input aria-label="Nama SRU" placeholder="Nama / Call Sign SRU" value={inputData.sru.name} onChange={(event) => setInputData((current) => ({ ...current, sru: { ...current.sru, name: event.target.value } }))} className="w-full rounded border border-slate-300 px-2 py-1.5 text-[10px]" />
                   <div className="grid grid-cols-1 gap-2">
                     <div>
                       <span className="mb-1 block text-[10px] font-medium text-slate-600">Latitude</span>
@@ -290,13 +290,13 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
 
             <section className="space-y-3">
               <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-800"><Compass className="h-4 w-4 text-rose-600" /> Intercept results</div>
+                <div className="flex items-center gap-2 text-[10px] font-bold text-slate-800"><Compass className="h-4 w-4 text-rose-600" /> Intercept results</div>
                 {results && <Badge variant="outline" className={results.feasible && geometryCheck?.valid ? 'border-green-300 bg-green-50 text-green-800' : 'border-rose-300 bg-rose-50 text-rose-800'}>{!results.feasible ? 'NO INTERCEPT' : geometryCheck?.valid ? 'FEASIBLE · VALIDATED' : 'GEOMETRY CHECK FAILED'}</Badge>}
               </div>
-              {!inputReady && <div className="rounded border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-500">Masukkan posisi Target dan SRU, kecepatan, serta Reference Time yang sama untuk menghitung.</div>}
-              {results && !results.feasible && <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{results.message || 'Intercept tidak dapat dihitung dengan data ini.'}</div>}
-              {results?.feasible && geometryCheck && !geometryCheck.valid && <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">Validasi geometri gagal: selisih jarak {geometryCheck.distanceError.toFixed(3)} NM; selisih waktu Target/SRU {geometryCheck.timeErrorMinutes.toFixed(2)} menit. Peta hasil tidak ditampilkan.</div>}
-              {results?.feasible && <div className="grid grid-cols-2 gap-2 text-xs">
+              {!inputReady && <div className="rounded border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-[10px] text-slate-500">Masukkan posisi Target dan SRU, kecepatan, serta Reference Time yang sama untuk menghitung.</div>}
+              {results && !results.feasible && <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3 text-[10px] text-rose-800">{results.message || 'Intercept tidak dapat dihitung dengan data ini.'}</div>}
+              {results?.feasible && geometryCheck && !geometryCheck.valid && <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3 text-[10px] text-rose-800">Validasi geometri gagal: selisih jarak {geometryCheck.distanceError.toFixed(3)} NM; selisih waktu Target/SRU {geometryCheck.timeErrorMinutes.toFixed(2)} menit. Peta hasil tidak ditampilkan.</div>}
+              {results?.feasible && <div className="grid grid-cols-2 gap-2 text-[10px]">
                 <Result label="Intercept Point (I)" value={`${formatDMS(results.interceptPos.lat, false)} · ${formatDMS(results.interceptPos.lng, true)}`} wide />
                 <Result label="Intercept Method" value={METHOD_DETAILS[method].label} />
                 <Result label="Intercept Time" value={`${results.timeToInterceptHours.toFixed(2)} jam · ${results.timeToInterceptMin.toFixed(1)} menit`} />
@@ -306,43 +306,43 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
                 <Result label="SRU Bearing B–I" value={`${results.interceptCourseDeg.toFixed(1)}°T`} />
                 <Result label="Initial Distance A–B" value={`${results.initialDistanceNm.toFixed(2)} NM`} />
               </div>}
-              {results?.feasible && method !== 'beam-on' && <p className="rounded bg-amber-50 px-3 py-2 text-[11px] text-amber-900">Model {METHOD_DETAILS[method].label} mengikuti asumsi lintasan pada baseline AB sebagaimana konstruksi metode.</p>}
+              {results?.feasible && method !== 'beam-on' && <p className="rounded bg-amber-50 px-3 py-2 text-[10px] text-amber-900">Model {METHOD_DETAILS[method].label} mengikuti asumsi lintasan pada baseline AB sebagaimana konstruksi metode.</p>}
             </section>
           </div>
 
           <section className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
             <div className="flex items-center justify-between">
-              <div><h3 className="text-sm font-bold text-slate-800">Peta Intercept</h3><p className="text-[11px] text-slate-500">Peta ini terpisah dari peta Worksheet 1.</p></div>
+              <div><h3 className="text-[10px] font-bold text-slate-800">Peta Intercept</h3><p className="text-[10px] text-slate-500">Peta ini terpisah dari peta Worksheet 1.</p></div>
               {mapData && <div className="flex flex-wrap gap-2 text-[10px]"><span className="text-blue-700">━━ Target Track</span><span className="text-orange-600">━━ SRU Track</span><span className="text-slate-500">┄┄ AB / konstruksi</span></div>}
             </div>
             <div className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2.5" aria-label="Alat peta Intercept">
-              <span className="mr-1 text-[11px] font-bold text-slate-700">Alat Peta</span>
-              <button type="button" disabled={!mapData} onClick={() => setMapToolMode('pan')} aria-pressed={mapToolMode === 'pan'} className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs disabled:opacity-40 ${mapToolMode === 'pan' ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+              <span className="mr-1 text-[10px] font-bold text-slate-700">Alat Peta</span>
+              <button type="button" disabled={!mapData} onClick={() => setMapToolMode('pan')} aria-pressed={mapToolMode === 'pan'} className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-[10px] disabled:opacity-40 ${mapToolMode === 'pan' ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
                 <MousePointer2 className="h-3.5 w-3.5" /> Geser / pilih
               </button>
-              <button type="button" disabled={!mapData} onClick={() => setMapToolMode((mode) => mode === 'drop' ? 'pan' : 'drop')} aria-pressed={mapToolMode === 'drop'} className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs disabled:opacity-40 ${mapToolMode === 'drop' ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+              <button type="button" disabled={!mapData} onClick={() => setMapToolMode((mode) => mode === 'drop' ? 'pan' : 'drop')} aria-pressed={mapToolMode === 'drop'} className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-[10px] disabled:opacity-40 ${mapToolMode === 'drop' ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
                 <MapPinPlus className="h-3.5 w-3.5" /> {mapToolMode === 'drop' ? 'Klik peta untuk titik' : 'Taruh titik'}
               </button>
-              <button type="button" disabled={!mapData} onClick={() => setMapToolMode((mode) => mode === 'measure' ? 'pan' : 'measure')} aria-pressed={mapToolMode === 'measure'} className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs disabled:opacity-40 ${mapToolMode === 'measure' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+              <button type="button" disabled={!mapData} onClick={() => setMapToolMode((mode) => mode === 'measure' ? 'pan' : 'measure')} aria-pressed={mapToolMode === 'measure'} className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-[10px] disabled:opacity-40 ${mapToolMode === 'measure' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
                 <Ruler className="h-3.5 w-3.5" /> Ukur jarak
               </button>
               <button type="button" disabled={!selectedDroppedPointId} onClick={() => {
                 setDroppedPoints((points) => points.filter((point) => point.id !== selectedDroppedPointId));
                 setSelectedDroppedPointId(null);
-              }} className="inline-flex items-center gap-1 rounded border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-rose-700 disabled:opacity-40">
+              }} className="inline-flex items-center gap-1 rounded border border-rose-300 bg-white px-2.5 py-1.5 text-[10px] text-rose-700 disabled:opacity-40">
                 <Trash2 className="h-3.5 w-3.5" /> Hapus titik terpilih
               </button>
               <button type="button" disabled={droppedPoints.length === 0} onClick={() => {
                 const lastPoint = droppedPoints[droppedPoints.length - 1];
                 setDroppedPoints((points) => points.slice(0, -1));
                 if (selectedDroppedPointId === lastPoint?.id) setSelectedDroppedPointId(null);
-              }} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 disabled:opacity-40">
+              }} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[10px] text-slate-700 disabled:opacity-40">
                 <Undo2 className="h-3.5 w-3.5" /> Urungkan titik terakhir
               </button>
               <button type="button" disabled={droppedPoints.length === 0} onClick={() => {
                 setDroppedPoints([]);
                 setSelectedDroppedPointId(null);
-              }} className="inline-flex items-center gap-1 rounded border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-rose-700 disabled:opacity-40">
+              }} className="inline-flex items-center gap-1 rounded border border-rose-300 bg-white px-2.5 py-1.5 text-[10px] text-rose-700 disabled:opacity-40">
                 Bersihkan titik tambahan
               </button>
               <span className="ml-auto text-[10px] text-slate-500">{droppedPoints.length} titik tambahan · {mapToolMode === 'drop' ? 'klik peta untuk menaruh titik' : mapToolMode === 'measure' ? 'klik beberapa titik; klik ganda untuk menghapus garis ukur' : 'mode geser aktif'}</span>
@@ -380,7 +380,7 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
                   }}
                   height="480px"
                 />
-              : <div className="flex h-[260px] items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">Peta Intercept akan tampil setelah input lengkap dan solusi valid.</div>}
+              : <div className="flex h-[260px] items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-500">Peta Intercept akan tampil setelah input lengkap dan solusi valid.</div>}
           </section>
         </CardContent>
       </Card>
@@ -390,7 +390,7 @@ export default function InterceptWorksheet({ onResults, initialInput, onStateCha
 
 function NumberInput({ label, value, min, max, onChange }: { label: string; value: number | string; min: number; max?: number; onChange: (value: number | string) => void }) {
   return <label className="block text-[10px] font-medium text-slate-600">{label}
-    <input type="number" value={value} min={min} max={max} step="any" onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800" />
+    <input type="number" value={value} min={min} max={max} step="any" onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-[10px] text-slate-800" />
   </label>;
 }
 

@@ -32,7 +32,7 @@ export default function SheetPrintMenu({ targetId, docTitle, className = '' }: S
         type="button"
         onClick={() => setOpen((value) => !value)}
         title="Cetak lembar sebagai PDF vektor (A3/A4 Landscape)"
-        className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1.5 rounded shadow-2xs transition-colors"
+        className="flex items-center gap-1 text-[10px] bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1.5 rounded shadow-2xs transition-colors"
       >
         <Printer className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Cetak lembar</span>
@@ -52,7 +52,7 @@ export default function SheetPrintMenu({ targetId, docTitle, className = '' }: S
                   key={paper}
                   type="button"
                   onClick={() => run(paper)}
-                  className="w-full flex items-center justify-between px-3 py-2 text-xs text-slate-800 hover:bg-slate-100"
+                  className="w-full flex items-center justify-between px-3 py-2 text-[10px] text-slate-800 hover:bg-slate-100"
                 >
                   <span className="font-semibold uppercase">{paper} Landscape</span>
                   <span className="font-mono text-[10px] text-slate-500">

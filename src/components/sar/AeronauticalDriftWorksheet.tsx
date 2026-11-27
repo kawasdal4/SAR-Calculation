@@ -104,7 +104,7 @@ function HeadingInput({
   onDeviationDirectionChange,
 }: HeadingInputProps) {
   const inputClass = 'min-w-0 w-16 rounded border border-slate-300 bg-white px-1 py-0.5 text-right font-mono';
-  const selectClass = 'min-w-0 rounded border border-slate-300 bg-white px-1 py-0.5 text-[10px]';
+  const selectClass = 'min-w-0 rounded border border-slate-300 bg-white px-1 py-0.5 text-[9px]';
   const parseOptionalNumber = (raw: string) => raw === '' ? undefined : Number(raw);
 
   return (
@@ -133,7 +133,7 @@ function HeadingInput({
         </select>
       </div>
       {reference !== 'true' && (
-        <div className="flex items-center gap-1 text-[10px]">
+        <div className="flex items-center gap-1 text-[9px]">
           <span className="shrink-0">Var</span>
           <input
             aria-label={`${label} magnetic variation`}
@@ -156,7 +156,7 @@ function HeadingInput({
         </div>
       )}
       {reference === 'compass' && (
-        <div className="flex items-center gap-1 text-[10px]">
+        <div className="flex items-center gap-1 text-[9px]">
           <span className="shrink-0">Dev</span>
           <input
             aria-label={`${label} compass deviation`}
@@ -421,10 +421,10 @@ export default function AeronauticalDriftWorksheet({
   return (
     <div className={`space-y-4 ${className} text-slate-900 font-sans`}>
       {/* Top Header bar with Print & View mode selector */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-900 pb-1 text-[11px] font-bold text-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-900 pb-1 text-[9px] font-bold text-slate-700">
         <span className="tracking-wide">Appendix K – Determining datum</span>
         <div className="flex items-center gap-2">
-          <div className="flex items-center rounded border border-slate-300 p-0.5 bg-slate-100 text-[10px] print:hidden">
+          <div className="flex items-center rounded border border-slate-300 p-0.5 bg-slate-100 text-[9px] print:hidden">
             <button
               type="button"
               onClick={() => setViewMode('dual')}
@@ -457,7 +457,7 @@ export default function AeronauticalDriftWorksheet({
           <button
             type="button"
             onClick={handlePrint}
-            className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
+            className="flex items-center gap-1 text-[9px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
           >
             <Printer className="h-3 w-3" /> Cetak Lembar Ini
           </button>
@@ -465,16 +465,16 @@ export default function AeronauticalDriftWorksheet({
       </div>
 
       {/* Authentic Form Container (Identical to Aeronautical_Drift_Ws.pdf) */}
-      <div className="border-2 border-slate-900 rounded bg-white shadow-xs p-5 sm:p-7 space-y-4 text-xs font-sans">
+      <div className="border-2 border-slate-900 rounded bg-white shadow-xs p-5 sm:p-7 space-y-4 text-[9px] font-sans">
         {/* Document Title */}
         <div className="pb-1">
-          <h1 className="text-xl sm:text-2xl font-serif font-black tracking-tight text-slate-950">
+          <h1 className="text-[9px] sm:text-[9px] font-serif font-black tracking-tight text-slate-950">
             Aeronautical drift worksheet
           </h1>
         </div>
 
         {/* Metadata Header Block with dotted underline inputs */}
-        <div className="space-y-2.5 text-xs text-slate-800 pb-2">
+        <div className="space-y-2.5 text-[9px] text-slate-800 pb-2">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
             <div className="sm:col-span-6 flex items-center gap-2">
               <span className="font-medium text-slate-700 shrink-0">Case title</span>
@@ -547,7 +547,7 @@ export default function AeronauticalDriftWorksheet({
                     type="button"
                     onClick={() => { setSearchPlanLocal(plan); onSearchPlanChange?.(plan); }}
                     title={`Search plan ${plan} — pilihan ini disinkronkan ke worksheet AWA & ASW`}
-                    className={`w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center transition-all ${
+                    className={`w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center transition-all ${
                       searchPlanActive === plan
                         ? 'border border-slate-900 bg-blue-100 text-blue-900 ring-1 ring-blue-600'
                         : 'text-slate-600 hover:text-slate-900'
@@ -557,7 +557,7 @@ export default function AeronauticalDriftWorksheet({
                   </button>
                 ))}
               </div>
-              <span className="text-[10px] text-slate-500 italic shrink-0">(Circle one — tersinkron AWA/ASW/ADW)</span>
+              <span className="text-[9px] text-slate-500 italic shrink-0">(Circle one — tersinkron AWA/ASW/ADW)</span>
             </div>
           </div>
 
@@ -577,12 +577,12 @@ export default function AeronauticalDriftWorksheet({
 
         {/* SECTION A: Estimated incident/bailout position */}
         <div className="space-y-2 pt-2">
-          <div className="font-bold text-sm text-slate-950 flex items-center gap-2">
-            <span className="font-serif text-base">A</span>
+          <div className="font-bold text-[9px] text-slate-950 flex items-center gap-2">
+            <span className="font-serif text-[9px]">A</span>
             <span>Estimated incident/bailout position</span>
           </div>
 
-          <div className="space-y-1.5 pl-6 text-xs text-slate-800">
+          <div className="space-y-1.5 pl-6 text-[9px] text-slate-800">
             <div className="flex flex-wrap items-center gap-2">
               <span className="w-4 font-bold text-slate-900">1</span>
               <div className="w-36 text-slate-700">
@@ -639,15 +639,15 @@ export default function AeronauticalDriftWorksheet({
 
         {/* SECTION B: Aircraft/parachute glide displacement (da/p) */}
         <div className="space-y-2 pt-2">
-          <div className="font-bold text-sm text-slate-950 flex items-center gap-2">
-            <span className="font-serif text-base">B</span>
+          <div className="font-bold text-[9px] text-slate-950 flex items-center gap-2">
+            <span className="font-serif text-[9px]">B</span>
             <span>Aircraft/parachute glide displacement (da/p)</span>
           </div>
-          <p className="text-[11px] text-slate-600 italic pl-6">
+          <p className="text-[9px] text-slate-600 italic pl-6">
             (For both aircraft and parachute glide, use this part twice; once for the aircraft glide and again for the parachute glide. For parachutes with zero glide ratios, go to part C below.)
           </p>
 
-          <div className="ml-6 flex flex-wrap items-center gap-4 rounded border border-slate-200 bg-slate-50 p-2 text-[11px]">
+          <div className="ml-6 flex flex-wrap items-center gap-4 rounded border border-slate-200 bg-slate-50 p-2 text-[9px]">
             <label className="flex items-center gap-1.5 font-semibold text-sky-900">
               <input type="checkbox" checked={formData.useAircraftGlide} onChange={(event) => updateField('useAircraftGlide', event.target.checked)} />
               Hitung glide pesawat
@@ -689,7 +689,7 @@ export default function AeronauticalDriftWorksheet({
             )}
           </div>
           {anySegmentActive && results.validationErrors.length > 0 && (
-            <div role="status" className="ml-6 space-y-1 rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-950">
+            <div role="status" className="ml-6 space-y-1 rounded border border-amber-300 bg-amber-50 p-2 text-[9px] text-amber-950">
               <div className="font-bold">Hasil koordinat belum dapat ditetapkan:</div>
               {results.validationErrors.map((error) => <div key={error}>• {error}</div>)}
               {!formatUtcEnd(formData.date, formData.incidentTime, 0) && (
@@ -699,10 +699,10 @@ export default function AeronauticalDriftWorksheet({
           )}
 
           {/* Lines 1 through 14 (Exact Replica of K-6 Form with dual or single column) */}
-          <div className="space-y-2 pl-6 pt-1 text-xs">
+          <div className="space-y-2 pl-6 pt-1 text-[9px]">
             {/* Header when dual mode is active */}
             {viewMode === 'dual' && (
-              <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-300 text-[11px] font-bold text-slate-700">
+              <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-300 text-[9px] font-bold text-slate-700">
                 <span className="min-w-0 flex-1">Parameter / Deskripsi</span>
                 <div className="flex shrink-0 items-center justify-end gap-6 text-center">
                   <span className="w-36 text-sky-900 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
@@ -736,7 +736,7 @@ export default function AeronauticalDriftWorksheet({
                       onChange={(e) => updateField('aircraftAltMaxFt', Number(e.target.value) || 0)}
                       className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none"
                     />
-                    <span className="text-slate-600 font-sans text-xs">ft</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -751,7 +751,7 @@ export default function AeronauticalDriftWorksheet({
                       onChange={(e) => updateField('parachuteAltMaxFt', Number(e.target.value) || 0)}
                       className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none"
                     />
-                    <span className="text-slate-600 font-sans text-xs">ft</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft</span>
                   </div>
                 )}
               </div>
@@ -778,7 +778,7 @@ export default function AeronauticalDriftWorksheet({
                       onChange={(e) => updateField('aircraftAltMinFt', Number(e.target.value) || 0)}
                       className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none"
                     />
-                    <span className="text-slate-600 font-sans text-xs">ft</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -793,7 +793,7 @@ export default function AeronauticalDriftWorksheet({
                       onChange={(e) => updateField('parachuteTerrainAltFt', Number(e.target.value) || 0)}
                       className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none"
                     />
-                    <span className="text-slate-600 font-sans text-xs">ft</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft</span>
                   </div>
                 )}
               </div>
@@ -813,7 +813,7 @@ export default function AeronauticalDriftWorksheet({
                     <span className="w-20 font-bold text-blue-950 border-b border-dotted border-slate-700 text-right pr-1">
                       {formatFt(results.aircraftAltLossFt)}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">ft</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -821,7 +821,7 @@ export default function AeronauticalDriftWorksheet({
                     <span className="w-20 font-bold text-blue-950 border-b border-dotted border-slate-700 text-right pr-1">
                       {formatFt(results.parachuteAltLossFt)}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">ft</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft</span>
                   </div>
                 )}
               </div>
@@ -835,7 +835,7 @@ export default function AeronauticalDriftWorksheet({
                   <span className="text-slate-800">
                     Glide ratio (gr = horizontal distance/vertical distance)
                   </span>
-                  <div className="text-[10px] text-slate-500 italic">
+                  <div className="text-[9px] text-slate-500 italic">
                     (from flight manual for aircraft or table N-13 for parachutes)
                   </div>
                 </div>
@@ -853,7 +853,7 @@ export default function AeronauticalDriftWorksheet({
                       onChange={(e) => updateField('aircraftGlideRatio', Number(e.target.value) || 0)}
                       className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none"
                     />
-                    <span className="text-slate-400 font-sans text-xs w-4"></span>
+                    <span className="text-slate-400 font-sans text-[9px] w-4"></span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -861,7 +861,7 @@ export default function AeronauticalDriftWorksheet({
                     {formData.parachuteType === 'steerable' ? (
                       <input type="number" min="0" step="0.1" value={formData.parachuteGlideRatio ?? 0} onChange={(e) => updateField('parachuteGlideRatio', Number(e.target.value) || 0)} className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none cursor-help" aria-label="Parachute glide ratio" title="Glide ratio parasut — dari performa parasut/POH (mis. 1:1, 2:1). Dipakai vektor B.8 glide parasut: jarak horizontal = tinggi × glide ratio." />
                     ) : <span className="w-20 text-right text-slate-500">-</span>}
-                    <span className="text-slate-400 font-sans text-xs w-4"></span>
+                    <span className="text-slate-400 font-sans text-[9px] w-4"></span>
                   </div>
                 )}
               </div>
@@ -885,7 +885,7 @@ export default function AeronauticalDriftWorksheet({
                       onChange={(e) => updateField('aircraftTASgKts', Number(e.target.value) || 0)}
                       className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none"
                     />
-                    <span className="text-slate-600 font-sans text-xs">kts</span>
+                    <span className="text-slate-600 font-sans text-[9px]">kts</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -893,7 +893,7 @@ export default function AeronauticalDriftWorksheet({
                     {formData.parachuteType === 'steerable' ? (
                       <input type="number" min="0" step="1" value={formData.parachuteTASgKts ?? 0} onChange={(e) => updateField('parachuteTASgKts', Number(e.target.value) || 0)} className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none cursor-help" aria-label="Parachute glide TAS" title="TAS turun parasut (kts) — dari performa parasut; dipakai durasi turun B.9 dan vektor drift angin B.11 (Appendix K-6/K-7)." />
                     ) : <span className="w-20 text-right text-slate-500">-</span>}
-                    <span className="text-slate-600 font-sans text-xs">kts</span>
+                    <span className="text-slate-600 font-sans text-[9px]">kts</span>
                   </div>
                 )}
               </div>
@@ -907,7 +907,7 @@ export default function AeronauticalDriftWorksheet({
                   <span className="text-slate-800">
                     Rate of descent (rated) ((TASg × 101)/gr for aircraft)
                   </span>
-                  <div className="text-[10px] text-slate-500 italic">
+                  <div className="text-[9px] text-slate-500 italic">
                     (aircraft: rumus konstanta 101; parachutes: nilai Table N-13 — pilih jenis di bagian atas, tanpa interpolasi)
                   </div>
                   {/* Catatan sumber N-13 pindah ke sisi kiri agar kolom nilai kanan tetap satu baris. */}
@@ -924,7 +924,7 @@ export default function AeronauticalDriftWorksheet({
                     <span className="w-20 font-bold text-blue-950 border-b border-dotted border-slate-700 text-right pr-1">
                       {formatNum4(results.aircraftRateOfDescentFtMin)}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">ft/min</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft/min</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -938,7 +938,7 @@ export default function AeronauticalDriftWorksheet({
                       className="w-20 font-bold text-blue-900 border-b border-dotted border-slate-700 bg-transparent text-right pr-1 focus:outline-none"
                       aria-label="Parachute rate of descent from table N-13"
                     />
-                    <span className="text-slate-600 font-sans text-xs">ft/min</span>
+                    <span className="text-slate-600 font-sans text-[9px]">ft/min</span>
                   </div>
                 )}
               </div>
@@ -950,7 +950,7 @@ export default function AeronauticalDriftWorksheet({
                 <span className="w-4 shrink-0 font-bold text-slate-900">7</span>
                 <div className="min-w-0">
                   <span className="text-slate-800">Time of descent (td = Alt Loss/rated)</span>
-                  <div className="text-[10px] text-slate-500 italic">
+                  <div className="text-[9px] text-slate-500 italic">
                     (hasil desimal; dibulatkan SETENGAH-KE-ATAS ke menit utuh — nilai bulat dipakai B.13 dan waktu distress worksheet ASW)
                   </div>
                 </div>
@@ -961,7 +961,7 @@ export default function AeronauticalDriftWorksheet({
                     <span className="font-bold text-blue-950 border-b border-dotted border-slate-700 pr-1">
                       {formatNum4(results.aircraftTimeOfDescentMin)}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">min</span>
+                    <span className="text-slate-600 font-sans text-[9px]">min</span>
                     {/* Hitungan pembulatan inline — satu baris dengan nilai */}
                     {formData.useAircraftGlide && results.aircraftRateOfDescentFtMin > 0 && (
                       <span className="ml-1 text-[9px] leading-none text-slate-600">
@@ -975,7 +975,7 @@ export default function AeronauticalDriftWorksheet({
                     <span className="font-bold text-blue-950 border-b border-dotted border-slate-700 pr-1">
                       {formatNum4(results.parachuteTimeOfDescentMin)}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">min</span>
+                    <span className="text-slate-600 font-sans text-[9px]">min</span>
                     {formData.useParachute && results.parachuteRateOfDescentFtMin > 0 && (
                       <span className="ml-1 text-[9px] leading-none text-slate-600">
                         ({formatFt(results.parachuteAltLossFt)} ÷ {formatNum4(results.parachuteRateOfDescentFtMin)} → <b>{roundHalfUpToMinute(results.parachuteTimeOfDescentMin)} min</b>)
@@ -998,7 +998,7 @@ export default function AeronauticalDriftWorksheet({
                     <span className="w-20 font-bold text-blue-950 border-b border-dotted border-slate-700 text-right pr-1">
                       {formatNum4(results.aircraftGlideDistanceNm)}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">NM</span>
+                    <span className="text-slate-600 font-sans text-[9px]">NM</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -1006,7 +1006,7 @@ export default function AeronauticalDriftWorksheet({
                     <span className="w-20 font-bold text-blue-950 border-b border-dotted border-slate-700 text-right pr-1">
                       {formatNum4(results.parachuteGlideDistanceNm)}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">NM</span>
+                    <span className="text-slate-600 font-sans text-[9px]">NM</span>
                   </div>
                 )}
               </div>
@@ -1066,7 +1066,7 @@ export default function AeronauticalDriftWorksheet({
                 <span className="w-4 shrink-0 font-bold text-slate-900">10</span>
                 <div className="min-w-0">
                   <span className="text-slate-800">Average wind aloft during glide (AWAg)</span>
-                  <div className="text-[10px] text-slate-500 italic">
+                  <div className="text-[9px] text-slate-500 italic">
                     (attach Average wind aloft worksheet)
                   </div>
                 </div>
@@ -1103,11 +1103,11 @@ export default function AeronauticalDriftWorksheet({
                     <span className="font-bold text-blue-950 border-b border-dotted border-slate-700 px-1">
                       {formData.awaIsValid ? downwindDir.toFixed(0).padStart(3, '0') : '-'}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">°T</span>
+                    <span className="text-slate-600 font-sans text-[9px]">°T</span>
                     <span className="font-bold text-blue-950 border-b border-dotted border-slate-700 px-1 ml-1">
                       {formData.awaIsValid ? results.aircraftWindDisplacementNm.toFixed(2) : '-'}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">NM</span>
+                    <span className="text-slate-600 font-sans text-[9px]">NM</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -1115,11 +1115,11 @@ export default function AeronauticalDriftWorksheet({
                     <span className="font-bold text-blue-950 border-b border-dotted border-slate-700 px-1">
                       {formData.awaIsValid ? downwindDir.toFixed(0).padStart(3, '0') : '-'}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">°T</span>
+                    <span className="text-slate-600 font-sans text-[9px]">°T</span>
                     <span className="font-bold text-blue-950 border-b border-dotted border-slate-700 px-1 ml-1">
                       {formData.awaIsValid ? results.parachuteWindDisplacementNm.toFixed(2) : '-'}
                     </span>
-                    <span className="text-slate-600 font-sans text-xs">NM</span>
+                    <span className="text-slate-600 font-sans text-[9px]">NM</span>
                   </div>
                 )}
               </div>
@@ -1139,11 +1139,11 @@ export default function AeronauticalDriftWorksheet({
                     <span className="font-black text-blue-950 border-b-2 border-slate-900 px-1">
                       {results.positionValid && formData.useAircraftGlide ? results.aircraftGlideDisplacementVector.dir.toFixed(1).padStart(5, '0') : '-'}
                     </span>
-                    <span className="text-slate-800 font-sans text-xs">°T</span>
+                    <span className="text-slate-800 font-sans text-[9px]">°T</span>
                     <span className="font-black text-blue-950 border-b-2 border-slate-900 px-1 ml-1">
                       {results.positionValid && formData.useAircraftGlide ? results.aircraftGlideDisplacementVector.mag.toFixed(2) : '-'}
                     </span>
-                    <span className="text-slate-800 font-sans text-xs">NM</span>
+                    <span className="text-slate-800 font-sans text-[9px]">NM</span>
                   </div>
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
@@ -1151,11 +1151,11 @@ export default function AeronauticalDriftWorksheet({
                     <span className="font-black text-blue-950 border-b-2 border-slate-900 px-1">
                       {results.positionValid && formData.useParachute ? results.parachuteDisplacementVector.dir.toFixed(1).padStart(5, '0') : '-'}
                     </span>
-                    <span className="text-slate-800 font-sans text-xs">°T</span>
+                    <span className="text-slate-800 font-sans text-[9px]">°T</span>
                     <span className="font-black text-blue-950 border-b-2 border-slate-900 px-1 ml-1">
                       {results.positionValid && formData.useParachute ? results.parachuteDisplacementVector.mag.toFixed(2) : '-'}
                     </span>
-                    <span className="text-slate-800 font-sans text-xs">NM</span>
+                    <span className="text-slate-800 font-sans text-[9px]">NM</span>
                   </div>
                 )}
               </div>
@@ -1168,7 +1168,7 @@ export default function AeronauticalDriftWorksheet({
                 <span className="min-w-0 text-slate-800">
                   Date/time at end of glide (incident date/time + time of descent)
                 </span>
-                <div className="min-w-0 text-[10px] text-slate-500 italic">
+                <div className="min-w-0 text-[9px] text-slate-500 italic">
                   (rumus: A.1 + hasil pembulatan B.7 — td desimal dibulatkan setengah-ke-atas ke menit, suffix Z dipertahankan)
                 </div>
               </div>
@@ -1209,14 +1209,14 @@ export default function AeronauticalDriftWorksheet({
                   <span className="text-slate-950 font-bold">
                     Latitude, longitude at end of glide
                   </span>
-                  <div className="text-[10px] text-slate-500 italic max-w-md">
+                  <div className="text-[9px] text-slate-500 italic max-w-md">
                     (If descent heading is unknown, leave blank and enter the sum of the aircraft and parachute glide distances into the Total probable error of position worksheet at A.5)
                   </div>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-6 whitespace-nowrap font-mono">
                 {(viewMode === 'dual' || viewMode === 'aircraft') && (
-                  <div className="text-right text-[11px] font-bold text-blue-950">
+                  <div className="text-right text-[9px] font-bold text-blue-950">
                     {results.positionValid && formData.useAircraftGlide
                       ? `${formatDMS(results.aircraftEndGlidePos.lat, false)}, ${formatDMS(results.aircraftEndGlidePos.lng, true)}`
                       : '-'}
@@ -1224,7 +1224,7 @@ export default function AeronauticalDriftWorksheet({
                 )}
                 {(viewMode === 'dual' || viewMode === 'parachute') && (
                   <div
-                    className="rounded border border-emerald-300 bg-emerald-50/80 px-1 py-0.5 text-right text-[11px]"
+                    className="rounded border border-emerald-300 bg-emerald-50/80 px-1 py-0.5 text-right text-[9px]"
                     title="Hasil geodesik (B.14) — pembacaan manual UPS dapat berbeda"
                   >
                     <span className="text-[9px] font-bold uppercase text-emerald-800">geodesik:</span>{' '}
@@ -1241,7 +1241,7 @@ export default function AeronauticalDriftWorksheet({
         </div>
 
         {/* Panduan ADW — asal angka & ketentuan (number provenance) */}
-        <div className="rounded border border-slate-200 bg-slate-50 p-3 text-[11px]">
+        <div className="rounded border border-slate-200 bg-slate-50 p-3 text-[9px]">
           <div className="mb-1 font-bold text-slate-900">Asal angka &amp; ketentuan (Panduan ADW)</div>
           <ul className="list-disc space-y-0.5 pl-4 text-slate-600">
             <li><b>B.1/B.2</b> — Soal Kasus; Altmin jangan di-default 0 bila tidak diketahui; valid: Altmax ≥ Altmin.</li>
@@ -1262,12 +1262,12 @@ export default function AeronauticalDriftWorksheet({
         </div>
 
         {/* Handover & Action Banner */}
-        <div className="bg-slate-50 border border-slate-300 rounded p-3 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
+        <div className="bg-slate-50 border border-slate-300 rounded p-3 flex flex-wrap items-center justify-between gap-3 text-[9px] print:hidden">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
             <div>
               <span className="font-bold text-slate-900">{results.positionValid ? 'Landing position (geodesic result):' : 'Landing position not available:'}</span>
-              <p className="text-slate-600 font-mono text-[11px]">
+              <p className="text-slate-600 font-mono text-[9px]">
                 {results.positionValid
                   ? `${formatDMS(results.landingPos.lat, false)}, ${formatDMS(results.landingPos.lng, true)} | Pergeseran total ${results.totalDisplacementNm.toFixed(2)} NM pada ${results.totalDisplacementDir.toFixed(1)}°T`
                   : 'Periksa data yang diperlukan; posisi koordinat tidak ditebak dari nilai yang belum tersedia.'}
@@ -1278,18 +1278,18 @@ export default function AeronauticalDriftWorksheet({
             type="button"
             disabled={!results.positionValid}
             onClick={() => results.positionValid && onResults?.(results)}
-            className="flex items-center gap-1.5 bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-bold px-3 py-1.5 rounded text-xs transition-colors shadow-2xs"
+            className="flex items-center gap-1.5 bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-bold px-3 py-1.5 rounded text-[9px] transition-colors shadow-2xs"
           >
             Terapkan Jadi LKP Operasi <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
         {/* Running Document Footer (Appendix K-6 Authentic Running Footer) */}
-        <div className="pt-3 border-t-2 border-slate-900 flex items-center justify-between text-[11px] font-bold text-slate-800">
+        <div className="pt-3 border-t-2 border-slate-900 flex items-center justify-between text-[9px] font-bold text-slate-800">
           <span className="font-mono">K-6</span>
           <span className="tracking-wide">WORKSHEET AERONAUTICAL DRIFT</span>
         </div>
-        <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+        <div className="flex items-center justify-between text-[9px] text-slate-400 font-mono">
           <span>SAR Planning | Angkatan XXXVIII</span>
           <span>Downloaded by: (dev) Foe &bull; IF961E.indb 6</span>
         </div>

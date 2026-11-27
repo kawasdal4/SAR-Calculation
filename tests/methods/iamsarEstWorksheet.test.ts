@@ -77,6 +77,43 @@ describe('chartMinutesNm (skala peta 1 menit = 1 NM)', () => {
 // Engine OSE udara — paritas contoh template 'OSE Formula _INA'
 // ---------------------------------------------------------------------------
 
+describe('fail-closed CSP/Exit kosong (0,0 = marker belum diisi)', () => {
+  test('udara: CSP/Exit {0,0} → transit 0, TSF/OSE null (bukan transit ke Teluk Guinea)', () => {
+    const input = baseAsset({
+      airEngineType: 'turbine',
+      tafCondition: 'inter',
+      homeBasePos: { lat: 3.6167, lng: 125.4083 },
+    });
+    const r = computeEstAirWorksheet(input, { lat: 0, lng: 0 }, { lat: 0, lng: 0 });
+    expect(r.transitGoDistanceNm).toBe(0);
+    expect(r.transitBackDistanceNm).toBe(0);
+    expect(r.transitGoHours).toBe(0);
+    expect(r.transitBackHours).toBe(0);
+    expect(r.tsfMinutes).toBeNull();
+    expect(r.oseMinutes).toBeNull();
+    expect(r.oseHours).toBeNull();
+    expect(r.notes.some((n) => n.includes('CSP / Exit Point belum diisi'))).toBe(true);
+  });
+  test('laut: salah satu titik kosong → TSF/OSE null (fail-closed, kedua titik wajib)', () => {
+    const input = baseAsset({
+      type: 'rescue-vessel',
+      homeBasePos: { lat: -6.1, lng: 106.9 },
+    });
+    const r = computeEstMaritimeWorksheet(input, { lat: 0, lng: 0 }, { lat: -6.2, lng: 107.0 });
+    expect(r.transitGoDistanceNm).toBe(0);
+    expect(r.transitBackDistanceNm).toBeGreaterThan(0); // leg exit tetap terukur
+    expect(r.tsfMinutes).toBeNull(); // TSF butuh KEDUA titik — bukan Tr Back saja
+    expect(r.oseMinutes).toBeNull();
+    expect(r.notes.some((n) => n.includes('CSP / Exit Point belum diisi'))).toBe(true);
+  });
+  test('sah: CSP/Exit benar-benar terisi → perilaku penuh tak berubah', () => {
+    const input = baseAsset({ airEngineType: 'turbine', tafCondition: 'cerah' });
+    const r = computeEstAirWorksheet(input, { lat: 0, lng: 1 }, { lat: 0, lng: 1 });
+    expect(r.tsfMinutes).not.toBeNull();
+    expect(r.oseMinutes).not.toBeNull();
+  });
+});
+
 describe('computeEstAirWorksheet (engine AusSAR tanpa EST)', () => {
   test('contoh template _INA: piston, E=240, TAS=180, Sgo=Sback=60 NM → TSF 91, OSE 149', () => {
     // S go 60 NM = 1° longitude di ekuator; S back 60 NM. TAF cerah = 0 menit

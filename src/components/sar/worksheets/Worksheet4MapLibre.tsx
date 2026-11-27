@@ -100,9 +100,9 @@ function addFacilityLayers(map: maplibregl.Map, visible: boolean): void {
 /** Deskripsi popup untuk satu fasilitas/kantor (mirip airportDescription). */
 function facilityDescription(properties: Record<string, unknown>): HTMLElement {
   const root = document.createElement('div');
-  root.className = 'w-64 space-y-1 text-xs text-slate-800';
+  root.className = 'w-64 space-y-1 text-[9px] text-slate-800';
   const title = document.createElement('strong');
-  title.className = 'block text-sm text-slate-950';
+  title.className = 'block text-[9px] text-slate-950';
   title.textContent = String(properties.name ?? 'Fasilitas');
   root.appendChild(title);
   const category = document.createElement('div');
@@ -292,9 +292,9 @@ function toDMS(value: number, axis: 'lat' | 'lng'): string {
 
 function airportDescription(properties: Record<string, unknown>, position: maplibregl.LngLat): HTMLElement {
   const root = document.createElement('div');
-  root.className = 'w-64 space-y-1 text-xs text-slate-800';
+  root.className = 'w-64 space-y-1 text-[9px] text-slate-800';
   const title = document.createElement('strong');
-  title.className = 'block text-sm text-slate-950';
+  title.className = 'block text-[9px] text-slate-950';
   title.textContent = String(properties.name ?? properties.name_label_full ?? properties.name_label ?? 'Bandara');
   root.appendChild(title);
 
@@ -527,9 +527,9 @@ function addMefLayers(map: maplibregl.Map, visible: boolean): void {
 
 function mefDescription(properties: Record<string, unknown>): HTMLElement {
   const root = document.createElement('div');
-  root.className = 'w-72 space-y-1 text-xs text-slate-800';
+  root.className = 'w-72 space-y-1 text-[9px] text-slate-800';
   const title = document.createElement('strong');
-  title.className = 'block text-sm text-slate-950';
+  title.className = 'block text-[9px] text-slate-950';
   title.textContent = `MEF turunan DEM · ${String(properties.mef_label ?? '-')}`;
   root.appendChild(title);
   const rows: Array<[string, unknown]> = [
@@ -915,46 +915,46 @@ export default function Worksheet4MapLibre({
       <div ref={containerRef} className="h-full w-full" style={{ height: '100%', width: '100%' }} role="application" aria-label="Peta Worksheet 4 dengan overlay graticule ONC dan MEF turunan DEM" />
       <div className={`worksheet4-overlay-panel absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1 rounded bg-white/95 p-1.5 shadow transition-opacity duration-200 ${hideAll ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
         <label className="sr-only" htmlFor="worksheet4-basemap">Basemap</label>
-        <select id="worksheet4-basemap" value={basemap} onChange={(event) => setBasemap(event.target.value as BasemapChoice)} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs">
+        <select id="worksheet4-basemap" value={basemap} onChange={(event) => setBasemap(event.target.value as BasemapChoice)} className="rounded border border-slate-300 bg-white px-2 py-1 text-[9px]">
           <option value="osm">OpenStreetMap</option>
           <option value="opentopomap">OpenTopoMap</option>
         </select>
-        <label className="flex items-center gap-1 px-1 text-xs text-slate-800">
+        <label className="flex items-center gap-1 px-1 text-[9px] text-slate-800">
           <input type="checkbox" checked={airportsVisible} onChange={(event) => setAirportsVisible(event.target.checked)} />
           Bandara OpenAIP
         </label>
-        <label className="flex items-center gap-1 px-1 text-xs text-slate-800">
+        <label className="flex items-center gap-1 px-1 text-[9px] text-slate-800">
           <input type="checkbox" checked={graticuleVisible} onChange={(event) => setGraticuleVisible(event.target.checked)} />
           Graticule ONC
         </label>
-        <label className="flex items-center gap-1 px-1 text-xs text-slate-800">
+        <label className="flex items-center gap-1 px-1 text-[9px] text-slate-800">
           <input type="checkbox" checked={mefVisible} onChange={(event) => { setMefVisible(event.target.checked); setMefStatus(''); }} />
           MEF DEM
         </label>
         <label className="sr-only" htmlFor="worksheet4-mef-grid">Ukuran kotak MEF</label>
-        <select id="worksheet4-mef-grid" value={mefGridSize} onChange={(event) => { setMefData(null); setMefStatus(''); setMefGridSize(event.target.value as MefGridSize); }} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" disabled={!mefVisible}>
+        <select id="worksheet4-mef-grid" value={mefGridSize} onChange={(event) => { setMefData(null); setMefStatus(''); setMefGridSize(event.target.value as MefGridSize); }} className="rounded border border-slate-300 bg-white px-2 py-1 text-[9px]" disabled={!mefVisible}>
           <option value="1deg">MEF 1°</option>
           <option value="30min">MEF 30′</option>
           <option value="15min">MEF 15′</option>
         </select>
-        <label className="flex items-center gap-1 px-1 text-xs text-slate-800" title="Batas wilayah kerja 43 KANSAR — referensi latihan (upload KMZ 9 Okt 2021)">
+        <label className="flex items-center gap-1 px-1 text-[9px] text-slate-800" title="Batas wilayah kerja 43 KANSAR — referensi latihan (upload KMZ 9 Okt 2021)">
           <input type="checkbox" checked={kansarVisible} onChange={(event) => { setKansarVisible(event.target.checked); setKansarStatus(''); }} />
           Batas KANSAR
         </label>
-        <label className="flex items-center gap-1 px-1 text-xs text-slate-800" title={`170 fasilitas transportasi (bandara/pelabuhan/dermaga) + ${SAR_OFFICES.length} kantor SAR hasil audit pemilik (43 KANSAR + Kantor Pusat, UNVERIFIED bukan GNSS) — referensi, bukan data operasi resmi`}>
+        <label className="flex items-center gap-1 px-1 text-[9px] text-slate-800" title={`170 fasilitas transportasi (bandara/pelabuhan/dermaga) + ${SAR_OFFICES.length} kantor SAR hasil audit pemilik (43 KANSAR + Kantor Pusat, UNVERIFIED bukan GNSS) — referensi, bukan data operasi resmi`}>
           <input type="checkbox" checked={facilitiesVisible} onChange={(event) => setFacilitiesVisible(event.target.checked)} />
           Fasilitas &amp; Kantor SAR
         </label>
-        <label className="flex items-center gap-1 px-1 text-xs text-slate-800" title="6 pangkalan SRU Basarnas (preset aplikasi: Tanjung Priok, Muara Baru, Merak, Benoa, Makassar, Sorong)">
+        <label className="flex items-center gap-1 px-1 text-[9px] text-slate-800" title="6 pangkalan SRU Basarnas (preset aplikasi: Tanjung Priok, Muara Baru, Merak, Benoa, Makassar, Sorong)">
           <input type="checkbox" checked={sruBasesVisible} onChange={(event) => setSruBasesVisible(event.target.checked)} />
           Pangkalan SRU
         </label>
         {ONC_SCAN_TILE_URL ? <>
-          <label className="flex items-center gap-1 px-1 text-xs text-slate-800">
+          <label className="flex items-center gap-1 px-1 text-[9px] text-slate-800">
             <input type="checkbox" checked={scanVisible} onChange={(event) => setScanVisible(event.target.checked)} />
             Scan ONC
           </label>
-          <label className="flex items-center gap-1 px-1 text-[10px] text-slate-700" title="Transparansi scan ONC">
+          <label className="flex items-center gap-1 px-1 text-[9px] text-slate-700" title="Transparansi scan ONC">
             Opasitas <input aria-label="Transparansi scan ONC" type="range" min="0" max="1" step="0.05" value={scanOpacity} onChange={(event) => setScanOpacity(Number(event.target.value))} className="w-16" />
           </label>
         </> : null}
@@ -963,14 +963,14 @@ export default function Worksheet4MapLibre({
         <div className="font-bold">ONC 1:1.000.000</div>
         <div>1 cm = 10 km · rasio cetak</div>
       </div>
-      {cursor && !hideAll && <div className="absolute left-2 bottom-11 z-10 max-w-[calc(100%-1rem)] rounded bg-white/95 px-2 py-1 font-mono text-[10px] text-slate-800 shadow" aria-live="polite">{cursor}</div>}
+      {cursor && !hideAll && <div className="absolute left-2 bottom-11 z-10 max-w-[calc(100%-1rem)] rounded bg-white/95 px-2 py-1 font-mono text-[9px] text-slate-800 shadow" aria-live="polite">{cursor}</div>}
       {kansarHover && !hideAll && kansarVisible && (
-        <div className="absolute left-2 bottom-20 z-10 rounded border border-amber-300 bg-amber-50/95 px-2 py-1 text-[10px] font-medium text-amber-950 shadow" aria-live="polite">
+        <div className="absolute left-2 bottom-20 z-10 rounded border border-amber-300 bg-amber-50/95 px-2 py-1 text-[9px] font-medium text-amber-950 shadow" aria-live="polite">
           Batas wilayah KANSAR {kansarHover} — referensi latihan
         </div>
       )}
-      {kansarStatus && kansarVisible && !hideAll && <div role="status" className="absolute right-2 top-14 z-10 max-w-xs rounded border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow">{kansarStatus}</div>}
-      {tileError && !hideAll && <div role="status" className="absolute right-2 top-14 z-10 max-w-xs rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 shadow">{tileError}</div>}
+      {kansarStatus && kansarVisible && !hideAll && <div role="status" className="absolute right-2 top-14 z-10 max-w-xs rounded border border-slate-200 bg-white px-3 py-2 text-[9px] text-slate-700 shadow">{kansarStatus}</div>}
+      {tileError && !hideAll && <div role="status" className="absolute right-2 top-14 z-10 max-w-xs rounded border border-amber-300 bg-amber-50 px-3 py-2 text-[9px] text-amber-950 shadow">{tileError}</div>}
       <button
         type="button"
         onClick={() => setHideAll((current) => !current)}
@@ -984,8 +984,8 @@ export default function Worksheet4MapLibre({
         </svg>
       </button>
     </div>
-    {mefVisible && !hideAll && <div role="status" className="mt-1 rounded border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-700">{mefStatus || 'Memuat data MEF…'} {mefStatus && <span className="font-medium text-amber-900">{MEF_WARNING}</span>}</div>}
-    {!hideAll && <p className="mt-1 text-[10px] leading-snug text-amber-800">{MEF_WARNING}</p>}
+    {mefVisible && !hideAll && <div role="status" className="mt-1 rounded border border-slate-200 bg-white px-2 py-1 text-[9px] text-slate-700">{mefStatus || 'Memuat data MEF…'} {mefStatus && <span className="font-medium text-amber-900">{MEF_WARNING}</span>}</div>}
+    {!hideAll && <p className="mt-1 text-[9px] leading-snug text-amber-800">{MEF_WARNING}</p>}
     <style jsx global>{`
       .worksheet4-map-hide-all .maplibregl-ctrl-top-right,
       .worksheet4-map-hide-all .maplibregl-ctrl-bottom-left {

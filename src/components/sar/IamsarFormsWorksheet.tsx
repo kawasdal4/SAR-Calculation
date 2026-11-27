@@ -71,7 +71,7 @@ export default function IamsarFormsWorksheet() {
   const setValue = (id: string, value: string) =>
     setState((prev) => ({ ...prev, inputs: { ...prev.inputs, values: { ...prev.inputs.values, [id]: value } } }));
 
-  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-mono focus:border-emerald-500 focus:outline-none';
+  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-mono focus:border-emerald-500 focus:outline-none';
 
   const fillSample = () =>
     setState((prev) => ({
@@ -86,10 +86,10 @@ export default function IamsarFormsWorksheet() {
     <div className="rounded-xl border border-slate-300 bg-white shadow-sm overflow-hidden" key="iamsar-forms">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white">
             IAMSAR · FORM
           </span>
-          <span className="text-xs font-bold text-slate-800">
+          <span className="text-[10px] font-bold text-slate-800">
             Form Vol III — SITREP / Briefing / Search Action Plan
           </span>
         </div>
@@ -101,7 +101,7 @@ export default function IamsarFormsWorksheet() {
         <div className="space-y-3">
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                 Pilih form &amp; isi
               </h3>
               <ProvenanceBadge status="VERIFIED" source="App. D/E/F" />
@@ -179,7 +179,7 @@ export default function IamsarFormsWorksheet() {
           {/* Checklist + worksheet lines (referensi, 6H) */}
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                 Checklist pesawat jamak (App. F — 17 tugas)
               </h3>
               <ProvenanceBadge status="VERIFIED" source="App. F" />
@@ -227,7 +227,7 @@ export default function IamsarFormsWorksheet() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                   {computed.built?.form ?? 'Form'}
                 </h3>
                 <ProvenanceBadge status="DERIVED" source="Vol III" />
@@ -299,7 +299,7 @@ export default function IamsarFormsWorksheet() {
                   </div>
                   <div className="mt-0.5 space-y-0.5">
                     {sec.fields.map((f) => (
-                      <div key={f.id} className="flex gap-1.5 text-[11px]">
+                      <div key={f.id} className="flex gap-1.5 text-[10px]">
                         <span className="w-1/2 shrink-0 text-slate-500">{f.label}{f.required ? ' *' : ''}</span>
                         <span
                           className={cn(

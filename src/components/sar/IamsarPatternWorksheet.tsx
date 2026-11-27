@@ -93,7 +93,7 @@ export default function IamsarPatternWorksheet() {
   const set = <K extends keyof IamsarPatternInputs>(field: K, value: IamsarPatternInputs[K]) =>
     setState((prev) => ({ ...prev, inputs: { ...prev.inputs, [field]: value } }));
 
-  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-mono focus:border-emerald-500 focus:outline-none';
+  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-mono focus:border-emerald-500 focus:outline-none';
   const selectCls = cn(inputCls, 'font-sans');
 
   const field = (label: string, key: keyof IamsarPatternInputs) => (
@@ -130,10 +130,10 @@ export default function IamsarPatternWorksheet() {
     <div className="rounded-xl border border-slate-300 bg-white shadow-sm overflow-hidden" key="iamsar-pattern">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white">
             IAMSAR · POLA
           </span>
-          <span className="text-xs font-bold text-slate-800">
+          <span className="text-[10px] font-bold text-slate-800">
             Search Pattern &amp; Plotting — §5.5/§5.6 (VS/SS/PS/CS/CSC + TSR/TSN)
           </span>
         </div>
@@ -145,7 +145,7 @@ export default function IamsarPatternWorksheet() {
         <div className="space-y-3">
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                 Datum &amp; sumber geometri
               </h3>
               <ProvenanceBadge status="VERIFIED" source="§5.5/§5.6" />
@@ -200,7 +200,7 @@ export default function IamsarPatternWorksheet() {
           {inputs.mode === 'pattern' ? (
             <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                   Parameter geometrik ({inputs.code})
                 </h3>
                 <ProvenanceBadge status="VERIFIED" source={PATTERN_EDITION} />
@@ -238,7 +238,7 @@ export default function IamsarPatternWorksheet() {
               </div>
               {/* Arah LKP → Datum (permintaan operator): kemiringan pola
                   disamakan dengan arah LKP worksheet Datum → Titik Datum. */}
-              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[11px] text-violet-900">
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[10px] text-violet-900">
                 <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 {lkpDatum.bearingDegT !== null && lkpDatum.datum ? (
                   <>
@@ -266,7 +266,7 @@ export default function IamsarPatternWorksheet() {
           ) : (
             <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                   Track line (jalur pesawat/kapal hilang)
                 </h3>
                 <ProvenanceBadge status="VERIFIED" source="§5.6 TSR/TSN" />
@@ -302,7 +302,7 @@ export default function IamsarPatternWorksheet() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                   Pattern result
                 </h3>
                 <ProvenanceBadge status="DERIVED" source="engine §5.5/§5.6" />
@@ -335,9 +335,9 @@ export default function IamsarPatternWorksheet() {
               </div>
             </div>
             {computed.error ? (
-              <p className="mt-2 text-xs text-red-700">{computed.error}</p>
+              <p className="mt-2 text-[10px] text-red-700">{computed.error}</p>
             ) : computed.result ? (
-              <div className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
+              <div className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-[10px] text-slate-800">
                 <span>Pattern</span><span className="text-right">{computed.result.code} — {computed.result.name}</span>
                 <span>CSP</span>
                 <span className="text-right">{computed.result.csp.lat.toFixed(4)}, {computed.result.csp.lng.toFixed(4)}</span>

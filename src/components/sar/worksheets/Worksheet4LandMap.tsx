@@ -1054,7 +1054,7 @@ export default function Worksheet4LandMap({ center, zoom = 12, markers = [], lin
       <style>{CSS}</style>
       {/* Pemilih basemap + tombol layar penuh + pemberitahuan fallback otomatis */}
       <div className="land-map-toolbar mb-1.5 flex flex-wrap items-center gap-1.5 print:hidden" role="group" aria-label="Basemap peta darat">
-        <span className="text-[11px] font-bold text-slate-700">Basemap:</span>
+        <span className="text-[10px] font-bold text-slate-700">Basemap:</span>
         {BASEMAPS.map((b) => (
           <button
             key={b.id}
@@ -1062,7 +1062,7 @@ export default function Worksheet4LandMap({ center, zoom = 12, markers = [], lin
             onClick={() => selectBasemap(b.id)}
             aria-pressed={basemapId === b.id}
             title={`Basemap ${b.label}`}
-            className={`px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors ${basemapId === b.id ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+            className={`px-2 py-0.5 rounded border text-[10px] font-semibold transition-colors ${basemapId === b.id ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}
           >
             {b.label}
           </button>

@@ -264,7 +264,7 @@ export default function SearchPlanWorksheet({
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
           <div>
-            <Label className="text-xs">Search Facility Type</Label>
+            <Label className="text-[10px]">Search Facility Type</Label>
             <Select value={facilityType} onValueChange={(v) => setFacilityType(v as SearchFacilityType)}>
               <SelectTrigger className="h-9">
                 <SelectValue />
@@ -279,7 +279,7 @@ export default function SearchPlanWorksheet({
             </Select>
           </div>
           <div>
-            <Label className="text-xs">Search Object</Label>
+            <Label className="text-[10px]">Search Object</Label>
             <Select value={searchObject} onValueChange={(v) => setSearchObject(v as SearchObjectCategory)}>
               <SelectTrigger className="h-9">
                 <SelectValue />
@@ -294,19 +294,19 @@ export default function SearchPlanWorksheet({
             </Select>
           </div>
           <div>
-            <Label className="text-xs">Meteorological Visibility (NM)</Label>
+            <Label className="text-[10px]">Meteorological Visibility (NM)</Label>
             <NumberInput value={visibility} onChange={setVisibility} />
           </div>
           <div>
-            <Label className="text-xs">Wind Speed (kts)</Label>
+            <Label className="text-[10px]">Wind Speed (kts)</Label>
             <NumberInput value={windSpeed} onChange={setWindSpeed} />
           </div>
           <div>
-            <Label className="text-xs">Search Altitude (ft) — aircraft only</Label>
+            <Label className="text-[10px]">Search Altitude (ft) — aircraft only</Label>
             <NumberInput value={altitudeFt} onChange={setAltitudeFt} />
           </div>
           <div>
-            <Label className="text-xs">Search Number ({'\u200b'}<TableRefText
+            <Label className="text-[10px]">Search Number ({'\u200b'}<TableRefText
               request={{
                 docId: 'appendix-i',
                 page: 11,
@@ -348,14 +348,14 @@ export default function SearchPlanWorksheet({
           <Table>
             <TableHeader className="bg-slate-50">
               <TableRow>
-                <TableHead className="text-xs">Facility</TableHead>
-                <TableHead className="text-xs">Speed (kts)</TableHead>
-                <TableHead className="text-xs">On-scene Endurance (h)</TableHead>
-                <TableHead className="text-xs">Daylight (h)</TableHead>
-                <TableHead className="text-xs">T (search endurance)</TableHead>
-                <TableHead className="text-xs">W (NM)</TableHead>
-                <TableHead className="text-xs">Z (NM²)</TableHead>
-                <TableHead className="text-xs w-10"></TableHead>
+                <TableHead className="text-[10px]">Facility</TableHead>
+                <TableHead className="text-[10px]">Speed (kts)</TableHead>
+                <TableHead className="text-[10px]">On-scene Endurance (h)</TableHead>
+                <TableHead className="text-[10px]">Daylight (h)</TableHead>
+                <TableHead className="text-[10px]">T (search endurance)</TableHead>
+                <TableHead className="text-[10px]">W (NM)</TableHead>
+                <TableHead className="text-[10px]">Z (NM²)</TableHead>
+                <TableHead className="text-[10px] w-10"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -366,7 +366,7 @@ export default function SearchPlanWorksheet({
                       type="text"
                       value={r.facility.name}
                       onChange={(e) => updateFacility(i, 'name', e.target.value)}
-                      className="h-8 w-full px-2 text-xs rounded border border-slate-200 bg-white" suppressHydrationWarning
+                      className="h-8 w-full px-2 text-[10px] rounded border border-slate-200 bg-white" suppressHydrationWarning
                     />
                   </TableCell>
                   <TableCell>
@@ -378,9 +378,9 @@ export default function SearchPlanWorksheet({
                   <TableCell>
                     <NumberInput value={r.facility.daylightHours} onChange={(v) => updateFacility(i, 'daylightHours', v)} />
                   </TableCell>
-                  <TableCell className="text-xs font-mono text-slate-600">{r.T.toFixed(2)}</TableCell>
-                  <TableCell className="text-xs font-mono text-slate-600">{sweep.W.toFixed(2)}</TableCell>
-                  <TableCell className="text-xs font-mono font-semibold text-emerald-700">{r.Z.toFixed(0)}</TableCell>
+                  <TableCell className="text-[10px] font-mono text-slate-600">{r.T.toFixed(2)}</TableCell>
+                  <TableCell className="text-[10px] font-mono text-slate-600">{sweep.W.toFixed(2)}</TableCell>
+                  <TableCell className="text-[10px] font-mono font-semibold text-emerald-700">{r.Z.toFixed(0)}</TableCell>
                   <TableCell>
                     <Button
                       variant="ghost"
@@ -413,7 +413,7 @@ export default function SearchPlanWorksheet({
       >
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
           <div>
-            <Label className="text-xs">Datum Type</Label>
+            <Label className="text-[10px]">Datum Type</Label>
             <Select value={datumType} onValueChange={(v) => setDatumType(v as DatumType)}>
               <SelectTrigger className="h-9">
                 <SelectValue />
@@ -467,7 +467,7 @@ export default function SearchPlanWorksheet({
           />
           <StatBox label="Track Spacing (assignable)" value={`${trackSpacing.toFixed(2)} NM`} />
         </div>
-        <p className="text-xs text-slate-500 mt-3 leading-relaxed">
+        <p className="text-[10px] text-slate-500 mt-3 leading-relaxed">
           Search legs harus sejajar dengan arah pergerakan objek selama pencarian
           (lihat bagian panduan orientasi pencarian dan jarak antarjalur).
         </p>
@@ -480,7 +480,7 @@ function StatBox({ label, value, accent }: { label: string; value: string; accen
   return (
     <div className={cn('p-2.5 rounded-md border', accent ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200')}>
       <div className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">{label}</div>
-      <div className="text-sm font-mono font-semibold text-slate-800">{value}</div>
+      <div className="text-[10px] font-mono font-semibold text-slate-800">{value}</div>
     </div>
   );
 }

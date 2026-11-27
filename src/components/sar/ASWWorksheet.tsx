@@ -384,14 +384,14 @@ export default function ASWWorksheet({
   return (
     <div className={`space-y-4 ${className} text-slate-900 font-sans`}>
       {/* Printable / Viewable Official Appendix K Header */}
-      <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1 text-[11px] font-bold text-slate-700">
+      <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1 text-[10px] font-bold text-slate-700">
         <span className="tracking-wide">Appendix K – Determining datum</span>
         <div className="flex items-center gap-3">
           <span className="font-mono text-slate-900">K-19</span>
           <button
             type="button"
             onClick={handlePrint}
-            className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
+            className="flex items-center gap-1 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
           >
             <Printer className="h-3 w-3" /> Cetak Lembar Ini
           </button>
@@ -399,24 +399,24 @@ export default function ASWWorksheet({
       </div>
 
       {/* Main Authentic Document Sheet Container */}
-      <div className="border-2 border-slate-900 rounded bg-white shadow-xs p-4 sm:p-6 space-y-4 text-xs">
+      <div className="border-2 border-slate-900 rounded bg-white shadow-xs p-4 sm:p-6 space-y-4 text-[10px]">
         {/* Document Title (Appendix K-19 Authentic Title) */}
         <div className="border-b-2 border-slate-900 pb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-base sm:text-lg font-black tracking-tight uppercase text-slate-950 font-serif">
+            <h1 className="text-[10px] sm:text-[10px] font-black tracking-tight uppercase text-slate-950 font-serif">
               Average surface wind (ASW) worksheet
             </h1>
-            <p className="text-[11px] text-slate-500 font-mono">
+            <p className="text-[10px] text-slate-500 font-mono">
               Average Surface Wind (ASW)
             </p>
           </div>
-          <span className="text-xs bg-sky-100 text-sky-950 font-bold px-3 py-1 rounded border border-sky-300 font-mono">
+          <span className="text-[10px] bg-sky-100 text-sky-950 font-bold px-3 py-1 rounded border border-sky-300 font-mono">
             ASW: {summary.aswDirFrom}°T / {summary.aswSpeed} kts
           </span>
         </div>
 
         {/* Operational Context: Distress Time & Datum Time Banner */}
-        <div className="bg-amber-50/70 border border-amber-300 rounded p-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="bg-amber-50/70 border border-amber-300 rounded p-2.5 flex flex-wrap items-center justify-between gap-3 text-[10px]">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-amber-800" />
@@ -459,7 +459,7 @@ export default function ASWWorksheet({
               />
             </div>
           </div>
-          <div className="flex items-center gap-2 text-[11px] font-medium text-amber-900">
+          <div className="flex items-center gap-2 text-[10px] font-medium text-amber-900">
             <span>Interval BMKG:</span>
             {readOnly ? (
               <span className="font-bold bg-white px-2 py-0.5 rounded border border-amber-300 text-amber-950">
@@ -479,7 +479,7 @@ export default function ASWWorksheet({
         </div>
 
         {/* Metadata Block: Case title, Case number, Date, Planner, Datum, Search plan */}
-        <div className="space-y-2 border-b-2 border-slate-900 pb-3 text-[11px]">
+        <div className="space-y-2 border-b-2 border-slate-900 pb-3 text-[10px]">
           {/* Row 1 */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="flex items-center gap-1.5">
@@ -576,10 +576,10 @@ export default function ASWWorksheet({
         {/* Section A: Average surface wind */}
         <div className="space-y-3">
           <div className="flex items-center justify-between border-b border-slate-400 pb-1">
-            <div className="font-bold text-slate-900 text-sm">
+            <div className="font-bold text-slate-900 text-[10px]">
               <span className="mr-2">A</span> Average surface wind
             </div>
-            <div className="text-xs text-slate-600 font-medium">
+            <div className="text-[10px] text-slate-600 font-medium">
               1 Surface wind data
             </div>
           </div>
@@ -623,7 +623,7 @@ export default function ASWWorksheet({
                     onClick={handleFetchLiveSurfaceWind}
                     disabled={readOnly || liveLoading || !hasLiveCoordinate}
                     title={liveButtonTitle}
-                    className="text-[11px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-2.5 py-1 rounded border border-sky-700 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    className="text-[10px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-2.5 py-1 rounded border border-sky-700 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Wind className="h-3 w-3" /> {liveLoading ? 'Mengambil angin…' : 'Ambil Angin Permukaan (Live)'}
                   </button>
@@ -635,7 +635,7 @@ export default function ASWWorksheet({
                       setObservations([]);
                       onDataChange({ aswDirFrom: 0, aswSpeed: 0, aswErr: 0, aswdve: 0, totalHours: 0, distressTime: '' });
                     }}
-                    className="text-[11px] bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-2.5 py-1 rounded border border-rose-300 flex items-center gap-1 shadow-2xs transition-colors"
+                    className="text-[10px] bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-2.5 py-1 rounded border border-rose-300 flex items-center gap-1 shadow-2xs transition-colors"
                     title="Kosongkan seluruh baris pengamatan di tab ASW"
                   >
                     <Trash2 className="h-3 w-3 text-rose-600" /> Kosongkan Baris (Clear)
@@ -643,7 +643,7 @@ export default function ASWWorksheet({
                   <button
                     type="button"
                     onClick={addRow}
-                    className="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-2.5 py-1 rounded border border-slate-400 flex items-center gap-1 shadow-2xs transition-colors"
+                    className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-2.5 py-1 rounded border border-slate-400 flex items-center gap-1 shadow-2xs transition-colors"
                   >
                     <Plus className="h-3 w-3 text-emerald-600" /> Tambah Observasi Angin
                   </button>
@@ -653,16 +653,16 @@ export default function ASWWorksheet({
           )}
 
           {liveStatus && (
-            <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[11px] text-sky-950 print:hidden">
+            <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[10px] text-sky-950 print:hidden">
               {liveStatus}
             </div>
           )}
 
           {/* Authentic Appendix K-19 Surface Wind Table */}
           <div className="border border-slate-800 rounded overflow-hidden">
-            <table className="w-full border-collapse text-xs table-fixed">
+            <table className="w-full border-collapse text-[10px] table-fixed">
               <thead>
-                <tr className="bg-slate-200/90 text-slate-950 font-bold border-b-2 border-slate-800 text-[11px]">
+                <tr className="bg-slate-200/90 text-slate-950 font-bold border-b-2 border-slate-800 text-[10px]">
                   {/* Kolom 1: Time of observation - HANYA SATU WAKTU */}
                   <th className="py-2 px-2 text-center w-[16%] border-r border-slate-400">
                     <div>Time of</div>
@@ -708,10 +708,10 @@ export default function ASWWorksheet({
                   {!readOnly && <th className="py-2 px-1 text-center w-[8%] print:hidden">Aksi</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-300 text-[11px] font-mono">
+              <tbody className="divide-y divide-slate-300 text-[10px] font-mono">
                 {detailedRows.length === 0 ? (
                   <tr>
-                    <td colSpan={readOnly ? (showTrigColumns ? 8 : 6) : (showTrigColumns ? 9 : 7)} className="py-6 text-center text-slate-500 font-sans text-xs bg-slate-50">
+                    <td colSpan={readOnly ? (showTrigColumns ? 8 : 6) : (showTrigColumns ? 9 : 7)} className="py-6 text-center text-slate-500 font-sans text-[10px] bg-slate-50">
                       Belum ada data pengamatan angin permukaan. Masukkan <strong>Waktu Kejadian & Waktu Datum</strong> di atas, atau klik <strong>"Muat Contoh Kasus"</strong> / gunakan <strong>AI Assistant</strong>.
                     </td>
                   </tr>
@@ -819,13 +819,13 @@ export default function ASWWorksheet({
                   <td colSpan={2} className="py-2.5 px-3 text-right border-r border-slate-300 font-sans">
                     Total hours (D):
                   </td>
-                  <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-xs">
+                  <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-[10px]">
                     {summary.totalHours.toFixed(1)}
                   </td>
                   <td colSpan={2} className="py-2.5 px-2 text-right border-r border-slate-300 font-sans">
                     Vector sum of contributions (E) °T & (F) NM:
                   </td>
-                  <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-xs bg-blue-100/60">
+                  <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-[10px] bg-blue-100/60">
                     <div>{summary.aswDirFrom}°T (E)</div>
                     <div>{summary.vectorSumF} NM (F)</div>
                   </td>
@@ -843,11 +843,11 @@ export default function ASWWorksheet({
                 </tr>
 
                 {/* Line A.2: Average Surface Wind */}
-                <tr className="bg-sky-50 font-black border-t border-slate-800 text-xs">
+                <tr className="bg-sky-50 font-black border-t border-slate-800 text-[10px]">
                   <td colSpan={3} className="py-2.5 px-3 font-sans text-slate-900">
                     2 Average surface wind (ASW) [(E)°T (F/D) kts]
                   </td>
-                  <td colSpan={showTrigColumns ? (readOnly ? 5 : 6) : (readOnly ? 3 : 4)} className="py-2.5 px-3 text-right font-mono text-sm text-blue-950">
+                  <td colSpan={showTrigColumns ? (readOnly ? 5 : 6) : (readOnly ? 3 : 4)} className="py-2.5 px-3 text-right font-mono text-[10px] text-blue-950">
                     ASW = <span className="text-sky-900 underline">{summary.aswDirFrom}°T</span> /{' '}
                     <span className="text-sky-900 underline">{summary.aswSpeed} kts</span>
                   </td>
@@ -859,10 +859,10 @@ export default function ASWWorksheet({
 
         {/* Section B: Probable error */}
         <div className="space-y-3 pt-2 border-t border-slate-300">
-          <div className="font-bold text-slate-900 text-sm">
+          <div className="font-bold text-slate-900 text-[10px]">
             <span className="mr-2">B</span> Probable error
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-3 rounded border border-slate-300 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-3 rounded border border-slate-300 text-[10px]">
             {/* B.1 */}
             <div className="flex items-center justify-between gap-2 border-b md:border-b-0 md:border-r border-slate-300 pb-2 md:pb-0 md:pr-4">
               <div>
@@ -912,7 +912,7 @@ export default function ASWWorksheet({
         </div>
 
         {/* Handover Banner to Worksheet 1 (Datum Worksheet) */}
-        <div className="p-3 bg-emerald-50 border border-emerald-300 rounded text-xs flex items-center justify-between gap-2">
+        <div className="p-3 bg-emerald-50 border border-emerald-300 rounded text-[10px] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
             <span className="text-emerald-950 font-medium">
@@ -925,7 +925,7 @@ export default function ASWWorksheet({
         </div>
 
         {/* Form Running Footer */}
-        <div className="pt-2 border-t-2 border-slate-900 flex items-center justify-between text-[11px] font-bold text-slate-800">
+        <div className="pt-2 border-t-2 border-slate-900 flex items-center justify-between text-[10px] font-bold text-slate-800">
           <span className="tracking-wide">AVERAGE SURFACE WIND</span>
           <span className="font-mono">K-19</span>
         </div>

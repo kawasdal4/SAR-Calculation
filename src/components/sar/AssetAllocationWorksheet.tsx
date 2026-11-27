@@ -162,12 +162,12 @@ export default function AssetAllocationWorksheet({
             <div className="flex items-center gap-2">
               <Anchor className="h-5 w-5 text-purple-700" />
               <div>
-                <CardTitle className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                <CardTitle className="text-[9px] sm:text-[9px] font-bold text-slate-900 tracking-tight">
                   PENGHITUNGAN ALOKASI ASET SRU & LEMBAR KERJA OSE/EST ASLI
-                  {domain === 'udara' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-sky-700 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Udara</span>}
-                  {domain === 'laut' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-blue-800 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Laut</span>}
+                  {domain === 'udara' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-sky-700 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Udara</span>}
+                  {domain === 'laut' && <span className="ml-2 inline-flex whitespace-nowrap rounded bg-blue-800 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white align-middle">Domain Laut</span>}
                 </CardTitle>
-                <p className="text-[11px] text-slate-500 font-mono">
+                <p className="text-[9px] text-slate-500 font-mono">
                   Berdasarkan Form Diklat Basarnas (EST Maritime / EST Air Asset) — 1 alut = 1 lembar
                 </p>
               </div>
@@ -180,13 +180,13 @@ export default function AssetAllocationWorksheet({
                   ? 'Input/Area Belum Lengkap'
                   : summary.isSufficient ? 'Sweep Capacity: SUFFICIENT' : 'Sweep Capacity: DEFICIT'}
               </Badge>
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">
+              <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">
                 Total Sweep Area A: {summary.totalSweepAreaNm2.toFixed(2)} NM² / Ao: {ws1Ao.toFixed(2)} NM²
               </span>
               <button
                 type="button"
                 onClick={() => printActiveWorksheetFit()}
-                className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
+                className="flex items-center gap-1.5 text-[9px] bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Cetak Lembar Ini
@@ -197,13 +197,13 @@ export default function AssetAllocationWorksheet({
 
         <CardContent className="p-4 space-y-5">
           {/* Top Operational Context Banner */}
-          <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 text-xs grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 text-[9px] grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <span className="text-purple-900 font-bold block mb-0.5">Target Search Area (Ao):</span>
-              <span className="text-base font-extrabold font-mono text-purple-950">
+              <span className="text-[9px] font-extrabold font-mono text-purple-950">
                 {ws1Ao.toFixed(2)} NM²
               </span>
-              <span className="text-[10px] text-purple-700 block mt-0.5 font-sans">
+              <span className="text-[9px] text-purple-700 block mt-0.5 font-sans">
                 Target dari Worksheet 1 (Ao)
               </span>
             </div>
@@ -212,7 +212,7 @@ export default function AssetAllocationWorksheet({
               <span className="font-mono text-slate-800 font-semibold">
                 {formatDMS(csp.lat, false)}, {formatDMS(csp.lng, true)}
               </span>
-              <span className="text-[10px] text-purple-700 block mt-0.5 font-sans">
+              <span className="text-[9px] text-purple-700 block mt-0.5 font-sans">
                 (Tujuan rute Transit Go seluruh SRU)
               </span>
             </div>
@@ -221,7 +221,7 @@ export default function AssetAllocationWorksheet({
               <span className="font-mono text-slate-800 font-semibold">
                 {formatDMS(exitPoint.lat, false)}, {formatDMS(exitPoint.lng, true)}
               </span>
-              <span className="text-[10px] text-purple-700 block mt-0.5 font-sans">
+              <span className="text-[9px] text-purple-700 block mt-0.5 font-sans">
                 (Titik awal rute Transit Back ke Pangkalan Asal)
               </span>
             </div>
@@ -247,12 +247,12 @@ export default function AssetAllocationWorksheet({
                 {/* Tab domain: hanya tampilkan tombol tambah sesuai domain tab.
                     Tanpa domain (pemakaian lama) → kedua tombol tampil. */}
                 {(domain === undefined || domain === 'laut') && (
-                  <button type="button" onClick={() => addAsset('rescue-vessel')} className="flex items-center gap-1 text-[11px] bg-blue-700 hover:bg-blue-800 text-white font-bold px-2.5 py-1 rounded-full transition">
+                  <button type="button" onClick={() => addAsset('rescue-vessel')} className="flex items-center gap-1 text-[9px] bg-blue-700 hover:bg-blue-800 text-white font-bold px-2.5 py-1 rounded-full transition">
                     <Plus className="h-3 w-3" /> Alut Laut
                   </button>
                 )}
                 {(domain === undefined || domain === 'udara') && (
-                  <button type="button" onClick={() => addAsset('fixed-wing-aircraft')} className="flex items-center gap-1 text-[11px] bg-sky-700 hover:bg-sky-800 text-white font-bold px-2.5 py-1 rounded-full transition">
+                  <button type="button" onClick={() => addAsset('fixed-wing-aircraft')} className="flex items-center gap-1 text-[9px] bg-sky-700 hover:bg-sky-800 text-white font-bold px-2.5 py-1 rounded-full transition">
                     <Plus className="h-3 w-3" /> Alut Udara
                   </button>
                 )}
@@ -265,7 +265,7 @@ export default function AssetAllocationWorksheet({
             <div className="space-y-4 border border-slate-300 rounded-lg p-4 bg-white">
               {/* Identitas lembar */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                <h3 className="text-[9px] font-bold text-slate-900 uppercase tracking-wider">
                   Lembar SRU: {activeAsset.name?.trim() || 'Belum dinamai'}
                   <span className="ml-2 font-normal normal-case text-slate-500">{SRU_TYPE_LABELS[activeAsset.type]}</span>
                 </h3>
@@ -288,9 +288,9 @@ export default function AssetAllocationWorksheet({
               </div>
 
               {/* Input parameter lembar ini */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-[9px]">
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Nama Aset / Call Sign</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Nama Aset / Call Sign</label>
                   <input
                     type="text"
                     value={activeAsset.name}
@@ -299,7 +299,7 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Jenis SRU (klasifikasi udara/laut)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Jenis SRU (klasifikasi udara/laut)</label>
                   <select
                     value={activeAsset.type}
                     onChange={(e) => updateAsset(activeAsset.id, 'type', e.target.value as SruType)}
@@ -314,7 +314,7 @@ export default function AssetAllocationWorksheet({
                   </select>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Pangkalan Asal (bandara/dermaga/pelabuhan)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Pangkalan Asal (bandara/dermaga/pelabuhan)</label>
                   <input
                     type="text"
                     value={activeAsset.homeBaseName}
@@ -324,7 +324,7 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Preset Pangkalan</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Preset Pangkalan</label>
                   <select
                     value=""
                     onChange={(e) => {
@@ -343,7 +343,7 @@ export default function AssetAllocationWorksheet({
                   </select>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Latitude Pangkalan (DMS)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Latitude Pangkalan (DMS)</label>
                   <CoordinateFieldPopup
                     axis="lat"
                     value={activeAsset.homeBasePos.lat}
@@ -352,7 +352,7 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Longitude Pangkalan (DMS)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Longitude Pangkalan (DMS)</label>
                   <CoordinateFieldPopup
                     axis="lng"
                     value={activeAsset.homeBasePos.lng}
@@ -361,7 +361,7 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">{activeDomain === 'udara' ? 'V_TAS Transit (kt)' : 'V Transit (kt)'}</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">{activeDomain === 'udara' ? 'V_TAS Transit (kt)' : 'V Transit (kt)'}</label>
                   <input
                     type="number" min="0" value={activeAsset.transitSpeedKts || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'transitSpeedKts', Number(e.target.value) || 0)}
@@ -369,7 +369,7 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">V Cari (kt)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">V Cari (kt)</label>
                   <input
                     type="number" min="0" value={activeAsset.searchSpeedKts || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'searchSpeedKts', Number(e.target.value) || 0)}
@@ -377,7 +377,7 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Endurance E (jam)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Endurance E (jam)</label>
                   <input
                     type="number" step="0.5" min="0" value={activeAsset.enduranceHours || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'enduranceHours', Number(e.target.value) || 0)}
@@ -386,7 +386,7 @@ export default function AssetAllocationWorksheet({
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Track Spacing S (NM)</label>
+                    <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Track Spacing S (NM)</label>
                     {activeSpacingSource && (
                       activeSpacingIsManual ? (
                         <button
@@ -396,14 +396,14 @@ export default function AssetAllocationWorksheet({
                             next.delete(activeAsset.id);
                             return next;
                           })}
-                          className="text-[10px] font-semibold text-purple-700 hover:text-purple-900 hover:underline"
+                          className="text-[9px] font-semibold text-purple-700 hover:text-purple-900 hover:underline"
                           title={`Ambil lagi S dari ${activeSpacingSource.source === 'ws2' ? 'Worksheet 2' : 'Worksheet 8'}`}
                         >
                           pakai dari {activeSpacingSource.source === 'ws2' ? 'WS 2' : 'WS 8'}
                         </button>
                       ) : (
                         <span
-                          className="text-[10px] font-bold text-emerald-700"
+                          className="text-[9px] font-bold text-emerald-700"
                           title={`S otomatis dari ${activeSpacingSource.source === 'ws2' ? 'Worksheet 2 — Practical Track Spacing' : 'Worksheet 8 — Practical Track Spacing'} lembar SRU ini`}
                         >
                           dari {activeSpacingSource.source === 'ws2' ? 'WS 2' : 'WS 8'}
@@ -421,7 +421,7 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Sub-Area yang Ditugaskan</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Sub-Area yang Ditugaskan</label>
                   <input
                     type="text"
                     value={activeAsset.assignedSubArea ?? '-'}
@@ -432,7 +432,7 @@ export default function AssetAllocationWorksheet({
               </div>
 
               {/* Hasil hitung lembar ini */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[9px]">
                 {[
                   { label: 'Transit Go', value: activeResult ? `${activeResult.transitGoDistanceNm.toFixed(1)} NM / ${activeResult.transitGoHours.toFixed(2)} jam` : '—' },
                   { label: 'Transit Back', value: activeResult ? `${activeResult.transitBackDistanceNm.toFixed(1)} NM / ${activeResult.transitBackHours.toFixed(2)} jam` : '—' },
@@ -447,8 +447,8 @@ export default function AssetAllocationWorksheet({
                   </div>
                 ))}
               </div>
-              {activeResult && <p className="text-[10px] text-slate-500 font-mono">{activeResult.statusMessage}</p>}
-              <p className="text-[10px] text-slate-500">
+              {activeResult && <p className="text-[9px] text-slate-500 font-mono">{activeResult.statusMessage}</p>}
+              <p className="text-[9px] text-slate-500">
                 Jarak transit dihitung pangkalan → CSP (Go) dan Exit Point → pangkalan (Back); posisi pangkalan diplot di peta laut.
                 {activeDomain === 'udara'
                   ? ' Detail TSF udara (variable transit, reserve, TAF) di lembar EST Udara di bawah.'
@@ -476,12 +476,12 @@ export default function AssetAllocationWorksheet({
 
           {/* ================= REKAPITULASI ARMADA ================= */}
           <div className="space-y-2">
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-[9px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
               <Compass className="h-4 w-4 text-emerald-700" /> Rekapitulasi: Transit, OSE, EST & Sweep Width Area A (Seluruh Lembar)
             </h3>
 
             <div className="overflow-x-auto border border-slate-300 rounded shadow-2xs">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-[9px] border-collapse">
                 <thead>
                   <tr className="bg-slate-200/80 text-slate-700 font-semibold border-b border-slate-300">
                     <th className="py-2 px-3 text-left">Unit SRU</th>
@@ -494,26 +494,26 @@ export default function AssetAllocationWorksheet({
                     <th className="py-2 px-3 text-right bg-emerald-50 text-emerald-950">Sweep Width Area A (NM²)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
+                <tbody className="divide-y divide-slate-200 font-mono text-[9px]">
                   {summary.perAsset.map((res) => (
                     <tr key={res.asset.id} className={`hover:bg-slate-50 ${res.asset.id === activeAsset?.id ? 'bg-purple-50/60' : ''}`}>
                       <td className="py-1.5 px-3 font-sans font-bold text-slate-900">
                         <button type="button" onClick={() => setActiveAssetId(res.asset.id)} className="hover:underline text-left">
                           {res.asset.name || '(tanpa nama)'}
                         </button>
-                        <span className="block text-[10px] text-slate-500 font-normal">
+                        <span className="block text-[9px] text-slate-500 font-normal">
                           {assetDomain(res.asset.type) === 'udara' ? 'Alut udara — ' : 'Alut laut — '}{SRU_TYPE_LABELS[res.asset.type]}
                         </span>
                       </td>
                       <td className="py-1.5 px-3 text-right">
                         {res.transitGoDistanceNm.toFixed(1)} NM
-                        <span className="block text-[10px] text-slate-500 font-sans">
+                        <span className="block text-[9px] text-slate-500 font-sans">
                           ({res.transitGoHours.toFixed(2)} jam)
                         </span>
                       </td>
                       <td className="py-1.5 px-3 text-right">
                         {res.transitBackDistanceNm.toFixed(1)} NM
-                        <span className="block text-[10px] text-slate-500 font-sans">
+                        <span className="block text-[9px] text-slate-500 font-sans">
                           ({res.transitBackHours.toFixed(2)} jam)
                         </span>
                       </td>
@@ -539,7 +539,7 @@ export default function AssetAllocationWorksheet({
                   {/* Summary Row */}
                   <tr className="bg-slate-100 font-bold border-t-2 border-slate-600 text-slate-900">
                     <td colSpan={7} className="py-2.5 px-3 text-right font-sans">TOTAL SWEEP AREA (Σ A):</td>
-                    <td className="py-2.5 px-3 text-right text-emerald-950 bg-emerald-200 text-xs font-black">{summary.totalSweepAreaNm2.toFixed(2)} NM²</td>
+                    <td className="py-2.5 px-3 text-right text-emerald-950 bg-emerald-200 text-[9px] font-black">{summary.totalSweepAreaNm2.toFixed(2)} NM²</td>
                   </tr>
                 </tbody>
               </table>
@@ -548,17 +548,17 @@ export default function AssetAllocationWorksheet({
 
           {/* Summary Decision Matrix (slide 19/25 in Alokasi Aset - FOE.pptx) */}
           <div className="p-4 rounded-lg border-2 border-slate-300 bg-slate-50 space-y-3">
-            <div className="font-bold text-slate-900 text-xs uppercase tracking-wider">
+            <div className="font-bold text-slate-900 text-[9px] uppercase tracking-wider">
               Kesimpulan Alokasi Armada (Sesuai Kurikulum Pelatihan Basarnas):
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-[9px]">
               <div className="bg-white p-2.5 rounded border border-slate-200">
                 <span className="text-slate-500 font-sans block">Total capability of all SRU:</span>
-                <span className="text-base font-extrabold text-blue-900">{summary.totalSweepAreaNm2.toFixed(2)} NM²</span>
+                <span className="text-[9px] font-extrabold text-blue-900">{summary.totalSweepAreaNm2.toFixed(2)} NM²</span>
               </div>
               <div className="bg-white p-2.5 rounded border border-slate-200">
                 <span className="text-slate-500 font-sans block">Target Search Area (Ao):</span>
-                <span className="text-base font-extrabold text-purple-900">{ws1Ao.toFixed(2)} NM²</span>
+                <span className="text-[9px] font-extrabold text-purple-900">{ws1Ao.toFixed(2)} NM²</span>
               </div>
               <div className={`p-2.5 rounded border font-sans font-bold flex items-center gap-2 ${
                 ws1Ao <= 0 || !hasValidAssets ? 'bg-amber-100 border-amber-300 text-amber-950' : summary.isSufficient ? 'bg-emerald-100 border-emerald-300 text-emerald-950' : 'bg-rose-100 border-rose-300 text-rose-950'
@@ -580,15 +580,15 @@ export default function AssetAllocationWorksheet({
             </div>
           </div>
           <div className="rounded-lg border border-slate-300 bg-white p-4 space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">Uji Kombinasi SRU</h3>
-            <p className="text-[10px] text-slate-600">Total A dibandingkan dengan Ao. Gabungkan aset hanya bila area dan pola pencariannya dikoordinasikan; ini evaluasi kapasitas, bukan keputusan operasi.</p>
-            {ws1Ao <= 0 ? <p className="text-xs text-slate-500">Masukkan Ao dari Worksheet 1 sebelum menilai kombinasi.</p> : summary.combinations.length === 0 ? <p className="text-xs text-slate-500">Belum ada aset dengan hitungan valid.</p> : (() => {
+            <h3 className="text-[9px] font-bold uppercase tracking-wider text-slate-800">Uji Kombinasi SRU</h3>
+            <p className="text-[9px] text-slate-600">Total A dibandingkan dengan Ao. Gabungkan aset hanya bila area dan pola pencariannya dikoordinasikan; ini evaluasi kapasitas, bukan keputusan operasi.</p>
+            {ws1Ao <= 0 ? <p className="text-[9px] text-slate-500">Masukkan Ao dari Worksheet 1 sebelum menilai kombinasi.</p> : summary.combinations.length === 0 ? <p className="text-[9px] text-slate-500">Belum ada aset dengan hitungan valid.</p> : (() => {
               const meets = summary.combinations.filter((combo) => combo.meetsTarget).slice(0, 8);
               const shortfalls = summary.combinations.filter((combo) => !combo.meetsTarget).sort((a, b) => b.coveragePercent - a.coveragePercent).slice(0, 3);
               const displayed = [...meets, ...shortfalls.filter((combo) => !meets.includes(combo))];
-              return <div className="overflow-x-auto"><table className="w-full text-xs border-collapse"><thead><tr className="bg-slate-100 text-slate-700"><th className="p-2 text-left">Kombinasi</th><th className="p-2 text-right">Total A (NM²)</th><th className="p-2 text-right">Coverage</th><th className="p-2 text-right">Surplus / Defisit (NM²)</th><th className="p-2 text-left">Status</th></tr></thead><tbody>{displayed.map((combo) => <tr key={combo.assetIds.join('|')} className="border-t border-slate-200"><td className="p-2">{combo.assetNames.join(' + ')}</td><td className="p-2 text-right font-mono">{combo.totalSweepAreaNm2.toFixed(2)}</td><td className="p-2 text-right font-mono">{combo.coveragePercent.toFixed(2)}%</td><td className="p-2 text-right font-mono">{combo.surplusNm2 >= 0 ? '+' : ''}{combo.surplusNm2.toFixed(2)}</td><td className="p-2">{combo.meetsTarget ? 'Memenuhi' : 'Belum memenuhi'}</td></tr>)}</tbody></table></div>;
+              return <div className="overflow-x-auto"><table className="w-full text-[9px] border-collapse"><thead><tr className="bg-slate-100 text-slate-700"><th className="p-2 text-left">Kombinasi</th><th className="p-2 text-right">Total A (NM²)</th><th className="p-2 text-right">Coverage</th><th className="p-2 text-right">Surplus / Defisit (NM²)</th><th className="p-2 text-left">Status</th></tr></thead><tbody>{displayed.map((combo) => <tr key={combo.assetIds.join('|')} className="border-t border-slate-200"><td className="p-2">{combo.assetNames.join(' + ')}</td><td className="p-2 text-right font-mono">{combo.totalSweepAreaNm2.toFixed(2)}</td><td className="p-2 text-right font-mono">{combo.coveragePercent.toFixed(2)}%</td><td className="p-2 text-right font-mono">{combo.surplusNm2 >= 0 ? '+' : ''}{combo.surplusNm2.toFixed(2)}</td><td className="p-2">{combo.meetsTarget ? 'Memenuhi' : 'Belum memenuhi'}</td></tr>)}</tbody></table></div>;
             })()}
-            <p className="text-xs font-semibold text-slate-800">{summary.recommendation}</p>
+            <p className="text-[9px] font-semibold text-slate-800">{summary.recommendation}</p>
           </div>
         </CardContent>
       </Card>

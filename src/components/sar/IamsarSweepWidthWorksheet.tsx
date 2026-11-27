@@ -88,7 +88,7 @@ export default function IamsarSweepWidthWorksheet() {
   const set = <K extends keyof IamsarWs2Inputs>(field: K, value: IamsarWs2Inputs[K]) =>
     setState((prev) => ({ ...prev, inputs: { ...prev.inputs, [field]: value } }));
 
-  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-mono focus:border-emerald-500 focus:outline-none';
+  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-mono focus:border-emerald-500 focus:outline-none';
 
   const field = (label: string, key: keyof IamsarWs2Inputs) => (
     <label className="block">
@@ -127,10 +127,10 @@ export default function IamsarSweepWidthWorksheet() {
     <div className="rounded-xl border border-slate-300 bg-white shadow-sm overflow-hidden" key="iamsar-ws2">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white">
             IAMSAR · WS 2
           </span>
-          <span className="text-xs font-bold text-slate-800">
+          <span className="text-[10px] font-bold text-slate-800">
             Sweep Width &amp; Search Effort — Tabel N-4/N-7 + App. L
           </span>
         </div>
@@ -150,7 +150,7 @@ export default function IamsarSweepWidthWorksheet() {
         {/* KARTU 1 — SWEEP WIDTH */}
         <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
           <div className="flex items-center gap-1.5">
-            <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+            <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
               Sweep width (N-4 × N-7)
             </h3>
             <ProvenanceBadge status="VERIFIED" source="N-4/N-7" />
@@ -174,7 +174,7 @@ export default function IamsarSweepWidthWorksheet() {
             </label>
           </div>
           {results ? (
-            <div className="grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
+            <div className="grid grid-cols-2 gap-x-2 font-mono text-[10px] text-slate-800">
               <span>Wu (N-4)</span><span className="text-right">{results.sweep.wuNm.toFixed(2)} NM</span>
               <span>fw (N-7)</span><span className="text-right">{results.sweep.fw.toFixed(2)}</span>
               <span>ff (baris 11)</span><span className="text-right">{results.sweep.ff.toFixed(2)}</span>
@@ -182,14 +182,14 @@ export default function IamsarSweepWidthWorksheet() {
               <span className="text-right font-bold">{results.sweep.wNm.toFixed(2)} NM</span>
             </div>
           ) : (
-            <p className="text-xs text-red-700">Visibilitas tak valid — perbaiki.</p>
+            <p className="text-[10px] text-red-700">Visibilitas tak valid — perbaiki.</p>
           )}
         </div>
 
         {/* KARTU 2 — UPAYA & COVERAGE */}
         <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
           <div className="flex items-center gap-1.5">
-            <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+            <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
               Effort &amp; coverage (App. L 1–8)
             </h3>
             <ProvenanceBadge status="VERIFIED" source="App. L" />
@@ -201,7 +201,7 @@ export default function IamsarSweepWidthWorksheet() {
             {field('Daylight remaining (jam)', 'daylightH')}
           </div>
           {results?.effort ? (
-            <div className="grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
+            <div className="grid grid-cols-2 gap-x-2 font-mono text-[10px] text-slate-800">
               <span>T = 0.85 × min</span><span className="text-right">{results.effort.enduranceH.toFixed(3)} jam</span>
               <span>Z = V·T·W</span><span className="text-right">{results.effort.zNm2.toFixed(2)} NM²</span>
               <span>A = V·T·S</span><span className="text-right">{results.effort.aNm2.toFixed(2)} NM²</span>
@@ -212,14 +212,14 @@ export default function IamsarSweepWidthWorksheet() {
               <span className="text-right">{results.effort.podIdeal === null ? '—' : `${(results.effort.podIdeal * 100).toFixed(1)}%`}</span>
             </div>
           ) : (
-            <p className="text-xs text-red-700">Laju/spacing/endurance tak valid — perbaiki.</p>
+            <p className="text-[10px] text-red-700">Laju/spacing/endurance tak valid — perbaiki.</p>
           )}
         </div>
 
         {/* KARTU 3 — ALOKASI & OPTIMAL */}
         <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
           <div className="flex items-center gap-1.5">
-            <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+            <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
               Alokasi &amp; optimal (App. L 9–16)
             </h3>
             <ProvenanceBadge status="APPROX" source="Fig. N-5/N-7" />
@@ -250,7 +250,7 @@ export default function IamsarSweepWidthWorksheet() {
             </label>
           </div>
           {results?.allocation ? (
-            <div className="grid grid-cols-2 gap-x-2 font-mono text-xs text-slate-800">
+            <div className="grid grid-cols-2 gap-x-2 font-mono text-[10px] text-slate-800">
               <span>fZ (point E² / line E×L)</span>
               <span className="text-right">{results.allocation.effortFactorNm2.toFixed(2)} NM²</span>
               <span>Total available ΣZ</span>
@@ -269,7 +269,7 @@ export default function IamsarSweepWidthWorksheet() {
                     Aset (ZR kumulatif):
                   </span>
                   {results.allocation.relatives.map((zr, i) => (
-                    <span key={i} className="col-span-2 text-right text-[11px]">
+                    <span key={i} className="col-span-2 text-right text-[10px]">
                       aset {i + 1}: ZR {zr.toFixed(3)} · kum {results.allocation!.cumulatives[i].toFixed(3)}
                     </span>
                   ))}
@@ -277,7 +277,7 @@ export default function IamsarSweepWidthWorksheet() {
               )}
             </div>
           ) : (
-            <p className="text-xs text-red-700">
+            <p className="text-[10px] text-red-700">
               E atau daftar upaya aset tak valid — perbaiki (E &gt; 0; upaya &gt; 0, koma).
             </p>
           )}

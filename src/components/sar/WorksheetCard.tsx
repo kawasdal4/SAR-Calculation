@@ -62,9 +62,9 @@ export function WorksheetCard({ title, description, children, badge }: Worksheet
       <CardHeader className="bg-slate-50 rounded-t-lg pb-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <CardTitle className="text-base font-semibold text-slate-800">{title}</CardTitle>
+            <CardTitle className="text-[10px] font-semibold text-slate-800">{title}</CardTitle>
             {description && (
-              <CardDescription className="text-xs text-slate-500 mt-1">
+              <CardDescription className="text-[10px] text-slate-500 mt-1">
                 {description}
               </CardDescription>
             )}

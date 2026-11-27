@@ -297,37 +297,37 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
   return (
     <Card className="border-slate-800 shadow-sm bg-white overflow-hidden text-slate-900 font-sans print:border-none">
       <CardContent className="p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between border-b-2 border-slate-800 pb-1 text-[11px] font-bold text-slate-700">
+        <div className="flex items-center justify-between border-b-2 border-slate-800 pb-1 text-[10px] font-bold text-slate-700">
           <span>Appendix K – Worksheets</span>
-          <button type="button" onClick={print} className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors">
+          <button type="button" onClick={print} className="flex items-center gap-1 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors">
             <Printer className="h-3 w-3" /> Cetak Lembar Ini
           </button>
         </div>
 
-        <div className="border-2 border-slate-900 rounded bg-white text-xs">
+        <div className="border-2 border-slate-900 rounded bg-white text-[10px]">
           <div className="grid grid-cols-12 border-b-2 border-slate-900">
             <div className="col-span-3 p-2.5 border-r border-slate-800 flex flex-col justify-between">
-              <span className="font-bold text-slate-700 uppercase tracking-wide text-[11px]">Incident Reference</span>
-              <input type="text" value={caseTitle} disabled={readOnly} onChange={(e) => setCaseTitle(e.target.value)} className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-full mt-1" />
+              <span className="font-bold text-slate-700 uppercase tracking-wide text-[10px]">Incident Reference</span>
+              <input type="text" value={caseTitle} disabled={readOnly} onChange={(e) => setCaseTitle(e.target.value)} className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-[10px] w-full mt-1" />
             </div>
             <div className="col-span-5 p-2.5 text-center flex flex-col items-center justify-center border-r border-slate-800 bg-slate-50/70">
-              <div className="text-base font-black tracking-wide text-slate-950 uppercase">Search and Rescue</div>
-              <div className="text-xs font-bold text-slate-800 uppercase mt-0.5">Worksheet No. 3 (Land)</div>
+              <div className="text-[10px] font-black tracking-wide text-slate-950 uppercase">Search and Rescue</div>
+              <div className="text-[10px] font-bold text-slate-800 uppercase mt-0.5">Worksheet No. 3 (Land)</div>
             </div>
-            <div className="col-span-4 p-2.5 flex flex-col justify-between text-[11px] space-y-1">
-              <label><span className="text-slate-600">Compiled By: </span><input type="text" value={plannerName} disabled={readOnly} onChange={(e) => setPlannerName(e.target.value)} className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-2/3" /></label>
-              <label><span className="text-slate-600">Date: </span><input type="text" value={searchDate} disabled={readOnly} onChange={(e) => setSearchDate(e.target.value)} className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-xs w-2/3 font-mono" /></label>
+            <div className="col-span-4 p-2.5 flex flex-col justify-between text-[10px] space-y-1">
+              <label><span className="text-slate-600">Compiled By: </span><input type="text" value={plannerName} disabled={readOnly} onChange={(e) => setPlannerName(e.target.value)} className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-[10px] w-2/3" /></label>
+              <label><span className="text-slate-600">Date: </span><input type="text" value={searchDate} disabled={readOnly} onChange={(e) => setSearchDate(e.target.value)} className="font-bold text-blue-900 bg-blue-50/50 border-b border-dotted border-slate-500 px-1 py-0.5 text-[10px] w-2/3 font-mono" /></label>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-b-2 border-slate-900 p-2.5 bg-slate-50/40 text-[11px] gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-b-2 border-slate-900 p-2.5 bg-slate-50/40 text-[10px] gap-2">
             <label><span className="text-slate-600">Search Object: </span>
-              <select value={searchObject ?? ''} disabled={readOnly} onChange={(e) => setSearchObject((e.target.value || null) as LandSearchTarget | null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
+              <select value={searchObject ?? ''} disabled={readOnly} onChange={(e) => setSearchObject((e.target.value || null) as LandSearchTarget | null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[10px]">
                 <option value="">-</option>{LAND_SEARCH_TARGETS.map((target) => <option key={target.id} value={target.id}>{target.label}</option>)}
               </select>
             </label>
             <label><span className="text-slate-600">MET Visibility: </span>
-              <select value={visibilityKm || ''} disabled={readOnly} onChange={(e) => setVisibilityKm(Number(e.target.value) || 0)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
+              <select value={visibilityKm || ''} disabled={readOnly} onChange={(e) => setVisibilityKm(Number(e.target.value) || 0)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[10px]">
                 <option value="">-</option>{LAND_SEARCH_VISIBILITIES.map((km) => <option key={km} value={km}>{km} km</option>)}
               </select>
               {!readOnly && (
@@ -343,7 +343,7 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
               )}
             </label>
             <label><span className="text-slate-600">Vegetation: </span>
-              <select value={vegetationType ?? ''} disabled={readOnly} onChange={(e) => setVegetationType((e.target.value || null) as LandVegetation | null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
+              <select value={vegetationType ?? ''} disabled={readOnly} onChange={(e) => setVegetationType((e.target.value || null) as LandVegetation | null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[10px]">
                 <option value="">-</option><option value="under-15">&lt;15% open/scattered timber</option><option value="15-60">15–60% medium forest/scrub</option><option value="60-85">60–85% dense forest/scrub</option><option value="over-85">&gt;85% rain forest</option>
               </select>
               {!readOnly && (
@@ -364,24 +364,24 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
                   value={liveHeightFt}
                   onChange={(e) => setLiveHeightFt(Number(e.target.value))}
                   title="Pilih ketinggian kolom pengisian (500/1000/1500/2000 ft) untuk pengambilan data live"
-                  className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs"
+                  className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[10px]"
                 >
                   {LAND_SEARCH_HEIGHTS.map((height) => <option key={height} value={height}>{height} ft</option>)}
                 </select>
               </label>
             )}
             <label><span className="text-slate-600">Fatigue: </span>
-              <select value={isFatigue === null ? '' : isFatigue ? 'Yes' : 'No'} disabled={readOnly} onChange={(e) => setIsFatigue(e.target.value === 'Yes' ? true : e.target.value === 'No' ? false : null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
+              <select value={isFatigue === null ? '' : isFatigue ? 'Yes' : 'No'} disabled={readOnly} onChange={(e) => setIsFatigue(e.target.value === 'Yes' ? true : e.target.value === 'No' ? false : null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[10px]">
                 <option value="">-</option><option value="No">No (Ff 1.0)</option><option value="Yes">Yes (Ff 0.9)</option>
               </select>
             </label>
             <label><span className="text-slate-600">Search Platform: </span>
-              <select value={searchPlatform ?? ''} disabled={readOnly} onChange={(e) => setSearchPlatform((e.target.value || null) as LandSearchPlatform | null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs">
+              <select value={searchPlatform ?? ''} disabled={readOnly} onChange={(e) => setSearchPlatform((e.target.value || null) as LandSearchPlatform | null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[10px]">
                 <option value="">-</option><option value="fixed-wing">Fixed Wing (S interval 0.5 NM)</option><option value="helicopter">Helicopter (S interval 0.25 NM)</option>
               </select>
             </label>
             <label><span className="text-slate-600">Search Number: </span>
-              <select value={searchNumber ?? ''} disabled={readOnly} onChange={(e) => changeSearchNumber(e.target.value ? Number(e.target.value) as SearchNumber : null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-xs" title="Urutan pencarian Figure I-12 — tersinkron dengan fs Worksheet 1, WS 2, dan WS 8">
+              <select value={searchNumber ?? ''} disabled={readOnly} onChange={(e) => changeSearchNumber(e.target.value ? Number(e.target.value) as SearchNumber : null)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[10px]" title="Urutan pencarian Figure I-12 — tersinkron dengan fs Worksheet 1, WS 2, dan WS 8">
                 <option value="">-</option>{([1, 2, 3, 4, 5] as const).map((number) => <option key={number} value={number}>{number}{number === 1 ? 'st' : number === 2 ? 'nd' : number === 3 ? 'rd' : 'th'} Search</option>)}
               </select>
             </label>
@@ -389,7 +389,7 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
           </div>
 
           {(visLiveStatus || vegLiveStatus) && (
-            <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[11px] text-sky-950 print:hidden space-y-0.5">
+            <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[10px] text-sky-950 print:hidden space-y-0.5">
               {visLiveStatus && <div>{visLiveStatus}</div>}
               {vegLiveStatus && <div className={vegLiveStatus.includes('tidak tersedia') || vegLiveStatus.includes('Gagal') ? 'text-amber-900' : ''}>{vegLiveStatus}</div>}
               {fetchPos && (
@@ -400,12 +400,12 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
             </div>
           )}
 
-          <table className="w-full border-collapse text-xs table-fixed">
+          <table className="w-full border-collapse text-[10px] table-fixed">
             <thead><tr className="bg-slate-200/90 text-slate-900 font-bold border-b-2 border-slate-800">
               <th className="py-2 px-3 text-left w-[40%] border-r border-slate-300">Search Height (AGL)</th>
               {heights.map((height) => <th key={height} className="py-2 px-2 text-center w-[15%] border-r border-slate-300 last:border-r-0">{height} ft</th>)}
             </tr></thead>
-            <tbody className="divide-y divide-slate-300 text-[11px]">
+            <tbody className="divide-y divide-slate-300 text-[10px]">
               <tr><td className="py-1.5 px-3 font-medium border-r border-slate-300">Uncorrected Sweep Width Wu — {'\u200b'}<TableRefText
                 disabled={readOnly || !searchObject || !visibilityKm}
                 request={{
@@ -491,18 +491,18 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
             </tbody>
           </table>
 
-          {hasLowCoverage && <div role="alert" className="mx-3 mt-2 rounded border border-amber-400 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">Coverage C &lt; 0.5 pada satu atau lebih ketinggian. Panduan menyatakan pencarian di bawah C = 0.5 tidak memuaskan dan tidak direkomendasikan.</div>}
-          {hasBaseInputs && !searchPlatform && <div className="mx-3 mt-2 text-[11px] text-amber-800">Pilih platform untuk menghitung S dengan aturan Worksheet 3.</div>}
-          {isCalculationReady && searchNumber === null && <div className="mx-3 mt-2 text-[11px] text-amber-800">Pilih Search Number untuk membaca POD dari{'\u200b'} <TableRefText request={{ docId: 'appendix-i', page: 11, tableId: 'FIG-I-12', sourceLabel: 'Worksheet 3 — POD (Figure I-12)' }}>Figure I-12</TableRefText>.</div>}
+          {hasLowCoverage && <div role="alert" className="mx-3 mt-2 rounded border border-amber-400 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-900">Coverage C &lt; 0.5 pada satu atau lebih ketinggian. Panduan menyatakan pencarian di bawah C = 0.5 tidak memuaskan dan tidak direkomendasikan.</div>}
+          {hasBaseInputs && !searchPlatform && <div className="mx-3 mt-2 text-[10px] text-amber-800">Pilih platform untuk menghitung S dengan aturan Worksheet 3.</div>}
+          {isCalculationReady && searchNumber === null && <div className="mx-3 mt-2 text-[10px] text-amber-800">Pilih Search Number untuk membaca POD dari{'\u200b'} <TableRefText request={{ docId: 'appendix-i', page: 11, tableId: 'FIG-I-12', sourceLabel: 'Worksheet 3 — POD (Figure I-12)' }}>Figure I-12</TableRefText>.</div>}
 
-          <div className="p-2.5 bg-slate-50 border-b-2 border-slate-900 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="p-2.5 bg-slate-50 border-b-2 border-slate-900 text-[10px] flex flex-wrap items-center justify-between gap-2">
             <div><span className="font-bold text-slate-800">Total Search Hours Available:</span>{' '}<input type="number" step="0.1" value={hoursAvailable} disabled={readOnly} onChange={(e) => setHoursAvailable(Number(e.target.value) || 0)} className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-2 py-0.5 w-16 text-right font-mono" />{' '}{typeof estHoursFromAllocation === 'number' && estHoursFromAllocation > 0
               ? <span className="font-medium text-slate-600">hrs — dari Worksheet Alokasi Aset SRU (EST alut udara{estSourceName ? ` · ${estSourceName}` : ''}) · sinkron otomatis per SRU</span>
               : <span className="font-medium text-slate-600">hrs — dari Worksheet Alokasi Aset SRU (lembar EST alut udara) · lengkapi EST SRU ini di tab Alokasi Aset agar tersinkron otomatis</span>}</div>
             <span className="text-[10px] text-slate-500 font-mono italic">Land Search Worksheet</span>
           </div>
-          <div className="px-3 py-2 text-[11px] text-slate-500 italic">Opsi A–D tidak dihitung pada Worksheet 3. T dihitung hanya jika Search Area A dan Search Speed V tersedia.</div>
-          <div className="p-2 border-t border-slate-800 bg-slate-100 flex items-center justify-between text-[11px] text-slate-600"><span className="italic">Land Search Worksheet</span><span className="font-bold font-mono">K-4</span></div>
+          <div className="px-3 py-2 text-[10px] text-slate-500 italic">Opsi A–D tidak dihitung pada Worksheet 3. T dihitung hanya jika Search Area A dan Search Speed V tersedia.</div>
+          <div className="p-2 border-t border-slate-800 bg-slate-100 flex items-center justify-between text-[10px] text-slate-600"><span className="italic">Land Search Worksheet</span><span className="font-bold font-mono">K-4</span></div>
         </div>
       </CardContent>
     </Card>

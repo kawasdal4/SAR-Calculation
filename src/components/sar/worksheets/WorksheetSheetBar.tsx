@@ -48,7 +48,7 @@ export default function WorksheetSheetBar({ title, sheets, activeKey, assets, bo
         {sheets.map((sheet, index) => (
           <span
             key={sheet.key}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
               sheet.key === activeKey ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-300 bg-slate-50 text-slate-600'
             }`}
           >
@@ -79,7 +79,7 @@ export default function WorksheetSheetBar({ title, sheets, activeKey, assets, bo
           <button
             type="button"
             onClick={() => setAdding((value) => !value)}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-400 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:border-emerald-600 hover:text-emerald-700"
+            className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-400 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-emerald-600 hover:text-emerald-700"
           >
             <Plus className="h-3 w-3" />
             Tambah lembar
@@ -87,7 +87,7 @@ export default function WorksheetSheetBar({ title, sheets, activeKey, assets, bo
         )}
       </div>
       {adding && addControls === undefined && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+        <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
           <button
             type="button"
             onClick={() => { onAddBlank(); setAdding(false); }}

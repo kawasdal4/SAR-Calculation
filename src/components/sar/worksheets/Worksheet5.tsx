@@ -37,7 +37,7 @@ export default function Worksheet5({
           <div className="flex items-center gap-2">
             <Route className="h-5 w-5 text-teal-700" />
             <div>
-              <CardTitle className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+              <CardTitle className="text-[11px] sm:text-[11px] font-bold text-slate-900 tracking-tight">
                 WORKSHEET 5 — EFFORT ALLOCATION (LINE / TRACKLINE DATUM)
               </CardTitle>
               <p className="text-[11px] text-slate-500 font-mono">
@@ -45,7 +45,7 @@ export default function Worksheet5({
               </p>
             </div>
           </div>
-          <span className="text-xs bg-teal-100 text-teal-800 font-bold px-2.5 py-1 rounded border border-teal-300">
+          <span className="text-[11px] bg-teal-100 text-teal-800 font-bold px-2.5 py-1 rounded border border-teal-300">
             Corridor Width (W): {corridorWidth.toFixed(1)} NM | Coverage: {C.toFixed(2)}
           </span>
         </div>
@@ -53,7 +53,7 @@ export default function Worksheet5({
 
       <CardContent className="p-4 space-y-4">
         <div className="overflow-x-auto border border-slate-300 rounded shadow-2xs">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-full text-[11px] border-collapse">
             <thead>
               <tr className="bg-slate-200/80 text-slate-700 font-semibold border-b border-slate-300">
                 <th className="py-2 px-3 text-left w-1/4">Parameter Garis</th>
@@ -168,7 +168,7 @@ export default function Worksheet5({
                   C = Zta / Ao = {availableEffortZta} / {Ao.toFixed(0)} | POD kurva N-10
                 </td>
                 <td className="py-1.5 px-3 text-slate-600 font-bold">Rasio / %</td>
-                <td className="py-1.5 px-3 text-right font-bold text-base text-teal-900">
+                <td className="py-1.5 px-3 text-right font-bold text-[11px] text-teal-900">
                   <WsTip kind="formula" title="Coverage & POD" emptyHint="Perlu nilai Total Available Effort Zta dan Search Area Ao terlebih dahulu agar Coverage C dan POD dapat dihitung." formula={{ expr: "C = Zta / Ao; POD = 1 - e^(-C)", steps: [`C = ${availableEffortZta} / ${Ao.toFixed(0)} = ${C.toFixed(2)}`, `POD = 1 - e^(-${C.toFixed(2)}) = ${(POD * 100).toFixed(2)}%`] }}>
                     <span>C = {C.toFixed(2)} | POD = {(POD * 100).toFixed(2)}%</span>
                   </WsTip>

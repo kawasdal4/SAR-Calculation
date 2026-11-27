@@ -101,6 +101,8 @@ const fmt = (value: number, digits = 2): string => {
 function buildEstNotesLines(params: {
   isAir: boolean;
   validInputs: boolean;
+  /** true = CSP/Exit Point masih marker kosong (0,0) — transit tidak dihitung. */
+  transitUnset?: boolean;
   tsfMinutes: number | null;
   enduranceMinutes: number;
   oseMinutes: number | null;
@@ -119,6 +121,13 @@ function buildEstNotesLines(params: {
     ? ` (sub-area ${subAreaLabel})`
     : '';
 
+  if (params.transitUnset === true) {
+    return [
+      'BELUM DAPAT DINILAI — CSP / Exit Point belum diisi (marker 0,0 = kosong).',
+      'Transit Go (pangkalan → CSP) dan Transit Back (Exit Point → pangkalan) tidak dihitung tanpa titik tersebut — tanpa jarak rekaan ke (0,0).',
+      'Isi CSP & Exit Point pada Konteks Operasi lembar ini (atau rencana Search Pattern-nya), lalu TSF/OSE dihitung otomatis.',
+    ];
+  }
   if (!validInputs) {
     return [
       'BELUM DAPAT DINILAI — data lembar EST belum lengkap.',
@@ -174,8 +183,20 @@ function estCommon(input: SruAssetInput, csp: LatLng, exitPoint: LatLng, aoNm2: 
   // pangkalan lembar (perilaku lama — pemanggil tanpa rute tidak berubah).
   const goFrom = route?.goFrom ?? input.homeBasePos;
   const backTo = route?.backTo ?? input.homeBasePos;
-  const transitGoDist = chartMinutesNm(goFrom, csp);
-  const transitBackDist = chartMinutesNm(exitPoint, backTo);
+  // FAIL-CLOSED titik kosong: CSP/Exit Point {0,0} adalah PENANDA BELUM DIISI
+  // (IAMSAR_ASSET_ALLOC_EMPTY_POS), bukan koordinat sah di Teluk Guinea.
+  // Sebelum guard ini, lembar yang baru diisi AI (CSP/Exit masih kosong
+  // — keduanya keputusan planner) menghitung transit ke (0,0) ~ ribuan NM dan
+  // menampilkan TSF/OSE omong-kosong di lembar EST asli. Dengan guard:
+  // transit tidak dihitung (0) dan TSF/OSE = null ("belum dihitung") sampai
+  // planner mengisi CSP/Exit atau rencana Search Pattern menyediakan geometri.
+  // (geometri rencana Search Pattern sudah digabung pemanggil ke argumen
+  // csp/exitPoint — route hanya membawa departure/return & kecepatan leg.)
+  const cspUnset = csp.lat === 0 && csp.lng === 0;
+  const exitUnset = exitPoint.lat === 0 && exitPoint.lng === 0;
+  const transitUnset = cspUnset || exitUnset;
+  const transitGoDist = cspUnset ? 0 : chartMinutesNm(goFrom, csp);
+  const transitBackDist = exitUnset ? 0 : chartMinutesNm(exitPoint, backTo);
   const goSpeedKts = route?.goSpeedKts ?? input.transitSpeedKts;
   const backSpeedKts = route?.backSpeedKts ?? input.transitSpeedKts;
   const transitGoHours = goSpeedKts > 0 ? transitGoDist / goSpeedKts : 0;
@@ -183,6 +204,7 @@ function estCommon(input: SruAssetInput, csp: LatLng, exitPoint: LatLng, aoNm2: 
   const totalTransitMinutes = (transitGoHours + transitBackHours) * 60;
   return {
     validTransitSpeed,
+    transitUnset,
     transitGoDist,
     transitGoHours,
     transitBackDist,
@@ -229,9 +251,13 @@ export function computeEstAirWorksheet(
   const tafMinutes = input.tafCondition
     ? input.tafCondition === 'cerah' ? 0 : input.tafCondition === 'inter' ? 30 : 60
     : null;
-  const tsfMinutes = variableTransitMinutes !== null && reserveMinutes !== null && tafMinutes !== null
-    ? t.totalTransitMinutes + variableTransitMinutes + reserveMinutes + tafMinutes
-    : null;
+  // CSP/Exit kosong → transit belum bisa dihitung → TSF/OSE null (fail-closed,
+  // paritas calculateIamsarSruAssetBlocked — bukan hasil nol yang sah).
+  const tsfMinutes = t.transitUnset
+    ? null
+    : variableTransitMinutes !== null && reserveMinutes !== null && tafMinutes !== null
+      ? t.totalTransitMinutes + variableTransitMinutes + reserveMinutes + tafMinutes
+      : null;
 
   const oseMinutes = tsfMinutes === null || !(input.enduranceHours > 0) ? null : t.enduranceMinutes - tsfMinutes;
   const isEnduranceDeficit = oseMinutes !== null && oseMinutes <= 0;
@@ -257,6 +283,7 @@ export function computeEstAirWorksheet(
   const notes = buildEstNotesLines({
     isAir: true,
     validInputs,
+    transitUnset: t.transitUnset,
     tsfMinutes,
     enduranceMinutes: t.enduranceMinutes,
     oseMinutes,
@@ -308,9 +335,12 @@ export function computeEstMaritimeWorksheet(
   route?: EstRoutePoints,
 ): EstWorksheetResult {
   const t = estCommon(input, csp, exitPoint, aoNm2, route);
-  const tsfMinutes = t.totalTransitMinutes;
+  // CSP/Exit kosong → TSF/OSE null (fail-closed — lihat estCommon).
+  const tsfMinutes = t.transitUnset ? null : t.totalTransitMinutes;
 
-  const oseMinutes = input.enduranceHours > 0 ? t.enduranceMinutes - tsfMinutes : null;
+  const oseMinutes = input.enduranceHours > 0 && tsfMinutes !== null
+    ? t.enduranceMinutes - tsfMinutes
+    : null;
   const isEnduranceDeficit = oseMinutes !== null && oseMinutes <= 0;
   const validInputs = t.validTransitSpeed
     && input.name.trim() !== '' && input.name !== '-'
@@ -333,6 +363,7 @@ export function computeEstMaritimeWorksheet(
   const notes = buildEstNotesLines({
     isAir: false,
     validInputs,
+    transitUnset: t.transitUnset,
     tsfMinutes,
     enduranceMinutes: t.enduranceMinutes,
     oseMinutes,

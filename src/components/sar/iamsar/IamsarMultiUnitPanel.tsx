@@ -48,15 +48,15 @@ export default function IamsarMultiUnitPanel({ domain, assets, plansByAsset }: {
   return <section className="mb-3 rounded-lg border-2 border-cyan-300 bg-cyan-50/50 p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="flex items-center gap-2 font-bold text-cyan-950"><Users className="h-4 w-4"/> IAMSAR Multi-Unit Search Planning</h3>
-      <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-decisions'))} className="rounded bg-cyan-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-700">Atur keputusan operasi dan zona di Notifikasi</button>
+      <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-decisions'))} className="rounded bg-cyan-800 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-cyan-700">Atur keputusan operasi dan zona di Notifikasi</button>
     </div>
     <>
-      <p className="mt-2 text-xs text-slate-700">Mode: <b>{group.mode === 'multi' ? 'Multi-unit' : 'Single-unit'}</b>{group.mode === 'multi' ? ` · ${group.operationId || 'Operation ID belum diisi'} · ${group.method} · ${units.length} SRU` : ''}</p>
+      <p className="mt-2 text-[10px] text-slate-700">Mode: <b>{group.mode === 'multi' ? 'Multi-unit' : 'Single-unit'}</b>{group.mode === 'multi' ? ` · ${group.operationId || 'Operation ID belum diisi'} · ${group.method} · ${units.length} SRU` : ''}</p>
       {group.mode === 'multi' && <>
       <div className="mt-2 overflow-x-auto rounded border border-cyan-200 bg-white"><table className="w-full text-left text-[10px]"><thead><tr className="bg-cyan-100"><th className="p-1.5">SRU / ID</th><th className="p-1.5">Area</th><th className="p-1.5">Pattern</th><th className="p-1.5">Call sign</th><th className="p-1.5">Altitude (m)</th><th className="p-1.5">Tiba</th><th className="p-1.5">Mulai cari</th><th className="p-1.5">Urutan</th><th className="p-1.5">Peran</th></tr></thead><tbody>{units.map((u) => <tr key={u.id} className="border-t"><td className="p-1.5">{u.name}<div className="font-mono text-slate-500">{u.id}</div></td><td className="p-1.5">{u.plan.subAreaId}</td><td className="p-1.5">{u.plan.code || '—'}</td><td className="p-1.5">{u.plan.callSign || '—'}</td><td className="p-1.5">{u.plan.searchAltitudeM || '—'}</td><td className="p-1.5">{u.plan.arrivalTime || '—'}</td><td className="p-1.5">{u.plan.commenceTime || '—'}</td><td className="p-1.5">{u.plan.searchSequence || '—'}</td><td className="p-1.5">{u.plan.searchRole || '—'}</td></tr>)}</tbody></table></div>
       <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] text-amber-950"><b>Masukkan data per SRU melalui worksheetnya.</b> Pilihan metode, Operation Group, zona, dan konfirmasi planner diputuskan melalui popup Notifikasi. Panel ini menggabungkan daftar lintas worksheet.</div>
       {warnings.length > 0 && <div className="mt-2 space-y-1 rounded border border-rose-300 bg-rose-50 p-2 text-[10px] text-rose-950">{warnings.map((warning) => <div key={warning} className="flex gap-1.5"><AlertTriangle className="h-3 w-3 shrink-0"/>{warning}</div>)}</div>}
-      {units.length === 0 && <p className="mt-2 text-xs text-slate-600">Tambahkan SRU pada worksheet Alokasi Aset terlebih dahulu.</p>}
+      {units.length === 0 && <p className="mt-2 text-[10px] text-slate-600">Tambahkan SRU pada worksheet Alokasi Aset terlebih dahulu.</p>}
       </>}
     </>
   </section>;

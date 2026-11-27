@@ -64,13 +64,13 @@ export default function AuthenticESTAirWorksheet({
   const areaA = validCalculation && estHrs !== null ? estHrs * vSearch * spacingS : null;
 
   return (
-    <div className="border-2 border-slate-800 rounded bg-white shadow-2xs font-sans text-xs overflow-x-auto ">
+    <div className="border-2 border-slate-800 rounded bg-white shadow-2xs font-sans text-[11px] overflow-x-auto ">
       {/* Header Banner */}
       <div className="bg-[#0f284e] text-white p-3 text-center border-b-2 border-slate-800">
-        <div className="text-sm font-black tracking-wider uppercase">
+        <div className="text-[11px] font-black tracking-wider uppercase">
           ON SCENE ENDURANCE (OSE) & EFFECTIVE SEARCH TIME (EST)
         </div>
-        <div className="text-xs font-bold text-sky-300 uppercase mt-0.5">
+        <div className="text-[11px] font-bold text-sky-300 uppercase mt-0.5">
           WORKSHEET FOR AIR ASSET (FIXED-WING PATROL AIRCRAFT / SAR HELICOPTER)
         </div>
         <div className="text-[11px] text-slate-300 font-mono mt-1">
@@ -79,7 +79,7 @@ export default function AuthenticESTAirWorksheet({
       </div>
 
       {/* Asset Identification & Aircraft Configuration */}
-      <div className="p-3 bg-slate-50 border-b-2 border-slate-700 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
+      <div className="p-3 bg-slate-50 border-b-2 border-slate-700 grid grid-cols-2 md:grid-cols-4 gap-3 text-[11px] font-mono">
         <div>
           <span className="text-slate-600 font-sans font-semibold block">SRU NAME:</span>
           <span className="font-bold text-blue-900 bg-white border border-slate-300 rounded px-2 py-0.5 block mt-0.5">
@@ -98,7 +98,7 @@ export default function AuthenticESTAirWorksheet({
             value={engineType}
             disabled={readOnly || isHelicopter}
             onChange={(e) => onUpdateAsset?.('airEngineType', e.target.value === 'piston' || e.target.value === 'turbine' ? e.target.value : undefined)}
-            className="w-full font-bold text-blue-900 bg-white border border-slate-300 rounded px-2 py-0.5 mt-0.5 text-xs"
+            className="w-full font-bold text-blue-900 bg-white border border-slate-300 rounded px-2 py-0.5 mt-0.5 text-[11px]"
           >
             {!isHelicopter && <option value="">Pilih tipe mesin</option>}
             {!isHelicopter && <option value="piston">Piston (Var 15%, Res 45&apos;)</option>}
@@ -112,7 +112,7 @@ export default function AuthenticESTAirWorksheet({
             value={tafCondition}
             disabled={readOnly}
             onChange={(e) => onUpdateAsset?.('tafCondition', e.target.value === 'cerah' || e.target.value === 'inter' || e.target.value === 'tempo' ? e.target.value : undefined)}
-            className="w-full font-bold text-blue-900 bg-white border border-slate-300 rounded px-2 py-0.5 mt-0.5 text-xs"
+            className="w-full font-bold text-blue-900 bg-white border border-slate-300 rounded px-2 py-0.5 mt-0.5 text-[11px]"
           >
             <option value="">Pilih kondisi TAF</option>
             <option value="cerah">Cerah (0&apos;)</option>
@@ -256,7 +256,7 @@ export default function AuthenticESTAirWorksheet({
               TOTAL SAFETY FUEL (TSF) [1 + 2 + 3 + 4]
             </td>
             <td className="py-2 px-3" colSpan={3}>
-              <span className="text-slate-600 font-sans text-xs">
+              <span className="text-slate-600 font-sans text-[11px]">
                 {tsfMins === null ? 'Lengkapi V_TAS, engine type, dan TAF' : `${totalTrMins.toFixed(2)} + ${varTransitMins?.toFixed(2)} + ${reserveMins} + ${tafMins} =`}
               </span>{' '}
               <span className="font-bold text-indigo-950 bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-200 ml-1">
@@ -311,7 +311,7 @@ export default function AuthenticESTAirWorksheet({
             </td>
             <td className="py-2.5 px-3" colSpan={3}>
               <span className="text-slate-600 font-sans font-mono">0.85 × {oseHrs?.toFixed(4) ?? '—'} Jam =</span>{' '}
-              <span className="font-black text-amber-950 bg-amber-100 text-sm px-3 py-1 rounded border-2 border-amber-400 ml-2">
+              <span className="font-black text-amber-950 bg-amber-100 text-[11px] px-3 py-1 rounded border-2 border-amber-400 ml-2">
                 {estHrs?.toFixed(4) ?? '—'} Jam (Hours)
               </span>
               <span className="text-slate-500 font-sans text-[11px] ml-3 italic">
@@ -345,12 +345,12 @@ export default function AuthenticESTAirWorksheet({
             </td>
           </tr>
           <tr className="bg-emerald-50/60 font-mono">
-            <td className="py-3 px-3 font-sans font-bold text-emerald-950 border-r border-slate-300 text-sm">
+            <td className="py-3 px-3 font-sans font-bold text-emerald-950 border-r border-slate-300 text-[11px]">
               Sweep Width Area (A) = EST × V search × S
             </td>
             <td className="py-3 px-3" colSpan={3}>
               <span className="text-slate-700 font-sans">{estHrs?.toFixed(4) ?? '—'} × {vSearch} × {spacingS} =</span>{' '}
-              <span className="font-black text-emerald-950 bg-emerald-100 text-base px-3.5 py-1 rounded border-2 border-emerald-500 shadow-2xs ml-2">
+              <span className="font-black text-emerald-950 bg-emerald-100 text-[11px] px-3.5 py-1 rounded border-2 border-emerald-500 shadow-2xs ml-2">
                 {areaA?.toFixed(2) ?? '—'} Nm²
               </span>
               <span className="text-slate-600 font-sans text-[11px] ml-3 italic">

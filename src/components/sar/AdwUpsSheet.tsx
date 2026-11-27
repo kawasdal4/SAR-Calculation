@@ -138,13 +138,13 @@ export default function AdwUpsSheet({
     return (
       <Card className={`border-slate-300 shadow-sm bg-white ${className}`}>
         <CardHeader className="bg-slate-100/90 border-b border-slate-300 py-3 px-4">
-          <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900">
+          <CardTitle className="text-[10px] sm:text-[10px] font-bold flex items-center gap-2 text-slate-900">
             <Compass className="h-4 w-4 text-emerald-700" />
             UPS Digital — Hasil ADW
           </CardTitle>
         </CardHeader>
         <CardContent className="p-6">
-          <p className="text-sm text-slate-500">
+          <p className="text-[10px] text-slate-500">
             Belum ada hasil Aeronautical Drift Worksheet. Lengkapi dan hitung worksheet ADW terlebih
             dahulu — vektor dg (B.8/B.9), dd (B.11), dan da (B.12) akan digambar otomatis ke lembar UPS
             dengan skala yang menjamin semua vektor berada di dalam lembar.
@@ -160,22 +160,22 @@ export default function AdwUpsSheet({
     return (
       <Card className={`border-amber-300 shadow-sm bg-white ${className}`}>
         <CardHeader className="bg-amber-50 border-b border-amber-300 py-3 px-4">
-          <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-amber-900">
+          <CardTitle className="text-[10px] sm:text-[10px] font-bold flex items-center gap-2 text-amber-900">
             <AlertTriangle className="h-4 w-4 text-amber-600" />
             UPS Digital — Skala Tidak Memuat
           </CardTitle>
         </CardHeader>
         <CardContent className="p-6 space-y-2">
-          <p className="text-sm font-semibold text-amber-900">
+          <p className="text-[10px] font-semibold text-amber-900">
             Tidak ada skala dalam daftar (3′–60′) yang memuat seluruh vektor ADW di dalam lembar UPS —
             sesuai panduan, vektor tidak digambar.
           </p>
-          <p className="text-xs text-slate-700 font-mono">
+          <p className="text-[10px] text-slate-700 font-mono">
             Diagnostik pada skala terbesar 60′: simpang maksimum x{' '}
             {fmtNm(s60.maxDevXNm)} NM (batas {fmtNm(s60.xLimitNm)} NM), y{' '}
             {fmtNm(s60.maxDevYNm)} NM (batas {fmtNm(s60.yLimitNm)} NM).
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-[10px] text-slate-500">
             Perkecil jangkauan vektor (ketinggian glide, kecepatan angin) atau pecah kasus ke lembar
             yang berbeda.
           </p>
@@ -769,23 +769,23 @@ export default function AdwUpsSheet({
       <CardHeader className="bg-slate-100/90 border-b border-slate-300 py-3 px-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900">
+            <CardTitle className="text-[10px] sm:text-[10px] font-bold flex items-center gap-2 text-slate-900">
               <Compass className="h-4 w-4 text-emerald-700" />
               UPS Digital — Penggambaran Hasil Worksheet ADW
             </CardTitle>
-            <p className="text-xs text-slate-500 font-mono mt-0.5">
+            <p className="text-[10px] text-slate-500 font-mono mt-0.5">
               Pusat rose: {formatDMS(latCenterDeg, false)}{' '}
               {formatDMS(lngCenterDeg, true)} | Datum X:{' '}
               {formatDMS(datum.lat, false)} {formatDMS(datum.lng, true)}
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-900">
+            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-900">
               <Ruler className="h-3.5 w-3.5" />
               Skala: {S}′ · garis besar {majorMin % 1 === 0 ? `${majorMin}′` : fmtMajorTick(majorMin)} ·
               garis kecil {scaleTickInfo(S).minorSec}″
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800">
+            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-white px-2.5 py-1 text-[10px] font-semibold text-emerald-800">
               <CheckCircle2 className="h-3.5 w-3.5" />
               Vektor aman di lembar
             </span>
@@ -804,8 +804,8 @@ export default function AdwUpsSheet({
         {/* Panel nilai dan legenda */}
         <div className="w-full xl:w-80 space-y-4">
           <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-2">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Nilai yang digambar (panduan bagian 3)</h4>
-            <dl className="space-y-1.5 text-xs">
+            <h4 className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">Nilai yang digambar (panduan bagian 3)</h4>
+            <dl className="space-y-1.5 text-[10px]">
               {plot.segments.some((s) => s.id === 'dg') && (
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-600 font-semibold" style={{ color: COLORS.dg }}>d_g (B8/B9)</dt>
@@ -845,8 +845,8 @@ export default function AdwUpsSheet({
           </div>
 
           <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-2">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Skala lembar (panduan bagian 5)</h4>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-mono text-slate-700">
+            <h4 className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">Skala lembar (panduan bagian 5)</h4>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono text-slate-700">
               <span>Skala S</span>
               <span className="text-right font-bold">{S}′</span>
               <span>Garis besar (S/6)</span>
@@ -860,7 +860,7 @@ export default function AdwUpsSheet({
               <span>Jarak antar garis bujur</span>
               <span className="text-right">{fmtNm(S * cosM, 2)} NM</span>
             </div>
-            <div className="border-t border-slate-200 pt-2 text-[11px] font-mono text-slate-700 space-y-1">
+            <div className="border-t border-slate-200 pt-2 text-[10px] font-mono text-slate-700 space-y-1">
               <div className="flex justify-between">
                 <span>Simpang maks x / batas</span>
                 <span className={scale.maxDevXNm <= scale.xLimitNm ? 'text-emerald-700' : 'text-red-700'}>
@@ -881,8 +881,8 @@ export default function AdwUpsSheet({
           </div>
 
           <div className="bg-white p-3.5 rounded-lg border border-slate-200">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">Legenda vektor</h4>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700">
+            <h4 className="text-[10px] font-bold text-slate-800 uppercase tracking-wider mb-2">Legenda vektor</h4>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px] text-slate-700">
               {plot.segments.some((s) => s.id === 'dg') && (
                 <div className="flex items-center gap-1.5"><span className="w-4 border-t-4" style={{ borderColor: COLORS.dg }} /> d_g glide (B.8)</div>
               )}

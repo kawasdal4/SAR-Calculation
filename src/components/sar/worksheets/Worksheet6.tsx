@@ -50,7 +50,7 @@ export default function Worksheet6({
           <div className="flex items-center gap-2">
             <Grid className="h-5 w-5 text-cyan-700" />
             <div>
-              <CardTitle className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+              <CardTitle className="text-[11px] sm:text-[11px] font-bold text-slate-900 tracking-tight">
                 WORKSHEET 6 — TRACK SPACING, SEARCH AREA & EST (OSE)
               </CardTitle>
               <p className="text-[11px] text-slate-500 font-mono">
@@ -58,7 +58,7 @@ export default function Worksheet6({
               </p>
             </div>
           </div>
-          <span className="text-xs bg-cyan-100 text-cyan-800 font-bold px-2.5 py-1 rounded border border-cyan-300">
+          <span className="text-[11px] bg-cyan-100 text-cyan-800 font-bold px-2.5 py-1 rounded border border-cyan-300">
             Track Spacing (S): {S_assign.toFixed(1)} NM | EST: {estMins.toFixed(0)} Menit
           </span>
         </div>
@@ -66,7 +66,7 @@ export default function Worksheet6({
 
       <CardContent className="p-4 space-y-4">
         <div className="overflow-x-auto border border-slate-300 rounded shadow-2xs">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-full text-[11px] border-collapse">
             <thead>
               <tr className="bg-slate-200/80 text-slate-700 font-semibold border-b border-slate-300">
                 <th className="py-2 px-3 text-left w-1/4">Langkah Perhitungan</th>
@@ -121,7 +121,7 @@ export default function Worksheet6({
                   Pembulatan ke nilai spasi yang bisa dinavigasikan oleh kru SRU
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">NM</td>
-                <td className="py-2 px-3 text-right font-bold text-base text-cyan-900">
+                <td className="py-2 px-3 text-right font-bold text-[11px] text-cyan-900">
                   <WsTip kind="number" title="Assigned Track Spacing (Sa)" emptyHint="Tentukan pembulatan spasi jalur yang ditugaskan ke SRU (Sa) terlebih dahulu." text="Pembulatan spasi lintasan yang realistis dinavigasikan oleh kru SRU">
                     <span>{S_assign.toFixed(1)} NM</span>
                   </WsTip>
@@ -170,7 +170,7 @@ export default function Worksheet6({
                   EST = Endurance ({enduranceMins}) - TSF ({tsfMins.toFixed(0)})
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">Menit (Jam)</td>
-                <td className="py-2 px-3 text-right font-bold text-base text-emerald-800">
+                <td className="py-2 px-3 text-right font-bold text-[11px] text-emerald-800">
                   <WsTip kind="formula" title="Effective Search Time (EST)" emptyHint="Perlu nilai Endurance dan Total Safety Fuel (TSF) terlebih dahulu agar EST = Endurance - TSF dapat dihitung." formula={{ expr: "EST = Endurance - TSF", steps: [`Endurance = ${enduranceMins} menit`, `Transit Berangkat = ${trGoMins.toFixed(1)} menit`, `Transit Kembali = ${trBackMins.toFixed(1)} menit`, `Cadangan = ${reserveMins} menit`, `TSF = ${tsfMins.toFixed(1)} menit`, `EST = ${enduranceMins} - ${tsfMins.toFixed(1)} = ${estMins.toFixed(0)} menit (${estHours.toFixed(2)} jam)`] }}>
                     <span>{estMins.toFixed(0)} Mins ({estHours.toFixed(2)} Jam)</span>
                   </WsTip>
@@ -182,7 +182,7 @@ export default function Worksheet6({
                   A = Kecepatan ({searchSpeedKts} kts) × Spasi ({S_assign} NM) × EST ({estHours.toFixed(2)} Jam)
                 </td>
                 <td className="py-2 px-3 text-slate-600 font-bold">NM²</td>
-                <td className="py-2 px-3 text-right font-bold text-base text-emerald-800">
+                <td className="py-2 px-3 text-right font-bold text-[11px] text-emerald-800">
                   <WsTip kind="formula" title="Search Area Coverage Capability (A)" emptyHint="Perlu Search Speed (Vsearch), Assigned Track Spacing (Sa), dan EST terlebih dahulu agar A = V × S × EST dapat dihitung." formula={{ expr: "A = Vsearch × S × EST", steps: [`Vsearch = ${searchSpeedKts} kts`, `S = ${S_assign} NM`, `EST = ${estHours.toFixed(2)} jam`, `A = ${searchSpeedKts} × ${S_assign} × ${estHours.toFixed(2)} = ${areaCapabilityNm2.toFixed(1)} NM²`] }}>
                     <span>{areaCapabilityNm2.toFixed(1)} NM²</span>
                   </WsTip>

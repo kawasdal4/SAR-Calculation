@@ -317,14 +317,14 @@ export default function AWAWorksheet({
   return (
     <div className={`space-y-4 ${className} text-slate-900 font-sans`}>
       {/* Printable / Viewable Official Appendix K Header */}
-      <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1 text-[11px] font-bold text-slate-700">
+      <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1 text-[10px] font-bold text-slate-700">
         <span className="tracking-wide">Appendix K – Determining datum</span>
         <div className="flex items-center gap-3">
           <span className="font-mono text-slate-900">K-10</span>
           <button
             type="button"
             onClick={handlePrint}
-            className="flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
+            className="flex items-center gap-1 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-0.5 rounded border border-slate-300 print:hidden transition-colors"
           >
             <Printer className="h-3 w-3" /> Cetak Lembar Ini
           </button>
@@ -332,24 +332,24 @@ export default function AWAWorksheet({
       </div>
 
       {/* Main Authentic Document Sheet Container */}
-      <div className="border-2 border-slate-900 rounded bg-white shadow-xs p-4 sm:p-6 space-y-4 text-xs">
+      <div className="border-2 border-slate-900 rounded bg-white shadow-xs p-4 sm:p-6 space-y-4 text-[10px]">
         {/* Document Title (Appendix K-10 Authentic Title) */}
         <div className="border-b-2 border-slate-900 pb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-base sm:text-lg font-black tracking-tight uppercase text-slate-950 font-serif">
+            <h1 className="text-[10px] sm:text-[10px] font-black tracking-tight uppercase text-slate-950 font-serif">
               Average wind aloft (AWA) worksheet
             </h1>
-            <p className="text-[11px] text-slate-500 font-mono">
+            <p className="text-[10px] text-slate-500 font-mono">
               Average Wind Aloft (AWA)
             </p>
           </div>
-          <span className="text-xs bg-sky-100 text-sky-950 font-bold px-3 py-1 rounded border border-sky-300 font-mono">
+          <span className="text-[10px] bg-sky-100 text-sky-950 font-bold px-3 py-1 rounded border border-sky-300 font-mono">
             AWA: {summary.isValid ? `${summary.awaDirFrom.toFixed(1)}°T / ${summary.awaSpeed.toFixed(2)} kts` : 'belum valid'}
           </span>
         </div>
 
         {/* Operational Context: Aircraft Distress / Bailout Altitude */}
-        <div className="bg-sky-50/70 border border-sky-300 rounded p-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="bg-sky-50/70 border border-sky-300 rounded p-2.5 flex flex-wrap items-center justify-between gap-3 text-[10px]">
           <div className="flex items-center gap-2">
             <Plane className="h-4 w-4 text-sky-800" />
             <span className="font-bold text-sky-950">Ketinggian Bail Out / Mesin Mati:</span>
@@ -369,16 +369,16 @@ export default function AWAWorksheet({
               <span className="font-sans text-sky-900 font-semibold">feet</span>
             </div>
           </div>
-          <div className="text-[11px] text-sky-800 italic">
+          <div className="text-[10px] text-sky-800 italic">
             Target memotong lapisan; masukkan level Surface/0 ft dan level pengamatan di atau di atas target.
           </div>
         </div>
-        <p className="-mt-2 text-[11px] text-slate-600">
+        <p className="-mt-2 text-[10px] text-slate-600">
           Arah angin pada kolom B adalah bearing True dan dipakai langsung untuk vektor; aplikasi tidak menambahkan 180°. Kecepatan harus dalam knots.
         </p>
 
         {/* Metadata Block: Case title, Case number, Date, Planner, Datum, Search plan */}
-        <div className="space-y-2 border-b-2 border-slate-900 pb-3 text-[11px]">
+        <div className="space-y-2 border-b-2 border-slate-900 pb-3 text-[10px]">
           {/* Row 1 */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="flex items-center gap-1.5">
@@ -502,7 +502,7 @@ export default function AWAWorksheet({
         {!readOnly && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 print:hidden">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-slate-500 font-medium">Contoh Soal:</span>
+              <span className="text-[10px] text-slate-500 font-medium">Contoh Soal:</span>
               <button
                 type="button"
                 onClick={() => loadPreset(defaultObsLat1, 'LATIHAN 1 (B737 FL 260)', 'Instruktur Basarnas', 26000)}
@@ -532,7 +532,7 @@ export default function AWAWorksheet({
                 onClick={handleFetchLiveWind}
                 disabled={readOnly || liveLoading || !hasLiveCoordinate}
                 title={liveButtonTitle}
-                className="text-[11px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-2.5 py-1 rounded border border-sky-700 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                className="text-[10px] bg-sky-600 hover:bg-sky-700 text-white font-bold px-2.5 py-1 rounded border border-sky-700 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Wind className="h-3 w-3" /> {liveLoading ? 'Mengambil angin…' : 'Ambil Angin Ketinggian (Live)'}
               </button>
@@ -541,7 +541,7 @@ export default function AWAWorksheet({
                 onClick={() => {
                   setObservations([]);
                 }}
-                className="text-[11px] bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-2.5 py-1 rounded border border-rose-300 flex items-center gap-1 shadow-2xs transition-colors"
+                className="text-[10px] bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-2.5 py-1 rounded border border-rose-300 flex items-center gap-1 shadow-2xs transition-colors"
                 title="Kosongkan seluruh baris pengamatan di tab AWA"
               >
                 <Trash2 className="h-3 w-3 text-rose-600" /> Kosongkan Baris (Clear)
@@ -551,7 +551,7 @@ export default function AWAWorksheet({
                 onClick={addRow}
                 disabled={!hasAvailableObservationLevel}
                 title={hasAvailableObservationLevel ? 'Tambah level berikutnya: Surface, 3000, 6000, 9000, 12000, 18000, 24000, 30000 ft' : 'Semua level ketinggian pengamatan yang tersedia sudah ditambahkan'}
-                className="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-2.5 py-1 rounded border border-slate-400 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-2.5 py-1 rounded border border-slate-400 flex items-center gap-1 shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Plus className="h-3 w-3 text-emerald-600" /> {hasAvailableObservationLevel ? 'Tambah Ketinggian Pengamatan' : 'Semua Ketinggian Ditambahkan'}
               </button>
@@ -560,16 +560,16 @@ export default function AWAWorksheet({
         )}
 
         {liveStatus && (
-          <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[11px] text-sky-950 print:hidden">
+          <div className="p-2 bg-sky-50 border border-sky-300 rounded text-[10px] text-sky-950 print:hidden">
             {liveStatus} — API terbuka BMKG belum menyediakan angin ketinggian (data titik); sumber live dipakai dan dicatat jujur pada Forecast source.
           </div>
         )}
 
         {/* Authentic Appendix K-10 Main Table */}
         <div className="border border-slate-800 rounded overflow-hidden">
-          <table className="w-full border-collapse text-xs table-fixed">
+          <table className="w-full border-collapse text-[10px] table-fixed">
             <thead>
-              <tr className="bg-slate-200/90 text-slate-950 font-bold border-b-2 border-slate-800 text-[11px]">
+              <tr className="bg-slate-200/90 text-slate-950 font-bold border-b-2 border-slate-800 text-[10px]">
                 {/* Kolom 1: Altitude of observation - HANYA SATU NILAI KETINGGIAN */}
                 <th className="py-2 px-2 text-center w-[18%] border-r border-slate-400">
                   <div>Altitude of</div>
@@ -603,10 +603,10 @@ export default function AWAWorksheet({
                 {!readOnly && <th className="py-2 px-1 text-center w-[8%] print:hidden">Aksi</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-300 text-[11px] font-mono">
+            <tbody className="divide-y divide-slate-300 text-[10px] font-mono">
               {detailedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={readOnly ? 6 : 7} className="py-6 text-center text-slate-500 font-sans text-xs bg-slate-50">
+                  <td colSpan={readOnly ? 6 : 7} className="py-6 text-center text-slate-500 font-sans text-[10px] bg-slate-50">
                     Belum ada baris pengamatan angin. Klik <strong>"+ Tambah Ketinggian Pengamatan"</strong> atau pilih <strong>Contoh Soal</strong> di atas untuk mulai mengisi data.
                   </td>
                 </tr>
@@ -722,13 +722,13 @@ export default function AWAWorksheet({
                 <td colSpan={2} className="py-2.5 px-3 text-right border-r border-slate-300 font-sans">
                   Total altitude loss (thousands of feet) (D):
                 </td>
-                <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-xs">
+                <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-[10px]">
                   {summary.rows.length > 0 ? `${summary.totalAltLossKft.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (D)` : '—'}
                 </td>
                 <td colSpan={2} className="py-2.5 px-2 text-right border-r border-slate-300 font-sans">
                   Vector sum of contributions (E) °T & (F) kts:
                 </td>
-                <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-xs bg-blue-100/60">
+                <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-[10px] bg-blue-100/60">
                   <div>{summary.directionDefined ? `${summary.awaDirFrom.toFixed(1)}°T (E)` : '— (E)'}</div>
                   <div>{summary.rows.length > 0 ? `${summary.vectorSumKts.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kts (F)` : '— (F)'}</div>
                 </td>
@@ -736,11 +736,11 @@ export default function AWAWorksheet({
               </tr>
 
               {/* Final AWA Result Line */}
-              <tr className="bg-sky-50 font-black border-t border-slate-800 text-xs">
+              <tr className="bg-sky-50 font-black border-t border-slate-800 text-[10px]">
                 <td colSpan={3} className="py-2.5 px-3 font-sans text-slate-900 uppercase">
                   Average wind aloft [(E)°T (F/D) kts]
                 </td>
-                <td colSpan={readOnly ? 3 : 4} className="py-2.5 px-3 text-right font-mono text-sm text-blue-950">
+                <td colSpan={readOnly ? 3 : 4} className="py-2.5 px-3 text-right font-mono text-[10px] text-blue-950">
                   AWA = <span className="text-sky-900 underline">{summary.isValid ? `${summary.awaDirFrom.toFixed(1)}°T` : '—'}</span> /{' '}
                   <span className="text-sky-900 underline">{summary.isValid ? `${summary.awaSpeed.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kts` : '—'}</span>
                 </td>
@@ -750,7 +750,7 @@ export default function AWAWorksheet({
         </div>
 
         {observations.length > 0 && summary.errors.length > 0 && (
-          <div className="p-3 bg-amber-50 border border-amber-300 rounded text-xs text-amber-950">
+          <div className="p-3 bg-amber-50 border border-amber-300 rounded text-[10px] text-amber-950">
             <div className="font-bold mb-1">Perlu perbaikan data AWA</div>
             <ul className="list-disc pl-5 space-y-0.5">
               {summary.errors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}
@@ -758,13 +758,13 @@ export default function AWAWorksheet({
           </div>
         )}
         {observations.length > 0 && (!forecastSource.trim() || !forecastValidTime.trim()) && (
-          <div className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-600">
+          <div className="p-2 bg-slate-50 border border-slate-200 rounded text-[10px] text-slate-600">
             Catat sumber forecast dan waktu valid yang sama untuk semua level agar input dapat ditelusuri.
           </div>
         )}
 
         {/* Handover Banner to Aeronautical Drift Worksheet */}
-        {observations.length > 0 && <div className={`p-3 rounded text-xs flex items-center justify-between gap-2 ${summary.isValid ? 'bg-emerald-50 border border-emerald-300' : 'bg-slate-50 border border-slate-200'}`}>
+        {observations.length > 0 && <div className={`p-3 rounded text-[10px] flex items-center justify-between gap-2 ${summary.isValid ? 'bg-emerald-50 border border-emerald-300' : 'bg-slate-50 border border-slate-200'}`}>
           <div className="flex items-center gap-2">
             <CheckCircle2 className={`h-4 w-4 shrink-0 ${summary.isValid ? 'text-emerald-700' : 'text-slate-400'}`} />
             <span className={`${summary.isValid ? 'text-emerald-950' : 'text-slate-700'} font-medium`}>
@@ -779,7 +779,7 @@ export default function AWAWorksheet({
         </div>}
 
         {/* Form Running Footer */}
-        <div className="pt-2 border-t-2 border-slate-900 flex items-center justify-between text-[11px] font-bold text-slate-800">
+        <div className="pt-2 border-t-2 border-slate-900 flex items-center justify-between text-[10px] font-bold text-slate-800">
           <span className="font-mono">K-10</span>
           <span className="tracking-wide">AVERAGE WIND ALOFT</span>
         </div>

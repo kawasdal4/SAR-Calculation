@@ -73,7 +73,7 @@ export default function IamsarDatumWorksheet() {
   const set = (field: keyof IamsarWs1Inputs) => (value: string) =>
     setState((prev) => ({ ...prev, inputs: { ...prev.inputs, [field]: value } }));
 
-  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-mono focus:border-emerald-500 focus:outline-none';
+  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-mono focus:border-emerald-500 focus:outline-none';
 
   const field = (label: string, key: keyof IamsarWs1Inputs, step = 'any') => (
     <label className="block">
@@ -94,10 +94,10 @@ export default function IamsarDatumWorksheet() {
       {/* Banner identitas */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white">
             IAMSAR · WS 1
           </span>
-          <span className="text-xs font-bold text-slate-800">
+          <span className="text-[10px] font-bold text-slate-800">
             Worksheet Datum Marine — App. K-13 (ASW/WC/TWC/LW → drift → datum)
           </span>
         </div>
@@ -109,7 +109,7 @@ export default function IamsarDatumWorksheet() {
         <div className="space-y-3">
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                 A–B — Posisi awal &amp; interval
               </h3>
               <ProvenanceBadge status="VERIFIED" source="App. K-13" />
@@ -127,7 +127,7 @@ export default function IamsarDatumWorksheet() {
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                 C–D — Sarana permukaan
               </h3>
               <ProvenanceBadge status="VERIFIED" source="ASW/TWC" />
@@ -142,7 +142,7 @@ export default function IamsarDatumWorksheet() {
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                 E — Leeway (kiri/kanan wajib eksplisit)
               </h3>
               <ProvenanceBadge status="APPROX" source="Figure N-2/N-3" />
@@ -162,7 +162,7 @@ export default function IamsarDatumWorksheet() {
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                 E-A/E-C — Fix error (X, Y)
               </h3>
               <ProvenanceBadge status="VERIFIED" source="N-1/N-2/N-3" />
@@ -186,7 +186,7 @@ export default function IamsarDatumWorksheet() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+                <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">
                   F–H — Hasil (live)
                 </h3>
                 <ProvenanceBadge status="DERIVED" source="engine 6C" />
@@ -222,7 +222,7 @@ export default function IamsarDatumWorksheet() {
             </div>
 
             {result ? (
-              <div className="mt-2 space-y-1.5 text-xs text-slate-800">
+              <div className="mt-2 space-y-1.5 text-[10px] text-slate-800">
                 <div className="grid grid-cols-2 gap-1.5 font-mono">
                   <span>DVe (F.4)</span><span className="text-right">{result.dveKts.toFixed(3)} kts</span>
                   <span>Drift kiri (F.1–F.3)</span>
@@ -264,7 +264,7 @@ export default function IamsarDatumWorksheet() {
                 )}
               </div>
             ) : (
-              <p className="mt-2 text-xs text-red-700">
+              <p className="mt-2 text-[10px] text-red-700">
                 Ada input yang tidak valid — perbaiki nilai pada kartu kiri (koordinat,
                 angka negatif tak diharapkan pada interval/kecepatan).
               </p>

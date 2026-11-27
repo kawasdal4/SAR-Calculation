@@ -319,15 +319,15 @@ export default function DatumWorksheet({
       >
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
-            <Label className="text-xs">Latitude (DMS)</Label>
+            <Label className="text-[10px]">Latitude (DMS)</Label>
             <CoordinateFieldPopup axis="lat" value={startLat} onChange={(v) => onLKPChange(v, startLng)} aria-label="Latitude LKP" />
           </div>
           <div>
-            <Label className="text-xs">Longitude (DMS)</Label>
+            <Label className="text-[10px]">Longitude (DMS)</Label>
             <CoordinateFieldPopup axis="lng" value={startLng} onChange={(v) => onLKPChange(startLat, v)} aria-label="Longitude LKP" />
           </div>
           <div>
-            <Label className="text-xs">Drift Interval (hours)</Label>
+            <Label className="text-[10px]">Drift Interval (hours)</Label>
             <NumberInput
               value={driftInterval}
               onChange={setDriftInterval}
@@ -337,7 +337,7 @@ export default function DatumWorksheet({
             <p className="text-[10px] text-slate-400 mt-1">Otomatis = Total Hours (D) worksheet ASW; LKP time → commence search time</p>
           </div>
           <div>
-            <Label className="text-xs">|Latitude| for WC divergence (°)</Label>
+            <Label className="text-[10px]">|Latitude| for WC divergence (°)</Label>
             <NumberInput
               value={latitude}
               onChange={setLatitude}
@@ -364,7 +364,7 @@ export default function DatumWorksheet({
               <button
                 type="button"
                 onClick={onRequestMapPick}
-                className={`w-full h-8 px-3 rounded-md text-xs font-medium border transition-colors ${
+                className={`w-full h-8 px-3 rounded-md text-[10px] font-medium border transition-colors ${
                   pickMode
                     ? 'bg-emerald-600 text-white border-emerald-600 animate-pulse'
                     : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50'
@@ -403,7 +403,7 @@ export default function DatumWorksheet({
       >
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
           <div>
-            <Label className="text-xs">Sea Current Set (°T) — arah KE mana arus bergerak</Label>
+            <Label className="text-[10px]">Sea Current Set (°T) — arah KE mana arus bergerak</Label>
             <NumberInput
               value={seaCurrentDir}
               onChange={setSeaCurrentDir}
@@ -412,7 +412,7 @@ export default function DatumWorksheet({
             />
           </div>
           <div>
-            <Label className="text-xs">Sea Current Drift (kts)</Label>
+            <Label className="text-[10px]">Sea Current Drift (kts)</Label>
             <NumberInput
               value={seaCurrentSpeed}
               onChange={setSeaCurrentSpeed}
@@ -421,7 +421,7 @@ export default function DatumWorksheet({
             />
           </div>
           <div>
-            <Label className="text-xs">Sea Current Error (kts)</Label>
+            <Label className="text-[10px]">Sea Current Error (kts)</Label>
             <NumberInput
               value={seaCurrentErr}
               onChange={setSeaCurrentErr}
@@ -435,7 +435,7 @@ export default function DatumWorksheet({
             accent
           />
         </div>
-        <label className="flex items-start gap-2 mb-3 text-xs text-slate-700 cursor-pointer select-none">
+        <label className="flex items-start gap-2 mb-3 text-[10px] text-slate-700 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={useWindCurrent}
@@ -461,7 +461,7 @@ export default function DatumWorksheet({
         badge="K-28"
       >
         <div className="mb-3">
-          <Label className="text-xs">Search Object Type (Figure N-2/N-3)</Label>
+          <Label className="text-[10px]">Search Object Type (Figure N-2/N-3)</Label>
           <Select
             value={leewayObjectId}
             onValueChange={(v) => {
@@ -555,7 +555,7 @@ export default function DatumWorksheet({
       >
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
           <div>
-            <Label className="text-xs">
+            <Label className="text-[10px]">
               X — Distress craft fix error (NM),{'\u200b'}
               <TableRefText
                 request={{
@@ -621,7 +621,7 @@ export default function DatumWorksheet({
             <p className="mt-1 text-[10px] leading-relaxed text-slate-500">Nilai dari{'\u200b'} <TableRefText request={{ docId: 'appendix-j', page: 1, tableId: 'J-1', rowKey: [...TABLE_J1_NAV_ERRORS, ...TABLE_J2_NAV_ERRORS].find((e) => e.errorNm === X)?.id, colKey: 'error', sourceLabel: 'Worksheet Datum — X (Table J-1)' , currentValueLabel: `${X} NM`}}>Table J-1</TableRefText> sesuai alat navigasi objek yang disebut soal (mis. GPS → 0.1);{'\u200b'} <TableRefText request={{ docId: 'appendix-j', page: 1, tableId: 'J-2', colKey: 'error', sourceLabel: 'Worksheet Datum — X (Table J-2)' }}>J-2</TableRefText> untuk navigasi tidak diketahui / area praktis (Appendix J). AI mengisi otomatis dari analisis kalimat soal.</p>
           </div>
           <div>
-            <Label className="text-xs">
+            <Label className="text-[10px]">
               Y — Search craft fix error (NM),{'\u200b'}
               <TableRefText
                 request={{
@@ -702,7 +702,7 @@ function StatBox({ label, value, accent, valueNode }: { label: string; value: st
   return (
     <div className={cn('p-2.5 rounded-md border', accent ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200')}>
       <div className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">{label}</div>
-      <div className="text-sm font-mono font-semibold text-slate-800">{valueNode ?? value}</div>
+      <div className="text-[10px] font-mono font-semibold text-slate-800">{valueNode ?? value}</div>
     </div>
   );
 }

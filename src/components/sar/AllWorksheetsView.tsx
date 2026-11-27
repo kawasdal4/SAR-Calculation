@@ -121,7 +121,7 @@ export default function AllWorksheetsView({
 
   if (!mounted) {
     return (
-      <div className="p-8 text-center text-slate-500 font-sans text-xs bg-white rounded-lg border border-slate-200">
+      <div className="p-8 text-center text-slate-500 font-sans text-[11px] bg-white rounded-lg border border-slate-200">
         Memuat seluruh formulir lembar kerja operasi SAR...
       </div>
     );
@@ -177,10 +177,10 @@ export default function AllWorksheetsView({
           <div className="flex items-center gap-2">
             <FileCheck className="h-5 w-5 text-emerald-600" />
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-[11px] font-bold text-slate-900">
                 Dokumentasi Lengkap Seluruh Lembar Kerja Operasi SAR
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-[11px] text-slate-600">
                 Alur Berurutan: AWA → ADW (menghasilkan LKP) → ASW → Worksheet 1 (menghasilkan Ao) → Worksheet 2 & 8 → Worksheet 3 & 4 (mandiri).
               </p>
             </div>
@@ -188,7 +188,7 @@ export default function AllWorksheetsView({
           <button
             type="button"
             onClick={handlePrintAll}
-            className="flex items-center gap-2 text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-lg shadow-sm transition-colors"
+            className="flex items-center gap-2 text-[11px] bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-lg shadow-sm transition-colors"
           >
             <Printer className="h-4 w-4" /> Cetak Seluruh Worksheet
           </button>
@@ -210,7 +210,7 @@ export default function AllWorksheetsView({
 
         {/* Quick Jump Buttons */}
         <div className="px-4 py-2.5 flex flex-wrap gap-1.5">
-          <span className="text-xs text-slate-500 font-semibold mr-1 self-center">
+          <span className="text-[11px] text-slate-500 font-semibold mr-1 self-center">
             Lompat ke:
           </span>
           {sections.map((sec) => (
@@ -231,10 +231,10 @@ export default function AllWorksheetsView({
         {/* 1. AVERAGE WIND ALOFT (AWA) WORKSHEET */}
         <section id="sec-awa" className={sectionCls('sec-awa')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-sky-800 bg-sky-100 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-800 bg-sky-100 px-2 py-1 rounded">
               Langkah 1: Average Wind Aloft (AWA) Worksheet — Appendix K-10
             </span>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               Menghitung rata-rata vektor angin atas berlapis untuk pergeseran parasut/pesawat yang diteruskan ke ADW.
             </p>
           </div>
@@ -248,10 +248,10 @@ export default function AllWorksheetsView({
         {/* 2. AERONAUTICAL DRIFT WORKSHEET (ADW -> LKP) */}
         <section id="sec-aero" className={sectionCls('sec-aero')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-sky-800 bg-sky-100 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-800 bg-sky-100 px-2 py-1 rounded">
               Langkah 2: Aeronautical Drift Worksheet (ADW) — Appendix K-6
             </span>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               Hasil pendaratan parasut/pesawat (Landing Position) menetapkan titik koordinat <strong>LKP</strong> untuk operasi SAR berikutnya.
             </p>
           </div>
@@ -266,10 +266,10 @@ export default function AllWorksheetsView({
         {/* 3. AVERAGE SURFACE WIND (ASW) WORKSHEET */}
         <section id="sec-asw" className={sectionCls('sec-asw')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-2 py-1 rounded">
               Langkah 3: Average Surface Wind (ASW) Worksheet — Appendix K-19
             </span>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               Menghitung rata-rata vektor angin permukaan berdasarkan interval observasi untuk perhitungan Wind Current (WC) di Worksheet 1.
             </p>
           </div>
@@ -283,10 +283,10 @@ export default function AllWorksheetsView({
         {/* 4. WORKSHEET 1 (MARINE DATUM & SEARCH AREA AO) */}
         <section id="sec-ws1" className={sectionCls('sec-ws1')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-2 py-1 rounded">
               Langkah 4: Worksheet 1 (Marine Datum Planning) — Appendix K-2
             </span>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               Menampilkan data Sea Current, Wind Current (WC), dan Leeway; merangkum Drift Error, Fix Error, Total Error (E), Safety Factor (Fs), radius, serta Search Area (Ao).
             </p>
           </div>
@@ -308,10 +308,10 @@ export default function AllWorksheetsView({
         {/* 5. WORKSHEET 2 (MARITIME EVALUATION & SUB-AREA DECISION USING AO) */}
         <section id="sec-ws2" className={sectionCls('sec-ws2')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-800 bg-indigo-100 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-800 bg-indigo-100 px-2 py-1 rounded">
               Langkah 5: Worksheet No. 2 (Maritime) — Appendix K-3
             </span>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               Evaluasi lebar sapuan multi-ketinggian (500, 1000, 1500, 2000 ft), coverage C, POD, dan alokasi luas pencarian (Ao) dari Worksheet 1.
             </p>
           </div>
@@ -321,7 +321,7 @@ export default function AllWorksheetsView({
           ).map((sheet, index) => (
             <div key={sheet.key} className={index > 0 ? 'mt-6' : ''}>
               {ws2SheetsAll.length > 1 ? (
-                <p className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
+                <p className="text-[11px] font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
                   Lembar SRU {index + 1}: {sheet.label || `SRU ${index + 1}`}
                 </p>
               ) : null}
@@ -342,10 +342,10 @@ export default function AllWorksheetsView({
         {/* 6. WORKSHEET 8 (VESSEL SWEEP WIDTH EVALUATION USING AO) */}
         <section id="sec-ws8" className={sectionCls('sec-ws8')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-1 rounded">
               Langkah 6: Worksheet No. 8 — Appendix K-9
             </span>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               Evaluasi sapuan kapal laut (Eye height 8 ft, 14 ft, MERSHIP), coverage C, POD, dan alokasi luas pencarian (Ao) dari Worksheet 1.
             </p>
           </div>
@@ -355,7 +355,7 @@ export default function AllWorksheetsView({
           ).map((sheet, index) => (
             <div key={sheet.key} className={index > 0 ? 'mt-6' : ''}>
               {ws8SheetsAll.length > 1 ? (
-                <p className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
+                <p className="text-[11px] font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
                   Lembar SRU {index + 1}: {sheet.label || `SRU ${index + 1}`}
                 </p>
               ) : null}
@@ -374,10 +374,10 @@ export default function AllWorksheetsView({
         {/* 7. ALOKASI ASET SRU & KAPABILITAS UPAYA CARI */}
         <section id="sec-assets" className={sectionCls('sec-assets')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-purple-800 bg-purple-100 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-800 bg-purple-100 px-2 py-1 rounded">
               Langkah 7: Penghitungan Alokasi Aset SRU & Rute Transit
             </span>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               Perhitungan waktu transit (Go & Back), ketahanan di lokasi (Tos), panjang lintasan, kemampuan sapuan (Zi), dan alokasi luas pencarian (Ai) tiap unit SRU terhadap target luas area Worksheet 1.
             </p>
           </div>
@@ -393,7 +393,7 @@ export default function AllWorksheetsView({
         {/* 6. WORKSHEET 3 (LAND SEARCH - STANDALONE) */}
         <section id="sec-ws3" className={sectionCls('sec-ws3')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 bg-slate-200 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800 bg-slate-200 px-2 py-1 rounded">
               Worksheet No. 3 (Land) — Appendix K-4 (Mandiri)
             </span>
           </div>
@@ -403,7 +403,7 @@ export default function AllWorksheetsView({
           ).map((sheet, index) => (
             <div key={sheet.key} className={index > 0 ? 'mt-6' : ''}>
               {ws3SheetsAll.length > 1 ? (
-                <p className="text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
+                <p className="text-[11px] font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-1 mb-2 print:bg-slate-100">
                   Lembar SRU {index + 1}: {sheet.label || `SRU ${index + 1}`}
                 </p>
               ) : null}
@@ -419,7 +419,7 @@ export default function AllWorksheetsView({
         {/* 7. WORKSHEET 4 (SEARCH RADIUS - STANDALONE) */}
         <section id="sec-ws4" className={sectionCls('sec-ws4')}>
           <div className="mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 bg-slate-200 px-2 py-1 rounded">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800 bg-slate-200 px-2 py-1 rounded">
               Worksheet No. 4 (Search Radius) — Appendix K-5 (Mandiri)
             </span>
           </div>

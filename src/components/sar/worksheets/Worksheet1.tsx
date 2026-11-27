@@ -381,10 +381,10 @@ export default function Worksheet1({
           <div className="flex items-center gap-3">
             <FileSpreadsheet className="h-6 w-6 text-emerald-400 print:hidden" />
             <div>
-              <CardTitle className="text-base sm:text-lg font-black tracking-wide font-sans">
+              <CardTitle className="text-[10px] sm:text-[10px] font-black tracking-wide font-sans">
                 WORKSHEET 1 MARITIME PLANNING (MARINE DATUM)
               </CardTitle>
-              <p className="text-xs text-slate-300 font-mono print:text-slate-600">
+              <p className="text-[10px] text-slate-300 font-mono print:text-slate-600">
                 Form Diklat Basarnas / Appendix K · Panduan Datum Worksheet 1 (NSM §4.7–4.8)
               </p>
             </div>
@@ -393,18 +393,18 @@ export default function Worksheet1({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded border border-slate-500 font-medium transition-colors"
+              className="flex items-center gap-1.5 text-[10px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded border border-slate-500 font-medium transition-colors"
             >
               <Printer className="h-3.5 w-3.5" /> Cetak Lembar Ini
             </button>
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center gap-1.5 text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded border border-emerald-500 font-medium transition-colors"
+              className="flex items-center gap-1.5 text-[10px] bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded border border-emerald-500 font-medium transition-colors"
             >
               <ClipboardCopy className="h-3.5 w-3.5" /> {copied ? 'Tersalin!' : 'Salin Hasil'}
             </button>
-            <span className="text-xs bg-emerald-600/90 text-white font-bold px-3 py-1 rounded border border-emerald-400">
+            <span className="text-[10px] bg-emerald-600/90 text-white font-bold px-3 py-1 rounded border border-emerald-400">
               R = {R_round} NM
             </span>
           </div>
@@ -413,9 +413,9 @@ export default function Worksheet1({
 
       <CardContent className="p-4 sm:p-6 overflow-x-auto">
         {/* Authentic Spreadsheet Form Container */}
-        <div className="border-2 border-slate-800 rounded bg-white shadow-2xs font-sans text-xs">
+        <div className="border-2 border-slate-800 rounded bg-white shadow-2xs font-sans text-[10px]">
           {/* Main Title Row */}
-          <div className="bg-slate-800 text-white font-bold text-center py-2 text-sm tracking-wider uppercase border-b-2 border-slate-800">
+          <div className="bg-slate-800 text-white font-bold text-center py-2 text-[10px] tracking-wider uppercase border-b-2 border-slate-800">
             Worksheet 1 Maritime Planning
           </div>
 
@@ -843,7 +843,7 @@ export default function Worksheet1({
                 <td colSpan={3} className="py-2 px-3 font-mono">
                   <span className="text-slate-600 font-sans">L:</span>{' '}
                   <WsTip kind="text" title="Drift Distance Left d(L)" text={measuredDistances.left ? `Diisi dari ukur peta: ${measuredDistances.left} NM` : "Kosong: memakai estimasi analitik dari rantai titik datum (dL). Isi angka untuk mengganti."}>
-                    <input aria-label="Pengukuran jarak drift kiri dari peta NM" type="number" min="0" step="0.1" value={measuredDistances.left} onChange={(event) => setMeasuredDistances((current) => ({ ...current, left: event.target.value }))} disabled={readOnly} placeholder={ws1.dL.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs" />
+                    <input aria-label="Pengukuran jarak drift kiri dari peta NM" type="number" min="0" step="0.1" value={measuredDistances.left} onChange={(event) => setMeasuredDistances((current) => ({ ...current, left: event.target.value }))} disabled={readOnly} placeholder={ws1.dL.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px]" />
                   </WsTip>{' '}
                   <WsTip kind="number" title="Effective Distance d(L)" text="Jarak garis lurus LKP (titik A) ke titik L (ujung leeway kiri).">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
@@ -853,7 +853,7 @@ export default function Worksheet1({
                   <span className="text-slate-600 font-sans">nm |</span>{' '}
                   <span className="text-slate-600 font-sans ml-2">R:</span>{' '}
                   <WsTip kind="text" title="Drift Distance Right d(R)" text={measuredDistances.right ? `Diisi dari ukur peta: ${measuredDistances.right} NM` : "Kosong: memakai estimasi analitik dari rantai titik datum (dR). Isi angka untuk mengganti."}>
-                    <input aria-label="Pengukuran jarak drift kanan dari peta NM" type="number" min="0" step="0.1" value={measuredDistances.right} onChange={(event) => setMeasuredDistances((current) => ({ ...current, right: event.target.value }))} disabled={readOnly} placeholder={ws1.dR.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs" />
+                    <input aria-label="Pengukuran jarak drift kanan dari peta NM" type="number" min="0" step="0.1" value={measuredDistances.right} onChange={(event) => setMeasuredDistances((current) => ({ ...current, right: event.target.value }))} disabled={readOnly} placeholder={ws1.dR.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px]" />
                   </WsTip>{' '}
                   <WsTip kind="number" title="Effective Distance d(R)" text="Jarak garis lurus LKP (titik A) ke titik R (ujung leeway kanan).">
                     <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
@@ -867,7 +867,7 @@ export default function Worksheet1({
               <tr className="border-b border-slate-300">
                 <td className="py-2 px-3 font-medium text-slate-700 border-r border-slate-300">Persentase drift error (de)</td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
-                  <input aria-label="Persentase drift error" type="number" min="12.5" max="33" step="0.5" value={driftErrorPercent} onChange={(event) => { const value = Number(event.target.value); setDriftErrorPercent(Math.min(33, Math.max(12.5, Number.isFinite(value) && value > 0 ? value : 12.5))); }} disabled={readOnly} className="w-24 rounded border border-slate-300 bg-white px-2 py-1 text-xs" />{' '}
+                  <input aria-label="Persentase drift error" type="number" min="12.5" max="33" step="0.5" value={driftErrorPercent} onChange={(event) => { const value = Number(event.target.value); setDriftErrorPercent(Math.min(33, Math.max(12.5, Number.isFinite(value) && value > 0 ? value : 12.5))); }} disabled={readOnly} className="w-24 rounded border border-slate-300 bg-white px-2 py-1 text-[10px]" />{' '}
                   <span className="text-[10px] text-slate-500">% (default 12.5%, rentang 12.5–33 — §4.7.61)</span>
                 </td>
               </tr>
@@ -898,7 +898,7 @@ export default function Worksheet1({
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
                   <span className="text-slate-600 font-sans">Distance L/R:</span>{' '}
-                  <input aria-label="Pengukuran jarak antara datum kiri dan kanan NM" type="number" min="0" step="0.1" value={measuredDistances.leftRight} onChange={(event) => setMeasuredDistances((current) => ({ ...current, leftRight: event.target.value }))} disabled={readOnly} placeholder={ws1.LR.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs" />{' '}
+                  <input aria-label="Pengukuran jarak antara datum kiri dan kanan NM" type="number" min="0" step="0.1" value={measuredDistances.leftRight} onChange={(event) => setMeasuredDistances((current) => ({ ...current, leftRight: event.target.value }))} disabled={readOnly} placeholder={ws1.LR.toFixed(1)} className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px]" />{' '}
                   <span className="font-bold text-blue-900 bg-blue-50/80 px-2 py-0.5 rounded border border-blue-200">
                     {distLR.toFixed(2)}
                   </span>{' '}
@@ -1049,7 +1049,7 @@ export default function Worksheet1({
                   </span>{' '}
                   <span className="text-slate-600 font-sans font-bold ml-2">⟹ E =</span>{' '}
                   <WsTip kind="formula" title="Total Problem Error E = √(De² + x² + y²)" emptyHint="Perlu Total Drift Error (De) dari rantai datum serta Fix Error (x dan y) dari Worksheet Datum terlebih dahulu agar E = √(De² + x² + y²) dapat dihitung." formula={{ expr: "E = √(De² + x² + y²)", steps: [`De = ${De.toFixed(4)} NM ⟹ De² = ${(De * De).toFixed(4)}`, `x = ${distressCraftX.toFixed(1)} NM ⟹ x² = ${(distressCraftX * distressCraftX).toFixed(4)}`, `y = ${searchCraftY.toFixed(1)} NM ⟹ y² = ${(searchCraftY * searchCraftY).toFixed(4)}`, `E² = ${(De * De).toFixed(4)} + ${(distressCraftX * distressCraftX).toFixed(4)} + ${(searchCraftY * searchCraftY).toFixed(4)} = ${E_squared.toFixed(4)}`, `E = √${E_squared.toFixed(4)} = ${E.toFixed(2)} NM`] }}>
-                    <span className="font-bold text-emerald-900 bg-emerald-100 text-sm px-3 py-1 rounded border border-emerald-400">
+                    <span className="font-bold text-emerald-900 bg-emerald-100 text-[10px] px-3 py-1 rounded border border-emerald-400">
                       {E.toFixed(2)} NM
                     </span>
                   </WsTip>
@@ -1075,7 +1075,7 @@ export default function Worksheet1({
                         onClick={() => { setLocalFs(opt); onFsChange?.(opt); }}
                         key={opt}
                         aria-pressed={opt === fsSelected}
-                        className={`px-2.5 py-0.5 rounded border text-xs disabled:cursor-not-allowed ${
+                        className={`px-2.5 py-0.5 rounded border text-[10px] disabled:cursor-not-allowed ${
                           opt === fsSelected
                             ? 'bg-blue-600 text-white font-bold border-blue-700 shadow-2xs'
                             : 'bg-slate-100 text-slate-600 border-slate-300'
@@ -1084,7 +1084,7 @@ export default function Worksheet1({
                         {opt}
                       </button>
                     ))}
-                    <span className="text-slate-500 font-sans text-[11px] ml-2">
+                    <span className="text-slate-500 font-sans text-[10px] ml-2">
                       Pencarian ke-{fsOptions.indexOf(fsSelected) + 1}: pertama 1.1, kedua 1.6, ketiga 2.0, keempat 2.3, kelima 2.5 — pilih sesuai skenario soal.
                     </span>
                   </div>
@@ -1109,7 +1109,7 @@ export default function Worksheet1({
                 </td>
                 <td colSpan={3} className="py-2 px-3 font-mono">
                   <WsTip kind="formula" title="Search Radius Dibulatkan ke Atas" emptyHint="Perlu Search Radius eksak terlebih dahulu untuk pembulatan integer R." formula={{ expr: "R = ⌈E × fs⌉ (pembulatan ke atas integer terdekat)", steps: [`R eksak = ${R_exact.toFixed(2)} NM`, `R dibulatkan ke atas = ${R_round} NM`] }}>
-                    <span className="font-bold text-blue-900 bg-blue-50/80 px-2.5 py-0.5 rounded border border-blue-200 text-xs">
+                    <span className="font-bold text-blue-900 bg-blue-50/80 px-2.5 py-0.5 rounded border border-blue-200 text-[10px]">
                       {R_round}
                     </span>
                   </WsTip>{' '}
@@ -1127,7 +1127,7 @@ export default function Worksheet1({
                       {Ao.toLocaleString()} NM²
                     </span>
                   </WsTip>
-                  <span className="text-slate-600 font-sans text-[11px] ml-3 italic">
+                  <span className="text-slate-600 font-sans text-[10px] ml-3 italic">
                     (Nilai Ao ini diteruskan ke Worksheet 2, 8, dan Alokasi Aset)
                   </span>
                 </td>
@@ -1139,20 +1139,20 @@ export default function Worksheet1({
         {/* Catatan & asumsi (Panduan bagian 7 & 10) */}
         <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-3 print:break-inside-avoid">
           <div className="border border-amber-300 bg-amber-50 rounded p-3">
-            <div className="text-[11px] font-bold text-amber-900 uppercase tracking-wide mb-1.5">
+            <div className="text-[10px] font-bold text-amber-900 uppercase tracking-wide mb-1.5">
               Peringatan (Panduan bagian 7)
             </div>
-            <ul className="list-disc pl-4 space-y-1 text-[11px] text-amber-900">
+            <ul className="list-disc pl-4 space-y-1 text-[10px] text-amber-900">
               {allWarnings.map((w, i) => (
                 <li key={i}>{w}</li>
               ))}
             </ul>
           </div>
           <div className="border border-slate-300 bg-slate-50 rounded p-3">
-            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+            <div className="text-[10px] font-bold text-slate-700 uppercase tracking-wide mb-1.5">
               Asumsi yang dipakai (audit — Panduan bagian 10)
             </div>
-            <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
+            <ul className="list-disc pl-4 space-y-1 text-[10px] text-slate-600">
               {ws1.assumptions.map((a, i) => (
                 <li key={i}>{a}</li>
               ))}
