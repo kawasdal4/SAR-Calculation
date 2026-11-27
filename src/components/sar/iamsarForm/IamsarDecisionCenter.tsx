@@ -113,14 +113,10 @@ function assetKey(domain: 'udara' | 'laut', asset: SruAssetInput) {
 
 type UserActionNotification = {
   id: string;
-  title: string;
-  reason: string;
-  destination: string;
-  tab?: string;
-  openAi?: boolean;
+  question: string;
 };
 
-export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTab: (tab: string) => void; onOpenAI: () => void }) {
+export default function IamsarDecisionCenter() {
   const [open, setOpen] = useState(false);
   const { store, results } = useIamsarFormStoreLive();
   const assetAlloc = useIamsarAssetAllocSnapshot();
@@ -213,9 +209,7 @@ export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTa
   const actionNotifications = useMemo<UserActionNotification[]>(() => {
     const items: UserActionNotification[] = [];
     if (!store.values['id.searchObject']?.trim()) items.push({
-      id: 'search-object:unresolved', title: 'Konfirmasi Search Object',
-      reason: 'Objek pencarian belum dikonfirmasi pada kartu analisis kasus AI.',
-      destination: 'AI Assistant · kartu Konfirmasi Search Object', openAi: true,
+      id: 'search-object:unresolved', question: 'Tentukan objek yang dicari.',
     });
     for (const { domain, asset } of [
       ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ domain: 'udara' as const, asset })),
@@ -225,20 +219,13 @@ export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTa
       const assigned = Boolean(asset.assignedSubArea && asset.assignedSubArea !== '-')
         || Boolean(plan.subAreaId && plan.subAreaId !== '-');
       if (!assigned) items.push({
-        id: `assignment:${asset.id}`, title: `Tetapkan Search Sub-area · ${asset.name}`,
-        reason: 'SRU tersedia, tetapi belum memiliki Search Sub-area. Penugasan tidak dibuat otomatis.',
-        destination: domain === 'udara' ? 'Air Asset Allocation' : 'Sea Asset Allocation',
-        tab: domain === 'udara' ? 'asset-allocation-udara' : 'asset-allocation-laut',
+        id: `assignment:${asset.id}`, question: `Pilih area pencarian untuk ${asset.name}.`,
       });
       if (['fixed-wing-aircraft', 'helicopter'].includes(asset.type) && !(plan.searchAltitudeM > 0)) items.push({
-        id: `altitude:${asset.id}`, title: `Tetapkan Search Altitude · ${asset.name}`,
-        reason: 'Ketinggian pencarian SRU udara belum tersedia pada penugasan operasi.',
-        destination: 'Operation Group / SRU Assignment', tab: 'operation-group',
+        id: `altitude:${asset.id}`, question: `Tentukan ketinggian pencarian ${asset.name} (meter).`,
       });
       if (assigned && !plan.code && !readPatternInputs().code) items.push({
-        id: `pattern:${asset.id}:${plan.subAreaId}`, title: `Pilih Search Pattern · ${asset.name}`,
-        reason: 'Pola belum ditetapkan untuk assignment dan Search Sub-area ini.',
-        destination: 'Search Pattern / Search Action Plan', tab: 'search-pattern',
+        id: `pattern:${asset.id}:${plan.subAreaId}`, question: `Pilih pola pencarian untuk ${asset.name}.`,
       });
     }
     const assignedCount = [
@@ -253,9 +240,7 @@ export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTa
         configuredMode = saved?.mode ?? '';
       } catch { /* missing/corrupt Operation Group remains unresolved */ }
       if (configuredMode !== 'single' && configuredMode !== 'multi') items.push({
-        id: 'operation-mode:unresolved', title: 'Tentukan mode koordinasi operasi',
-        reason: 'Beberapa SRU sudah memiliki assignment; planner perlu menetapkan single-unit atau coordinated multi-unit pada Operation Group.',
-        destination: 'Operation Group', tab: 'operation-group',
+        id: 'operation-mode:unresolved', question: 'Pilih mode operasi: satu SRU atau beberapa SRU terkoordinasi.',
       });
     }
     return items;
@@ -415,17 +400,15 @@ export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTa
         toast.success('Pilihan tersimpan. Kotak area dan pola sudah diperbarui pada peta.');
       }
       setOpen(false);
-      onShowTab('search-pattern');
       return;
     }
 
     if (!areaRequiredMissing && !area) {
       toast.warning('Pilihan tersimpan. Kotak belum dapat dihitung; lengkapi Zta, datum, dan usaha pencarian pada worksheet.');
     } else {
-      toast.warning('Pilihan tersimpan. Lengkapi keputusan yang masih kosong agar area dan pola dapat digambar.');
+      toast.warning('Keputusan tersimpan. Lengkapi pilihan yang masih kosong agar area dan pola dapat digambar.');
     }
     setOpen(false);
-    onShowTab(nextResults.datum ? nextResults.zta ? 'ea' : 'zta' : 'ws1');
   };
 
   const fieldRow = (key: string, options: Array<{ value: string; label: string }>, help?: string) => (
@@ -458,16 +441,14 @@ export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTa
               <MapPinned className="h-5 w-5 text-emerald-700" /> Keputusan pencarian IAMSAR
             </DialogTitle>
             <DialogDescription className="text-xs leading-relaxed">
-              Lengkapi pilihan yang masih diperlukan. Hasilnya masuk ke worksheet dan dipakai untuk menggambar area serta pola pada peta.
+              Tinjau dan isi keputusan yang masih diperlukan, lalu simpan.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[calc(90vh-150px)] space-y-5 overflow-y-auto px-5 py-4">
             {actionNotifications.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-              <h3 className="text-sm font-bold text-amber-950">Keputusan User · tindakan yang diperlukan</h3>
-              <p className="mt-1 text-[11px] text-amber-900">Nilai otomatis dan kalkulasi upstream tidak dibuat sebagai notifikasi. Setiap tindakan di bawah mengarah ke sumber yang berwenang.</p>
-              <ul className="mt-2 space-y-2">{actionNotifications.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-white p-2">
-                <div><p className="text-xs font-bold text-slate-900">{item.title}</p><p className="text-[11px] text-slate-600">{item.reason} <span className="font-semibold">Sumber: {item.destination}</span></p></div>
-                <button type="button" onClick={() => item.openAi ? onOpenAI() : item.tab === 'operation-group' ? window.dispatchEvent(new Event('sar:iamsar-open-decisions')) : item.tab && onShowTab(item.tab)} className="rounded bg-amber-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-amber-600">Buka sumber</button>
+              <h3 className="text-sm font-bold text-amber-950">Keputusan yang masih diperlukan</h3>
+              <ul className="mt-2 space-y-1">{actionNotifications.map((item) => <li key={item.id} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900">
+                {item.question}
               </li>)}</ul>
             </section>}
             <section className="space-y-2">
@@ -641,7 +622,7 @@ export default function IamsarDecisionCenter({ onShowTab, onOpenAI }: { onShowTa
           <DialogFooter className="border-t border-slate-200 bg-white px-5 py-3">
             <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tutup</button>
             <button type="button" onClick={applyDecisions} className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">
-              <Check className="h-3.5 w-3.5" /> Simpan pilihan &amp; buka peta
+              <Check className="h-3.5 w-3.5" /> Simpan keputusan
             </button>
           </DialogFooter>
         </DialogContent>
