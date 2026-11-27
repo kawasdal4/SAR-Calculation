@@ -20,6 +20,7 @@
  */
 import type { CaseTextFacts } from './caseTextEnrich';
 import { classifySarCaseKind } from './caseTextEnrich';
+import type { AssetAllocationCaseInput } from '@/lib/sar/assetAllocation';
 import { autoEnrichIamsarAwaIntervals } from '@/lib/sar/iamsarAiBridge';
 import { figureN1Lookup } from '@/lib/sar/iamsarCaseGenerator';
 import {
@@ -207,8 +208,9 @@ function coordText(value: number): string {
 
 /** Registrasi pesawat: "PK-TAL", "PKTAL", "PK TAL", registrasi AS "N123AB". */
 const AIRCRAFT_REG_RE = /\b(PK[-\s]?[A-Z]{2,4}|N\d{1,4}[A-Z]{1,3})\b/g;
-/** Tipe pesawat umum: B737-500, Boeing 737-500, A320, CN-235, F27, C-212, dll. */
-const AIRCRAFT_TYPE_RE = /\b((?:Boeing|B)\s?7[3-8]\d(?:-\d{2,3})?|(?:Airbus|A)\s?3[2-3]\d(?:-?\d{2,3})?|A330|A320(?:neo)?|F\s?27|Fokker\s?(?:F)? ?27|CN-?235|C-?212|ATR-?\s?\d{2}(?:-\d{2,3})?|IL-?\d{2}|C-?130|Hercules|B747|B777|B757|B767|Super\s?King\s?Air|Bell\s?\d{3}|AS\s?3\d\d|EC\s?\d{2,3})\b/i;
+/** Tipe pesawat umum: B737-500, Boeing 737-500, A320, CN-235, F27, C-212,
+ *  Cessna 208 Caravan, Bell 412, AS-365, EC-155, dll. */
+const AIRCRAFT_TYPE_RE = /\b((?:Boeing|B)\s?7[3-8]\d(?:-\d{2,3})?|(?:Airbus|A)\s?3[2-3]\d(?:-?\d{2,3})?|A330|A320(?:neo)?|F\s?27|Fokker\s?(?:F)? ?27|CN-?235|C-?212|ATR-?\s?\d{2}(?:-\d{2,3})?|IL-?\d{2}|C-?130|Hercules|B747|B777|B757|B767|Super\s?King\s?Air|Cessna\s?\d{3}(?:\s?Caravan)?|Bell\s?\d{3}|AS\s?3\d\d|AS-?\s?35\d|EC\s?\d{2,3})\b/i;
 /** Nama kapal: "KM Sinar Jaya", "KMV. Samudra", "TB. Karim 3", "KN Alif" —
  *  kata lanjutan hanya yang berawal kapital/angka (nama diri), berhenti di
  *  kata kecil berikutnya ("KM Sinar Jaya mengalami" → "KM Sinar Jaya"). */
@@ -221,13 +223,18 @@ function normalizeAircraftReg(raw: string): string {
   return token.startsWith('PK-') ? token : `PK-${token.slice(2)}`;
 }
 
-/** Tipe pesawat ringkas: "Boeing 737-500" → "B737-500"; token lain apa adanya. */
+/** Tipe pesawat ringkas: "Boeing 737-500" → "B737-500"; "Cessna 208 Caravan"
+ *  → "C208"; "Bell 412" → "Bell 412"; token lain apa adanya. */
 function normalizeAircraftType(raw: string): string {
   const compact = raw.replace(/\s+/g, '').toUpperCase();
   const m = compact.match(/^(BOEING|B)(7[3-8]\d(?:-\d{2,3})?)$/);
   if (m) return `B${m[2]}`;
   const a = compact.match(/^(AIRBUS|A)(3[2-3]\d(?:-?\d{2,3})?)$/);
   if (a) return `A${a[2]}`.replace(/^A(\d{3})(\d{2,3})$/, 'A$1-$2');
+  const cessna = compact.match(/^CESSNA(\d{3})(CARAVAN)?$/);
+  if (cessna) return `C${cessna[1]}`;
+  const bell = compact.match(/^BELL(\d{3})$/);
+  if (bell) return `Bell ${bell[1]}`;
   return compact;
 }
 
@@ -238,16 +245,103 @@ function firstMatch(re: RegExp, text: string): string | null {
 }
 
 /**
- * Usulan Search object dari teks soal — fakta yang BENAR-BENAR tertulis saja
- * (registrasi/tipe pesawat, nama kapal, life raft + kapasitas, PIW, puing).
- * Null bila tidak ada satu pun disebut (kotak tetap kosong — tanpa rekaan;
- * operator tetap mendapat kartu dengan pilihan standar IAMSAR + isian manual).
+ * POTONGAN NARASI soal — teks SEBELUM tabel SRU. Tabel SRU = penyebutan "SRU"
+ * yang diikuti ≥2 kata jenis alut dalam jendela 160 karakter (baris narasi
+ * "…tugas SRU di Lokasi…" hanya menyebut 0–1 kata jenis, header tabel kolom
+ * "SRU / Helikopter / Helikopter / Rescue Boat" memuat ≥2). Nama alut SETELAH
+ * tabel (HR-3604, PK-ELS, KN SAR Drupada) adalah ALUT PENCARI, bukan korban —
+ * tanpa pemotongan ini detektor subjek memilih "KN SAR Drupada" sebagai
+ * subjek judul kasus/search object padahal korban disebut di narasi (bug nyata
+ * soal PK-TAL: case title terisi "SRU Kapal"/nama SRU).
  */
-export function deriveIamsarSearchObject(text: string, caseKind: 'aircraft' | 'vessel' | 'unknown' = 'unknown'): string | null {
-  const t = text.replace(/\s+/g, ' ');
+export function iamsarNarrativeSection(text: string): string {
+  const re = /\bSRU\b/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const window = text.slice(match.index, match.index + 160);
+    const kindCount = (window.match(/helikopter|helicopter|rescue\s*boat|kapal\b|vessel|patroli|fixed[\s-]*wing|pesawat\b/gi) ?? []).length;
+    if (kindCount >= 2) return text.slice(0, match.index);
+  }
+  return text;
+}
+
+/** Guard anti-sampah judul kasus: menolak judul yang menyebut SRU/alut
+ *  pencari ("SRU Kapal", "SRU", "KN SAR Drupada") atau hanya kata jenis alut
+ *  tanpa subjek korban. Judul sah = subjek korban ± jenis kejadian. */
+export function isPlausibleIamsarCaseTitle(raw: unknown, sruNames: ReadonlyArray<string> = []): boolean {
+  const title = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  if (title.length < 3) return false;
+  if (/\bSRU\b/i.test(title)) return false;
+  if (/^(kapal|heli(?:kopter)?|pesawat|rescue\s*boat|fixed[\s-]*wing|vessel|boat|ship|alut)\s*$/i.test(title)) return false;
+  const lower = title.toLowerCase();
+  for (const name of sruNames) {
+    const candidate = String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (candidate.length >= 3 && (lower === candidate || lower.includes(candidate))) return false;
+  }
+  return true;
+}
+
+/** Guard anti-sampah search object: objek pencarian yang menyebut SRU pencari
+ *  atau persis nama alut pencari = salah analisis (korban ≠ pencari). */
+export function isPlausibleIamsarSearchObject(raw: unknown, sruNames: ReadonlyArray<string> = []): boolean {
+  return isPlausibleIamsarCaseTitle(raw, sruNames);
+}
+
+/** Nama SRU pencari dari teks (setelah tabel SRU) — pembanding guard anti-
+ *  sampah: judul kasus/search object yang berisi salah satu nama ini ditolak.
+ *  Ekor kata label tabel ("KN SAR Drupada TAS / Speed Max" → "KN SAR Drupada")
+ *  dibuang supaya pencocokan judul sampah akurat. */
+export function iamsarSruNamesFromText(text: string): string[] {
+  const narrative = iamsarNarrativeSection(text);
+  if (narrative.length >= text.length) return [];
+  const tableText = text.slice(narrative.length);
+  const LABEL_TAIL_RE = /\s+(?:TAS|Speed|Max|di|area|pencarian|Visibility|Kondisi|Observer|TAF|Radio|Frequenc(?:y|ies)|Captain|Wind|HP|Satel?lite|Endurance|Call[- ]?Sign|Koordinat|lokasi|aset|Tipe|Navigasi|Navigation|Equipment)\b.*$/i;
+  const cleanName = (raw: string): string => raw.replace(LABEL_TAIL_RE, '').trim();
+  const names: string[] = [];
+  const vessel = tableText.match(VESSEL_NAME_RE);
+  if (vessel) {
+    const name = cleanName(vessel[0]);
+    if (name.length >= 3) names.push(name);
+  }
+  const reg = firstMatch(AIRCRAFT_REG_RE, tableText);
+  if (reg) names.push(normalizeAircraftReg(reg));
+  const model = tableText.match(/\b(?:Eurocopter|Bell|Cessna|Boeing|Airbus|Fokker|ATR)\b[^.;\n]{0,30}/i);
+  if (model) {
+    const name = cleanName(model[0]);
+    if (name.length >= 3) names.push(name);
+  }
+  return names;
+}
+
+/** Subjek pesawat dari teks: registrasi + tipe HANYA bila berdekatan (≤60
+ *  karakter — penyebutan satu kalimat "PK-TAL (B737-500)"). Tipe yang jauh
+ *  (tabel spek "Type : Cessna 208 Caravan") TIDAK digabung — judul kasus soal
+ *  PK-TAL menjadi "PK-TAL Rusak Mesin", bukan "PK-TAL C208 Rusak Mesin". */
+function subjectFromAircraftMention(t: string): string | null {
   const reg = firstMatch(AIRCRAFT_REG_RE, t);
   const typeMatch = t.match(AIRCRAFT_TYPE_RE);
   const type = typeMatch ? normalizeAircraftType(typeMatch[0]) : null;
+  const regPos = reg ? t.indexOf(reg) : -1;
+  const typePos = typeMatch?.index ?? -1;
+  if (reg && type && regPos >= 0 && typePos >= 0 && Math.abs(typePos - regPos) <= 60) {
+    return `${normalizeAircraftReg(reg)} ${type}`;
+  }
+  if (reg) return normalizeAircraftReg(reg);
+  if (type) return type;
+  return null;
+}
+
+/**
+ * Usulan Search object dari teks soal — fakta yang BENAR-BENAR tertulis saja
+ * (registrasi/tipe pesawat, nama kapal, life raft + kapasitas, PIW, puing).
+ * Pencocokan dibatasi NARASI (iamsarNarrativeSection) supaya alut pencari di
+ * tabel SRU tidak ikut terpilih. Null bila tidak ada satu pun disebut (kotak
+ * tetap kosong — tanpa rekaan; operator tetap mendapat kartu dengan pilihan
+ * standar IAMSAR + isian manual).
+ */
+export function deriveIamsarSearchObject(text: string, caseKind: 'aircraft' | 'vessel' | 'unknown' = 'unknown'): string | null {
+  const t = iamsarNarrativeSection(text).replace(/\s+/g, ' ');
+  const subject = subjectFromAircraftMention(t);
   const vessel = t.match(VESSEL_NAME_RE);
 
   // Kapasitas life raft: "life raft kapasitas 6 orang", "rakit penolong 6 orang",
@@ -267,18 +361,18 @@ export function deriveIamsarSearchObject(text: string, caseKind: 'aircraft' | 'v
     let label = 'Life raft';
     if (raftCapRange) label += ` ${raftCapRange[1]}-${raftCapRange[2]} person`;
     else if (raftCapOrang) label += ` ${raftCapOrang[1]} orang`;
-    const carrier = caseKind === 'aircraft' ? [reg ? normalizeAircraftReg(reg) : null, type].filter(Boolean).join(' ') : vessel ? vessel[0].trim() : '';
+    const carrier = caseKind === 'aircraft' ? subject : vessel ? vessel[0].trim().replace(/\s+/g, ' ') : '';
     if (carrier) label += ` — ${carrier}`;
     return label;
   }
-  if ((reg || type) && (caseKind === 'aircraft' || caseKind === 'unknown')) {
-    return [reg ? normalizeAircraftReg(reg) : null, type].filter(Boolean).join(' ') || null;
+  if ((subject || vessel) && (caseKind === 'aircraft' || caseKind === 'unknown')) {
+    return subject ?? vessel![0].trim().replace(/\s+/g, ' ');
   }
   if (vessel) {
     return vessel[0].trim().replace(/\s+/g, ' ');
   }
-  if (caseKind === 'aircraft' && (reg || type)) {
-    return [reg ? normalizeAircraftReg(reg) : null, type].filter(Boolean).join(' ');
+  if (caseKind === 'aircraft' && subject) {
+    return subject;
   }
   if (hasPiw) return 'Person in water (PIW)';
   if (hasDebris) return 'Aircraft wreck / debris';
@@ -286,30 +380,31 @@ export function deriveIamsarSearchObject(text: string, caseKind: 'aircraft' | 'v
 }
 
 /**
- * Usulan Case title (judul kasus ringkas gaya "PK-TAL Lost Contact") —
- * subjek = registrasi pesawat / tipe / nama kapal yang tertulis + frasa
- * jenis kejadian yang tertulis. Null bila tidak ada subjek dan frasa.
+ * Usulan Case title (judul kasus ringkas gaya "PK-TAL Rusak Mesin") —
+ * subjek = alut KORBAN dari NARASI (registrasi pesawat/tipe/nama kapal yang
+ * tertulis), bukan alut pencari di tabel SRU; frasa = JENIS KEJADIAN yang
+ * tertulis. Prioritas frasa: jenis kerusakan/kejadian spesifik (Rusak Mesin,
+ * Tenggelam, Terbakar, Ditching, Lost Contact, Hanyut) DIUTAMAKAN di atas
+ * sinyal panggilan generik (MAYDAY/DETRESFA) — soal "panggilan MAYDAY …
+ * mengalami kerusakan mesin … diindikasikan ditching" berjudul
+ * "PK-TAL Rusak Mesin", bukan "PK-TAL MAYDAY". Null bila tidak ada subjek
+ * dan frasa.
  */
-export function deriveIamsarCaseTitle(text: string): string | null {
-  const t = text.replace(/\s+/g, ' ');
-  const reg = firstMatch(AIRCRAFT_REG_RE, t);
-  const typeMatch = t.match(AIRCRAFT_TYPE_RE);
-  const type = typeMatch ? normalizeAircraftType(typeMatch[0]) : null;
-  const vessel = t.match(VESSEL_NAME_RE);
-  const subject = vessel
-    ? vessel[0].trim().replace(/\s+/g, ' ')
-    : (reg || type)
-      ? [reg ? normalizeAircraftReg(reg) : null, type].filter(Boolean).join(' ')
-      : null;
+export function deriveIamsarCaseTitle(text: string, caseKind: 'aircraft' | 'vessel' | 'unknown' = 'unknown'): string | null {
+  const t = iamsarNarrativeSection(text).replace(/\s+/g, ' ');
+  const subject = caseKind === 'aircraft'
+    ? (subjectFromAircraftMention(t) ?? t.match(VESSEL_NAME_RE)?.[0]?.trim().replace(/\s+/g, ' ') ?? null)
+    : t.match(VESSEL_NAME_RE)?.[0]?.trim().replace(/\s+/g, ' ')
+      ?? subjectFromAircraftMention(t);
   const phrase =
-    /lost\s*contact|hilang\s*kontak/i.test(t) ? 'Lost Contact'
-      : /\bmayday\b/i.test(t) ? 'MAYDAY'
-        : /\bdetresfa\b|detressfa/i.test(t) ? 'DETRESFA'
-          : /tenggelam|\bkaram\b|sinking|karam\s*di\s*laut/i.test(t) ? 'Tenggelam'
-            : /terbakar|kebakaran|on\s*fire/i.test(t) ? 'Terbakar'
-              : /mati\s*mesin|engine\s*(?:failure|trouble| breakdown)/i.test(t) ? 'Mati Mesin'
-                : /ditching|mendarat\s*darurat\s*di\s*air/i.test(t) ? 'Ditching'
-                  : /hanyut|adrift/i.test(t) ? 'Hanyut'
+    /rusak\s*mesin|kerusakan\s*mesin|mati\s*mesin|mesin\s*(?:rusak|mati)|engine\s*(?:failure|trouble|breakdown|flame\s*out)|flame\s*out/i.test(t) ? 'Rusak Mesin'
+      : /tenggelam|\bkaram\b|sinking|karam\s*di\s*laut/i.test(t) ? 'Tenggelam'
+        : /terbakar|kebakaran|on\s*fire/i.test(t) ? 'Terbakar'
+          : /ditching|mendarat\s*darurat\s*di\s*air/i.test(t) ? 'Ditching'
+            : /lost\s*contact|hilang\s*kontak/i.test(t) ? 'Lost Contact'
+              : /hanyut|adrift/i.test(t) ? 'Hanyut'
+                : /\bmayday\b/i.test(t) ? 'MAYDAY'
+                  : /\bdetresfa\b|detressfa/i.test(t) ? 'DETRESFA'
                     : null;
   if (subject && phrase) return `${subject} ${phrase}`;
   if (subject) return subject;
@@ -328,40 +423,78 @@ export interface IamsarIdentityInjectionResult {
   carrierFormId: string | null;
   injectedSearchObject: boolean;
   injectedCaseTitle: boolean;
+  /** Kunci identitas yang nilainya sampah dari model dan diganti/dibuang. */
+  replacedJunk: string[];
 }
 
 /**
  * INJEKSI usulan identitas header ke panggilan set_iamsar_fields — DIPAKAI
  * SERVER setelah sintesis rencana deterministik. Aturan:
- *  1. MODEL MENANG: kunci id.searchObject/id.caseTitle yang sudah dikirim
- *     model pada panggilan mana pun TIDAK ditimpa sintesis.
- *  2. Pembawa usulan = panggilan set_iamsar_fields PERTAMA; bila belum ada
+ *  1. MODEL MENANG untuk nilai yang SAH: kunci id.searchObject/id.caseTitle
+ *     yang sudah dikirim model dan lolos guard anti-sampah TIDAK ditimpa
+ *     sintesis.
+ *  2. NILAI MODEL YANG JELAS SALAH DIGANTI: judul kasus/search object yang
+ *     menyebut alut PENCARI ("SRU Kapal", nama/callsign SRU) atau hanya kata
+ *     jenis alut bukan analisis kasus — diganti usulan deterministik (bila
+ *     ada) atau dibuang (kotak kosong lebih jujur daripada sampah).
+ *  3. Pembawa usulan = panggilan set_iamsar_fields PERTAMA; bila belum ada
  *     satu pun, buat panggilan iamsar-k13-datum baru (form header — kedua
  *     kunci terdaftar di registry K-13 dan sah via kunci bersama identitas).
- *  3. id.searchObject tetap DITAHAN client sebagai usulan kartu konfirmasi
+ *  4. id.searchObject tetap DITAHAN client sebagai usulan kartu konfirmasi
  *     (splitIamsarSearchObjectProposal) — tidak pernah langsung ke store.
  * Memutasi `calls` di tempat (pola yang sama dengan loop sintesis route).
  */
 export function injectIamsarIdentityIntoCalls(
   calls: IamsarIdentityCall[],
   identity: IamsarCaseIdentity | null | undefined,
+  sruNames: ReadonlyArray<string> = [],
 ): IamsarIdentityInjectionResult {
   const result: IamsarIdentityInjectionResult = {
     carrierFormId: null,
     injectedSearchObject: false,
     injectedCaseTitle: false,
+    replacedJunk: [],
   };
   const searchObject = (identity?.searchObject ?? '').trim();
   const caseTitle = (identity?.caseTitle ?? '').trim();
-  if (!searchObject && !caseTitle) return result;
 
-  const readValues = (call: IamsarIdentityCall): Record<string, unknown> => {
-    const args = (call.arguments && typeof call.arguments === 'object' && !Array.isArray(call.arguments)
+  const readArgs = (call: IamsarIdentityCall): Record<string, unknown> =>
+    (call.arguments && typeof call.arguments === 'object' && !Array.isArray(call.arguments)
       ? call.arguments : {}) as Record<string, unknown>;
+  const readValues = (call: IamsarIdentityCall): Record<string, unknown> => {
+    const args = readArgs(call);
     return args.values && typeof args.values === 'object' && !Array.isArray(args.values)
       ? args.values as Record<string, unknown>
       : {};
   };
+
+  // ── Guard anti-sampah: nilai model yang jelas salah diganti/dibuang ──
+  for (const call of calls) {
+    if (call.name !== 'set_iamsar_fields') continue;
+    const values = readValues(call);
+    let mutated = false;
+    for (const [key, plausible, replacement] of [
+      ['id.caseTitle', isPlausibleIamsarCaseTitle, caseTitle] as const,
+      ['id.searchObject', isPlausibleIamsarSearchObject, searchObject] as const,
+    ]) {
+      const current = values[key];
+      if (typeof current !== 'string' || current.trim() === '' || plausible(current, sruNames)) continue;
+      if (replacement && plausible(replacement, sruNames)) {
+        values[key] = replacement;
+        result.replacedJunk.push(key);
+      } else {
+        delete values[key];
+        result.replacedJunk.push(key);
+      }
+      mutated = true;
+    }
+    if (mutated) {
+      const args = readArgs(call);
+      args.values = values;
+      call.arguments = args;
+    }
+  }
+
   const hasKey = (key: string): boolean =>
     calls.some((call) => {
       if (call.name !== 'set_iamsar_fields') return false;
@@ -372,7 +505,7 @@ export function injectIamsarIdentityIntoCalls(
   const needObject = searchObject.length > 0 && !hasKey('id.searchObject');
   const needTitle = caseTitle.length > 0 && !hasKey('id.caseTitle');
   if (!needObject && !needTitle) {
-    // Model sudah mengirim kuncinya sendiri — sintesis diam.
+    // Model sudah mengirim kuncinya sendiri (atau kunci terisi oleh guard) — sintesis diam.
     return result;
   }
 
@@ -679,7 +812,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     identity.searchObject = proposedObject;
     assumptions.push(`Usulan Search object (kartu konfirmasi di kolom chat — diterapkan setelah operator memilih): "${proposedObject}".`);
   }
-  const proposedTitle = deriveIamsarCaseTitle(text);
+  const proposedTitle = deriveIamsarCaseTitle(text, caseKind);
   if (proposedTitle) {
     identity.caseTitle = proposedTitle;
     assumptions.push(`Usulan Case title header: "${proposedTitle}".`);
@@ -711,4 +844,89 @@ export function emptyIamsarAeroPlot(): IamsarAeroPlot {
     parachuteWindVector: null,
     parachuteResultVector: null,
   };
+}
+
+// ── SINTESIS ALOKASI ASET DARI TABEL SRU SOAL ───────────────────────────────
+
+export interface IamsarAssetAllocSynthesis {
+  sruName: string;
+  payload: AssetAllocationCaseInput;
+  /** Ringkasan sumber untuk catatan chat (mis. "HR-3604 (Eurocopter AS-365 N3+)"). */
+  note: string;
+}
+
+const factNumber = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/** Jenis alut alokasi aset dari entri tabel SRU (paritas sruTypeFromCase di
+ *  caseAdapter: model menentukan rib/patrol/sea-rider, sisanya rescue-vessel). */
+function sruTypeFromSruFact(entry: Record<string, unknown>): AssetAllocationCaseInput['sruType'] {
+  const kind = String(entry['kind'] ?? '').toLowerCase();
+  if (kind === 'helicopter') return 'helicopter';
+  if (kind === 'fixed-wing') return 'fixed-wing-aircraft';
+  const model = String(entry['model'] ?? '').toLowerCase();
+  if (/\brib\b|rigid\s*inflatable|perahu\s*karet/.test(model)) return 'rib';
+  if (/sea\s?rider|speed\s?boat|kapal\s+cepat|fibra|fiber/.test(model)) return 'sea-rider';
+  if (/patroli|patrol|pc-?\s?\d\d/.test(model)) return 'patrol-boat';
+  return 'rescue-vessel';
+}
+
+/**
+ * USULAN PANGGILAN set_iamsar_asset_allocation_case dari tabel SRU soal
+ * (facts.sruCandidates) — jaring penyelamat worksheet Alokasi Aset: sebelumnya
+ * lembar alokasi 100% bergantung pada kemauan model memanggil tool per SRU;
+ * model yang melewatkan tabel SRU meninggalkan tab Alokasi Aset KOSONG padahal
+ * data soal lengkap (keluhan operator soal PK-TAL: 3 SRU → 0 lembar).
+ *
+ * Panggilan hanya diusulkan untuk SRU yang BELUM dipanggil model (model bisa
+ * memakai callsign ATAU model alut sebagai sruName). Koordinat lokasi aset
+ * soal dipakai APA ADANYA sebagai pangkalan (keputusan fixture PK-TAL: soal
+ * memberi koordinat lokasi aset, bukan nama pangkalan) — tanpa koordinat,
+ * resolusi preset/fasilitas di client yang bekerja. Nama captain soal ikut
+ * sebagai PIC lembar. Nilai yang tidak tertulis dibiarkan kosong — tanpa
+ * angka rekaan.
+ */
+export function iamsarAssetAllocCallsFromFacts(
+  sruFacts: ReadonlyArray<Record<string, unknown>> | undefined,
+  existingSruNames: ReadonlyArray<string> = [],
+): IamsarAssetAllocSynthesis[] {
+  if (!Array.isArray(sruFacts)) return [];
+  const taken = existingSruNames.map((name) => String(name ?? '').trim().toLowerCase()).filter(Boolean);
+  const calls: IamsarAssetAllocSynthesis[] = [];
+  for (const raw of sruFacts) {
+    if (!raw || typeof raw !== 'object') continue;
+    const entry = raw as Record<string, unknown>;
+    const sruName = String(entry['callsign'] ?? '').trim();
+    if (!sruName) continue;
+    const model = String(entry['model'] ?? '').trim();
+    if (taken.includes(sruName.toLowerCase()) || (model && taken.includes(model.toLowerCase()))) continue;
+    const transit = factNumber(entry['tasMaxKts']) ?? factNumber(entry['tasSearchKts']);
+    const search = factNumber(entry['tasSearchKts']) ?? factNumber(entry['tasMaxKts']);
+    const hours = factNumber(entry['enduranceHours']) ?? 0;
+    const minutes = factNumber(entry['enduranceMinutes']) ?? 0;
+    const endurance = hours + minutes / 60;
+    const coord = entry['coord'] as { lat?: unknown; lng?: unknown } | undefined;
+    const lat = factNumber(coord?.lat);
+    const lng = factNumber(coord?.lng);
+    if (transit === undefined && search === undefined && endurance <= 0 && lat === undefined) continue;
+    const sruType = sruTypeFromSruFact(entry);
+    const captain = String(entry['captain'] ?? '').trim();
+    calls.push({
+      sruName,
+      payload: {
+        sruName,
+        sruType,
+        homeBaseName: `Lokasi aset ${sruName}`,
+        ...(lat !== undefined && lng !== undefined ? { homeBaseLat: lat, homeBaseLng: lng } : {}),
+        ...(transit !== undefined ? { transitSpeedKts: transit } : {}),
+        ...(search !== undefined ? { searchSpeedKts: search } : {}),
+        ...(endurance > 0 ? { enduranceHours: Math.round(endurance * 100) / 100 } : {}),
+        ...(captain ? { pic: captain } : {}),
+      },
+      note: model ? `${sruName} (${model})` : `${sruName} (${sruType})`,
+    });
+    taken.push(sruName.toLowerCase());
+    if (model) taken.push(model.toLowerCase());
+  }
+  return calls;
 }

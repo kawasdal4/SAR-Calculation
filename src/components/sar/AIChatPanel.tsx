@@ -898,6 +898,13 @@ export default function AIChatPanel({
           // TAF tidak dipakai) — payload di luar itu diabaikan.
           const dataIamsar = args as unknown as AssetAllocationCaseInput;
           attempted = true;
+          // Nama pangkalan kosong dari model → default deterministik (soal
+          // lazimnya hanya memberi KOORDINAT lokasi aset tanpa nama pangkalan —
+          // lembar tetap dibuat, bukan ditolak gate karena nama kosong).
+          if (typeof dataIamsar.sruName === 'string' && dataIamsar.sruName.trim() !== ''
+            && (typeof dataIamsar.homeBaseName !== 'string' || dataIamsar.homeBaseName.trim() === '')) {
+            dataIamsar.homeBaseName = `Lokasi aset ${dataIamsar.sruName.trim()}`;
+          }
           const validTypeIamsar = ['rescue-vessel', 'patrol-boat', 'rib', 'sea-rider', 'helicopter', 'fixed-wing-aircraft'].includes(dataIamsar.sruType ?? '');
           const validBaseNameIamsar = typeof dataIamsar.homeBaseName === 'string' && dataIamsar.homeBaseName.trim() !== '';
           const validBaseCoordsIamsar = (dataIamsar.homeBaseLat === undefined && dataIamsar.homeBaseLng === undefined)

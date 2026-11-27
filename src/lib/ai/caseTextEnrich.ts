@@ -1143,7 +1143,7 @@ function parseSruTable(text: string): CaseTextFact<Array<Record<string, unknown>
   const headerLines = [...text.matchAll(/(^|\n)([^\n]*\bSRU\b[^\n]*)/g)];
   for (const headerMatch of headerLines) {
     if (headerMatch.index === undefined) continue;
-    const parsed = parseSruTableAt(text, headerMatch.index, headerMatch[2]);
+    const parsed = parseSruTableAt(text, headerMatch.index + (headerMatch[1]?.length ?? 0), headerMatch[2]);
     if (parsed) return parsed;
   }
   return undefined;
@@ -1151,7 +1151,9 @@ function parseSruTable(text: string): CaseTextFact<Array<Record<string, unknown>
 
 function parseSruTableAt(text: string, headerIndex: number, headerLine: string): CaseTextFact<Array<Record<string, unknown>>> | undefined {
   const kinds = detectSruKinds(headerLine);
-  if (!kinds) return undefined;
+  // Layout column-major (header "SRU" berdiri sendiri, jenis di baris berikut,
+  // nilai pecah per sel) → parser vertikal.
+  if (!kinds) return parseSruTableVertical(text, headerIndex);
   const count = kinds.length;
   const blockLines = text.slice(headerIndex).split(/\n/).slice(1, 60);
 
@@ -1297,6 +1299,277 @@ function parseSruTableAt(text: string, headerIndex: number, headerLine: string):
   // Minimal layak: callsign + (speed atau visibility atau coord).
   const usable = sru.filter((entry) => entry['tasSearchKts'] !== undefined || entry['visibilityKm'] !== undefined || entry['coord'] !== undefined);
   if (usable.length === 0) return undefined;
+  return {
+    value: sru,
+    source: snippet(text, headerIndex, 120),
+  };
+}
+
+/** Baris JENIS alut "murni" (mode vertikal): seluruh kata pada baris adalah
+ *  nama jenis — "Helikopter", "Rescue Boat", "Fixed Wing". Baris lain gugur:
+ *  narasi ("Kecelakaan Pesawat PK-TAL") dan model ("Kapal 40 m") memuat kata
+ *  jenis sebagai SUBSTRING — tanpa syarat murni, baris apa pun yang menyebut
+ *  "pesawat"/"kapal" salah terhitung sebagai jenis alut. */
+function isPureKindLine(line: string): string | null {
+  const stripped = line
+    .toLowerCase()
+    .replace(/helikopter|helicopter|rescue\s*boat|search\s*and\s*rescue|patroli|patrol\s*boat|fixed[\s-]*wing|pesawat|kapal|vessel|boat|rib\b|sea\s*rider/g, '')
+    .replace(/[\s,;/·|.\-()&]+/g, '');
+  if (stripped !== '') return null;
+  const t = line.toLowerCase();
+  if (/helikopter|helicopter/.test(t)) return 'helicopter';
+  if (/rescue\s*boat|kapal|vessel|patroli|boat/.test(t)) return 'vessel';
+  if (/fixed[\s-]*wing|pesawat/.test(t)) return 'fixed-wing';
+  return null;
+}
+
+/** Bentuk-bentuk nilai kolom tunggal pada tabel SRU mode vertikal (PDF
+ *  column-major: satu baris fisik = satu sel, label baris sering pecah/tergeser). */
+const VERTICAL_VALUE_SHAPES = {
+  coord: (line: string): Array<{ lat: number; lng: number }> => {
+    if (!/\d{1,3}\s*[°º]/.test(line)) return [];
+    const tokens = findCoordTokens(line);
+    const pairs: Array<{ lat: number; lng: number }> = [];
+    for (let i = 0; i + 1 < tokens.length; i += 2) {
+      const pair = coordPairFromTokens([tokens[i], tokens[i + 1]]);
+      if (pair) pairs.push({ lat: pair.lat, lng: pair.lng });
+    }
+    return pairs;
+  },
+  endurance: (line: string): number | null => {
+    const m = line.match(/(\d{1,3})\s*(?:jam|j\b|hours?|h\b)\s*(\d{1,2})?\s*(?:menit|min)?/i);
+    if (!m) return null;
+    return Number(m[1]) + (m[2] ? Number(m[2]) / 60 : 0);
+  },
+  wind: (line: string): { dir: number; speed: number } | null => {
+    const m = line.match(/(\d{1,3})\s*[°º⁰*]?\s*\/\s*(\d{1,3})/);
+    if (!m) return null;
+    return { dir: Number(m[1]), speed: Number(m[2]) };
+  },
+  tas: (line: string): number | null => {
+    const m = line.match(/(\d{1,3})\s*kts/i) ?? line.match(/^(\d{1,3})$/);
+    return m ? Number(m[1]) : null;
+  },
+  visibility: (line: string): number | null => {
+    const m = line.match(/(\d{1,3})\s*km/i) ?? line.match(/^(\d{1,3})$/);
+    return m ? Number(m[1]) : null;
+  },
+  phone: (line: string): string | null => (/^\d{6,15}$/.test(line.trim()) ? line.trim() : null),
+  navigation: (line: string): string | null => (/^(GPS|INS|Radar|GLONASS|Galileo)$/i.test(line.trim()) ? line.trim().toUpperCase() : null),
+  observer: (line: string): string | null => (/(fresh|fatigue)/i.test(line) ? (line.match(/fresh|fatigue/i) as RegExpMatchArray)[0].toLowerCase() : null),
+  taf: (line: string): string | null => (/^(inter|continue|con)\b/i.test(line.trim()) ? (/^[Ii]/.test(line.trim()) ? 'Inter' : 'Continue') : null),
+  freq: (line: string): string | null => {
+    const m = line.trim().match(/^(\d{3}(?:\.\d)?|\bCh\.?\s?\d+(?:\s*(?:dan|and|\/)\s*\d{3}(?:\.\d)?)?)$/i);
+    return m ? m[0] : null;
+  },
+  captain: (line: string): string | null => (/^[A-Za-z][A-Za-z.'’\- ]{1,24}$/.test(line.trim()) ? line.trim() : null),
+} as const;
+
+/**
+ * MODE VERTIKAL tabel SRU — fallback bila baris header tidak memuat jenis alut
+ * (layout PDF column-major: baris fisik = satu sel; header "SRU" berdiri
+ * sendiri lalu jenis-jenis alut pada baris berikutnya; label baris sering
+ * pecah ("TAS / Speed di" + "area pencarian") atau tergeser ke bawah tabel).
+ * Nilai dikumpulkan berdasarkan LABEL (bila ada) lalu BENTUK (koordinat °,
+ * endurance jam, angin °/kt, telepon satelit, GPS) — TANPA menebak: slot yang
+ * tidak terbukti dibiarkan kosong.
+ */
+function parseSruTableVertical(text: string, headerIndex: number): CaseTextFact<Array<Record<string, unknown>>> | undefined {
+  const lines = text.slice(headerIndex).split(/\n/).slice(1, 130).map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 3) return undefined;
+
+  // 1) Jenis alut: baris "murni jenis" berurutan SETELAH header — maksimal 3
+  //    baris lain di antaranya. Penyebutan "SRU" di tengah narasi tidak boleh
+  //    menemukan tabel ratusan baris di bawahnya (false trigger).
+  const kinds: Array<'helicopter' | 'fixed-wing' | 'vessel'> = [];
+  let kindEnd = 0;
+  let scan = 0;
+  let nonKindRun = 0;
+  while (scan < lines.length && kinds.length < 8 && nonKindRun < 3) {
+    const kind = isPureKindLine(lines[scan]);
+    if (!kind) {
+      nonKindRun += 1;
+      scan += 1;
+      continue;
+    }
+    kinds.push(kind as 'helicopter' | 'fixed-wing' | 'vessel');
+    kindEnd = scan + 1;
+    nonKindRun = 0;
+    scan += 1;
+  }
+  if (kinds.length < 1 || kinds.length > 6) return undefined;
+  let cursor = kindEnd;
+  const count = kinds.length;
+
+  const sru: Array<Record<string, unknown>> = kinds.map((kind, index) => ({ callsign: '', kind }));
+
+  // 2) Model: baris antara jenis terakhir dan nilai berbentuk/label pertama
+  //    (lanjutan "(Turbin)" digabung ke model sebelumnya).
+  const models: string[] = [];
+  while (cursor < lines.length) {
+    const line = lines[cursor];
+    if (SRU_ROW_LABELS.some((entry) => entry.test.test(line)) || VERTICAL_VALUE_SHAPES.coord(line).length > 0 || VERTICAL_VALUE_SHAPES.endurance(line) !== null) break;
+    if (line.startsWith('(') && models.length > 0) models[models.length - 1] = `${models[models.length - 1]} ${line}`;
+    else models.push(line);
+    cursor += 1;
+  }
+  if (models.length >= count) {
+    for (let i = 0; i < count; i += 1) {
+      sru[i]['model'] = models[i];
+      if (/turbin/i.test(models[i]) && kinds[i] !== 'vessel') sru[i]['engine'] = 'turbine';
+    }
+  }
+
+  // 3) Baris berlabel: nilai menyusul label pada baris-baris berikutnya.
+  const setValue = (index: number, key: string, value: unknown): void => {
+    if (index >= 0 && index < count) sru[index][key] = value;
+  };
+  const labeledSequences: Record<string, Array<unknown>> = {};
+  let mode: string | null = null;
+  for (; cursor < lines.length; cursor += 1) {
+    const line = lines[cursor];
+    const label = SRU_ROW_LABELS.find((entry) => entry.test.test(line));
+    if (label) {
+      mode = label.key;
+      labeledSequences[mode] ??= [];
+      continue;
+    }
+    if (!mode) continue;
+    const bucket = labeledSequences[mode]!;
+    if (bucket.length >= count) { mode = null; continue; }
+    let value: unknown = null;
+    switch (mode) {
+      case 'coord': {
+        const pairs = VERTICAL_VALUE_SHAPES.coord(line);
+        if (pairs.length > 0) { for (const pair of pairs) bucket.push(pair); }
+        continue;
+      }
+      case 'endurance': {
+        const hours = VERTICAL_VALUE_SHAPES.endurance(line);
+        if (hours !== null) bucket.push(hours);
+        continue;
+      }
+      case 'tasMax':
+      case 'tasSearch': {
+        const kts = VERTICAL_VALUE_SHAPES.tas(line);
+        if (kts !== null) bucket.push(kts);
+        continue;
+      }
+      case 'visibility': {
+        const km = VERTICAL_VALUE_SHAPES.visibility(line);
+        if (km !== null) bucket.push(km);
+        continue;
+      }
+      case 'wind': {
+        const wind = VERTICAL_VALUE_SHAPES.wind(line);
+        if (wind) bucket.push(wind);
+        continue;
+      }
+      case 'phone': {
+        const phone = VERTICAL_VALUE_SHAPES.phone(line);
+        if (phone) bucket.push(phone);
+        continue;
+      }
+      case 'navigation': {
+        const nav = VERTICAL_VALUE_SHAPES.navigation(line);
+        if (nav) bucket.push(nav);
+        continue;
+      }
+      case 'observer': {
+        const obs = VERTICAL_VALUE_SHAPES.observer(line);
+        if (obs) bucket.push(obs);
+        continue;
+      }
+      case 'taf': {
+        const taf = VERTICAL_VALUE_SHAPES.taf(line);
+        if (taf) bucket.push(taf);
+        continue;
+      }
+      case 'frequencies': {
+        const freq = VERTICAL_VALUE_SHAPES.freq(line);
+        if (freq) bucket.push(freq);
+        continue;
+      }
+      case 'callsign':
+      case 'captain': {
+        const name = VERTICAL_VALUE_SHAPES.captain(line) ?? (/^[A-Z0-9][A-Za-z0-9.\- ]{1,28}$/.test(line) && !SRU_ROW_LABELS.some((entry) => entry.test.test(line)) ? line.trim() : null);
+        if (name) bucket.push(name);
+        continue;
+      }
+      default:
+        break;
+    }
+  }
+
+  // 4) Nilai tanpa label (baris jumbled): bentuk yang jelas, slot ≤ count.
+  const unlabeled = {
+    coords: [] as Array<{ lat: number; lng: number }>,
+    endurance: [] as number[],
+    wind: [] as Array<{ dir: number; speed: number }>,
+    phone: [] as string[],
+    navigation: [] as string[],
+  };
+  for (const line of lines) {
+    if (SRU_ROW_LABELS.some((entry) => entry.test.test(line))) continue;
+    if (/\d{1,3}\s*[°º⁰*]?\s*\/\s*\d{1,3}/.test(line)) {
+      const wind = VERTICAL_VALUE_SHAPES.wind(line);
+      if (wind && unlabeled.wind.length < count) unlabeled.wind.push(wind);
+      continue;
+    }
+    const pairs = VERTICAL_VALUE_SHAPES.coord(line);
+    if (pairs.length > 0) {
+      for (const pair of pairs) if (unlabeled.coords.length < count) unlabeled.coords.push(pair);
+      continue;
+    }
+    const hours = VERTICAL_VALUE_SHAPES.endurance(line);
+    if (hours !== null && !/\bkts\b/i.test(line) && unlabeled.endurance.length < count) { unlabeled.endurance.push(hours); continue; }
+    const phone = VERTICAL_VALUE_SHAPES.phone(line);
+    if (phone && unlabeled.phone.length < count) { unlabeled.phone.push(phone); continue; }
+    const nav = VERTICAL_VALUE_SHAPES.navigation(line);
+    if (nav && unlabeled.navigation.length < count) { unlabeled.navigation.push(nav); continue; }
+  }
+
+  // 5) Pasangkan ke entri SRU (labeled menang atas unlabeled bentuk sama).
+  const assign = (key: string, values: Array<unknown> | undefined, apply: (index: number, value: unknown) => void): void => {
+    if (!values || values.length < count) return;
+    for (let i = 0; i < count; i += 1) apply(i, values[i]);
+  };
+  assign('callsign', labeledSequences['callsign'], (i, v) => setValue(i, 'callsign', v));
+  assign('captain', labeledSequences['captain'], (i, v) => setValue(i, 'captain', v));
+  assign('tasMaxKts', labeledSequences['tasMax'], (i, v) => setValue(i, 'tasMaxKts', v));
+  assign('tasSearchKts', labeledSequences['tasSearch'], (i, v) => setValue(i, 'tasSearchKts', v));
+  assign('visibilityKm', labeledSequences['visibility'], (i, v) => setValue(i, 'visibilityKm', v));
+  assign('observerCondition', labeledSequences['observer'], (i, v) => setValue(i, 'observerCondition', v));
+  assign('taf', labeledSequences['taf'], (i, v) => setValue(i, 'taf', v));
+  assign('frequencies', labeledSequences['frequencies'], (i, v) => setValue(i, 'frequencies', [String(v)]));
+  if (!labeledSequences['coord'] || (labeledSequences['coord'] as unknown[]).length < count) {
+    for (let i = 0; i < count && i < unlabeled.coords.length; i += 1) setValue(i, 'coord', unlabeled.coords[i]);
+  }
+  if (!labeledSequences['endurance'] || (labeledSequences['endurance'] as unknown[]).length < count) {
+    for (let i = 0; i < count && i < unlabeled.endurance.length; i += 1) {
+      setValue(i, 'enduranceHours', Math.floor(unlabeled.endurance[i]));
+      setValue(i, 'enduranceMinutes', Math.round((unlabeled.endurance[i] % 1) * 60));
+    }
+  }
+  if (!labeledSequences['wind'] || (labeledSequences['wind'] as unknown[]).length < count) {
+    for (let i = 0; i < count && i < unlabeled.wind.length; i += 1) {
+      setValue(i, 'windDirFrom', unlabeled.wind[i].dir);
+      setValue(i, 'windSpeedKts', unlabeled.wind[i].speed);
+    }
+  }
+  for (let i = 0; i < count; i += 1) {
+    if (sru[i]['phoneSatellite'] === undefined && unlabeled.phone.length === count) sru[i]['phoneSatellite'] = unlabeled.phone[i];
+    if (sru[i]['navigation'] === undefined && unlabeled.navigation.length === count) sru[i]['navigation'] = [unlabeled.navigation[i]];
+  }
+
+  // 6) Minimal layak: nama (callsign ATAU model) + satu data nyata per SRU.
+  for (let i = 0; i < count; i += 1) {
+    if (!sru[i]['callsign'] && sru[i]['model']) sru[i]['callsign'] = String(sru[i]['model']);
+  }
+  const usable = sru.filter((entry) =>
+    entry['callsign']
+    && (entry['tasSearchKts'] !== undefined || entry['visibilityKm'] !== undefined || entry['coord'] !== undefined || entry['enduranceHours'] !== undefined));
+  if (usable.length < count) return undefined;
   return {
     value: sru,
     source: snippet(text, headerIndex, 120),

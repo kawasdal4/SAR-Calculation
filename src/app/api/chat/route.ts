@@ -224,7 +224,7 @@ ALUR ANALISIS KASUS:
 - HANYA storeKey terdaftar di deskripsi tool yang boleh diisi. Kunci berpola {r1..rN} = baris observasi ke-N (urut waktu): isi semua baris yang datanya ada di soal — JANGAN mengarang baris kosong.
 - FAKTA SOAL (koordinat, tanggal/waktu, angin/arus, kecepatan, haluan, visibilitas, jenis objek) yang tidak tercantum dan tidak bisa disimpulkan secara aman JANGAN dikarang; bila fakta itu wajib untuk sebuah form, jangan panggil tool untuk form itu dan sebutkan fakta yang perlu diminta (bila menghambat seluruh form, pakai ask_for_case_data).
 - PILIHAN PLANNER (bukan fakta soal) TIDAK BOLEH ditanyakan — pakai default standar IAMSAR dan nyatakan asumsinya di jawaban: trial C ≈ 1.0 (0.5 kasus past / 1.5 kasus samar), kurva POD I untuk POS rendah / P untuk POS tinggi, kondisi kurva fs ideal bila pencarian ideal, sweep width dari Tabel N-4–N-9 sesuai jenis objek/cuaca/SRU.
-- IDENTITAS HEADER worksheet (kunci bersama id.* — satu store seluruh worksheet ber-header) WAJIB diisi pada SALAH SATU panggilan set_iamsar_fields dari analisis soal: id.caseTitle (judul kasus ringkas hasil analisismu, mis. "PK-TAL Lost Contact"), id.searchObject (objek pencarian hasil analisis — WAJIB; usulanmu TAMPIL sebagai kartu KONFIRMASI PILIHAN SEARCH OBJECT di kolom chat dan baru diterapkan setelah operator memilih, jadi usulkan objek paling tepat dari soal), id.dateTime (tanggal-jam DATUM dari soal; operator juga memilih lewat kartu Datum time), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut), id.searchPlan ("A" bila soal tidak menyebut). id.date JANGAN dikirim (kotak Date otomatis tanggal saat input, Basarnas MMDD). USULAN id.searchObject WAJIB memakai istilah baris TABEL SEARCH OBJECT IAMSAR MANUAL (Vol. II App. N) sehingga kartu pilihan cocok: Table N-4 — Person in water / 4-, 6-, 15-, 25-person liferaft / Boat <5 m, 7 m, 12 m, 24 m; Table N-5/N-6 — Raft 1-, 4-, 6-, 8-, 10-, 15-, 20-, 25-person / Power boat < 5, 6, 10, 16, 24 / Sail boat 5, 8, 12, 15, 21, 25 / Ship 27–46, 46–91, > 91; Table N-9 — Person / Vehicle / Aircraft less than 5,700 kg / Aircraft over 5,700 kg. Pilih baris yang paling menggambarkan objek di soal; bila objek di luar kategori tabel (mis. pesawat hilang kontak), tulis deskripsi ringkas (mis. "B737-500 PK-TAL + 3 PIW") — kartu menyediakan mode "Lainnya".
+- IDENTITAS HEADER worksheet (kunci bersama id.* — satu store seluruh worksheet ber-header) WAJIB diisi pada SALAH SATU panggilan set_iamsar_fields dari analisis soal: id.caseTitle (JUDUL KASUS = SUBJEK KORBAN + JENIS KEJADIAN yang tertulis di soal, mis. "PK-TAL Rusak Mesin", "PK-TAL Lost Contact", "KM Sinar Jaya Tenggelam" — SUBJEK adalah pesawat/kapal KORBAN dari narasi (callsign/registrasi/nama kapal), DILARANG memakai nama/jenis SRU/alut PENCARI (HR-3604, PK-ELS, KN SAR Drupada, "SRU Kapal", "Helikopter", "Rescue Boat") sebagai case title — itu alut pencari di tabel data, bukan korban; bila jenis kejadian tidak tertulis, cukup subjek korban saja), id.searchObject (objek pencarian hasil analisis — WAJIB; usulanmu TAMPIL sebagai kartu KONFIRMASI PILIHAN SEARCH OBJECT di kolom chat dan baru diterapkan setelah operator memilih, jadi usulkan objek paling tepat dari soal — OBJEK YANG DICARI (life raft/PIW/pesawat korban), BUKAN alut pencarinya), id.dateTime (tanggal-jam DATUM dari soal; operator juga memilih lewat kartu Datum time), id.caseNumber & id.datumNumber ("01" bila soal tidak menyebut), id.searchPlan ("A" bila soal tidak menyebut). id.date JANGAN dikirim (kotak Date otomatis tanggal saat input, Basarnas MMDD). USULAN id.searchObject WAJIB memakai istilah baris TABEL SEARCH OBJECT IAMSAR MANUAL (Vol. II App. N) sehingga kartu pilihan cocok: Table N-4 — Person in water / 4-, 6-, 15-, 25-person liferaft / Boat <5 m, 7 m, 12 m, 24 m; Table N-5/N-6 — Raft 1-, 4-, 6-, 8-, 10-, 15-, 20-, 25-person / Power boat < 5, 6, 10, 16, 24 / Sail boat 5, 8, 12, 15, 21, 25 / Ship 27–46, 46–91, > 91; Table N-9 — Person / Vehicle / Aircraft less than 5,700 kg / Aircraft over 5,700 kg. Pilih baris yang paling menggambarkan objek di soal; bila objek di luar kategori tabel (mis. pesawat hilang kontak), tulis deskripsi ringkas (mis. "B737-500 PK-TAL + 3 PIW") — kartu menyediakan mode "Lainnya".
 - Aplikasi yang menghitung; jangan menuliskan hasil kalkulasi final seolah sudah dihitung aplikasi; bila perlu, tunjukkan cara/langkah perhitungannya sebagai penjelasan.
 - Contoh alur BENAR kasus marine (panggil bersamaan dalam satu respons untuk form yang datanya lengkap): iamsar-awa (angin atas, K-10) → iamsar-adw (drift, K-6/K-7) → iamsar-asw (angin permukaan + Distress/Datum Time, K-19) → iamsar-twc (arus laut, K-22) → iamsar-lw (leeway jenis objek, K-28) → iamsar-k13-datum (Datum, K-13/K-14) → iamsar-zta (usaha pencarian total, L-2) → iamsar-ea (alokasi usaha, L-7/L-8) → iamsar-total-e (Total probable error, K-31).
 - RANTAI DATUM WAJIB UTUH (penyebab baris Datum worksheet terlampir KOSONG): kotak Datum worksheet lampiran L — Latitude/Longitude (titik G.1/G.2), Time (waktu datum format Basarnas), Total probable error of position E (titik H.2) — dan kotak G.1/G.2/H.2 worksheet Datum K-13 DIHITUNG ENGINE aplikasi dari rantai worksheet hulu. Engine butuh SEMUA ini: angin permukaan + Distress/Datum Time (iamsar-asw), arus laut (iamsar-twc — twc.path "computed" + twc.B.2b-dir/twc.B.2b-spd dari soal), jenis objek leeway (iamsar-lw — lw.entry dari keterangan life raft/PIW/kapal), ASWDVe (iamsar-asw B.2/k13 C.2 — default instruksi 0.3 kt bila soal tidak menyebut), posisi awal & interval (iamsar-k13-datum — kosong = otomatis dari ADW/ASW), fix error (iamsar-total-e). Melewatkan SATU form rantai (paling sering iamsar-twc/iamsar-lw) membuat seluruh baris Datum kosong — jadi bila soal menyebut arus dan jenis objek, WAJIB panggil iamsar-twc DAN iamsar-lw juga. Bila soal benar-benar tidak menyebut arus, sebutkan di jawaban bahwa baris Datum tidak bisa dihitung tanpa data arus (jangan mengarang).
@@ -2138,7 +2138,7 @@ ${describeDependencyGraph()}`;
     let iamsarPlanNote = '';
     if (isIamsarProfile && caseTextForFacts.trim()) {
       try {
-        const { buildIamsarCasePlan, injectIamsarIdentityIntoCalls } = await import('@/lib/ai/iamsarCasePlan');
+        const { buildIamsarCasePlan, injectIamsarIdentityIntoCalls, iamsarAssetAllocCallsFromFacts } = await import('@/lib/ai/iamsarCasePlan');
         const facts = extractedFacts ?? (await import('@/lib/ai/caseTextEnrich')).extractCaseFacts(caseTextForFacts);
         const plan = buildIamsarCasePlan(facts, caseTextForFacts);
         // Gerbang kartu waktu IAMSAR: selama kartu belum dijawab (atau SETELAH
@@ -2196,9 +2196,18 @@ ${describeDependencyGraph()}`;
         // disintesis di atas), usulan dari teks soal diikutkan pada panggilan
         // set_iamsar_fields sehingga client splitIamsarSearchObjectProposal
         // menahannya sebagai kartu KONFIRMASI SEARCH OBJECT di kolom chat
-        // (pola kartu profil AusSAR). Model menang: kunci yang sudah dikirim
-        // model tidak ditimpa (injectIamsarIdentityIntoCalls).
-        const identityInjection = injectIamsarIdentityIntoCalls(functionCalls, plan.identity);
+        // (pola kartu profil AusSAR). Model menang untuk nilai yang SAH; nilai
+        // model yang jelas salah (judul kasus menyebut alut PENCARI — mis.
+        // "SRU Kapal" dari tabel SRU) DIGANTI usulan deterministik. Nama SRU
+        // dari tabel soal dipakai sebagai pembanding guard.
+        const sruFactsForGuard = facts.sruCandidates?.value ?? [];
+        const sruNamesForGuard = sruFactsForGuard
+          .flatMap((entry) => [String(entry?.['callsign'] ?? '').trim(), String(entry?.['model'] ?? '').trim()])
+          .filter(Boolean);
+        const identityInjection = injectIamsarIdentityIntoCalls(functionCalls, plan.identity, sruNamesForGuard);
+        if (identityInjection.replacedJunk.length > 0) {
+          console.info(`[AI chat] IAMSAR: nilai identitas model yang salah diganti/dibuang (${identityInjection.replacedJunk.join(', ')}) — judul kasus tidak boleh merujuk alut pencari.`);
+        }
         if (identityInjection.injectedSearchObject || identityInjection.injectedCaseTitle) {
           console.info(
             `[AI chat] IAMSAR: usulan identitas header disisipkan via ${identityInjection.carrierFormId}`
@@ -2208,6 +2217,34 @@ ${describeDependencyGraph()}`;
           if (identityInjection.injectedSearchObject) {
             iamsarPlanNote += `\n\n🔎 Usulan Search object: "${plan.identity?.searchObject}". Kartu KONFIRMASI SEARCH OBJECT langsung muncul di kolom chat begitu analisa selesai (tanpa perlu menekan Terapkan) — pilih objek (usulan / pilihan standar IAMSAR / ketik manual) lalu konfirmasi untuk mengisi kotak "Search object" seluruh worksheet terlampir ber-header.`;
           }
+        }
+        // SINTESIS DETERMINISTIK ALOKASI ASET (1 alut = 1 lembar): dari tabel
+        // SRU soal, pastikan panggilan set_iamsar_asset_allocation_case ada
+        // untuk SETIAP SRU. Sebelumnya lembar alokasi aset 100% bergantung pada
+        // kemauan model memanggil tool per SRU — model yang melewatkan tabel
+        // SRU meninggalkan tab Alokasi Aset KOSONG padahal data soal lengkap
+        // (keluhan operator soal PK-TAL: 3 SRU → 0 lembar). Panggilan hanya
+        // diusulkan untuk SRU yang BELUM dipanggil model (model menang).
+        try {
+          const existingAssetNames = functionCalls
+            .filter((fc) => fc.name === 'set_iamsar_asset_allocation_case')
+            .map((fc) => String((fc.arguments as Record<string, unknown> | undefined)?.['sruName'] ?? ''));
+          const assetCalls = iamsarAssetAllocCallsFromFacts(sruFactsForGuard, existingAssetNames);
+          for (const assetCall of assetCalls) {
+            functionCalls.push({
+              type: 'function_call',
+              name: 'set_iamsar_asset_allocation_case',
+              arguments: { ...assetCall.payload },
+            } as GeminiFunctionCallStep);
+          }
+          if (assetCalls.length > 0) {
+            console.info(
+              `[AI chat] IAMSAR: ${assetCalls.length} panggilan set_iamsar_asset_allocation_case disintesis dari tabel SRU soal (${assetCalls.map((c) => c.sruName).join(', ')}).`,
+            );
+            iamsarPlanNote += `\n\n🚤 Lembar Alokasi Aset dari tabel SRU soal: ${assetCalls.length} SRU disiapkan (${assetCalls.map((c) => c.note).join(', ')}) — klik "Terapkan" pada kartu Alokasi Aset di kolom chat untuk membuat lembar (1 alut = 1 lembar; koordinat lokasi aset pada soal dipakai apa adanya sebagai titik asal transit).`;
+          }
+        } catch (assetErr) {
+          console.warn('[AI chat] Sintesis alokasi aset IAMSAR gagal (dilanjutkan):', assetErr);
         }
       } catch (planErr) {
         console.warn('[AI chat] Sintesis rencana IAMSAR gagal (dilanjutkan tanpa sintesis penuh):', planErr);
