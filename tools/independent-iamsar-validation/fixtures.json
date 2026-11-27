@@ -1,0 +1,14 @@
+{
+  "schema": "independent-iamsar-validation-fixtures/v1",
+  "coordinateReference": "WGS 84, EPSG:4326; distances NM; bearings true",
+  "rectangle": { "center": { "lat": 0, "lng": 0 }, "lengthNm": 40, "widthNm": 20, "spacingNm": 2, "orientationsDegT": [90, 45, 135, 270], "expectedAreaNm2": 800, "expectedLaneCount": 10, "expectedSearchLegNm": 38, "directionOfCreep": "forward" },
+  "areaAllocation": {
+    "overall": { "lengthNm": 100, "widthNm": 40, "expectedAreaNm2": 4000 },
+    "cases": [
+      { "id": "B1", "aCenterEastNm": -25, "aLengthNm": 50, "bCenterEastNm": 25, "bLengthNm": 50, "expectedGapNm2": 0, "expectedOverlapNm2": 0 },
+      { "id": "B2", "aCenterEastNm": -25, "aLengthNm": 50, "bCenterEastNm": 25.1, "bLengthNm": 50, "expectedGapNm2": 4, "expectedOverlapNm2": 0 },
+      { "id": "B3", "aCenterEastNm": -25, "aLengthNm": 50, "bCenterEastNm": 24.95, "bLengthNm": 50.1, "expectedGapNm2": 0, "expectedOverlapNm2": 4, "fixtureNote": "To obtain 4 NM² overlap and zero gap while the union still covers a fixed 100×40 NM overall rectangle, A-2 is extended by 0.1 NM. A pure translation of two fixed 50×40 halves cannot satisfy both expectations." }
+    ]
+  },
+  "csc": { "spacingNm": 2, "aircraftTasKts": 120, "legLengthNm": 10, "expectedVesselSpeedKts": 20, "expectedCycleMinutes": 6, "expectedVesselAdvanceNm": 2 }
+}
