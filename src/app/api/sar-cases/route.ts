@@ -67,7 +67,11 @@ export async function POST(req: NextRequest) {
   if (!session) return unauthorized();
   try {
     return await withSchemaHeal(async () => {
-      const body = await req.json();
+      // Body dibaca SEKALI sebagai teks lalu di-parse — aman terhadap retry
+      // withSchemaHeal (attempt kedua tidak boleh mengonsumsi body Request
+      // yang sudah terpakai; error "Body already used").
+      const bodyText = await req.text();
+      const body = JSON.parse(bodyText);
       if (!body?.title || !body?.state) {
         return NextResponse.json(
           { error: 'title and state are required' },

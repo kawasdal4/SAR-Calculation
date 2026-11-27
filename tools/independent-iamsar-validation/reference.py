@@ -93,6 +93,61 @@ def csc_schedule(segments, track_start, track_end, tas_kts, vessel_speed_kts, tu
         prior+=d
     return rows
 
+def arc_schedule(segments, track_start, track_end, tas_kts, vessel_speed_kts, radius_nm, phase_minutes=0):
+    """Independent turn-arc timing model: each connector is replaced by
+    quarter-arc + straight reposition + quarter-arc. Quarter-arc chord = r*sqrt(2)
+    at (incoming heading +/- 45 deg by turn direction); straight length is the
+    WGS-84 inverse of the constructed chord endpoints (mirrors the declared
+    production trajectory model; built ONLY from direct/inverse here)."""
+    track_bearing=inverse(track_start['lat'],track_start['lng'],track_end['lat'],track_end['lng'])[1]
+    bearings=[inverse(s['from']['lat'],s['from']['lng'],s['to']['lat'],s['to']['lng']) for s in segments]
+    rows=[]; prior=0.; search_leg=0
+    chord=radius_nm*math.sqrt(2)
+    for idx,(seg,meas) in enumerate(zip(segments,bearings)):
+        d,brg,_=meas
+        angle=abs((brg-track_bearing+90)%180-90)
+        if abs(angle-90)<=.5:
+            search_leg+=1
+            midpoint=direct(seg['from']['lat'],seg['from']['lng'],brg,d/2)
+            minute=phase_minutes+(prior+d/2)/tas_kts*60
+            vessel=direct(track_start['lat'],track_start['lng'],track_bearing,vessel_speed_kts*minute/60)
+            sep,rel,_=inverse(midpoint[0],midpoint[1],vessel[0],vessel[1])
+            relative=math.radians(rel-track_bearing)
+            rows.append({'leg':search_leg,'expectedCrossingTimeMinutes':minute,'aircraftMidpoint':{'lat':midpoint[0],'lng':midpoint[1]},'vesselPosition':{'lat':vessel[0],'lng':vessel[1]},'alongTrackDifferenceNm':sep*math.cos(relative),'crossTrackDifferenceNm':sep*math.sin(relative),'separationNm':sep,'status':'CSC_OPERATIONAL_MISMATCH' if sep>.0002 else 'CSC_THEORETICAL_PASS'})
+            prior+=d
+        else:
+            S=d
+            if S<2*radius_nm:
+                prior+=S; continue
+            theta=bearings[idx-1][1] if idx>0 else brg
+            phi=bearings[idx+1][1] if idx+1<len(bearings) else brg
+            psi=brg
+            t1=(psi-theta+360)%360; t2=(phi-psi+360)%360
+            s1=45 if t1==90 else -45
+            s2=45 if t2==90 else -45
+            a1=direct(seg['from']['lat'],seg['from']['lng'],(theta+s1)%360,chord)
+            a2=direct(seg['to']['lat'],seg['to']['lng'],(psi+s2+180)%360,chord)
+            straight=inverse(a1[0],a1[1],a2[0],a2[1])[0]
+            prior+=math.pi*radius_nm+straight
+    return rows
+
+def parallel_sweep_invariants(waypoints, segments, length_nm, width_nm, spacing_nm, bearing_deg):
+    """Rotation/multi-location invariants (prompt §4/§4.1): lane count, leg
+    length, connector spacing, parallelism, waypoint count. Independent."""
+    lanes=math.floor(width_nm/spacing_nm)
+    legs=segments[::2]; connectors=segments[1::2]
+    leg_lengths=[inverse(s['from']['lat'],s['from']['lng'],s['to']['lat'],s['to']['lng'])[0] for s in legs]
+    conn_lengths=[inverse(s['from']['lat'],s['from']['lng'],s['to']['lat'],s['to']['lng'])[0] for s in connectors]
+    leg_dev=[]
+    for s in legs:
+        az=inverse(s['from']['lat'],s['from']['lng'],s['to']['lat'],s['to']['lng'])[1]
+        fold=abs((az-bearing_deg+180)%360-180) # 0 = searah, 180 = berlawanan
+        leg_dev.append(min(fold,180-fold))
+    return {'laneCount':len(legs),'expectedLaneCount':lanes,'waypointCount':len(waypoints),
+        'expectedWaypointCount':2*lanes,'maxLegLengthDeltaNm':max(abs(x-(length_nm-spacing_nm)) for x in leg_lengths),
+        'maxConnectorSpacingDeltaNm':max(abs(x-spacing_nm) for x in conn_lengths),
+        'maxLegParallelismDevDeg':max(leg_dev)}
+
 def appendix_q(x_nm, de_nm, y_nm, dd_nm, zta_nm2, fs, sweep_widths_nm,
                speeds_kts, times_hours, assigned_s_nm, printed):
     """Independent Appendix Q F/V sample chain; inputs are explicit manual values."""

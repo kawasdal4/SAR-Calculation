@@ -5,6 +5,14 @@ import type { IamsarAssetPatternPlan } from './assetPattern';
 import { bearingDeg, distanceNm, type LatLng } from '@/lib/sar/geo';
 import { upsDirect } from '@/lib/sar/upsGeodesic';
 import { cscSurfaceSpeedKts, computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrackSpacing } from './assetPattern';
+import {
+  CSC_COMPARISON_GATE_NM,
+  simulateIamsarCscMidpoints,
+  type CscInitialPhaseAudit,
+  type CscSimulationResult,
+} from './cscSimulation';
+import type { CanonicalSearchAreaGeometry } from './searchAreaTopology';
+import { measureSubAreaTopology } from './searchAreaTopology';
 
 export type IamsarOperationMode = 'single' | 'multi';
 export type IamsarCoordinationMethod = 'visual' | 'flow' | 'csc' | 'independent-sector' | 'surface-parallel' | 'electronic-visual';
@@ -212,7 +220,13 @@ export function convexOverlapAreaNm2(a: ReadonlyArray<LatLng>, b: ReadonlyArray<
 }
 
 export interface IamsarGeometryCheck { id: string; status: 'PASS'|'WARNING'|'MISSING'; message: string; areaNm2?: number; units?: string[]; }
-export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, overallPolygon?: ReadonlyArray<LatLng>, zones: ReadonlyArray<IamsarOperationalZone> = []): IamsarGeometryCheck[] {
+/**
+ * Validasi sub-area. `canonical` (opsional) = geometry Overall Search Area
+ * hasil subdivisi canonical (searchAreaTopology.buildCanonicalOverallSearchArea)
+ * — bila disediakan, gap/overlap/outside diukur pada frame canonical (shared
+ * edge koordinat identik), memberi hasil tanpa sliver konstruksi independen.
+ */
+export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, overallPolygon?: ReadonlyArray<LatLng>, zones: ReadonlyArray<IamsarOperationalZone> = [], canonical?: CanonicalSearchAreaGeometry): IamsarGeometryCheck[] {
   const checks: IamsarGeometryCheck[]=[];
   const polygons=units.map((u)=>({unit:u,polygon:assetSearchAreaPolygon(u.plan)})).filter((v):v is {unit:IamsarMultiUnit;polygon:LatLng[]}=>Boolean(v.polygon));
   for(const {unit,polygon} of polygons){const check=validateIamsarPolygon(polygon);if(!check.valid)checks.push({id:`invalid-${unit.id}`,status:'WARNING',message:`Polygon ${unit.plan.subAreaId} (${unit.name}) tidak valid: ${check.errors.join('; ')}`,units:[unit.id]});}
@@ -221,6 +235,26 @@ export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, ov
   if(overallPolygon){const overallArea=validateIamsarPolygon(overallPolygon).areaNm2;for(const {unit,polygon} of polygons){const contained=polygon.every((point)=>pointInIamsarPolygon(point,overallPolygon));const areaWithin=convexOverlapAreaNm2(polygon,overallPolygon);assignedWithinOverall+=areaWithin;if(!contained)checks.push({id:`containment-${unit.id}`,status:'WARNING',message:`Sub-area ${unit.plan.subAreaId} (${unit.name}) sebagian berada di luar Overall Search Area; planner review diperlukan.`,areaNm2:Math.max(0,validateIamsarPolygon(polygon).areaNm2-areaWithin),units:[unit.id]});}
     if(polygons.length){const pairOverlap=polygons.reduce((sum,a,i)=>sum+polygons.slice(i+1).reduce((s,b)=>s+convexOverlapAreaNm2(a.polygon,b.polygon),0),0);const gapEstimate=Math.max(0,overallArea-assignedWithinOverall+pairOverlap);if(gapEstimate>AREA_NUMERIC_EPSILON_NM2)checks.push({id:'unassigned-area',status:'WARNING',message:`Perkiraan area Overall Search Area yang belum dialokasikan: ${gapEstimate.toFixed(2)} NM². Tidak ada polygon yang dipindah otomatis.`,areaNm2:gapEstimate});}
   }else checks.push({id:'overall-area',status:'MISSING',message:'Overall Search Area polygon belum tersedia; containment dan luas unassigned belum dapat dihitung.'});
+  if(canonical&&overallPolygon){
+    const measurement=measureSubAreaTopology(
+      overallPolygon.reduce((s,p)=>({lat:s.lat+p.lat/overallPolygon.length,lng:s.lng+p.lng/overallPolygon.length}),{lat:0,lng:0}),
+      canonical.overallPolygon,
+      canonical.subAreas.map((s)=>s.polygon),
+    );
+    const classificationText=measurement.classification==='EXACT_ADJACENCY'
+      ? 'Exact adjacency (shared boundary canonical teridentifikasi)'
+      : measurement.classification==='UNASSIGNED_SEARCH_AREA_DETECTED'
+        ? 'UNASSIGNED SEARCH AREA DETECTED'
+        : measurement.classification==='OVERLAP_DETECTED'
+          ? 'Overlap terdeteksi — status INTENTIONAL OVERLAP hanya bila disetujui planner'
+          : 'Geometri tidak valid — planner review';
+    checks.push({
+      id:'canonical-topology',
+      status:measurement.classification==='INVALID_GEOMETRY'?'WARNING':(measurement.gapNm2>0||measurement.outsideNm2>0)&&measurement.classification!=='UNASSIGNED_SEARCH_AREA_DETECTED'?'WARNING':'PASS',
+      message:`Topologi canonical: gap ${measurement.gapNm2.toFixed(6)} NM², overlap ${measurement.overlapNm2.toFixed(6)} NM², di luar overall ${measurement.outsideNm2.toFixed(6)} NM², union ${measurement.unionNm2.toFixed(6)} NM² dari overall ${measurement.overallAreaNm2.toFixed(6)} NM². ${classificationText}. Shared boundary tercatat: ${canonical.sharedBoundaries.map((sb)=>`${sb.id} (${sb.boundaryLengthNm.toFixed(3)} NM)`).join(', ')||'—'}.`,
+      areaNm2:measurement.gapNm2,
+    });
+  }
   for(let i=0;i<polygons.length;i++)for(let j=i+1;j<polygons.length;j++){
     const a=polygons[i],b=polygons[j]; const overlap=convexOverlapAreaNm2(a.polygon,b.polygon);
     if(overlap>AREA_NUMERIC_EPSILON_NM2) checks.push({id:`overlap-${a.unit.id}-${b.unit.id}`,status:'WARNING',message:`Overlap terdeteksi antara ${a.unit.plan.subAreaId} (${a.unit.name}) dan ${b.unit.plan.subAreaId} (${b.unit.name}); tentukan apakah direncanakan dan apakah waktunya bersamaan.`,areaNm2:overlap,units:[a.unit.id,b.unit.id]});
@@ -231,7 +265,8 @@ export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, ov
   return checks;
 }
 
-export interface IamsarCscCheck { status:'PASS'|'WARNING'|'MISSING'; requiredSpeedKts:number|null; plannedSpeedKts:number|null; speedDifferenceKts:number|null; missing:string[]; warnings:string[]; midpointCrossings:Array<{leg:number; aircraftMidpoint:LatLng; vesselPosition:LatLng; separationNm:number}>; }
+export interface IamsarCscMidpointRow { leg:number; aircraftMidpoint:LatLng; vesselPosition:LatLng; separationNm:number; alongTrackDifferenceNm:number; crossTrackDifferenceNm:number; expectedCrossingTimeMinutes:number; aircraftGroundTrackDegT:number; plannedVesselSpeedKts:number; actualVesselSpeedKts:number|null; status:'CSC_THEORETICAL_PASS'|'CSC_MIDPOINT_CROSSING_MISMATCH'; }
+export interface IamsarCscCheck { status:'PASS'|'WARNING'|'MISSING'; requiredSpeedKts:number|null; plannedSpeedKts:number|null; speedDifferenceKts:number|null; missing:string[]; warnings:string[]; midpointCrossings:Array<{leg:number; aircraftMidpoint:LatLng; vesselPosition:LatLng; separationNm:number}>; /** Baris lengkap per midpoint (§11.1) — skenario turn sesuai input. */ rows:IamsarCscMidpointRow[]; /** Audit fase awal eksplisit (§10.1). */ initialPhase:CscInitialPhaseAudit|null; /** Skenario ideal tanpa turn (baseline matematis). */ baseline:CscSimulationResult|null; /** Klasifikasi level validasi — tanpa klaim operasional otomatis. */ validationLevel:string; baselineStatus:'THEORETICAL_BASELINE_PASS'|'THEORETICAL_BASELINE_REVIEW_REQUIRED'|'NOT_EVALUATED'; }
 export function validateIamsarCsc(input:{aircraft:IamsarMultiUnit|undefined;vessel:IamsarMultiUnit|undefined;finalSnm:number|null;aircraftTasKts:number|null;plannedVesselSpeedKts:number|null;aircraftStartTime:string;vesselStartTime:string;turnTimeMinutes:number;vesselTrackStart:LatLng|null;vesselTrackEnd:LatLng|null}):IamsarCscCheck{
   const missing:string[]=[];const warnings:string[]=[];const aircraft=input.aircraft;const vessel=input.vessel;
   if(!aircraft)missing.push('SRU aircraft');if(!vessel)missing.push('SRU vessel');
@@ -251,31 +286,34 @@ export function validateIamsarCsc(input:{aircraft:IamsarMultiUnit|undefined;vess
   if(input.aircraftStartTime!==input.vesselStartTime)warnings.push('Waktu mulai aircraft dan vessel berbeda; midpoint crossing dihitung terhadap selisih waktu yang dicatat, planner perlu memastikan phase start.');
   const speedDifferenceKts=requiredSpeedKts!==null&&planned!==null?planned-requiredSpeedKts:null;
   if(speedDifferenceKts!==null&&Math.abs(speedDifferenceKts)>0.01)warnings.push(`Kecepatan kapal berbeda dari nilai teoritis CSC sebesar ${speedDifferenceKts.toFixed(2)} kt; CSC speed requirement belum terpenuhi.`);
-  const midpointCrossings:Array<{leg:number;aircraftMidpoint:LatLng;vesselPosition:LatLng;separationNm:number;alongTrackDifferenceNm:number;crossTrackDifferenceNm:number}>=[];
+  const midpointCrossings:Array<{leg:number;aircraftMidpoint:LatLng;vesselPosition:LatLng;separationNm:number}>=[];
+  let rows:IamsarCscMidpointRow[]=[];let initialPhase:CscInitialPhaseAudit|null=null;let baseline:CscSimulationResult|null=null;
+  let validationLevel:string='OPERATIONAL_NOT_VALIDATED';let baselineStatus:IamsarCscCheck['baselineStatus']='NOT_EVALUATED';
   const tas = input.aircraftTasKts;
   if(geometry?.result&&tas&&tas>0&&input.plannedVesselSpeedKts&&input.vesselTrackStart&&input.vesselTrackEnd){
-    const trackBearing=bearingDeg(input.vesselTrackStart,input.vesselTrackEnd);let priorNm=0;
     const parseTime=(value:string)=>{const [h,m]=value.split(':').map(Number);return Number.isFinite(h)&&Number.isFinite(m)?h*60+m:null;};
-    const airStart=parseTime(input.aircraftStartTime);const vesselStart=parseTime(input.vesselStartTime);const phase=(airStart!==null&&vesselStart!==null)?Math.max(0,airStart-vesselStart):0;
-    let searchLeg=0;
-    geometry.result.segments.forEach((segment)=>{
-      const legBearing=bearingDeg(segment.from,segment.to);
-      const angle=Math.abs(((legBearing-trackBearing+540)%360)-180);
-      if(Math.abs(angle-90)<=0.5){
-        searchLeg+=1;
-        const midDistance=segment.distanceNm/2;const airMid=upsDirect(segment.from,legBearing,midDistance);
-        const minutes=phase+(priorNm+midDistance)/tas*60+Math.max(0,searchLeg-1)*Math.max(0,input.turnTimeMinutes);
-        const vesselPos=upsDirect(input.vesselTrackStart!,trackBearing,input.plannedVesselSpeedKts!*minutes/60);
-        const separation=distanceNm(airMid,vesselPos);const relativeBearing=bearingDeg(airMid,vesselPos)-trackBearing;const relativeRad=relativeBearing*Math.PI/180;
-        midpointCrossings.push({leg:searchLeg,aircraftMidpoint:airMid,vesselPosition:vesselPos,separationNm:separation,alongTrackDifferenceNm:separation*Math.cos(relativeRad),crossTrackDifferenceNm:separation*Math.sin(relativeRad)});
-      }
-      priorNm+=segment.distanceNm;
-    });
-    if(!searchLeg)warnings.push('Tidak ada search leg aircraft yang tegak lurus terhadap track vessel; midpoint tidak dapat disimulasikan.');
-    if(midpointCrossings.some((point)=>point.separationNm>IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM))warnings.push('CSC MIDPOINT CROSSING MISMATCH · lihat selisih posisi per leg; ambang hanya pembulatan koordinat, bukan toleransi operasi. Tidak ada timing/geometri yang dikoreksi otomatis.');
+    const airStart=parseTime(input.aircraftStartTime);const vesselStart=parseTime(input.vesselStartTime);
+    const simInput={
+      segments:geometry.result.segments,aircraftTasKts:tas,plannedVesselSpeedKts:input.plannedVesselSpeedKts,
+      vesselTrackStart:input.vesselTrackStart,vesselTrackEnd:input.vesselTrackEnd,
+      aircraftStartMinute:airStart??0,vesselStartMinute:vesselStart??0,
+      turnTimeMinutes:Math.max(0,input.turnTimeMinutes),useTurnArcs:false,turnRateDegPerSec:3,
+    };
+    // Baseline matematis (ideal, tanpa turn) — terpisah dari skenario operasional (§10/§11).
+    baseline=simulateIamsarCscMidpoints({...simInput,turnTimeMinutes:0});
+    baselineStatus=baseline.validationLevel==='THEORETICAL_BASELINE_PASS'?'THEORETICAL_BASELINE_PASS':'THEORETICAL_BASELINE_REVIEW_REQUIRED';
+    // Skenario sesuai input planner (turn time abstrak; tanpa arc — data trajectory tidak tersedia).
+    const scenario=simulateIamsarCscMidpoints(simInput);
+    rows=scenario.rows;initialPhase=scenario.initialPhase;validationLevel=scenario.validationLevel;
+    scenario.warnings.forEach((w)=>warnings.push(w));
+    midpointCrossings.push(...rows.map((r)=>({leg:r.leg,aircraftMidpoint:r.aircraftMidpoint,vesselPosition:r.vesselPosition,separationNm:r.separationNm})));
+    if(!rows.length)warnings.push('Tidak ada search leg aircraft yang tegak lurus terhadap track vessel; midpoint tidak dapat disimulasikan.');
+    if(midpointCrossings.some((point)=>point.separationNm>CSC_COMPARISON_GATE_NM))warnings.push('CSC MIDPOINT CROSSING MISMATCH · lihat selisih posisi per leg; ambang hanya pembulatan koordinat, bukan toleransi operasi. Tidak ada timing/geometri yang dikoreksi otomatis.');
+    if(!baseline.rows.some((r)=>r.status==='CSC_THEORETICAL_PASS')&&baseline.rows.length)warnings.push('Baseline teoritis ideal tidak seluruhnya lolos — periksa fase awal, geometri leg/connector, dan model geodesik (THEORETICAL_BASELINE_REVIEW_REQUIRED).');
+    warnings.push('Model CSC tetap teoritis (tanpa arc trajectory, angin, ground speed, dan maneuver kapal) — status operasional: OPERATIONAL_VALIDATION_PENDING.');
   }
   if(!midpointCrossings.length)missing.push('data lengkap untuk simulasi midpoint crossing (waktu, TAS, speed, vessel track, dan geometry CS)');
-  return{status:missing.length?'MISSING':warnings.length?'WARNING':'PASS',requiredSpeedKts,plannedSpeedKts:planned,speedDifferenceKts,missing,warnings,midpointCrossings};
+  return{status:missing.length?'MISSING':warnings.length?'WARNING':'PASS',requiredSpeedKts,plannedSpeedKts:planned,speedDifferenceKts,missing,warnings,midpointCrossings,rows,initialPhase,baseline,validationLevel,baselineStatus};
 }
 
 export interface IamsarMultiUnit { id: string; name: string; type: string; searchSpeedKts?: number; finalSnm?: number | null; plan: IamsarAssetPatternPlan }

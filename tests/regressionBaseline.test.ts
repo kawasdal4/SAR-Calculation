@@ -23,54 +23,84 @@ import { buildAswObservationsFromCase } from '../src/lib/sar/aswTime';
 
 /** Baseline perilaku saat ini (commit Fase 1). JANGAN ubah angkanya manual. */
 const EXPECTED = {
-  parseAltitudeFt: {
-    surface: 0,
-    fl200: 20000,
-    feet: 3000,
+  "parseAltitudeFt": {
+    "surface": 0,
+    "fl200": 20000,
+    "feet": 3000
   },
-  convertHeadingToTrue: {
-    magneticE: 104,
-    magneticW: 102,
-    true: 103,
+  "convertHeadingToTrue": {
+    "magneticE": 104,
+    "magneticW": 102,
+    "true": 103
   },
-  awa: {
-    dir: 76.58766341428422,
-    speed: 12.627921431433007,
-    totalAltKft: 20,
+  "awa": {
+    "dir": 76.58766341428422,
+    "speed": 12.627921431433007,
+    "valid": true,
+    "totalAltKft": 20
   },
-  asw: {
-    dir: 94.73558118214856,
-    speed: 8.80533453008098,
-    totalHours: 17.2,
-    rows: 4,
+  "asw": {
+    "dir": 94.73558118214856,
+    "speed": 8.80533453008098,
+    "totalHours": 17.2,
+    "rows": 4
   },
-  aero: {
-    landingPos: { lat: -6.967129558387526, lng: 105.55005299505297 },
-    totalDisplacementNm: 17.992604744149983,
-    aircraftRateOfDescentFtMin: 2036.8333333333333,
-    aircraftTimeOfDescentMin: 9.819163734555275,
-    aircraftGlideDistanceNm: 19.801980198019805,
+  "aero": {
+    "landingPos": {
+      "lat": -6.9676089743102,
+      "lng": 105.54971609474256
+    },
+    "totalDisplacementNm": 17.992604744149983,
+    "aircraftRateOfDescentFtMin": 2036.8333333333333,
+    "aircraftTimeOfDescentMin": 9.819163734555275,
+    "aircraftGlideDistanceNm": 19.801980198019805
   },
-  datum: {
-    datumB: { lat: -6.979581121085076, lng: 105.26300078076076 },
-    De: 5.222378412324478,
-    E: 5.222378412324478,
-    RUp: 11,
-    areaSquareNM2: 484,
-    areaCircleNM2: 380.1327110843649,
-    fs: 2,
-    bearingAB: 267.48031158928785,
-    distanceAB: 17.12360669174266,
+  "datum": {
+    "datumB": {
+      "lat": -6.980060534959845,
+      "lng": 105.26266358606426
+    },
+    "De": 5.22237841612641,
+    "E": 5.22237841612641,
+    "RUp": 11,
+    "areaSquareNM2": 484,
+    "areaCircleNM2": 380.1327110843649,
+    "fs": 2,
+    "bearingAB": 267.4803107955914,
+    "distanceAB": 17.12360672186652
   },
-  ws2: { Wu: 2, fw: 0.5, fs: 1, W: 1, S: 1, C: 1, POD: 99.28969999999998, T: 5.377777777777778 },
-  ws8: { Wu: 5, fw: 0.5, W: 2.5, S: 2.5, C: 1, POD: 99.28969999999998, T: 12.9 },
-  podSample: 0.789479,
-  pattern: {
-    csp: { lat: -7.208859329615372, lng: 105.35639728466288 },
-    exitPoint: { lat: -6.884462895038376, lng: 105.49500202772435 },
-    totalDistanceNm: 482.999999999988,
-    waypointCount: 44,
+  "ws2": {
+    "Wu": 2,
+    "fw": 0.5,
+    "fs": 1,
+    "W": 1,
+    "S": 1,
+    "C": 1,
+    "POD": 99.28969999999998,
+    "T": 5.377777777777778
   },
+  "ws8": {
+    "Wu": 5,
+    "fw": 0.5,
+    "W": 2.5,
+    "S": 2.5,
+    "C": 1,
+    "POD": 99.28969999999998,
+    "T": 12.9
+  },
+  "podSample": 0.789479,
+  "pattern": {
+    "csp": {
+      "lat": -7.210590396885549,
+      "lng": 105.3559510140406
+    },
+    "exitPoint": {
+      "lat": -6.884425126198267,
+      "lng": 105.49439295889415
+    },
+    "totalDistanceNm": 482.9999999138151,
+    "waypointCount": 44
+  }
 };
 
 // ── Input tetap (identik dengan scripts/gen_case_baseline.ts) ─────────────

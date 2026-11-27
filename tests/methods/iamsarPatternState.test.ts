@@ -83,11 +83,11 @@ describe('W3 — computeIamsarPattern (golden §5.5 PS + §5.6 TSR)', () => {
     ]);
   });
 
-  test('TSR default: total 172.61 NM, 4 waypoint (jalur + leg offset)', () => {
+  test('TSR default: total 172.23 NM (WGS-84; bola lama 172.61), 4 waypoint (jalur + leg offset)', () => {
     const tl = computeIamsarPattern({ ...IAMSAR_PATTERN_DEFAULTS, mode: 'trackline' });
     expect(tl.error).toBeNull();
     expect(tl.result!.code).toBe('TSR');
-    expect(tl.result!.totalDistanceNm).toBeCloseTo(172.61, 2);
+    expect(tl.result!.totalDistanceNm).toBeCloseTo(172.23, 2);
     expect(tl.result!.waypoints.length).toBe(4);
   });
 

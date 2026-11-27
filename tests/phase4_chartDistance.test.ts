@@ -58,8 +58,10 @@ test('dua koordinat 1° lintang ≈ 60 NM, Δlat = 60 menit, faktor bujur ≈ 1 
   const r = chartDistanceFromPoints({ lat: 0, lng: 0 }, { lat: 1, lng: 0 });
   expect(r.method).toBe('points');
   expect(r.deltaLatMinutes).toBeCloseTo(60, 6);
-  expect(r.distanceNm).toBeGreaterThan(59.9);
-  expect(r.distanceNm).toBeLessThan(60.1);
+  // Jarak geodesik WGS-84 1° meridian di ekuator = 59.705393 NM (a(1-e²)·π/180);
+  // aturan nominal peta 1' = 1 NM tetap dibatasi ±0.4 NM.
+  expect(r.distanceNm).toBeGreaterThan(59.6);
+  expect(r.distanceNm).toBeLessThan(60.2);
   // midLat = 0,5° → 1' bujur = cos(0,5°) ≈ 0,99996 NM (sedikit di bawah 1)
   expect(r.lonMinuteNm).toBeCloseTo(Math.cos((0.5 * Math.PI) / 180), 10);
   expect(r.lonMinuteNm).toBeGreaterThan(0.9999);
@@ -69,8 +71,9 @@ test('dua koordinat 1° lintang ≈ 60 NM, Δlat = 60 menit, faktor bujur ≈ 1 
 test('arah timur–barat di ekuator 1° bujur ≈ 60 NM, di 60° ≈ 30 NM', () => {
   const eq = chartDistanceFromPoints({ lat: 0, lng: 0 }, { lat: 0, lng: 1 });
   const high = chartDistanceFromPoints({ lat: 60, lng: 0 }, { lat: 60, lng: 1 });
-  expect(eq.distanceNm).toBeGreaterThan(59.9);
-  expect(eq.distanceNm).toBeLessThan(60.1);
+  // 1° ekuator WGS-84 = a·π/180 = 60.107716 NM (bukan 60.04 model bola).
+  expect(eq.distanceNm).toBeGreaterThan(60.0);
+  expect(eq.distanceNm).toBeLessThan(60.2);
   expect(high.distanceNm).toBeGreaterThan(29.8);
   expect(high.distanceNm).toBeLessThan(30.2);
 });

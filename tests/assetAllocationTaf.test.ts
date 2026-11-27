@@ -86,9 +86,10 @@ test('TAF menambah TSF dan mengurangi OSE tepat 60 menit (tempo vs cerah)', () =
   const cerah = calc('cerah');
   const tempo = calc('tempo');
   expect(cerah.totalSafetyFuelMinutes).not.toBeNull();
-  expect(tempo.totalSafetyFuelMinutes! - cerah.totalSafetyFuelMinutes!).toBe(60);
+  // Epsilon float aritmetika konversi jam→menit (bukan toleransi geodesi).
+  expect(tempo.totalSafetyFuelMinutes! - cerah.totalSafetyFuelMinutes!).toBeCloseTo(60, 6);
   expect(cerah.onSceneEnduranceMinutes).not.toBeNull();
-  expect(cerah.onSceneEnduranceMinutes! - tempo.onSceneEnduranceMinutes!).toBe(60);
+  expect(cerah.onSceneEnduranceMinutes! - tempo.onSceneEnduranceMinutes!).toBeCloseTo(60, 6);
 });
 
 test('alut laut mengabaikan TAF (tafMinutes null; TSF = Tr Go + Tr Back otomatis)', () => {

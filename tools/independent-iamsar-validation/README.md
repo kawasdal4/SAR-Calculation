@@ -1,15 +1,39 @@
-# Independent IAMSAR validation
+# Independent IAMSAR Validation Harness
 
-Separate, dependency-free Python reference checks. `fixtures.json` records deterministic inputs and expected values. `export.ts` imports production code only to export application outputs; `reference.py` and its tests use their own WGS-84 Vincenty, local azimuthal-equidistant conversion, polygon clipping, and CSC calculations. The reference engine imports no production calculations.
+Alat validasi independen untuk profil IAMSAR — TIDAK mengimpor kode produksi;
+membandingkan ekspor produksi terhadap engine referensi Python (standard
+library only, WGS-84 Vincenty direct/inverse).
 
-The report generator also writes `APPENDIX_Q_REGISTRY.json` (printed-source values kept apart from full-precision recalculations) and `GEOMETRY_DIAGNOSTICS.json` (every PS waypoint and segment comparison). Review statuses are deliberately conservative; software fixture matches are not operational clearance. Appendix Q source facts Q-1 through Q-13 were transcribed from the 2022 Vol II PDF, but chart lookups Q-6/Q-7 and Q-13 Monte Carlo results remain marked as not independently reproduced.
+## Alur
 
-Run from repo root:
+```bash
+# 1. Ekspor output produksi (PS fixtures, topologi area, CSC, Appendix Q):
+bun tools/independent-iamsar-validation/export.ts
 
-```powershell
-npx --yes bun tools/independent-iamsar-validation/export.ts
-python -m unittest discover -s tools/independent-iamsar-validation -p 'test_*.py' -v
-python tools/independent-iamsar-validation/report.py
+# 2. Suite test independen (12 test):
+cd tools/independent-iamsar-validation && python3 -m unittest test_independent_validation -v
+
+# 3. Regenerate VALIDATION_REPORT.md + GEOMETRY_DIAGNOSTICS.json + APPENDIX_Q_REGISTRY.json:
+cd tools/independent-iamsar-validation && python3 report.py
 ```
 
-Numerical tolerances are software comparison tolerances, separate from operational navigation/source uncertainty. See `VALIDATION_REPORT.md` for validated and not-validated scope. Nothing in this harness grants clearance or silently changes planner inputs.
+## Model geospasial yang dideklarasikan
+
+Produksi kini memakai satu engine geodesik terdokumentasi
+(`src/lib/sar/geodesic.ts`): WGS-84 (EPSG:4326), ellipsoid
+a=6378137/1f=298.257223563, Vincenty direct/inverse, NM=1852 m. Geometri
+lokal untuk pengukuran topologi = Azimuthal Equidistant dalam koordinat
+polar geodesik per pusat operasi (identik definisi dengan `plane()` di
+`reference.py`). Proyeksi peta hanya presentasi — zoom/pan tidak pernah
+mengubah geometri; track spacing tidak pernah dihitung dari piksel.
+
+## Status (lihat VALIDATION_REPORT.md)
+
+Gate pembanding perangkat lunak: 0.0002 NM (koordinat/jarak), 1e-6 deg
+(bearing), 1e-6 NM2 (luas) — BUKAN toleransi navigasi/ketentuan IAMSAR.
+Status yang dipakai: PASS / FAIL / REVIEW_REQUIRED / NOT_VALIDATED /
+THEORETICAL_ONLY / OPERATIONAL_VALIDATION_PENDING. Laporan tidak pernah
+mengeluarkan klaim SAFE atau siap deployment.
+
+Laporan tambahan: `E2E_WIRING_REPORT.md` (bukti wiring end-to-end melalui
+mekanisme persistensi aktual).

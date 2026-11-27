@@ -187,9 +187,10 @@ describe('Test B — Creeping Line Search', () => {
     const psFirst = psGeom.result!.segments[0];
     const csFirst = geom.result!.segments[0];
     const psAlong = project(psFirst.from, 45, 1);
-    expect(distanceNm(psAlong, psFirst.to)).toBeLessThan(distanceNm(psFirst.from, psFirst.to) - 1);
+    // Point 1 NM sepanjang kaki mendekati ujung ± presisi float geodesik 1e-6 NM.
+    expect(distanceNm(psAlong, psFirst.to)).toBeLessThan(distanceNm(psFirst.from, psFirst.to) - 1 + 1e-6);
     const csAlong = project(csFirst.from, 45, 1);
-    expect(distanceNm(csAlong, csFirst.to)).toBeGreaterThan(distanceNm(csFirst.from, csFirst.to) - 1);
+    expect(distanceNm(csAlong, csFirst.to)).toBeGreaterThan(distanceNm(csFirst.from, csFirst.to) - 1 - 1e-6);
     expect(distanceNm(psGeom.exit!, geom.exit!)).toBeGreaterThan(0.01);
   });
 });

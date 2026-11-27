@@ -68,7 +68,9 @@ describe('TSR/TSN — geometri Figure 5-4/5-5 (offset ½S / S)', () => {
     expect(r.waypoints).toHaveLength(4);
     // leg 1: offset +½S; leg 2 (return): offset −½S (celah total S)
     const leg1 = distanceNm(r.waypoints[0], r.waypoints[1]);
-    expect(leg1).toBeCloseTo(60, 1); // 1° lon di ekuator = 60 NM
+    // WGS-84: 1° lon di ekuator = 60.1077 NM (model bola lama: 60.04 —
+    // koreksi geodesi lihat src/lib/sar/geodesic.ts).
+    expect(leg1).toBeCloseTo(60.1077, 3);
     const gap = distanceNm(r.waypoints[1], r.waypoints[2]);
     expect(gap).toBeCloseTo(4, 6); // ½S + ½S = S
     expect(r.totalDistanceNm).toBeCloseTo(2 * leg1 + 4, 3);

@@ -1,9 +1,24 @@
 /**
  * Utilitas generik metode-agnostik (hasil ekstraksi Tahap 3 dari
- * sarCalculations.ts): vektor, geodesi bola, galat posisi E, dan helper format.
+ * sarCalculations.ts): vektor, geodesi, galat posisi E, dan helper format.
  * Dipakai bersama oleh profil AusSAR (src/methods/aussar) dan IAMSAR
  * (src/methods/iamsar) — JANGAN menaruh tabel/konstanta spesifik manual di sini.
+ *
+ * GEOSPATIAL MODEL (koreksi koreksi geodesi — lihat src/lib/sar/geodesic.ts):
+ * distanceNm / bearingDeg / project / rectangleCorners kini DELEGASI ke engine
+ * geodesik WGS-84 terdokumentasi (Vincenty pada ellipsoid WGS-84). Radius bola
+ * hard-coded 3440.065 NM TIDAK lagi dipakai menghasilkan geometri operasional.
+ * Perubahan model ini menyentuh semua pemanggil (migration impact assessment
+ * ada pada tools/independent-iamsar-validation/VALIDATION_REPORT.md).
  */
+
+import {
+  GEOSPATIAL_MODEL,
+  geodesicDirect,
+  geodesicInverse,
+} from './geodesic';
+
+export { GEOSPATIAL_MODEL };
 
 // ============================================================================
 // VECTOR UTILITIES
@@ -63,57 +78,22 @@ export interface LatLng {
   lng: number;
 }
 
-/** Distance between two points in nautical miles (Haversine, sphere R=3440.065 NM). */
+/** Distance between two points in nautical miles — WGS-84 ellipsoidal (geodesic inverse). */
 export function distanceNm(a: LatLng, b: LatLng): number {
-  const R = 3440.065;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const lat1 = (a.lat * Math.PI) / 180;
-  const lat2 = (b.lat * Math.PI) / 180;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  return geodesicInverse(a, b).distanceNm;
 }
 
-/** Initial bearing from point `a` to point `b` in degrees True [0, 360). */
+/** Initial bearing from point `a` to point `b` in degrees True [0, 360) — WGS-84 geodesic. */
 export function bearingDeg(a: LatLng, b: LatLng): number {
-  const lat1 = (a.lat * Math.PI) / 180;
-  const lat2 = (b.lat * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const y = Math.sin(dLng) * Math.cos(lat2);
-  const x =
-    Math.cos(lat1) * Math.sin(lat2) -
-    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
-  const brng = (Math.atan2(y, x) * 180) / Math.PI;
-  return (brng + 360) % 360;
+  return geodesicInverse(a, b).initialBearingDegT;
 }
 
-/** Project a position from a starting point given a direction (degT) and distance (NM). */
+/** Project a position from a starting point given a direction (degT) and distance (NM) — WGS-84 geodesic direct. */
 export function project(from: LatLng, dirDeg: number, distanceNm: number): LatLng {
-  const R = 3440.065;
-  const lat1 = (from.lat * Math.PI) / 180;
-  const lng1 = (from.lng * Math.PI) / 180;
-  const brng = (dirDeg * Math.PI) / 180;
-  const d = distanceNm / R;
-
-  const lat2 = Math.asin(
-    Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brng),
-  );
-  const lng2 =
-    lng1 +
-    Math.atan2(
-      Math.sin(brng) * Math.sin(d) * Math.cos(lat1),
-      Math.cos(d) - Math.sin(lat1) * Math.sin(lat2),
-    );
-
-  return {
-    lat: Math.max(-90, Math.min(90, (lat2 * 180) / Math.PI)),
-    lng: ((lng2 * 180) / Math.PI + 540) % 360 - 180,
-  };
+  return geodesicDirect(from, ((dirDeg % 360) + 360) % 360, distanceNm);
 }
 
-/** Compute the four corner points of a search rectangle centered on `center`. */
+/** Compute the four corner points of a search rectangle centered on `center` — WGS-84 geodesic construction. */
 export function rectangleCorners(
   center: LatLng,
   lengthNm: number,

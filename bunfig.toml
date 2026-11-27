@@ -1,0 +1,4 @@
+# Konfigurasi test bun: preload lingkungan (DATABASE_URL sqlite temp + secret
+# sesi) sebelum modul test mana pun dimuat — lihat tests/testPreload.ts.
+[test]
+preload = ["./tests/testPreload.ts"]

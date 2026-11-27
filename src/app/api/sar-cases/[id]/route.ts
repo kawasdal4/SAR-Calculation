@@ -76,7 +76,8 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
           { status: 403 },
         );
       }
-      const body = await req.json();
+      const bodyText = await req.text();
+      const body = JSON.parse(bodyText);
       // Normalisasi tipe field case (title/caseNumber/searchObject/phase/notes)
       // — phase di luar enum/tipe salah dulunya menyebabkan 500 Prisma mentah.
       const fields = normalizeCaseFields({ ...body, title: body.title ?? 'x' });

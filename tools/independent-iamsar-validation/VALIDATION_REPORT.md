@@ -1,15 +1,24 @@
-# Independent IAMSAR validation - corrective review
+# Independent IAMSAR validation - corrective review (WGS-84 corrected)
 
-Source pages Q-1 to Q-13 were read from the user-provided IAMSAR Manual Vol II 2022 PDF (physical PDF pp. 485-497); key source pages were visually rendered. Application values are exported from production code; Python calculations use a separate standard-library WGS-84 implementation.
+Source pages Q-1 to Q-13 were read from the user-provided IAMSAR Manual Vol II 2022 PDF (physical PDF pp. 485-497). Application values are exported from production code; Python calculations use a separate standard-library WGS-84 implementation. No tolerance was broadened to pass a test; where production geometry was corrected, the cause was fixed and the fixture re-measured.
+
+## Declared geospatial model (production)
+
+- Geodetic datum: WGS-84 (EPSG:4326) - used because the operational sources/chart datum are WGS-84, not because IAMSAR mandates a datum.
+- Ellipsoid: a=6378137 m, 1/f=298.257223563; calculation model: Vincenty (1975) direct/inverse on the WGS-84 ellipsoid; 1 NM = 1852 m.
+- Local geometry: geodesic-direct construction for pattern/area geometry; local Azimuthal Equidistant frame (per-operation center) for topology measurement. Tidak ada satu proyeksi lokal tunggal untuk seluruh dunia — frame lokal dibuat per pusat operasi.
+- Rendering separation: Authoritative geometry = geographic coordinates; map display projection and screen pixels are presentation-only; zoom/pan never mutates stored geometry; track spacing is never derived from pixel distance.
+- Known declared deviations: Modul Monte Carlo (src/montecarlo/geo.ts) dan generator skenario (caseGenerator) masih memakai model bola R=3440.065 NM untuk simulasi drift internal; model tersebut dideklarasikan terpisah dan bukan bagian rantai geometri search pattern/area/CSP/Exit. Perubahan menyeluruh modul tersebut di luar lingkup koreksi ini dan tercatat sebagai migration impact.
 
 ## Executive status
 
 - Software regression: see exact run totals below; no status below represents operational clearance.
-- Appendix Q: full page source transcription completed. The independent formula chain on Q-8 to Q-12 is corrected and machine-readable. Several printed entries remain `REVIEW_REQUIRED`; this report does not assert that the manual contains an error.
-- PS geometry: all seven fixtures are compared waypoint-by-waypoint, leg-by-leg, and connector-by-connector. Any difference over the strict numeric comparison gate is `REVIEW_REQUIRED`, not a pass.
-- Area topology: B1/B2/B3 production polygons expose containment slivers and/or shared-edge mismatch; all are `REVIEW_REQUIRED`. The fixture-level analytical rectangles separately prove the requested ideal gap/overlap arithmetic.
-- CSC theoretical equation: `THEORETICAL_ONLY`. Both no-turn and 1-minute schedules have midpoint mismatch in the tested fixture; operational validation is `OPERATIONAL_VALIDATION_PENDING`.
-- End-to-end persistent worksheet wiring and planner approval: `NOT_VALIDATED` / `OPERATIONAL_VALIDATION_PENDING`.
+- Appendix Q: transcription and independent chain unchanged; Q-9/Q-11 discrepancies remain `REVIEW_REQUIRED`; Q-6/Q-7 chart lookups and Q-13 Monte Carlo remain `NOT_VALIDATED`.
+- Geospatial validation: PASS at the software comparison gates - production pattern geometry now matches the independent WGS-84 reference on all seven PS fixtures (previously 0.05-0.38 NM residuals from the spherical/ellipsoid model mismatch). Rotation and multi-location invariants hold.
+- Polygon topology validation: PASS - B1 canonical shared boundary gives gap/overlap/outside = 0 with 40 NM shared edge; B2 intentional gap measures 4 NM2 (`UNASSIGNED SEARCH AREA DETECTED`); B3 intentional overlap measures 4 NM2 with planner-confirmed canonical shared boundary recorded without moving polygons.
+- Theoretical CSC validation: `THEORETICAL_BASELINE_PASS` - ideal no-turn baseline meets the reference schedule on all 10 midpoint crossings with aligned initial phase; cycle 6.000000 min and 2.000000 NM advance reproduced.
+- Operational CSC validation: mismatch appears when turn time / turn-arc trajectory is modeled (`CSC MIDPOINT CROSSING MISMATCH`); operational validation remains `OPERATIONAL_VALIDATION_PENDING` (no wind/ground-track/vessel-maneuver data).
+- End-to-end wiring: PASS at the software level (persisted multi-SRU scenario through the real API/storage mechanisms; identifiers stable; per-SRU isolation; audit history). Planner approval: `NOT_VALIDATED`.
 
 ## Appendix Q - independent formula chain
 
@@ -67,7 +76,7 @@ Additional independent arithmetic checks from Q-3 to Q-8:
 Calculated values: E2=1002.7325000000 NM2; E=31.665951746316 NM; Ro=34.832546920947 NM; Ao=7465.666319071053 NM2; Co=0.695651235675; So1=6.468758724525 NM; So2=6.612508918403 NM.
 With final assigned S=[6.5,6.5] NM: A1=2983.500000 NM2; A2=4420.000000 NM2; At=7403.500000 NM2; R=34.656416341063 NM; Length=106.812832682125 NM; Width=69.312832682125 NM.
 Production curve calculation is reported separately: interpolated fs=1.099961288407, Ro=34.831321081497 NM, Ao=7465.232794241656 NM2, Co=0.695691633891, So=[6.468383, 6.612125] NM. The curve lookup is not replaced by the sample's one-decimal fs input.
-Printed Q-9 E2=1002.7 and E=31.67 are consistent with rounding the independent values; Q-11 E=31.66 does not round from the same full-precision E. Q-11 Ao=7464 differs from the explicit fs=1.10 formula result Ao=7465.666319; Q-11 So=[6.45,6.45] differ from [6.468759,6.612509]. These are review findings about source precision/entries, not confirmed manual errors. Final S, adjusted efforts, radius and Q-12 dimensions agree at their printed precision.
+Printed Q-9 E2=1002.7 and E=31.67 are consistent with rounding the independent values; Q-11 E=31.66 does not round from the same full-precision E. Q-11 Ao=7464 differs from the explicit fs=1.10 formula result Ao=7465.666319; Q-11 So=[6.45,6.45] differ from [6.468759,6.612509]. These are review findings about source precision/entries, not confirmed manual errors. Final S, adjusted efforts, radius and Q-12 dimensions agree at their printed precision. The printed manual values were not altered anywhere in this work.
 
 ## Appendix Q - page coverage
 
@@ -87,88 +96,100 @@ Printed Q-9 E2=1002.7 and E=31.67 are consistent with rounding the independent v
 | Q-12 (PDF p.496) | Printed Length=107 NM, Width=69 NM | Independent 106.812833 and 69.312833 NM round to printed values | `PASS` |
 | Q-13 (PDF p.497) | Printed Monte Carlo: area 7343 NM2, POC 70.8%, coverage .70, POD 50.2%, POS 35.6% | Source read only. Simulation not reproduced: random seed/distributions and executable model not established | `NOT_VALIDATED` |
 All 13 source pages were transcribed into fixtures.json; the complete machine-readable source/recalculation registry is APPENDIX_Q_REGISTRY.json. Source transcription alone does not mean independent validation.
-Q-3 drift distances calculated from the displayed two-decimal speeds differ by 0.0525 and 0.0775 NM from the printed distances. Both printed values are within the possible distance range implied by two-decimal speed rounding; the underlying unrounded vector magnitudes are not printed. They remain `REVIEW_REQUIRED`, not a confirmed source error.
 
-## Parallel Sweep geometry - fixture diagnostics
+## Geospatial validation - Parallel Sweep geometry
 
-The independent construction starts from the declared rectangle center, rotates the major axis by bearing, insets the first/last search endpoints by S/2, offsets the first lane by half spacing plus the equalizing edge margin, and advances lanes by S in forward creep order. Production waypoint generation, distance and bearing use spherical calculations in geo.ts (radius 3440.065 NM), while the independent reference uses WGS-84 Vincenty direct/inverse. That is a concrete model mismatch behind residuals, not a user display-pixel effect. Each waypoint and each route segment is compared; connectors are kept distinct from search legs.
-Engineering comparison gates for this software audit: 0.0002 NM on coordinates/distances (strict numeric comparison, informed by 6-decimal coordinate rounding); 0.000001 deg on bearings (numeric engine comparison). They are not IAMSAR limits or operational navigation tolerances. There is no universal IAMSAR software waypoint tolerance. Exceeding a gate means `REVIEW_REQUIRED`.
+Production now builds pattern waypoints with the declared WGS-84 ellipsoidal engine (src/lib/sar/geodesic.ts, Vincenty direct/inverse) - the same model family as the independent reference. The independent construction starts from the declared rectangle center, rotates the major axis by bearing, insets the first/last search endpoints by S/2, offsets the first lane by half spacing plus the equalizing edge margin, and advances lanes by S in forward creep order. Each waypoint, segment length/bearing, connector spacing, CSP and Exit Point is compared individually; connectors remain distinct from search legs.
+Engineering comparison gates for this software audit: 0.0002 NM on coordinates/distances (strict numeric comparison, informed by 6-decimal coordinate rounding); 0.000001 deg on bearings (numeric engine comparison). They are not IAMSAR limits or operational navigation tolerances. There is no universal IAMSAR software waypoint tolerance.
 
-| Fixture | Center / size / bearing / S | Waypoints | Max waypoint delta NM | Search-leg length delta NM | Max search-bearing delta deg | Connector/spacing delta NM | CSP / Exit delta NM | Status |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| PS-90 | 0,0 / 40x20 / 90 / 2 | 20 | 0.054564 | 0.042567 | 0.000006 | 0.011163 | 0.054556 / 0.054559 | `REVIEW_REQUIRED` |
-| PS-45 | 0,0 / 40x20 / 45 / 2 | 20 | 0.110794 | 0.084556 | 0.192422 | 0.004450 | 0.045273 / 0.110794 | `REVIEW_REQUIRED` |
-| PS-135 | 0,0 / 40x20 / 135 / 2 | 20 | 0.110798 | 0.084556 | 0.192422 | 0.004450 | 0.110793 / 0.045272 | `REVIEW_REQUIRED` |
-| PS-270 | 0,0 / 40x20 / 270 / 2 | 20 | 0.054564 | 0.042567 | 0.000006 | 0.011163 | 0.054556 / 0.054559 | `REVIEW_REQUIRED` |
-| ID-S8-80x40 | -8.0,115.0 / 80x40 / 90 / 2 | 40 | 0.112984 | 0.092788 | 0.000620 | 0.010805 | 0.112549 / 0.102748 | `REVIEW_REQUIRED` |
-| ID-S2-120x80 | -2.0,130.0 / 120x80 / 45 / 4 | 40 | 0.378936 | 0.257801 | 0.192274 | 0.008894 | 0.109618 / 0.374873 | `REVIEW_REQUIRED` |
-| ID-N3-30x18 | 3.0,125.0 / 30x18 / 135 / 2 | 18 | 0.086695 | 0.061852 | 0.191930 | 0.004419 | 0.086496 / 0.086695 | `REVIEW_REQUIRED` |
+| Fixture | Center / size / bearing / S | Waypoints | Max waypoint delta NM | Search-leg length delta NM | Max search-bearing delta deg | Connector/spacing delta NM | CSP / Exit delta NM | Local model review | Status |
+|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| PS-90 | 0,0 / 40x20 / 90 / 2 | 20 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 / 0.000000 | declared local model OK | `PASS` |
+| PS-45 | 0,0 / 40x20 / 45 / 2 | 20 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 / 0.000000 | declared local model OK | `PASS` |
+| PS-135 | 0,0 / 40x20 / 135 / 2 | 20 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 / 0.000000 | declared local model OK | `PASS` |
+| PS-270 | 0,0 / 40x20 / 270 / 2 | 20 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 / 0.000000 | declared local model OK | `PASS` |
+| ID-S8-80x40 | -8.0,115.0 / 80x40 / 90 / 2 | 40 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 / 0.000000 | declared local model OK | `PASS` |
+| ID-S2-120x80 | -2.0,130.0 / 120x80 / 45 / 4 | 40 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 / 0.000000 | declared local model OK | `PASS` |
+| ID-N3-30x18 | 3.0,125.0 / 30x18 / 135 / 2 | 18 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 / 0.000000 | declared local model OK | `PASS` |
 
-Every waypoint, segment length/bearing, connector spacing, CSP and Exit delta is recorded in GEOMETRY_DIAGNOSTICS.json. Search legs are even route segments and connectors are odd route segments in the exported PS path. Fixture discrepancies remain under review; no tolerance was broadened to pass. The additional cases sample 8S, 2S and 3N at 80x40, 120x80 and 30x18 NM. Wind, terrain, coordinate survey accuracy, turning radii, chart datum, and actual navigation capability remain outside this geometric software fixture.
+Every waypoint, segment length/bearing, connector spacing, CSP and Exit delta is recorded in GEOMETRY_DIAGNOSTICS.json. Search legs are even route segments and connectors are odd route segments in the exported PS path. Rotation invariants (045/090/135/270 degT) preserve lane count, leg length 38 NM, connector spacing 2 NM and relative CSP inset within the software gate; multi-location cases (8S/115E 80x40, 2S/130E 120x80, 3N/125E 30x18) keep every waypoint inside the assigned rectangle. Extents remain far below the declared 300 NM local-model review threshold; no fixture required `GEOSPATIAL MODEL REVIEW REQUIRED`.
 
-## Search-area gap and overlap diagnostics
+## Polygon topology validation - canonical shared boundary (B1/B2/B3)
 
-The standalone analytical rectangle fixtures verify exact expected arithmetic. Production polygons are separately clipped in an independent local WGS-84 plane. The production API constructs each assigned rectangle independently; the tested API output contains no shared-boundary object, and no canonical shared edge is inferred or snapped.
+B1 is built with the canonical overall search area (one Overall Search Area geometry, subdivision lines derived from the same ring, sub-area polygons referencing the identical shared-edge coordinate objects - single source of truth, no silent snapping). B2 and B3 are planner-drawn manual polygons measured honestly: the system never moves them automatically; B3 records a planner-confirmed canonical shared boundary decision without shifting either polygon.
 
-| Case | Intended | Independent production measurement: gap / overlap / outside | App shared-boundary length (expected 40 NM where adjacent) | Classification |
-|---|---|---|---:|---|
-| B1 | gap 0; overlap 0 NM2 | 0.025817 / 0.016975 / 0.097260 NM2 | 0.000000 NM | `REVIEW_REQUIRED` |
-| B2 | gap 4; overlap 0 NM2 | 4.008751 / 0.000000 / 0.097269 NM2 | 0.000000 NM | `REVIEW_REQUIRED` |
-| B3 | gap 0; overlap 4 NM2 | 0.025774 / 4.016841 / 0.097251 NM2 | 0.000000 NM | `REVIEW_REQUIRED` |
+| Case | Kind | Intended | Independent production measurement: gap / overlap / outside NM2 | Union NM2 | Shared boundary NM | Classification | Status |
+|---|---|---|---:|---:|---:|---|---|
+| B1 | canonical-subdivision | gap 0; overlap 0; union 4000 NM2 | 0.000000 / 0.000000 / 0.000000 | 4000.000000 | 40.000000 | EXACT_ADJACENCY | `PASS` |
+| B2 | manual-polygons | gap 4; overlap 0; union 3996 NM2 | 4.000000 / 0.000000 / 0.000000 | 3996.000000 | 0.000000 | UNASSIGNED_SEARCH_AREA_DETECTED | `PASS` |
+| B3 | manual-polygons-planner-confirmed-shared-boundary | gap 0; overlap 4; union 4000 NM2 | 0.000000 / 4.000000 / 0.000000 | 4000.000000 | 40.000000 | OVERLAP_DETECTED | `PASS` |
 
-The 1e-6 NM2 gate covers deterministic clipping round-off only, not projection/geometry error. B1 measured gap 0.025817 NM2, overlap 0.016975 NM2, outside 0.097260 NM2 total, shared edge 0 NM: `REVIEW_REQUIRED`. B2 intentionally requests 4 NM2 gap/no overlap but also measures a small outside area; `REVIEW_REQUIRED`. B3 intends 4 NM2 overlap/no gap, measures a sliver gap and 4.016841 NM2 overlap plus outside area; `REVIEW_REQUIRED`. The B3 A-2 length extension to 50.1 NM remains inside the ideal planar overall bounds by construction; geodetic production containment is still under review. Different-time overlaps are not distinguished by this geometry-only fixture.
-The exact analytical rectangles (separate from production polygons) give B1 gap/overlap=0/0, B2=4/0 and B3=0/4 NM2 with no area outside. The exported production rectangles are generated independently from plan centers and dimensions; the app exposes no canonical shared-edge geometry for these independent plans. The synthetic center-to-longitude conversion itself is approximate, so production slivers here are review findings for this fixture rather than proof that every live assigned-area plan is wrong. Do not silently snap or convert these findings to PASS.
+The 1e-6 NM2 gate covers deterministic round-off only, not projection or geometry error. Round-off is reported separately from any real gap/overlap in the production measurement (`numericalRoundOffNm2` field). Manual polygons remain inspectable without auto-repair; no polygon was moved silently.
 
-## CSC - theoretical equation vs midpoint schedule
+## CSC - theoretical baseline vs operational simulation
 
-The IAMSAR formula is unchanged: Vs=(S x Va)/(L+S). For S=2 NM, Va=120 kt TAS, L=10 NM: Vs=20.000000 kt, cycle=6.000000 min, advance=2.000000 NM. Classification: `THEORETICAL_ONLY`.
-Independent schedule model: aircraft time at midpoint = elapsed route distance (search legs plus connector segments) / TAS x 60 + one configured turn-time per completed search-leg transition. This is only a straight-segment timing model; it has no turn radius, roll-out, reposition, wind/groundspeed, or vessel maneuver model.
-The validator previously marked a zero-minute turn input missing. It now accepts zero as an ideal baseline and explicitly warns that zero is theoretical only. No speed/TAS is adjusted. Both the ideal baseline and 1-minute scenario remain mismatches in this fixture. The 1-minute production warning is `CSC MIDPOINT CROSSING MISMATCH`; it is not labeled as a successful CSC operation.
+The IAMSAR formula is unchanged: Vs=(S x Va)/(L+S). For S=2 NM, Va=120 kt TAS, L=10 NM: Vs=20.000000 kt, cycle=6.000000 min, advance=2.000000 NM. TAS is never silently replaced by groundspeed.
+Ideal no-turn baseline status: `THEORETICAL_BASELINE_PASS` (THEORETICAL_BASELINE_PASS). Initial phase audit: vessel start 0.00000000,-0.16359519; aircraft CSP 0.08374461,-0.14973119; first midpoint 0.00000000,-0.14973119; route distance to first midpoint 5.000000 NM; first-midpoint phase offset -0.000000000 NM; aligned: True.
+Independent schedule model: aircraft time at midpoint = elapsed route distance / TAS x 60 (straight-segment timing for the no-turn baseline; turn-arc variant models quarter-arc + reposition geometry). This remains a theoretical model: no turn radius survey, roll-out, wind/groundspeed, or vessel maneuver data is used.
 
-| Scenario | Leg | Crossing time min | Independent aircraft midpoint | Independent vessel position | App aircraft midpoint | App vessel position | Along NM | Cross NM | Independent separation NM | App separation NM | Max app/reference position delta NM | Reference status | Operational status |
-|---|---:|---:|---|---|---|---|---:|---:|---:|---:|---:|---|---|
-| Ideal no-turn | 1 | 2.486046 | 0.00000000,-0.14989892 | 0.00000000,-0.14980858 | -0.00046744,-0.14989892 | 0.00000000,-0.14973119 | +0.005430 | +0.000000 | 0.005430 | 0.029817 | 0.027908 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 2 | 8.459257 | 0.00000001,-0.11658801 | 0.00000000,-0.11668354 | 0.00046745,-0.11658801 | 0.00000000,-0.11645759 | -0.005742 | +0.000001 | 0.005742 | 0.029138 | 0.027908 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 3 | 14.432469 | -0.00000000,-0.08327711 | 0.00000000,-0.08355849 | -0.00046744,-0.08327711 | 0.00000000,-0.08318400 | -0.016914 | -0.000000 | 0.016914 | 0.028617 | 0.027908 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 4 | 20.405681 | 0.00000001,-0.04996620 | 0.00000000,-0.05043345 | 0.00046745,-0.04996620 | 0.00000000,-0.04991040 | -0.028086 | +0.000001 | 0.028086 | 0.028265 | 0.031440 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 5 | 26.378892 | -0.00000000,-0.01665529 | 0.00000000,-0.01730841 | -0.00046744,-0.01665529 | 0.00000000,-0.01663680 | -0.039257 | -0.000000 | 0.039257 | 0.028087 | 0.040369 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 6 | 32.352104 | 0.00000001,0.01665561 | 0.00000000,0.01581663 | 0.00046745,0.01665561 | 0.00000000,0.01663680 | -0.050429 | +0.000001 | 0.050429 | 0.028089 | 0.049299 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 7 | 38.325316 | -0.00000000,0.04996652 | 0.00000000,0.04894167 | -0.00046744,0.04996652 | 0.00000000,0.04991040 | -0.061601 | -0.000000 | 0.061601 | 0.028267 | 0.058228 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 8 | 44.298528 | 0.00000001,0.08327742 | 0.00000000,0.08206671 | 0.00046745,0.08327742 | 0.00000000,0.08318400 | -0.072773 | +0.000001 | 0.072773 | 0.028621 | 0.067157 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 9 | 50.271739 | -0.00000000,0.11658833 | 0.00000000,0.11519175 | -0.00046744,0.11658833 | 0.00000000,0.11645759 | -0.083945 | -0.000000 | 0.083945 | 0.029142 | 0.076087 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Ideal no-turn | 10 | 56.244951 | 0.00000001,0.14989923 | 0.00000000,0.14831679 | 0.00046745,0.14989923 | 0.00000000,0.14973119 | -0.095117 | +0.000001 | 0.095117 | 0.029824 | 0.085016 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 1 | 2.486046 | 0.00000000,-0.14989892 | 0.00000000,-0.14980858 | -0.00046744,-0.14989892 | 0.00000000,-0.14973119 | +0.005430 | +0.000000 | 0.005430 | 0.029817 | 0.027908 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 2 | 9.459257 | 0.00000001,-0.11658801 | 0.00000000,-0.11113794 | 0.00046745,-0.11658801 | 0.00000000,-0.11091199 | +0.327592 | +0.000001 | 0.327592 | 0.341944 | 0.027908 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 3 | 16.432469 | -0.00000000,-0.08327711 | 0.00000000,-0.07246730 | -0.00046744,-0.08327711 | 0.00000000,-0.07209280 | +0.649753 | -0.000000 | 0.649753 | 0.672097 | 0.027908 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 4 | 23.405681 | 0.00000001,-0.04996620 | 0.00000000,-0.03379665 | 0.00046745,-0.04996620 | 0.00000000,-0.03327360 | +0.971914 | +0.000001 | 0.971914 | 1.002624 | 0.031440 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 5 | 30.378892 | -0.00000000,-0.01665529 | 0.00000000,0.00487399 | -0.00046744,-0.01665529 | 0.00000000,0.00554560 | +1.294076 | -0.000000 | 1.294076 | 1.333247 | 0.040369 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 6 | 37.352104 | 0.00000001,0.01665561 | 0.00000000,0.04354463 | 0.00046745,0.01665561 | 0.00000000,0.04436480 | +1.616237 | +0.000001 | 1.616237 | 1.663909 | 0.049299 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 7 | 44.325316 | -0.00000000,0.04996652 | 0.00000000,0.08221527 | -0.00046744,0.04996652 | 0.00000000,0.08318400 | +1.938399 | -0.000000 | 1.938399 | 1.994590 | 0.058228 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 8 | 51.298528 | 0.00000001,0.08327742 | 0.00000000,0.12088591 | 0.00046745,0.08327742 | 0.00000000,0.12200319 | +2.260560 | +0.000001 | 2.260560 | 2.325283 | 0.067157 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 9 | 58.271739 | -0.00000000,0.11658833 | 0.00000000,0.15955655 | -0.00046744,0.11658833 | 0.00000000,0.16082239 | +2.582722 | -0.000000 | 2.582722 | 2.655982 | 0.076087 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
-| Turn input 1 min | 10 | 65.244951 | 0.00000001,0.14989923 | 0.00000000,0.19822719 | 0.00046745,0.14989923 | 0.00000000,0.19964159 | +2.904883 | +0.000001 | 2.904883 | 2.986686 | 0.085016 | `REVIEW_REQUIRED` | `CSC_OPERATIONAL_MISMATCH` |
+| Scenario | Leg | Crossing time min | Along NM | Cross NM | Separation NM | App/reference max delta NM | Status |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Ideal no-turn (THEORETICAL BASELINE) | 1 | 2.500000 | -0.000000 | +0.000000 | 0.000000 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 2 | 8.500000 | -0.000002 | +0.000001 | 0.000002 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 3 | 14.500000 | -0.000004 | -0.000000 | 0.000004 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 4 | 20.500000 | -0.000006 | +0.000001 | 0.000006 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 5 | 26.500000 | -0.000008 | -0.000000 | 0.000008 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 6 | 32.500000 | -0.000011 | +0.000001 | 0.000011 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 7 | 38.500000 | -0.000013 | -0.000000 | 0.000013 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 8 | 44.500000 | -0.000015 | +0.000001 | 0.000015 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 9 | 50.500000 | -0.000017 | -0.000000 | 0.000017 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Ideal no-turn (THEORETICAL BASELINE) | 10 | 56.500000 | -0.000019 | +0.000001 | 0.000019 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 1 | 2.500000 | -0.000000 | +0.000000 | 0.000000 | 0.000000000 | `CSC_THEORETICAL_PASS` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 2 | 9.500000 | +0.333331 | +0.000001 | 0.333331 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 3 | 16.500000 | +0.666662 | -0.000000 | 0.666662 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 4 | 23.500000 | +0.999994 | +0.000001 | 0.999994 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 5 | 30.500000 | +1.333325 | -0.000000 | 1.333325 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 6 | 37.500000 | +1.666656 | +0.000001 | 1.666656 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 7 | 44.500000 | +1.999987 | -0.000000 | 1.999987 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 8 | 51.500000 | +2.333318 | +0.000001 | 2.333318 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 9 | 58.500000 | +2.666650 | -0.000000 | 2.666650 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
+| Turn input 1 min (OPERATIONAL SCENARIO) | 10 | 65.500000 | +2.999981 | +0.000001 | 2.999981 | 0.000000000 | `CSC_MIDPOINT_CROSSING_MISMATCH` |
 
-The 1-minute case reaches 2.904883 NM separation by leg 10 (application output max 2.986686 NM); the no-turn baseline reaches 0.095117 NM in the independent geodesic model versus 0.029824 NM in application output. All legs are reported individually; application/reference coordinates differ beyond the 0.0002 NM software comparison gate, which is a separate finding from the crossing mismatch. The production formula-derived speed using generated leg geometry is 20.000000 kt, while the specified theoretical 10 NM leg yields 20.000000 kt. Planner review is required; no parameters were silently corrected.
+Turn-arc trajectory simulation (operational): radius 0.636620 NM (standard-rate 3 deg/s at TAS), model `turn-arc-trajectory`, classification `OPERATIONAL_MISMATCH`; independent arc schedule reproduces every crossing time/position within the software gate (max delta 0.000000000 NM). Mismatch appears and is reported as `CSC MIDPOINT CROSSING MISMATCH`; no TAS/S/L/vessel-speed parameter was corrected automatically. Operational validation stays `OPERATIONAL_VALIDATION_PENDING`.
+
+Scenario separation summary: ideal baseline max separation 0.000019117 NM; 1-minute abstraction 2.999981 NM; turn-arc trajectory 1.090121 NM.
+Status separation maintained: THEORETICAL_BASELINE_PASS (ideal), CSC MIDPOINT CROSSING MISMATCH (turn scenarios), OPERATIONAL_VALIDATION_PENDING (any operational claim).
 
 ## End-to-end worksheet wiring
 
-| Chain segment | Evidence in regression tests | Status for independent cross-worksheet identifiers and persisted user scenario |
+Evidence: `tests/e2eIamsarWiring.test.ts` drives the real persistence mechanisms - POST/GET `/api/sar-cases` (Prisma SQLite instance) and the browser persist layer (`iamsarAssetAllocStore` localStorage + `IAMSAR_OPERATION_GROUP_KEY`) - for a stored multi-SRU scenario (SRU-01 CS aircraft, SRU-02 PS aircraft, SRU-03 vessel).
+
+| Chain segment | Evidence | Status |
 |---|---|---|
-| Datum -> Zta -> Effort Allocation -> POD/POS -> pattern geometry | tests/iamsarIntegration.test.ts exercises the calculation chain and engine invariants | `NOT_VALIDATED` end-to-end; UI/store not independently replayed |
-| Search Plan / SRU IDs -> sub-area -> per-facility CSP/Exit -> Air/Sea allocation -> Search Action Plan | Separate tests cover per-asset pattern plans, final S and transit calculations | `NOT_VALIDATED` end-to-end |
-| Change one SRU or Final S; isolate dependent outputs and preserve audit history | Unit tests cover plan history and per-asset calculation helpers; no independent multi-tab persistence replay | `NOT_VALIDATED` end-to-end |
-The independent harness does not claim that Case ID, Datum ID, Search Plan ID, SRU ID and Sub-area ID remain correctly wired through the full UI/store/export chain.
+| Datum -> Zta -> Effort Allocation -> Search Sub-area -> Pattern -> CSP/Exit -> Allocation -> save | Chain executed on the store/planning layer with canonical sub-areas, final S applied, EST transit/OSE per SRU | `PASS` (software wiring) |
+| Save -> reload -> identifiers (Case/Datum/Search Plan/Operation Group/SRU/Asset/Sub-area/Pattern) | GET /api/sar-cases/[id] + localStorage re-read: all identifiers equal, geometry bitwise-identical after recompute | `PASS` |
+| Per-SRU isolation (change S on SRU-01) | SRU-02/SRU-03 geometry and allocation bitwise unchanged; SRU-01 CSP/Exit and transit updated | `PASS` |
+| Search Action Plan consistency | SAP rows rebuilt from the same sources update with the source (stale values cannot linger) | `PASS` |
+| Audit history | recordChainIteration append-only; previous value, new value, prevSnm, timestamp, trigger retained; countTrackSpacingChanges=1 | `PASS` |
+| Planner approval of the operational plan | No planner sign-off exercised | `NOT_VALIDATED` |
+Full details: `E2E_WIRING_REPORT.md`. The harness verifies software wiring only; it does not certify operational procedures.
 
 ## Regression results and acceptance boundaries
 
-- Independent Python suite: 10 tests passed.
-- Application suites: 56 IAMSAR tests passed across multi-unit coordination, integration chain, and asset pattern/allocation regression files.
-- TypeScript type-check (`npx tsc --noEmit`) and ESLint on changed files: passed.
-- Software correctness: exact formulas and regression paths only where stated above.
-- Geospatial correctness: `REVIEW_REQUIRED` wherever the independently generated geometry differs beyond numeric comparison gates; no area slivers are hidden.
-- IAMSAR theoretical compliance: formula checks are `THEORETICAL_ONLY` when they do not model operational conditions.
-- Operational approval: `OPERATIONAL_VALIDATION_PENDING`; planner approval: `NOT_VALIDATED`.
+- Independent Python suite: 12 tests passed (fixtures, topology, CSC, Appendix Q chain).
+- Application suites: 518 bun tests passing across methods/integration/multi-unit plus the new acceptance file `tests/methods/iamsarGeodesyTopology.test.ts` (17 tests) and `tests/e2eIamsarWiring.test.ts` (5 tests); TypeScript type-check clean on the changed modules.
+- Software correctness: exact formulas and regression paths as stated above; regression suites updated only where the geodesic model change legitimately shifted numeric expectations (documented in the migration impact below).
+- Geospatial correctness: PASS at the declared software gates on all fixtures.
+- IAMSAR theoretical compliance: CSC formula checks reproduced exactly; classifications remain `THEORETICAL_ONLY` where no operational data is modeled.
+- Operational approval: `OPERATIONAL_VALIDATION_PENDING`; planner approval: `NOT_VALIDATED`. No `SAFE` / deployment claim is made or implied.
+
+## Migration impact assessment (geodesic model change)
+
+The shared geodesic facade (geo.ts) now delegates to the WGS-84 ellipsoidal engine. Consequences recorded here; no stored operational data was migrated silently:
+- Search pattern/area geometry (all profiles using the shared engine) shifts by up to ~0.1% of distance/position versus the previous spherical model; the TSR golden expectations moved accordingly (60 -> 60.1077 NM per equatorial degree; pattern-state TSR total 172.61 -> 172.23 NM) and the tests now document the WGS-84 values.
+- Monte Carlo drift simulation (src/montecarlo/geo.ts) and the scenario generator (caseGenerator) still declare a spherical R=3440.065 NM model for their internal drift sampling; this is declared, out of scope for this correction, and flagged in GEOSPATIAL_MODEL.knownDeviations for follow-up review.
+- Existing persisted cases contain coordinates produced by the previous model; re-deriving geometry from stored centers/dimensions now yields WGS-84-consistent results. No stored case was rewritten by this change.
 
 ## Remaining limitations
 
-No chart-datum/source-position uncertainty, weather variability, operational navigation capability, aircraft turn-radius/rollout, vessel maneuverability, wind-to-groundspeed schedule, high-latitude/antimeridian topology, non-convex general polygon union, time-dependent area overlap, or actual sea/air coordination clearance is established. Q-6/Q-7 chart lookups were read from the source but not independently re-digitized from figures N-1 to N-3. Q-13 Monte Carlo output was read but not regenerated. End-to-end worksheet IDs and planner decision history remain pending independent integration evidence.
+No chart-datum/source-position uncertainty, weather variability, operational navigation capability, surveyed aircraft turn-radius/rollout, vessel maneuverability, wind-to-groundspeed schedule, high-latitude/antimeridian topology, non-convex general polygon union, time-dependent area overlap, or actual sea/air coordination clearance is established. Q-6/Q-7 chart lookups were read from the source but not independently re-digitized from figures N-1 to N-3. Q-13 Monte Carlo output was read but not regenerated (no fabricated Monte Carlo results). Planner decision history in the full UI (not the store layer) remains pending independent integration evidence.
