@@ -75,6 +75,12 @@ const IamsarDeconflictionPreviewMap = dynamic(() => import('./IamsarDeconflictio
 
 export const IAMSAR_MULTI_UNIT_PLANNER_OPEN_EVENT = 'sar:iamsar-open-multi-unit-planner';
 
+// Default komunikasi on-scene berdasar IAMSAR Manual (on-scene frequency
+// 123.1 MHz aircraft; VHF Ch 16 koordinasi awal maritime) — prefill saat
+// planner dibuka bila masih kosong; planner cukup memverifikasi.
+const IAMSAR_DEFAULT_PRIMARY_CHANNEL = '123.1 MHz (on-scene aircraft) / VHF Ch 16 (surface)';
+const IAMSAR_DEFAULT_SITREP_SCHEDULE = 'Progress SITREP setiap 30 menit atau saat ada perubahan signifikan';
+
 /** Unit planner = unit engine + domain asal (untuk tabel Bagian B). */
 type PlannerUnit = IamsarMultiUnit & { domain: IamsarAssetAllocDomain };
 
@@ -188,8 +194,25 @@ export function useIamsarMultiUnitPlannerState() {
   useEffect(() => { if (ready) { try { localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(group)); } catch { /* keep in-memory */ } } }, [group, ready]);
 
   const openPlanner = () => {
-    try { setGroup(sanitizeIamsarOperationGroup(JSON.parse(localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null'))); }
-    catch { setGroup(EMPTY_IAMSAR_OPERATION_GROUP); }
+    let loaded = EMPTY_IAMSAR_OPERATION_GROUP;
+    try { loaded = sanitizeIamsarOperationGroup(JSON.parse(localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null')); }
+    catch { loaded = EMPTY_IAMSAR_OPERATION_GROUP; }
+    // SIMPLIFIKASI (permintaan operator): prefill keputusan yang bisa dihitung
+    // sistem — SMC dari planner aktif (worksheet Identity), Primary/Secondary
+    // Communication Channel & SITREP Schedule dari default IAMSAR. Hanya nilai
+    // KOSONG yang diisi; keputusan planner tidak pernah ditimpa, dan setiap
+    // prefill tercatat append-only di audit trail.
+    const audit = [...loaded.audit];
+    const stamp = new Date().toISOString();
+    if (!loaded.smc.trim() && identity.plannerName.trim()) {
+      audit.push({ id: crypto.randomUUID(), at: stamp, message: 'Prefill otomatis saat buka planner', decision: `SMC = ${identity.plannerName} (planner aktif, worksheet Identity) — ubah bila perlu.` });
+      loaded = { ...loaded, smc: identity.plannerName };
+    }
+    if (!loaded.primaryChannel.trim() || !loaded.sitrepSchedule.trim()) {
+      audit.push({ id: crypto.randomUUID(), at: stamp, message: 'Prefill otomatis saat buka planner', decision: 'Primary Communication Channel & SITREP Schedule diisi default IAMSAR (123.1 MHz / VHF Ch 16; Progress SITREP per 30 menit) — verifikasi planner.' });
+      loaded = { ...loaded, primaryChannel: loaded.primaryChannel || IAMSAR_DEFAULT_PRIMARY_CHANNEL, sitrepSchedule: loaded.sitrepSchedule || IAMSAR_DEFAULT_SITREP_SCHEDULE };
+    }
+    setGroup({ ...loaded, audit: audit.slice(-100) });
     setStatus('');
     setOpen(true);
     setFitKey(`open-${Date.now()}`);
@@ -418,7 +441,7 @@ export function useIamsarMultiUnitPlannerState() {
 type PlannerState = ReturnType<typeof useIamsarMultiUnitPlannerState>;
 
 const METHOD_SHORT_DESC: Record<IamsarDeconflictionMethod, string> = {
-  visual: 'Pemisahan aircraft melalui alokasi area pencarian dan penghindaran secara visual (IAMSAR §7.5.4).',
+  visual: 'Pemisahan aircraft melalui alokasi search area dan penghindaran secara visual (IAMSAR §7.5.4).',
   flow: 'Pemisahan melalui pengaturan alur pergerakan: keselarasan pola, CSP, Direction of Creep, dan waktu (IAMSAR §7.5.5).',
   'coordination-zones': 'Zona koordinasi pada shared boundary antara Search Sub-area adjacent (IAMSAR §7.5.7–7.5.8).',
   'no-fly-zones': 'Zona larangan terbang selama pencarian adjacent berlangsung (IAMSAR §7.5.9).',
@@ -841,9 +864,9 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                 <label className="text-[10px] font-semibold text-slate-700">Kondisi visibilitas on-scene (Conditional Input — hanya planner yang tahu)
                   <select className={INPUT_CLASS} value={visibility ?? ''} onChange={(e) => setVisibility((e.target.value || null) as 'good' | 'moderate' | 'poor' | null)}>
                     <option value="">Belum tersedia (jangan diasumsikan)</option>
-                    <option value="good">Baik</option>
-                    <option value="moderate">Moderat</option>
-                    <option value="poor">Buruk</option>
+                    <option value="good">Good (baik)</option>
+                    <option value="moderate">Moderate (moderat)</option>
+                    <option value="poor">Poor (buruk)</option>
                   </select>
                 </label>
                 <label className="text-[10px] font-semibold text-slate-700">Lebar zona (panduan {IAMSAR_COORDINATION_ZONE_GUIDE_WIDTH_NM} NM — bukan wajib)
@@ -965,7 +988,7 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
               {([
                 ['overall', 'Overall Search Area'], ['subareas', 'Search Sub-area'], ['aircraftPattern', 'Aircraft Search Pattern'],
                 ['vesselPattern', 'Vessel Search Pattern (Search Unit)'], ['routes', 'Surface Support / Evacuation Route'],
-                ['csp', 'CSP setiap SRU'], ['coordination', 'Coordination Zone'], ['nofly', 'No Fly Zone'], ['crossings', 'Titik masuk/keluar zona'],
+                ['csp', 'CSP setiap SRU'], ['coordination', 'Coordination Zone'], ['nofly', 'No Fly Zone'], ['crossings', 'Zone entry/exit points (titik masuk/keluar)'],
               ] as Array<[keyof typeof layers, string]>).map(([key, label]) => (
                 <button key={key} type="button" onClick={() => toggleLayer(key)} className={`rounded border px-2 py-1 text-[10px] font-bold ${layers[key] ? 'border-cyan-700 bg-cyan-800 text-white' : 'border-slate-300 bg-white text-slate-600'}`}>{layers[key] ? '◉' : '○'} {label}</button>
               ))}

@@ -18,7 +18,8 @@ import {
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
-import { bearingDeg } from '@/lib/sar/geo';
+import { bearingDeg, project } from '@/lib/sar/geo';
+import { getIamsarPatternInfo } from '@/methods/iamsar/patternsN';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
 import {
@@ -37,15 +38,72 @@ import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 
 const FIELD_LABELS: Record<string, string> = {
-  'ea.datumKind': 'Jenis sebaran posisi korban',
-  'ea.fsMode': 'Kondisi pencarian yang diperkirakan',
-  'ea.orientation': 'Orientasi Area Pencarian (°T)',
-  'ea.areaShape': 'Bentuk kotak untuk posisi yang menyebar',
-  'ea.ext': 'Perpanjangan garis datum',
-  'ea.extEnd': 'Ujung garis yang diperpanjang',
+  'ea.datumKind': 'Jenis Datum (datum distribution — IAMSAR App. L)',
+  'ea.fsMode': 'Search conditions (kondisi sweep width — Figure N)',
+  'ea.orientation': 'Search Area Orientation (°T)',
+  'ea.areaShape': 'Bentuk search area untuk posisi menyebar (App. L-12)',
+  'ea.ext': 'Datum line extension (perpanjangan datum line)',
+  'ea.extEnd': 'Ujung datum line yang diperpanjang',
   'map.domain': 'Peta utama yang ingin digunakan',
-  'pattern-code': 'Pilih bentuk pola pencarian',
+  'pattern-code': 'Pilih search pattern (IAMSAR Vol II §5.5)',
 };
+
+// Nama pola memakai ISTILAH ASLI IAMSAR Manual Vol II §5.5 (tidak
+// diterjemahkan) — satu sumber dengan katalog engine patternsN.ts dan
+// worksheet Search Pattern (tab IAMSAR Manual).
+const PATTERN_OPTIONS: Array<{ value: GeometricCode; label: string }> = (['PS', 'CS', 'SS', 'VS', 'CSC'] as GeometricCode[]).map((code) => ({
+  value: code,
+  label: `${code} — ${getIamsarPatternInfo(code).name}`,
+}));
+
+// Default komunikasi on-scene berdasar IAMSAR Manual (on-scene frequency
+// 123.1 MHz untuk aircraft; VHF Ch 16 koordinasi awal maritime). Sistem
+// mengisi duluan — planner cukup memverifikasi/mengubah bila perlu.
+const IAMSAR_DEFAULT_PRIMARY_CHANNEL = '123.1 MHz (on-scene aircraft) / VHF Ch 16 (surface)';
+const IAMSAR_DEFAULT_SITREP_SCHEDULE = 'Progress SITREP setiap 30 menit atau saat ada perubahan signifikan';
+
+type AssetEntry = { asset: SruAssetInput; plan?: IamsarAssetPatternPlan; domain: 'udara' | 'laut' };
+
+/** Rekomendasi Coordinated Search Pattern dari komposisi SRU (IAMSAR Vol II
+ *  §5.5.12–5.5.13 CSC air–surface; §5.5.8–5.5.10 parallel multi-unit surface).
+ *  Sistem yang menghitung duluan — planner tinggal memilih. */
+function recommendCoordinatedMethod(assetEntries: AssetEntry[], patternCode: string): { method: IamsarCoordinatedPatternMethod; reason: string } | null {
+  const aircraftCount = assetEntries.filter(({ domain }) => domain === 'udara').length;
+  const vesselCount = assetEntries.filter(({ domain }) => domain === 'laut').length;
+  if (aircraftCount >= 1 && vesselCount >= 1) {
+    if (patternCode === 'CSC') return { method: 'csc', reason: 'Pola CSC dipilih pada Search Pattern — CSC (Creeping line search, coordinated) IAMSAR §5.5.12–5.5.13.' };
+    return { method: 'independent-sector', reason: 'Aircraft dan vessel menutup sub-area masing-masing (Independent Sector) — paling aman tanpa manuver gabungan.' };
+  }
+  if (vesselCount >= 2) return { method: 'surface-parallel', reason: 'Beberapa fasilitas laut tanpa aircraft — Surface Parallel Tracks (IAMSAR §5.5.8–5.5.10).' };
+  if (aircraftCount >= 1) return { method: 'electronic-visual', reason: 'Hanya aircraft pada Alokasi Aset — kombinasi deteksi electronic + visual.' };
+  return null;
+}
+
+/** SIMPLIFIKASI (permintaan operator): terapkan default terhitung ke Operation
+ *  Group sebelum dialog ditampilkan — metode koordinasi yang belum ditetapkan
+ *  diisi rekomendasi sistem, kanal komunikasi & SITREP dari default IAMSAR,
+ *  parameter CSC dari Alokasi Aset + geometri pola kapal. Nilai terisi HANYA
+ *  bila masih kosong — keputusan planner tidak pernah ditimpa. */
+function withComputedMultiUnitDefaults(group: IamsarOperationGroup, assetEntries: AssetEntry[], patternCode: string): IamsarOperationGroup {
+  const next: IamsarOperationGroup = { ...group };
+  if (group.mode === 'multi' && !(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(group.method)) {
+    const recommendation = recommendCoordinatedMethod(assetEntries, patternCode);
+    if (recommendation) next.method = recommendation.method;
+  }
+  next.primaryChannel = group.primaryChannel || IAMSAR_DEFAULT_PRIMARY_CHANNEL;
+  next.sitrepSchedule = group.sitrepSchedule || IAMSAR_DEFAULT_SITREP_SCHEDULE;
+  const aircraft = assetEntries.find(({ domain }) => domain === 'udara');
+  const vessel = assetEntries.find(({ domain }) => domain === 'laut');
+  if (!next.cscAircraftTasKts && aircraft?.asset.searchSpeedKts) next.cscAircraftTasKts = aircraft.asset.searchSpeedKts;
+  if (!next.cscPlannedVesselSpeedKts && vessel?.asset.searchSpeedKts) next.cscPlannedVesselSpeedKts = vessel.asset.searchSpeedKts;
+  if (!next.cscVesselTrackStart && vessel?.plan?.center) {
+    next.cscVesselTrackStart = vessel.plan.center;
+    const lengthNm = Number(vessel.plan.lengthNm) || 0;
+    const orientationDeg = Number(vessel.plan.orientationDeg) || 0;
+    if (lengthNm > 0 && orientationDeg > 0) next.cscVesselTrackEnd = project(vessel.plan.center, orientationDeg, lengthNm);
+  }
+  return next;
+}
 
 // Keputusan yang BENAR-BENAR milik dialog ini. Field tertaut tidak masuk
 // daftar (permintaan operator — hapus keputusan yang tidak perlu):
@@ -167,12 +225,34 @@ export default function IamsarDecisionCenter() {
     }
     setDraft(values);
     setPatternDraft(currentPattern);
-    try { setMultiGroup(sanitizeIamsarOperationGroup(JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null'))); }
-    catch { setMultiGroup(EMPTY_IAMSAR_OPERATION_GROUP); }
     const airPersist = readIamsarAssetAllocPersist('udara'); const seaPersist = readIamsarAssetAllocPersist('laut');
-    setUnitEdits(Object.fromEntries([...airPersist.assets.map((asset) => ({ asset, plan: airPersist.plansByAsset?.[asset.id] })), ...seaPersist.assets.map((asset) => ({ asset, plan: seaPersist.plansByAsset?.[asset.id] }))].map(({ asset, plan }) => [asset.id, {
-      callSign: plan?.callSign ?? '', searchAltitudeM: plan?.searchAltitudeM ?? 0, arrivalTime: plan?.arrivalTime ?? '', commenceTime: plan?.commenceTime ?? '', searchSequence: plan?.searchSequence ?? 0, searchRole: plan?.searchRole ?? '',
-    }])));
+    const assetEntries: AssetEntry[] = [
+      ...airPersist.assets.map((asset) => ({ asset, plan: airPersist.plansByAsset?.[asset.id], domain: 'udara' as const })),
+      ...seaPersist.assets.map((asset) => ({ asset, plan: seaPersist.plansByAsset?.[asset.id], domain: 'laut' as const })),
+    ];
+    // SIMPLIFIKASI: sistem mengisi duluan — call sign dari nama aset, search
+    // sequence urut daftar SRU, role dari domain; user tinggal mengubah bila
+    // perlu (nilai tersimpan apa adanya saat Simpan).
+    let sequence = 0;
+    setUnitEdits(Object.fromEntries(assetEntries.map(({ asset, plan, domain }) => {
+      sequence += 1;
+      return [asset.id, {
+        callSign: plan?.callSign || asset.name,
+        searchAltitudeM: plan?.searchAltitudeM ?? 0,
+        arrivalTime: plan?.arrivalTime ?? '',
+        commenceTime: plan?.commenceTime ?? '',
+        searchSequence: plan?.searchSequence || sequence,
+        searchRole: plan?.searchRole || (domain === 'udara' ? 'visual' : 'surface'),
+      } as NonNullable<typeof unitEdits[string]>];
+    })));
+    // Operation Group: prefill keputusan yang bisa dihitung sistem (metode
+    // koordinasi direkomendasikan dari komposisi SRU, kanal & SITREP default
+    // IAMSAR, parameter CSC dari aset/pola kapal) — lihat
+    // withComputedMultiUnitDefaults.
+    let loadedGroup = EMPTY_IAMSAR_OPERATION_GROUP;
+    try { loadedGroup = sanitizeIamsarOperationGroup(JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null')); }
+    catch { loadedGroup = EMPTY_IAMSAR_OPERATION_GROUP; }
+    setMultiGroup(withComputedMultiUnitDefaults(loadedGroup, assetEntries, currentPattern.code));
     setOrientationOverride(false); setOrientationReason('');
     setAssetSelection(sruOptions.some(({ domain, asset }) => assetKey(domain, asset) === currentPattern.assetRef)
       ? currentPattern.assetRef ?? ''
@@ -187,6 +267,16 @@ export default function IamsarDecisionCenter() {
     return () => window.removeEventListener('sar:iamsar-open-decisions', open);
   // Dialog open action snapshots current form and SRU data.
   }, [store, sruOptions]);
+
+  const coordinatedAssetEntries = useMemo<AssetEntry[]>(() => {
+    const air = readIamsarAssetAllocPersist('udara'); const sea = readIamsarAssetAllocPersist('laut');
+    return [
+      ...air.assets.map((asset) => ({ asset, plan: air.plansByAsset?.[asset.id], domain: 'udara' as const })),
+      ...sea.assets.map((asset) => ({ asset, plan: sea.plansByAsset?.[asset.id], domain: 'laut' as const })),
+    ];
+  // Recompute saat dialog dibuka atau alokasi aset berubah.
+  }, [assetAlloc, open]);
+  const coordinatedRecommendation = useMemo(() => recommendCoordinatedMethod(coordinatedAssetEntries, patternDraft.code), [coordinatedAssetEntries, patternDraft.code]);
 
   const updateDraft = (key: string, value: string) => setDraft((prev) => ({ ...prev, [key]: value }));
   const updatePattern = <K extends keyof IamsarPatternInputs>(key: K, value: IamsarPatternInputs[K]) =>
@@ -210,7 +300,7 @@ export default function IamsarDecisionCenter() {
     // Objek leeway dipilih di card AI Asisten (bukan input dialog) — dialog
     // hanya mengingatkan bila pilihan itu belum ada (permintaan operator).
     if (!store.values['lw.entry']?.trim()) items.push({
-      id: 'leeway-object:unresolved', question: 'Pilih jenis objek pencarian (leeway) pada card AI Asisten.',
+      id: 'leeway-object:unresolved', question: 'Pilih Search Object (leeway) pada card AI Asisten.',
     });
     for (const { domain, asset } of [
       ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ domain: 'udara' as const, asset })),
@@ -220,13 +310,13 @@ export default function IamsarDecisionCenter() {
       const assigned = Boolean(asset.assignedSubArea && asset.assignedSubArea !== '-')
         || Boolean(plan.subAreaId && plan.subAreaId !== '-');
       if (!assigned) items.push({
-        id: `assignment:${asset.id}`, question: `Pilih area pencarian untuk ${asset.name}.`,
+        id: `assignment:${asset.id}`, question: `Pilih search sub-area untuk ${asset.name}.`,
       });
       if (['fixed-wing-aircraft', 'helicopter'].includes(asset.type) && !(plan.searchAltitudeM > 0)) items.push({
-        id: `altitude:${asset.id}`, question: `Tentukan ketinggian pencarian ${asset.name} (meter).`,
+        id: `altitude:${asset.id}`, question: `Tentukan search altitude ${asset.name} (meter).`,
       });
       if (assigned && !plan.code && !readPatternInputs().code) items.push({
-        id: `pattern:${asset.id}:${plan.subAreaId}`, question: `Pilih pola pencarian untuk ${asset.name}.`,
+        id: `pattern:${asset.id}:${plan.subAreaId}`, question: `Pilih search pattern untuk ${asset.name}.`,
       });
     }
     const assignedCount = [
@@ -269,15 +359,15 @@ export default function IamsarDecisionCenter() {
   const autoHemi = iamsarHemisphereFromLatitude(parseDegText(soLatText));
   const hemiInfo = (() => {
     if (autoHemi === 'north') return {
-      label: 'Utara',
+      label: 'North (Utara)',
       note: `Divergence 30° ke kanan (right) — ditambahkan ke arah downwind. Lintang Search Object: ${soLatText} (Datum Worksheet, Figure N-1).`,
     };
     if (autoHemi === 'south') return {
-      label: 'Selatan',
+      label: 'South (Selatan)',
       note: `Divergence 30° ke kiri (left) — dikurangkan dari arah downwind. Lintang Search Object: ${soLatText} (Datum Worksheet, Figure N-1).`,
     };
     if (autoHemi === 'equator') return {
-      label: 'Pita ekuator (10°N–10°S)',
+      label: 'Equator band (10°N–10°S)',
       note: `Divergence 0°. Lintang Search Object: ${soLatText} (Datum Worksheet, Figure N-1).`,
     };
     return {
@@ -296,7 +386,7 @@ export default function IamsarDecisionCenter() {
   const orientationAuto = useMemo<{ value: number; source: string } | null>(() => {
     if (datumKind === 'point') {
       const bearing = iamsarLkpDatumBearing(store, results).bearingDegT;
-      return bearing !== null ? { value: bearing, source: 'arah drift LKP → Titik Datum (worksheet Datum)' } : null;
+      return bearing !== null ? { value: bearing, source: 'arah drift LKP → Datum (worksheet Datum)' } : null;
     }
     if (datumKind === 'leeway') {
       const branches = [
@@ -503,17 +593,17 @@ export default function IamsarDecisionCenter() {
             </section>}
             <section className="space-y-2">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">A. Data dan area pencarian</h3>
+                <h3 className="text-sm font-bold text-slate-900">A. Data &amp; Search Area</h3>
                 <p className="text-[11px] text-slate-500">Pilihan ini melengkapi perhitungan datum dan kotak search area.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-xs font-semibold text-slate-700">Belahan Bumi (Otomatis)</p>
+                  <p className="text-xs font-semibold text-slate-700">Hemisphere (otomatis — Figure N-1)</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{hemiInfo.label}</p>
                   <p className="mt-1 text-[11px] text-slate-500">{hemiInfo.note}</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-xs font-semibold text-slate-700">Arah perhitungan arus</p>
+                  <p className="text-xs font-semibold text-slate-700">Total Water Current (TWC) — arah perhitungan arus</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">Gunakan hasil hitung (default)</p>
                   <p className="mt-1 text-[11px] text-slate-500">Jalur computed worksheet TWC (K-22) dipakai otomatis; pengamatan langsung hanya bila diatur pada worksheet TWC.</p>
                 </div>
@@ -523,8 +613,8 @@ export default function IamsarDecisionCenter() {
                   updateDraft('ea.orientation', '');
                   setOrientationOverride(false);
                   setOrientationReason('');
-                }} options={[{ value: 'point', label: 'Titik — satu perkiraan posisi' }, { value: 'leeway', label: 'Menyebar — dipengaruhi arah angin (leeway)' }, { value: 'line', label: 'Garis — posisi menyebar sepanjang garis' }]} />
-                {fieldRow('ea.fsMode', [{ value: 'ideal', label: 'Kondisi ideal' }, { value: 'normal', label: 'Kondisi normal' }], 'Pilih kondisi pencarian yang paling sesuai dengan keadaan operasi.')}
+                }} options={[{ value: 'point', label: 'Point Datum — satu perkiraan posisi' }, { value: 'leeway', label: 'Area Datum (leeway) — menyebar mengikuti drift angin' }, { value: 'line', label: 'Line Datum — menyebar sepanjang datum line' }]} />
+                {fieldRow('ea.fsMode', [{ value: 'ideal', label: 'Ideal conditions (kondisi ideal)' }, { value: 'normal', label: 'Normal conditions (kondisi normal)' }], 'Pilih kondisi sweep width yang paling sesuai (Figure N — ideal/normal).')}
                 {fieldRow('map.domain', [{ value: 'laut', label: 'Peta laut' }, { value: 'darat', label: 'Peta darat' }])}
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <p className="text-xs font-semibold text-slate-700">Track Spacing (S) — EA Worksheet (Appendix L-7, Line 10)</p>
@@ -533,7 +623,7 @@ export default function IamsarDecisionCenter() {
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3 sm:col-span-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-700">Orientasi Area Pencarian (°T)</p>
+                    <p className="text-xs font-semibold text-slate-700">Search Area Orientation (°T)</p>
                     {!orientationOverride && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Otomatis</span>}
                     {orientationOverride && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Koreksi manual</span>}
                   </div>
@@ -558,15 +648,15 @@ export default function IamsarDecisionCenter() {
                   </label>
                 </div>
                 {datumKind === 'leeway' && <>
-                  {fieldRow('ea.areaShape', [{ value: 'rectangle', label: 'Satu kotak panjang' }, { value: 'squares', label: 'Dua kotak' }], 'Pilih bentuk area berdasarkan perbandingan DD dan 4×E yang ditampilkan di worksheet EA.')}
+                  {fieldRow('ea.areaShape', [{ value: 'rectangle', label: 'Rectangle — satu kotak panjang' }, { value: 'squares', label: 'Two squares — dua kotak' }], 'Pilih bentuk area berdasarkan perbandingan DD dan 4×E yang ditampilkan di worksheet EA (App. L-12).')}
                   <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 sm:col-span-2">
                     <input type="checkbox" className="mt-0.5" checked={draft['ea.areaShapeConfirmed'] === 'ya'} onChange={(event) => updateDraft('ea.areaShapeConfirmed', event.target.checked ? 'ya' : '')} />
                     Saya mengonfirmasi bentuk area yang dipilih untuk rencana latihan/operasi ini.
                   </label>
                 </>}
                 {datumKind === 'line' && <>
-                  {fieldRow('ea.ext', [{ value: 'none', label: 'Tanpa perpanjangan' }, { value: 'one', label: 'Perpanjang satu ujung' }, { value: 'two', label: 'Perpanjang kedua ujung' }])}
-                  {draft['ea.ext'] === 'one' && fieldRow('ea.extEnd', [{ value: 'a', label: 'Ujung A' }, { value: 'b', label: 'Ujung B' }])}
+                  {fieldRow('ea.ext', [{ value: 'none', label: 'No extension — tanpa perpanjangan' }, { value: 'one', label: 'Extend one end — perpanjang satu ujung' }, { value: 'two', label: 'Extend both ends — perpanjang kedua ujung' }])}
+                  {draft['ea.ext'] === 'one' && fieldRow('ea.extEnd', [{ value: 'a', label: 'End A' }, { value: 'b', label: 'End B' }])}
                 </>}
               </div>
             </section>
@@ -577,15 +667,9 @@ export default function IamsarDecisionCenter() {
                 <p className="text-[11px] text-slate-500">Pusat dan ukuran pola mengikuti hasil area. Kecepatan diambil dari SRU yang dipilih.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                <SelectField label={FIELD_LABELS['pattern-code']} value={patternDraft.code} onChange={(value) => updatePattern('code', value as GeometricCode)} options={[
-                  { value: 'PS', label: 'PS — sapuan sejajar' },
-                  { value: 'CS', label: 'CS — sapuan merayap' },
-                  { value: 'SS', label: 'SS — kotak membesar' },
-                  { value: 'VS', label: 'VS — pola sektor' },
-                  { value: 'CSC', label: 'CSC — sapuan merayap terkoordinasi' },
-                ]} />
+                <SelectField label={FIELD_LABELS['pattern-code']} value={patternDraft.code} onChange={(value) => updatePattern('code', value as GeometricCode)} options={PATTERN_OPTIONS} />
                 <label className="block rounded-lg border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-700">
-                  SRU pencari
+                  Search facility (SRU)
                   <select className={INPUT_CLASS} value={assetSelection} onChange={(event) => selectAsset(event.target.value)}>
                     <option value="">Pilih SRU…</option>
                     {sruOptions.map(({ domain, asset }) => <option key={assetKey(domain, asset)} value={assetKey(domain, asset)}>{asset.name} · {domain} · {asset.searchSpeedKts || 'kecepatan belum ada'} kt</option>)}
@@ -593,26 +677,26 @@ export default function IamsarDecisionCenter() {
                   {sruOptions.length === 0 && <span className="mt-1 block font-normal text-amber-800">Tambahkan SRU pada worksheet Alokasi Aset terlebih dahulu.</span>}
                 </label>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-xs font-semibold text-slate-700">Jarak antar lintasan (NM)</p>
+                  <p className="text-xs font-semibold text-slate-700">Track Spacing (S) (NM)</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{trackSpacingDisplay !== '' ? `${trackSpacingDisplay} NM` : 'Belum tersedia'}</p>
                   <p className="mt-1 text-[11px] text-slate-500">Mengikuti Track Spacing (S) yang dipilih pada worksheet EA (Appendix L-7, Line 10) — bukan keputusan dialog.</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-xs font-semibold text-slate-700">Kecepatan mencari (kt)</p>
+                  <p className="text-xs font-semibold text-slate-700">Search speed (kt)</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{Number(patternDraft.speedKts) > 0 ? patternDraft.speedKts : '—'}</p>
                   <p className="mt-1 text-[11px] text-slate-500">Terisi otomatis saat SRU dipilih, atau dari worksheet alokasi usaha — bukan keputusan dialog.</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <NumberField label="Arah pola (°T)" value={patternDraft.orientationDeg} onChange={(value) => updatePattern('orientationDeg', value)} />
+                  <NumberField label="Pattern orientation (°T)" value={patternDraft.orientationDeg} onChange={(value) => updatePattern('orientationDeg', value)} />
                   <p className="mt-1 text-[11px] text-slate-500">Boleh sama dengan arah kotak area jika pola mengikuti orientasi area.</p>
                 </div>
                 {(patternDraft.code === 'SS' || patternDraft.code === 'VS') && (
-                  <SelectField label="Arah putaran pola" value={patternDraft.turnDirection} onChange={(value) => updatePattern('turnDirection', value as 'right' | 'left')} options={[{ value: 'right', label: 'Ke kanan' }, { value: 'left', label: 'Ke kiri' }]} />
+                  <SelectField label="Turn direction" value={patternDraft.turnDirection} onChange={(value) => updatePattern('turnDirection', value as 'right' | 'left')} options={[{ value: 'right', label: 'Right (kanan)' }, { value: 'left', label: 'Left (kiri)' }]} />
                 )}
                 {patternDraft.code === 'VS' && <>
-                  <NumberField label="Sudut sektor (°)" value={patternDraft.sectorAngleDeg} onChange={(value) => updatePattern('sectorAngleDeg', value)} />
-                  <NumberField label="Panjang tiap kaki (NM)" value={patternDraft.sectorLegLengthNm} onChange={(value) => updatePattern('sectorLegLengthNm', value)} />
-                  <NumberField label="Jumlah kaki (minimal 3)" value={patternDraft.sectorLegCount} onChange={(value) => updatePattern('sectorLegCount', value)} />
+                  <NumberField label="Sector angle (°)" value={patternDraft.sectorAngleDeg} onChange={(value) => updatePattern('sectorAngleDeg', value)} />
+                  <NumberField label="Leg length (NM)" value={patternDraft.sectorLegLengthNm} onChange={(value) => updatePattern('sectorLegLengthNm', value)} />
+                  <NumberField label="Leg count (≥3)" value={patternDraft.sectorLegCount} onChange={(value) => updatePattern('sectorLegCount', value)} />
                 </>}
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
@@ -623,19 +707,29 @@ export default function IamsarDecisionCenter() {
             <section className="space-y-3 border-t border-slate-200 pt-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">C. Koordinasi multi-unit — ringkas</h3>
-                <p className="text-[11px] text-slate-500">Formulir panjang C dipecah menjadi Multi-Unit Planner (Bagian A–E): identitas &amp; komando, SRU assignment, altitude &amp; separation, Aircraft Deconfliction (4 opsi terhitung), dan peta. Pilihan disimpan ke Operation Group; persetujuan operasi tetap oleh SMC/OSC/ACO.</p>
+                <p className="text-[11px] text-slate-500">Sistem mengisi otomatis: identitas dari worksheet, metode Coordinated Search Pattern direkomendasikan dari komposisi SRU, kanal komunikasi &amp; SITREP default IAMSAR, dan rencana per SRU dari Alokasi Aset — planner tinggal meninjau, memilih, dan mengubah bila perlu. Detail lengkap di Multi-Unit Planner (Bagian A–E); persetujuan operasi tetap oleh SMC/OSC/ACO.</p>
               </div>
               <button type="button" onClick={() => window.dispatchEvent(new Event('sar:iamsar-open-multi-unit-planner'))} className="inline-flex items-center gap-1.5 rounded bg-cyan-800 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700">
                 Buka Multi-Unit Planner — Bagian A–E + peta
               </button>
               <div className="grid gap-2 sm:grid-cols-2">
-                <SelectField label="Mode rencana" value={multiGroup.mode} onChange={(value) => setMultiGroup((prev) => ({ ...prev, mode: value === 'multi' ? 'multi' : 'single' }))} options={[{ value: 'single', label: 'Single-unit' }, { value: 'multi', label: 'Multi-unit Search Planning' }]} />
-                {multiGroup.mode === 'multi' && <SelectField label="Pola Coordinated Search Pattern (penugasan gabungan vessel + aircraft)" value={(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(multiGroup.method) ? multiGroup.method : ''} onChange={(value) => setMultiGroup((prev) => ({ ...prev, method: (value || 'visual') as IamsarOperationGroup['method'] }))} options={[
-                  { value: 'csc', label: 'CSC (1 aircraft + 1 vessel)' },
+                <SelectField label="Mode rencana" value={multiGroup.mode} onChange={(value) => setMultiGroup((prev) => {
+                  const mode = value === 'multi' ? 'multi' : 'single';
+                  // SIMPLIFIKASI: pindah ke multi → sistem langsung mengusulkan
+                  // metode Coordinated Search Pattern terbaik (tinggal pilih).
+                  if (mode === 'multi' && !(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(prev.method)) {
+                    const recommendation = recommendCoordinatedMethod(coordinatedAssetEntries, patternDraft.code);
+                    if (recommendation) return { ...prev, mode, method: recommendation.method };
+                  }
+                  return { ...prev, mode };
+                })} options={[{ value: 'single', label: 'Single-unit' }, { value: 'multi', label: 'Multi-unit Search Planning' }]} />
+                {multiGroup.mode === 'multi' && <SelectField label="Pola Coordinated Search Pattern (penugasan gabungan vessel + aircraft)" value={(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(multiGroup.method) ? multiGroup.method : ''} onChange={(value) => setMultiGroup((prev) => ({ ...prev, method: (value || 'visual') as IamsarOperationGroup['method'] }))} options={([
+                  { value: 'csc', label: 'CSC — Creeping line search, coordinated (1 aircraft + 1 vessel)' },
                   { value: 'independent-sector', label: 'Independent Sector (1 aircraft + 1 vessel)' },
                   { value: 'surface-parallel', label: 'Surface Parallel Tracks' },
                   { value: 'electronic-visual', label: 'Electronic + Visual Search' },
-                ]} />}
+                ] as Array<{ value: string; label: string }>).map((option) => coordinatedRecommendation?.method === option.value ? { ...option, label: `${option.label} ★ Rekomendasi sistem` } : option)} />}
+                {multiGroup.mode === 'multi' && coordinatedRecommendation && <p className="text-[10px] text-cyan-900 sm:col-span-2">Rekomendasi sistem: <b>{coordinatedRecommendation.method.toUpperCase()}</b> — {coordinatedRecommendation.reason}</p>}
                 {multiGroup.mode === 'multi' && !(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(multiGroup.method) && <p className="text-[10px] text-amber-800 sm:col-span-2">Metode lama &ldquo;{multiGroup.method}&rdquo; adalah metode Aircraft Deconfliction (IAMSAR §7.5) — kini dikelola pada Multi-Unit Planner Bagian D, bukan pola pencarian gabungan. Pilih ulang pada Bagian D.</p>}
                 {multiGroup.mode === 'multi' && <>
                   <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -659,21 +753,21 @@ export default function IamsarDecisionCenter() {
               </div>
 
               {multiGroup.mode === 'multi' && <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                <h4 className="bg-slate-100 px-3 py-2 text-xs font-bold">Keputusan per SRU (data per lembar tetap di worksheetnya)</h4>
-                <table className="w-full min-w-[880px] text-left text-[10px]"><thead><tr className="bg-slate-50"><th className="p-2">SRU</th><th className="p-2">Call sign</th><th className="p-2">Altitude (m)</th><th className="p-2">ETA</th><th className="p-2">Mulai cari</th><th className="p-2">Urutan</th><th className="p-2">Peran</th></tr></thead><tbody>
+                <h4 className="bg-slate-100 px-3 py-2 text-xs font-bold">Rencana per SRU — terisi otomatis dari worksheet &amp; rekomendasi sistem (ubah bila perlu)</h4>
+                <table className="w-full min-w-[880px] text-left text-[10px]"><thead><tr className="bg-slate-50"><th className="p-2">SRU</th><th className="p-2">Call sign</th><th className="p-2">Altitude (m)</th><th className="p-2">ETA</th><th className="p-2">Commence search</th><th className="p-2">Sequence</th><th className="p-2">Role</th></tr></thead><tbody>
                   {multiUnits.map((unit) => { const value = unitEdits[unit.id] ?? { callSign:'', searchAltitudeM:0, arrivalTime:'', commenceTime:'', searchSequence:0, searchRole:'' as const }; return <tr key={unit.id} className="border-t"><td className="p-2">{unit.name}<div className="font-mono text-slate-500">{unit.id} · {unit.plan.subAreaId} · {unit.plan.code || 'pola belum dipilih'}</div></td>
                     <td className="p-2"><input aria-label={`Call sign ${unit.name}`} className="w-28 rounded border border-slate-300 px-1.5 py-1" value={value.callSign} onChange={(e) => updateUnit(unit.id,'callSign',e.target.value)}/></td>
                     <td className="p-2"><input aria-label={`Altitude ${unit.name}`} className="w-20 rounded border border-slate-300 px-1.5 py-1" type="number" min="0" value={value.searchAltitudeM || ''} onChange={(e) => updateUnit(unit.id,'searchAltitudeM',Number(e.target.value)||0)}/></td>
                     <td className="p-2"><input aria-label={`ETA ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" type="time" value={value.arrivalTime} onChange={(e) => updateUnit(unit.id,'arrivalTime',e.target.value)}/></td>
-                    <td className="p-2"><input aria-label={`Waktu mulai ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" type="time" value={value.commenceTime} onChange={(e) => updateUnit(unit.id,'commenceTime',e.target.value)}/></td>
-                    <td className="p-2"><input aria-label={`Urutan ${unit.name}`} className="w-16 rounded border border-slate-300 px-1.5 py-1" type="number" min="0" value={value.searchSequence || ''} onChange={(e) => updateUnit(unit.id,'searchSequence',Number(e.target.value)||0)}/></td>
-                    <td className="p-2"><select aria-label={`Peran ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" value={value.searchRole} onChange={(e) => updateUnit(unit.id,'searchRole',e.target.value as IamsarAssetPatternPlan['searchRole'])}><option value="">Pilih</option><option value="visual">Visual</option><option value="electronic">Electronic</option><option value="surface">Surface</option></select></td>
+                    <td className="p-2"><input aria-label={`Commence search time ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" type="time" value={value.commenceTime} onChange={(e) => updateUnit(unit.id,'commenceTime',e.target.value)}/></td>
+                    <td className="p-2"><input aria-label={`Search sequence ${unit.name}`} className="w-16 rounded border border-slate-300 px-1.5 py-1" type="number" min="0" value={value.searchSequence || ''} onChange={(e) => updateUnit(unit.id,'searchSequence',Number(e.target.value)||0)}/></td>
+                    <td className="p-2"><select aria-label={`Search role ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" value={value.searchRole} onChange={(e) => updateUnit(unit.id,'searchRole',e.target.value as IamsarAssetPatternPlan['searchRole'])}><option value="">Pilih</option><option value="visual">Visual</option><option value="electronic">Electronic</option><option value="surface">Surface</option></select></td>
                   </tr>; })}
                 </tbody></table>
                 {multiGroup.method === 'csc' && <div className="grid gap-2 border-t p-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold text-slate-700">Aircraft TAS (Va, kt)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscAircraftTasKts || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscAircraftTasKts: Number(e.target.value)||0 }))}/></label>
-                  <label className="text-xs font-semibold text-slate-700">Kecepatan kapal rencana (kt)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscPlannedVesselSpeedKts || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscPlannedVesselSpeedKts: Number(e.target.value)||0 }))}/></label>
-                  <label className="text-xs font-semibold text-slate-700">Waktu putar antar-leg (menit)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscTurnTimeMinutes || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscTurnTimeMinutes: Number(e.target.value)||0 }))}/><span className="text-[10px] font-normal">Isi dari kemampuan aircraft/PIC; kosong berarti waktu maneuver belum terverifikasi.</span></label>
+                  <label className="text-xs font-semibold text-slate-700">Planned vessel speed Vs (kt)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscPlannedVesselSpeedKts || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscPlannedVesselSpeedKts: Number(e.target.value)||0 }))}/></label>
+                  <label className="text-xs font-semibold text-slate-700">Turn time between legs (menit)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscTurnTimeMinutes || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscTurnTimeMinutes: Number(e.target.value)||0 }))}/><span className="text-[10px] font-normal">Kemampuan aircraft/PIC — kosong berarti waktu maneuver belum terverifikasi.</span></label>
                   {(['cscVesselTrackStart','cscVesselTrackEnd'] as const).map((key) => <div key={key} className="grid grid-cols-2 gap-1"><span className="col-span-2 text-xs font-semibold text-slate-700">{key.endsWith('Start') ? 'Vessel track start' : 'Vessel track end'} (WGS84)</span><label className="text-[10px]">Latitude<input className={INPUT_CLASS} type="number" step="any" value={multiGroup[key]?.lat ?? ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, [key]: { lat: Number(e.target.value)||0, lng: prev[key]?.lng ?? 0 } }))}/></label><label className="text-[10px]">Longitude<input className={INPUT_CLASS} type="number" step="any" value={multiGroup[key]?.lng ?? ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, [key]: { lat: prev[key]?.lat ?? 0, lng: Number(e.target.value)||0 } }))}/></label></div>)}
                   <p className="self-end text-[10px] text-slate-600">S final dan panjang leg diambil dari EA/geometri CS. Field ini memisahkan pemeriksaan speed teoritis dan simulasi lintasan; tetap perlu verifikasi Master/PIC.</p>
                 </div>}

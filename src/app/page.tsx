@@ -4364,7 +4364,7 @@ export default function Home() {
                       <Navigation className="h-5 w-5 text-emerald-700" />
                       <div>
                         <CardTitle className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                          POLA PENCARIAN (SEARCH PATTERN) & LINTASAN KAKI TRACK
+                          SEARCH PATTERN &amp; SEARCH LEGS (POLA PENCARIAN &amp; LINTASAN KAKI)
                         </CardTitle>
                         <p className="text-[11px] text-slate-500 font-mono">
                           Berdasarkan Materi Diklat Basarnas dan panduan perencanaan SAR
@@ -4392,7 +4392,7 @@ export default function Home() {
                     {/* Left: Search Pattern Type */}
                     <div className="space-y-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
                       <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <Route className="h-4 w-4 text-emerald-600" /> 1. Konfigurasi Pola Pencarian
+                        <Route className="h-4 w-4 text-emerald-600" /> 1. Search Pattern Configuration (Konfigurasi Pola)
                       </h3>
 
                       {assets.length > 0 && (
@@ -4408,18 +4408,18 @@ export default function Home() {
 
                       <div>
                         <label className="text-xs font-semibold text-slate-700 block mb-1">
-                          Jenis Pola Pencarian (Search Pattern):
+                          Jenis pola (Search pattern type):
                         </label>
                         <select
                           value={patternType}
                           onChange={(e) => setPatternType(e.target.value as SearchPatternType)}
                           className="w-full text-xs bg-white border border-slate-300 rounded p-1.5 font-semibold text-slate-800"
                         >
-                          <option value="PS">Parallel Track Search (PS) — Sapuan Sejajar Sumbu Utama</option>
-                          <option value="CS">Creeping Line Search (CS) — Sapuan Tegak Lurus (Merayap)</option>
-                          <option value="SS">Expanding Square Search (SS) — Kotak Membesar</option>
-                          <option value="VS">Sector Search (VS) — Pola Sektor 3 Segitiga</option>
-                          <option value="TS">Track Line Search (TS) — Garis Haluan / Rute Perjalanan</option>
+                          <option value="PS">Parallel track search (PS) — IAMSAR §5.5.8–5.5.10</option>
+                          <option value="CS">Creeping line search (CS) — IAMSAR §5.5.11</option>
+                          <option value="SS">Expanding square search (SS) — IAMSAR §5.5.4–5.5.5</option>
+                          <option value="VS">Sector search (VS) — IAMSAR §5.5.1–5.5.3</option>
+                          <option value="TS">Track line search (TS) — IAMSAR §5.6</option>
                         </select>
                       </div>
 
@@ -4431,7 +4431,7 @@ export default function Home() {
                             setPatternEnvironment(value);
                             setPatternWorksheetSource(value === 'water' ? 'ws2' : value === 'land' ? 'ws3' : '');
                           }} className="w-full text-xs bg-white border border-slate-300 rounded p-1.5">
-                            <option value="">Pilih area pencarian</option>
+                            <option value="">Pilih search area</option>
                             <option value="water">Di laut — gunakan Worksheet 2</option>
                             <option value="land">Di darat — gunakan Worksheet 3</option>
                           </select>
@@ -4455,7 +4455,7 @@ export default function Home() {
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
-                        <label className="text-[11px] font-semibold text-slate-700">Heading pola (°T)
+                        <label className="text-[11px] font-semibold text-slate-700">Pattern orientation (°T)
                           <input type="number" min="0" max="359.999" step="0.1" value={patternOrientationText} onChange={(e) => setPatternOrientationText(e.target.value)} placeholder="Mengikuti kemiringan search area" className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono" />
                         </label>
                       </div>
@@ -4560,7 +4560,7 @@ export default function Home() {
                         Total Lintasan Pola Pencarian:
                       </span>
                       <span className="text-base font-mono font-bold text-emerald-400">
-                        {searchPatternResult.totalDistanceNm.toFixed(1)} NM ({searchPatternResult.segments.length} Kaki Sapuan)
+                        {searchPatternResult.totalDistanceNm.toFixed(1)} NM ({searchPatternResult.segments.length} Search legs)
                       </span>
                     </div>
                     <div className="text-right text-[11px] font-mono text-slate-300">
@@ -5258,7 +5258,7 @@ export default function Home() {
                 accent
               />
               <SummaryItem
-                label="Status Kapasitas Sapuan"
+                label="Status Kapasitas Sweep Area"
                 value={assets.length === 0 || !assetSummary.perAsset.some((result) => result.isValid) || ws1Ao <= 0 ? 'INPUT BELUM LENGKAP' : assetSummary.isSufficient ? 'MEMENUHI' : `DEFISIT (-${assetSummary.deficitAreaNm2.toFixed(2)} NM²)`}
                 accent
               />
