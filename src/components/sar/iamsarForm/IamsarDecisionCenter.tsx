@@ -1261,7 +1261,20 @@ export default function IamsarDecisionCenter() {
                     </p>
                     <p className="text-[10px] text-emerald-800">Track sepanjang sumbu utama pola kapal searah creep; panjang leg L dan S final diambil dari geometri CS dan worksheet EA — ubah pola pada Alokasi Aset bila perlu, bukan di sini.</p>
                   </div>
-                  <label className="text-xs font-semibold text-slate-700">Turn time between legs (menit) — data PIC<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscTurnTimeMinutes || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscTurnTimeMinutes: Number(e.target.value)||0 }))}/><span className="text-[10px] font-normal">Kemampuan aircraft/PIC — kosong berarti waktu maneuver belum terverifikasi.</span></label>
+                  <div className="text-xs font-semibold text-slate-700">Turn time between legs (menit) — pilihan sistem, bukan isian manual
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {([
+                        { v: 0, label: '0 — baseline teoritis' },
+                        { v: 1, label: '1 — standard rate 3°/s, belok 180° (60 s)' },
+                        { v: 2, label: '2 menit' },
+                        { v: 3, label: '3 menit' },
+                        { v: 5, label: '5 menit' },
+                      ] as const).map((opt) => (
+                        <button key={opt.v} type="button" onClick={() => setMultiGroup((prev) => ({ ...prev, cscTurnTimeMinutes: opt.v }))} className={`rounded px-2 py-1 text-[10px] font-bold ${multiGroup.cscTurnTimeMinutes === opt.v ? 'bg-emerald-700 text-white hover:bg-emerald-600' : 'border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50'}`}>{opt.label}</button>
+                      ))}
+                    </div>
+                    <span className="mt-1 block text-[10px] font-normal">Kemampuan manuver aircraft/PIC tidak ditetapkan angkanya oleh IAMSAR — sistem menyediakan pilihan umum (1 menit = belokan 180° pada standard rate 3°/s). 0 = baseline teoritis tanpa waktu manuver; pilihan aktual sebaiknya dikonfirmasi PIC.</span>
+                  </div>
                   <p className="self-end text-[10px] text-slate-600">S final dan panjang leg diambil dari EA/geometri CS. Field ini memisahkan pemeriksaan speed teoritis dan simulasi lintasan; tetap perlu verifikasi Master/PIC.</p>
                 </div>}
               </div>}
