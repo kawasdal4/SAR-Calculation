@@ -10,6 +10,9 @@ name: Vercel Deploy
 
 on:
   push:
+    # Hanya push ke branch (termasuk branch fitur) yang memicu deploy.
+    # Tag push dan penghapusan branch tidak memicu build (hemat kuota Hobby).
+    branches: ['**']
   workflow_dispatch:
     inputs:
       target:
