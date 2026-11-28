@@ -38,9 +38,12 @@ import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import {
   buildIamsarAutoFillSuggestions,
+  iamsarTrackSpacingFacilityResults,
+  pickIamsarAltitudeForLookup,
   recommendCoordinatedMethod,
   type IamsarAutoFillAssetEntry,
 } from '@/methods/iamsar/decisionAutoFill';
+import type { IamsarSpacingChoice, IamsarTrackSpacingFacility } from '@/methods/iamsar/iamsarTrackSpacing';
 
 const FIELD_LABELS: Record<string, string> = {
   'ea.datumKind': 'Jenis Datum (datum distribution — IAMSAR App. L)',
@@ -181,6 +184,13 @@ function assetKey(domain: 'udara' | 'laut', asset: SruAssetInput) {
   return `${domain}:${asset.id}`;
 }
 
+/** Opsi select + nilai tersimpan (bila di luar daftar) sebagai opsi pertama. */
+function withStoredOption(options: Array<{ value: string; label: string }>, current: string): Array<{ value: string; label: string }> {
+  return current && !options.some((option) => option.value === current)
+    ? [{ value: current, label: `${current} — nilai tersimpan` }, ...options]
+    : options;
+}
+
 type UserActionNotification = {
   id: string;
   question: string;
@@ -205,7 +215,7 @@ export default function IamsarDecisionCenter() {
   // "selesaikan otomatis" pada notifikasi. Nilai planner TIDAK ditimpa.
   const [autoFilledLog, setAutoFilledLog] = useState<string[]>([]);
   const [planPatches, setPlanPatches] = useState<Record<string, Partial<IamsarAssetPatternPlan>>>({});
-  const [assetPatchState, setAssetPatchState] = useState<Record<string, { assignedSubArea: string }>>({});
+  const [assetPatchState, setAssetPatchState] = useState<Record<string, { assignedSubArea?: string; sweepWidthNm?: number }>>({});
 
   const sruOptions = useMemo(() => ([
     ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ domain: 'udara' as const, asset })),
@@ -324,6 +334,32 @@ export default function IamsarDecisionCenter() {
     });
   }, [store, results, coordinatedAssetEntries, multiGroup.mode, multiGroup.method]);
 
+  // === RANTAI TRACK SPACING S DARI TABEL IAMSAR (App. N → W → So → nearest
+  // assignable) — pilihan chip per fasilitas; tidak ada input angka manual.
+  // S makanan rantai OSE: S + jarak transit go/back (lembar EST) → TSF → OSE
+  // → Zta (permintaan operator).
+  const spacingFacilities = useMemo(
+    () => iamsarTrackSpacingFacilityResults(store, results, coordinatedAssetEntries),
+    [store, results, coordinatedAssetEntries],
+  );
+
+  /** Terapkan satu pilihan S terhitung → draft EA + patch S aset (bila kosong). */
+  const applySpacingChoice = (facility: IamsarTrackSpacingFacility, choice: IamsarSpacingChoice) => {
+    updateDraft(`ea.c${facility.eaColumn}.s`, String(choice.valueNm));
+    const entry = coordinatedAssetEntries.find((item) => item.asset.id === facility.facilityId);
+    if (entry && !(entry.asset.sweepWidthNm > 0)) {
+      setAssetPatchState((prev) => ({ ...prev, [facility.facilityId]: { ...prev[facility.facilityId], sweepWidthNm: choice.valueNm } }));
+    }
+    setAutoFilledLog((prev) => [...prev, `S ${facility.name} = ${choice.valueNm} NM (EA baris 10 kolom ${facility.eaColumn}) — ${choice.reason} (${choice.reference})`]);
+  };
+
+  /** Terapkan satu pilihan altitude (baris tabel N-5/N-6) → rencana SRU. */
+  const applyAltitudeChoice = (facility: IamsarTrackSpacingFacility, altitudeM: number, altitudeFt: number) => {
+    setUnitEdits((prev) => ({ ...prev, [facility.facilityId]: { ...(prev[facility.facilityId] ?? { callSign: '', searchAltitudeM: 0, arrivalTime: '', commenceTime: '', searchSequence: 0, searchRole: '' }), searchAltitudeM: altitudeM } }));
+    setPlanPatches((prev) => ({ ...prev, [facility.facilityId]: { ...prev[facility.facilityId], searchAltitudeM: altitudeM } }));
+    setAutoFilledLog((prev) => [...prev, `Search altitude ${facility.name} = ${altitudeM} m (${altitudeFt} ft — baris Tabel N-5/N-6; lookup Wu memakai baris altitude ini)`]);
+  };
+
   /** Terapkan satu saran ke draft dialog + catat pada log auto-fill. */
   const applyAutoDecision = (suggestion: { key: string; value: string; label: string; reason: string; reference: string }) => {
     updateDraft(suggestion.key, suggestion.value);
@@ -402,7 +438,7 @@ export default function IamsarDecisionCenter() {
   const resolveNotification = (id: string): { label: string; run: () => void } | null => {
     if (id.startsWith('assignment:')) {
       const assetId = id.slice('assignment:'.length);
-      const patchSuggestion = autoSuggestions.assetPatches.find((item) => item.assetId === assetId);
+      const patchSuggestion = autoSuggestions.assetPatches.find((item) => item.assetId === assetId && Boolean(item.patch.assignedSubArea));
       if (!patchSuggestion) return null;
       return {
         label: `Bagi otomatis → ${patchSuggestion.patch.assignedSubArea}`,
@@ -476,7 +512,6 @@ export default function IamsarDecisionCenter() {
   const updateDraft = (key: string, value: string) => setDraft((prev) => ({ ...prev, [key]: value }));
   const updatePattern = <K extends keyof IamsarPatternInputs>(key: K, value: IamsarPatternInputs[K]) =>
     setPatternDraft((prev) => ({ ...prev, [key]: value }));
-  const updateUnit = <K extends keyof NonNullable<typeof unitEdits[string]>>(id: string, key: K, value: NonNullable<typeof unitEdits[string]>[K]) => setUnitEdits((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { callSign: '', searchAltitudeM: 0, arrivalTime: '', commenceTime: '', searchSequence: 0, searchRole: '' }), [key]: value } }));
 
   const datumKind = draft['ea.datumKind'] ?? '';
   const multiUnits = useMemo(() => {
@@ -694,13 +729,25 @@ export default function IamsarDecisionCenter() {
           }
         }
         if (decision || manualPatch || Object.keys(plan).length > 0) plansByAsset[asset.id] = plan;
-        const assetPatch = assetPatchState[asset.id]
-          ?? autoSuggestions.assetPatches.find((item) => item.assetId === asset.id)?.patch;
-        if (assetPatch && !(asset.assignedSubArea && asset.assignedSubArea !== '-')) {
-          autoFillSummary.push(`${asset.name} → sub-area ${assetPatch.assignedSubArea} (App. L-23)`);
-          return { ...asset, ...assetPatch };
+        // Patch aset: sub-area DAN track spacing S dari rantai tabel IAMSAR —
+        // masing-masing hanya bila field lamanya masih kosong (planner menang).
+        const mergedAssetPatch: Partial<SruAssetInput> = {
+          ...(autoSuggestions.assetPatches.find((item) => item.assetId === asset.id)?.patch ?? {}),
+          ...(assetPatchState[asset.id] ?? {}),
+        };
+        const nextAsset: SruAssetInput = { ...asset };
+        let assetPatched = false;
+        if (mergedAssetPatch.assignedSubArea && !(asset.assignedSubArea && asset.assignedSubArea !== '-')) {
+          nextAsset.assignedSubArea = mergedAssetPatch.assignedSubArea;
+          autoFillSummary.push(`${asset.name} → sub-area ${mergedAssetPatch.assignedSubArea} (App. L-23)`);
+          assetPatched = true;
         }
-        return asset;
+        if (mergedAssetPatch.sweepWidthNm != null && mergedAssetPatch.sweepWidthNm > 0 && !(asset.sweepWidthNm > 0)) {
+          nextAsset.sweepWidthNm = mergedAssetPatch.sweepWidthNm;
+          autoFillSummary.push(`${asset.name} → S ${mergedAssetPatch.sweepWidthNm} NM (tabel App. N → So → nearest assignable)`);
+          assetPatched = true;
+        }
+        return assetPatched ? nextAsset : asset;
       });
       writeIamsarAssetAllocPersist(domain, { ...persist, assets: assetsNext, plansByAsset });
     }
@@ -909,10 +956,39 @@ export default function IamsarDecisionCenter() {
                 </div>
                 {fieldRow('ea.fsMode', [{ value: 'ideal', label: 'Ideal conditions (kondisi ideal)' }, { value: 'normal', label: 'Normal conditions (kondisi normal)' }], 'Pilih kondisi sweep width yang paling sesuai (Figure N — ideal/normal).')}
                 {fieldRow('map.domain', [{ value: 'laut', label: 'Peta laut' }, { value: 'darat', label: 'Peta darat' }])}
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-xs font-semibold text-slate-700">Track Spacing (S) — EA Worksheet (Appendix L-7, Line 10)</p>
-                  <p className="mt-1 text-sm font-bold text-slate-900">{sNm > 0 ? `${store.values['ea.c1.s']} NM` : 'Belum ditentukan'}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">{sNm > 0 ? 'Nilai S dibaca dari worksheet Effort Allocation — tidak diubah pada dialog ini.' : 'Tentukan S pada worksheet Effort Allocation (Appendix L-7, Line 10) agar area dapat dihitung.'}</p>
+                <div className="rounded-lg border border-slate-200 bg-white p-3 sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-700">Track Spacing (S) — EA Worksheet (Appendix L-7, Line 10)</p>
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Pilihan dari tabel/kurva IAMSAR — bukan isian manual</span>
+                  </div>
+                  {spacingFacilities.length === 0 && (
+                    <p className="mt-1 text-[11px] text-slate-500">Belum ada SRU pada Alokasi Aset — S per fasilitas mengikuti worksheet Effort Allocation.</p>
+                  )}
+                  {spacingFacilities.length > 0 && <div className="mt-2 space-y-2">
+                    {spacingFacilities.map((facility) => {
+                      const currentKey = `ea.c${facility.eaColumn}.s`;
+                      const currentValue = (draft[currentKey] ?? store.values[currentKey] ?? '').trim();
+                      return (
+                        <div key={facility.facilityId} className="rounded border border-slate-200 bg-slate-50 p-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-xs font-bold text-slate-900">{facility.name} <span className="font-normal text-slate-500">· kolom EA {facility.eaColumn} · {facility.domain}</span></p>
+                            {currentValue !== '' && <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">S = {currentValue} NM</span>}
+                          </div>
+                          {facility.wNm !== null && <p className="mt-1 text-[10px] text-slate-600">W {facility.wNm} NM{facility.coNm !== null ? ` · Co ${facility.coNm.toFixed(3)}` : ''}{facility.soNm !== null ? ` · So ${facility.soNm.toFixed(2)} NM (W/Co, EA baris 9)` : ''} — {facility.sources.join(' ; ')}</p>}
+                          {facility.errors.length > 0 && facility.choices.length === 0 && <p className="mt-1 text-[10px] text-amber-800">{facility.errors.join(' ')}</p>}
+                          {currentValue === '' && facility.choices.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {facility.choices.map((choice) => (
+                                <button key={`${choice.kind}-${choice.valueNm}`} type="button" onClick={() => applySpacingChoice(facility, choice)} title={`${choice.reason} — ${choice.reference}`} className={`rounded px-2 py-1 text-[10px] font-bold ${choice.kind === 'nearest-assignable-05' ? 'bg-emerald-700 text-white hover:bg-emerald-600' : 'border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50'}`}>{choice.label}</button>
+                              ))}
+                            </div>
+                          )}
+                          {facility.needsAltitude && <p className="mt-1.5 text-[10px] text-amber-800">Alut udara tanpa search altitude — lookup Tabel N-5/N-6 memakai baris altitude (pilih pada tabel Multi-unit Bagian C, atau auto-fill memilih baris dengan W terbesar saat Simpan).</p>}
+                        </div>
+                      );
+                    })}
+                  </div>}
+                  <p className="mt-1 text-[10px] text-slate-500">Rantai IAMSAR: Wu (Tabel N-4/N-5/N-6) × fw (N-7) × fv (N-8) = W (Zta baris 12) → So = W/Co (EA baris 9) → S nearest assignable (EA baris 10). S + jarak transit go/back lembar EST → TSF → OSE → Zta.</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3 sm:col-span-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1007,7 +1083,8 @@ export default function IamsarDecisionCenter() {
                   <p className="mt-1 text-[11px] text-slate-500">Terisi otomatis saat SRU dipilih, atau dari worksheet Effort Allocation (EA) — bukan keputusan dialog.</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <NumberField label="Pattern orientation (°T)" value={patternDraft.orientationDeg} onChange={(value) => updatePattern('orientationDeg', value)} />
+                  <p className="text-xs font-semibold text-slate-700">Pattern orientation (°T) — otomatis</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{Number(patternDraft.orientationDeg) > 0 ? `${patternDraft.orientationDeg}°T` : 'Belum ditentukan'}</p>
                   {autoSuggestions.patternOrientationDeg && !(Number(patternDraft.orientationDeg) > 0) && (
                     <button type="button" onClick={() => {
                       updatePattern('orientationDeg', String(autoSuggestions.patternOrientationDeg!.value));
@@ -1016,7 +1093,7 @@ export default function IamsarDecisionCenter() {
                       Isi otomatis: {autoSuggestions.patternOrientationDeg.value}°T (arah drift/LKP → Datum)
                     </button>
                   )}
-                  <p className="mt-1 text-[11px] text-slate-500">Boleh sama dengan arah kotak area jika pola mengikuti orientasi area.</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Dari arah drift LKP → Titik Datum / orientasi area (App. L-13) — tidak diketik manual; koreksi beralasan tetap tersedia pada worksheet Search Pattern.</p>
                 </div>
                 {(patternDraft.code === 'SS' || patternDraft.code === 'VS') && (
                   <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -1031,22 +1108,28 @@ export default function IamsarDecisionCenter() {
                     )}
                   </div>
                 )}
-                {patternDraft.code === 'VS' && <>
-                  <NumberField label="Sector angle (°)" value={patternDraft.sectorAngleDeg} onChange={(value) => updatePattern('sectorAngleDeg', value)} />
-                  <NumberField label="Leg length (NM)" value={patternDraft.sectorLegLengthNm} onChange={(value) => updatePattern('sectorLegLengthNm', value)} />
-                  <NumberField label="Leg count (≥3)" value={patternDraft.sectorLegCount} onChange={(value) => updatePattern('sectorLegCount', value)} />
-                  {autoSuggestions.vsSector && !(Number(patternDraft.sectorAngleDeg) > 0) && (
-                    <button type="button" onClick={() => {
-                      const sector = autoSuggestions.vsSector!;
-                      updatePattern('sectorAngleDeg', String(sector.sectorAngleDeg));
-                      updatePattern('sectorLegLengthNm', String(sector.sectorLegLengthNm));
-                      updatePattern('sectorLegCount', String(sector.sectorLegCount));
-                      setAutoFilledLog((prev) => [...prev, `VS sector ${sector.sectorAngleDeg}° / 3 leg / ${sector.sectorLegLengthNm} NM — ${sector.reason}`]);
-                    }} className="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600 sm:col-span-2">
-                      Isi otomatis sektor VS: {autoSuggestions.vsSector.sectorAngleDeg}° · 3 leg · {autoSuggestions.vsSector.sectorLegLengthNm} NM (§5.5.1/§5.5.3)
-                    </button>
-                  )}
-                </>}
+                {patternDraft.code === 'VS' && (
+                  <div className="rounded-lg border border-slate-200 bg-white p-3 sm:col-span-2">
+                    <p className="text-xs font-semibold text-slate-700">Sector Visual Search — otomatis (§5.5.1/§5.5.3)</p>
+                    <p className="mt-1 text-sm font-bold text-slate-900">
+                      {Number(patternDraft.sectorAngleDeg) > 0
+                        ? `${patternDraft.sectorAngleDeg}° · ${patternDraft.sectorLegCount} leg · radius ${patternDraft.sectorLegLengthNm} NM`
+                        : 'Belum ditentukan'}
+                    </p>
+                    {autoSuggestions.vsSector && !(Number(patternDraft.sectorAngleDeg) > 0) && (
+                      <button type="button" onClick={() => {
+                        const sector = autoSuggestions.vsSector!;
+                        updatePattern('sectorAngleDeg', String(sector.sectorAngleDeg));
+                        updatePattern('sectorLegLengthNm', String(sector.sectorLegLengthNm));
+                        updatePattern('sectorLegCount', String(sector.sectorLegCount));
+                        setAutoFilledLog((prev) => [...prev, `VS sector ${sector.sectorAngleDeg}° / 3 leg / ${sector.sectorLegLengthNm} NM — ${sector.reason}`]);
+                      }} className="mt-1 rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600">
+                        Isi otomatis sektor VS: {autoSuggestions.vsSector.sectorAngleDeg}° · 3 leg · {autoSuggestions.vsSector.sectorLegLengthNm} NM (§5.5.1/§5.5.3)
+                      </button>
+                    )}
+                    <p className="mt-1 text-[11px] text-slate-500">Sektor 120°, minimal 3 leg; radius dijepit ke batas §5.5.1 (pesawat 5-20 NM, kapal 2-5 NM) — dihitung sistem dari lebar area, tanpa isian manual.</p>
+                  </div>
+                )}
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
                 Area hasil engine saat ini: {results.ea?.lengthNm && results.ea.widthNm ? `${results.ea.lengthNm.toFixed(1)} × ${results.ea.widthNm.toFixed(1)} NM` : 'belum tersedia'}; datum: {results.datum?.datumLeft ? `${results.datum.datumLeft.lat.toFixed(4)}, ${results.datum.datumLeft.lng.toFixed(4)}` : 'belum tersedia'}.
@@ -1095,23 +1178,61 @@ export default function IamsarDecisionCenter() {
                       <p className="mt-1 text-[11px] text-slate-500">Read-only — lengkapi pada worksheet Identity ({storeKey}), bukan di sini.</p>
                     </div>;
                   })}
-                  <label className="text-xs font-semibold text-slate-700">Primary Communication Channel<input className={INPUT_CLASS} value={multiGroup.primaryChannel} onChange={(event) => setMultiGroup((prev) => ({ ...prev, primaryChannel: event.target.value }))} placeholder="Kanal utama koordinasi on-scene"/><span className="mt-1 block text-[10px] font-normal text-slate-500">Menggantikan label lama &ldquo;Frekuensi koordinasi&rdquo;; nilai lama dimigrasikan otomatis. Jangan mengarang kanal.</span></label>
-                  <label className="text-xs font-semibold text-slate-700">Secondary Communication Channel (opsional)<input className={INPUT_CLASS} value={multiGroup.secondaryChannel} onChange={(event) => setMultiGroup((prev) => ({ ...prev, secondaryChannel: event.target.value }))} placeholder="Kanal cadangan"/></label>
-                  <label className="text-xs font-semibold text-slate-700">SITREP Schedule<input className={INPUT_CLASS} value={multiGroup.sitrepSchedule} onChange={(event) => setMultiGroup((prev) => ({ ...prev, sitrepSchedule: event.target.value }))} placeholder="Jadwal pelaporan (mis. per 30 menit)"/></label>
+                  {/* KANAL & SITREP = PILIHAN (bukan teks bebas — permintaan
+                      operator): opsi dari ketentuan/default IAMSAR yang sudah
+                      menjadi nilai sistem; nilai lama tersimpan tetap tampil. */}
+                  <SelectField label="Primary Communication Channel" value={multiGroup.primaryChannel} onChange={(value) => setMultiGroup((prev) => ({ ...prev, primaryChannel: value }))} options={withStoredOption([
+                    { value: IAMSAR_DEFAULT_PRIMARY_CHANNEL, label: `${IAMSAR_DEFAULT_PRIMARY_CHANNEL} — default sistem` },
+                    { value: '123.1 MHz — on-scene aircraft', label: '123.1 MHz — on-scene aircraft' },
+                    { value: 'VHF Ch 16 (156.8 MHz) — maritime', label: 'VHF Ch 16 (156.8 MHz) — maritime' },
+                    { value: 'Ch 16 + 123.1 MHz (air + surface)', label: 'Ch 16 + 123.1 MHz (air + surface)' },
+                  ], multiGroup.primaryChannel)} />
+                  <p className="text-[10px] font-normal text-slate-500 sm:col-span-2">Pilihan dari default IAMSAR (on-scene 123.1 MHz aircraft; VHF Ch 16 koordinasi awal maritime) — tidak mengetik kanal manual; nilai lama yang tersimpan tetap tersedia sebagai opsi.</p>
+                  <SelectField label="Secondary Communication Channel (opsional)" value={multiGroup.secondaryChannel} onChange={(value) => setMultiGroup((prev) => ({ ...prev, secondaryChannel: value }))} options={withStoredOption([
+                    { value: '', label: '— tidak dipakai' },
+                    { value: 'VHF Ch 16 (156.8 MHz) — maritime', label: 'VHF Ch 16 (156.8 MHz) — maritime' },
+                    { value: '123.1 MHz — on-scene aircraft', label: '123.1 MHz — on-scene aircraft' },
+                  ], multiGroup.secondaryChannel)} />
+                  <SelectField label="SITREP Schedule" value={multiGroup.sitrepSchedule} onChange={(value) => setMultiGroup((prev) => ({ ...prev, sitrepSchedule: value }))} options={withStoredOption([
+                    { value: IAMSAR_DEFAULT_SITREP_SCHEDULE, label: `${IAMSAR_DEFAULT_SITREP_SCHEDULE} — default sistem` },
+                    { value: 'Progress SITREP setiap 30 menit', label: 'Progress SITREP setiap 30 menit' },
+                    { value: 'Progress SITREP setiap 60 menit', label: 'Progress SITREP setiap 60 menit' },
+                    { value: 'SITREP saat ada perubahan signifikan (special SITREP)', label: 'SITREP saat ada perubahan signifikan (special SITREP)' },
+                  ], multiGroup.sitrepSchedule)} />
                 </>}
               </div>
 
               {multiGroup.mode === 'multi' && <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                <h4 className="bg-slate-100 px-3 py-2 text-xs font-bold">Rencana per SRU — terisi otomatis dari worksheet &amp; rekomendasi sistem (ubah bila perlu)</h4>
-                <table className="w-full min-w-[880px] text-left text-[10px]"><thead><tr className="bg-slate-50"><th className="p-2">SRU</th><th className="p-2">Call sign</th><th className="p-2">Altitude (m)</th><th className="p-2">ETA</th><th className="p-2">Commence search</th><th className="p-2">Sequence</th><th className="p-2">Role</th></tr></thead><tbody>
-                  {multiUnits.map((unit) => { const value = unitEdits[unit.id] ?? { callSign:'', searchAltitudeM:0, arrivalTime:'', commenceTime:'', searchSequence:0, searchRole:'' as const }; return <tr key={unit.id} className="border-t"><td className="p-2">{unit.name}<div className="font-mono text-slate-500">{unit.id} · {unit.plan.subAreaId} · {unit.plan.code || 'pola belum dipilih'}</div></td>
-                    <td className="p-2"><input aria-label={`Call sign ${unit.name}`} className="w-28 rounded border border-slate-300 px-1.5 py-1" value={value.callSign} onChange={(e) => updateUnit(unit.id,'callSign',e.target.value)}/></td>
-                    <td className="p-2"><input aria-label={`Altitude ${unit.name}`} className="w-20 rounded border border-slate-300 px-1.5 py-1" type="number" min="0" value={value.searchAltitudeM || ''} onChange={(e) => updateUnit(unit.id,'searchAltitudeM',Number(e.target.value)||0)}/></td>
-                    <td className="p-2"><input aria-label={`ETA ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" type="time" value={value.arrivalTime} onChange={(e) => updateUnit(unit.id,'arrivalTime',e.target.value)}/></td>
-                    <td className="p-2"><input aria-label={`Commence search time ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" type="time" value={value.commenceTime} onChange={(e) => updateUnit(unit.id,'commenceTime',e.target.value)}/></td>
-                    <td className="p-2"><input aria-label={`Search sequence ${unit.name}`} className="w-16 rounded border border-slate-300 px-1.5 py-1" type="number" min="0" value={value.searchSequence || ''} onChange={(e) => updateUnit(unit.id,'searchSequence',Number(e.target.value)||0)}/></td>
-                    <td className="p-2"><select aria-label={`Search role ${unit.name}`} className="rounded border border-slate-300 px-1.5 py-1" value={value.searchRole} onChange={(e) => updateUnit(unit.id,'searchRole',e.target.value as IamsarAssetPatternPlan['searchRole'])}><option value="">Pilih</option><option value="visual">Visual</option><option value="electronic">Electronic</option><option value="surface">Surface</option></select></td>
-                  </tr>; })}
+                <h4 className="bg-slate-100 px-3 py-2 text-xs font-bold">Rencana per SRU — otomatis dari worksheet &amp; kasus AI (tanpa isian manual; pilihan tampil hanya bila data belum ada)</h4>
+                <table className="w-full min-w-[980px] text-left text-[10px]"><thead><tr className="bg-slate-50"><th className="p-2">SRU</th><th className="p-2">Call sign</th><th className="p-2">Altitude</th><th className="p-2">ETA</th><th className="p-2">Commence search</th><th className="p-2">Sequence</th><th className="p-2">Role</th><th className="p-2">Track spacing S</th></tr></thead><tbody>
+                  {multiUnits.map((unit) => {
+                    const value = unitEdits[unit.id] ?? { callSign:'', searchAltitudeM:0, arrivalTime:'', commenceTime:'', searchSequence:0, searchRole:'' as const };
+                    const facility = spacingFacilities.find((f) => f.facilityId === unit.id);
+                    const sKey = `ea.c${facility?.eaColumn ?? 1}.s`;
+                    const sCurrent = (draft[sKey] ?? store.values[sKey] ?? '').trim();
+                    const isAir = ['fixed-wing-aircraft','helicopter'].includes(unit.type);
+                    return <tr key={unit.id} className="border-t align-top"><td className="p-2">{unit.name}<div className="font-mono text-slate-500">{unit.id} · {unit.plan.subAreaId} · {unit.plan.code || 'pola belum dipilih'}</div></td>
+                      <td className="p-2">{value.callSign || unit.name}<div className="text-slate-500">otomatis dari Alokasi Aset / kasus AI</div></td>
+                      <td className="p-2">{!isAir ? '— (SRU laut)' : (unit.plan.searchAltitudeM > 0 ? <span>{unit.plan.searchAltitudeM} m<div className="text-slate-500">otomatis / pilihan planner</div></span> : (
+                        facility && facility.altitudeAlternatives.length > 0 ? <div>
+                          <div className="text-slate-500">pilih baris altitude Tabel N-5/N-6:</div>
+                          {facility.altitudeAlternatives.map((alt) => (
+                            <button key={alt.altitudeFt} type="button" onClick={() => applyAltitudeChoice(facility, alt.altitudeM, alt.altitudeFt)} title={`${alt.sources.join(' ; ')}${alt.recommendedNm !== null ? ` — S ${alt.recommendedNm} NM` : ''}`} className="mt-1 mr-1 inline-block rounded border border-emerald-300 bg-white px-1.5 py-0.5 font-bold text-emerald-900 hover:bg-emerald-50">{alt.altitudeM} m ({alt.altitudeFt} ft){alt.recommendedNm !== null ? ` → S ${alt.recommendedNm}` : ''}</button>
+                          ))}
+                        </div> : <div className="text-amber-800">Sistem mengisi otomatis saat Simpan (baris Tabel N-5/N-6 dengan W terbesar)</div>
+                      ))}</td>
+                      <td className="p-2">{value.arrivalTime || '— otomatis: keberangkatan + Tr Go'}</td>
+                      <td className="p-2">{value.commenceTime || '— otomatis: ETA on-scene'}</td>
+                      <td className="p-2">{value.searchSequence || '— otomatis urut daftar SRU'}</td>
+                      <td className="p-2">{value.searchRole || '— otomatis dari domain SRU'}</td>
+                      <td className="p-2">{sCurrent !== '' ? <span className="font-bold text-emerald-900">{sCurrent} NM</span> : facility && facility.choices.length > 0 ? <div>
+                        {facility.choices.map((choice) => (
+                          <button key={`${choice.kind}-${choice.valueNm}`} type="button" onClick={() => applySpacingChoice(facility, choice)} title={`${choice.reason} — ${choice.reference}`} className={`mr-1 mb-1 inline-block rounded px-1.5 py-0.5 font-bold ${choice.kind === 'nearest-assignable-05' ? 'bg-emerald-700 text-white hover:bg-emerald-600' : 'border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50'}`}>{choice.valueNm} NM{choice.kind === 'nearest-assignable-05' ? ' ★' : ''}</button>
+                        ))}
+                        <div className="text-slate-500">So {facility.soNm !== null ? facility.soNm.toFixed(2) : '—'} NM · W {facility.wNm ?? '—'} NM (App. N → EA baris 9/10)</div>
+                      </div> : <span className="text-amber-800">Menunggu data tabel App. N (visibilitas/objek pencarian) — auto-fill saat Simpan bila tersedia</span>}</td>
+                    </tr>;
+                  })}
                 </tbody></table>
                 {multiGroup.method === 'csc' && <div className="grid gap-2 border-t p-3 sm:grid-cols-2">
                   {/* PARAMETER CSC TERHITUNG OTOMATIS (IAMSAR §5.5.13) —

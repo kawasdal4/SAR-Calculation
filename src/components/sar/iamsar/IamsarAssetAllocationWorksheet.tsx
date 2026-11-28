@@ -83,6 +83,8 @@ import {
   type ExcelGlobalRefFacility,
 } from '@/methods/iamsar/assetPattern';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import { iamsarTrackSpacingFacilityResults } from '@/methods/iamsar/decisionAutoFill';
+import type { IamsarTrackSpacingFacility } from '@/methods/iamsar/iamsarTrackSpacing';
 import IamsarAssetPatternPanel from './IamsarAssetPatternPanel';
 import IamsarMultiUnitPanel from './IamsarMultiUnitPanel';
 import {
@@ -388,8 +390,22 @@ export default function IamsarAssetAllocationWorksheet({
       soNm: formResults.ea?.soByColumn?.[i] ?? null,
       sNm: formResults.ea?.columns?.[i]?.sNm ?? eaColumnSnm(i + 1),
     }));
-     
+
   }, [formResults.ea, formStore.values]);
+
+  // Rantai track spacing S dari tabel/kurva IAMSAR (App. N: Wu × fw × fv = W
+  // → So = W/Co → nearest assignable) — sumber pilihan chip pada field S
+  // (permintaan operator: S tidak menyusahkan user; worksheet Alokasi Aset
+  // memakai S + jarak transit go/back untuk TSF → OSE → Zta).
+  const spacingFacilities = useMemo<IamsarTrackSpacingFacility[]>(() => {
+    const entries = assets.map((asset) => ({
+      asset,
+      plan: plansByAsset[asset.id] ?? null,
+      domain,
+      depTime: depTimeByAsset[asset.id] ?? '',
+    }));
+    return iamsarTrackSpacingFacilityResults(formStore, formResults, entries);
+  }, [assets, plansByAsset, formStore, formResults, domain, depTimeByAsset]);
 
   /**
    * Titik rute efektif satu rencana pola (geometri/Planner Override):
@@ -1117,12 +1133,41 @@ export default function IamsarAssetAllocationWorksheet({
                   />
                 </div>
                 <div>
-                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Track Spacing S (NM)</label>
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Track Spacing S (NM) — pilihan dari tabel IAMSAR</label>
                   <input
                     type="number" step="0.1" min="0" value={activeAsset.sweepWidthNm || ''}
                     onChange={(e) => updateAsset(activeAsset.id, 'sweepWidthNm', Number(e.target.value) || 0)}
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-right font-mono font-bold" suppressHydrationWarning
                   />
+                  {(() => {
+                    const facility = spacingFacilities.find((f) => f.facilityId === activeAsset.id);
+                    if (!facility) return null;
+                    return (
+                      <div className="mt-1">
+                        {facility.currentSNm !== null && (
+                          <span className="block text-[9px] font-semibold text-emerald-800">S EA baris 10 kolom {facility.eaColumn}: {facility.currentSNm} NM — dipakai geometri pola; S aset di atas mengikuti bila kosong.</span>
+                        )}
+                        {!(activeAsset.sweepWidthNm > 0) && facility.choices.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {facility.choices.map((choice) => (
+                              <button
+                                key={`${choice.kind}-${choice.valueNm}`}
+                                type="button"
+                                title={`${choice.reason} — ${choice.reference}`}
+                                onClick={() => updateAsset(activeAsset.id, 'sweepWidthNm', choice.valueNm)}
+                                className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${choice.kind === 'nearest-assignable-05' ? 'bg-emerald-700 text-white hover:bg-emerald-600' : 'border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50'}`}
+                              >
+                                {choice.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {!(activeAsset.sweepWidthNm > 0) && facility.choices.length === 0 && (
+                          <span className="mt-1 block text-[9px] text-amber-800">{facility.errors[0] ?? 'S otomatis dari tabel App. N saat Pusat Keputusan disimpan — visibilitas (zta.visNm) & objek pencarian dibutuhkan.'}</span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="md:col-span-2">
                   <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Sub-Area yang Ditugaskan</label>

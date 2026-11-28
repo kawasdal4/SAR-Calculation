@@ -50,6 +50,12 @@ import {
   recommendIamsarSearchPatterns,
   getIamsarPatternInfo,
 } from './patternsN';
+import {
+  ftFromMeters,
+  parseWeatherBandN7,
+  resolveIamsarTrackSpacing,
+  type IamsarTrackSpacingFacility,
+} from './iamsarTrackSpacing';
 
 /* ============================================================
  * TIPE
@@ -81,10 +87,10 @@ export interface IamsarPlanFillSuggestion {
   reasons: string[];
 }
 
-/** Patch data aset (mis. assignedSubArea) — hanya field yang masih kosong. */
+/** Patch data aset (assignedSubArea / sweepWidthNm) — hanya field yang masih kosong. */
 export interface IamsarAssetPatchSuggestion {
   assetId: string;
-  patch: Partial<Pick<SruAssetInput, 'assignedSubArea'>>;
+  patch: Partial<Pick<SruAssetInput, 'assignedSubArea' | 'sweepWidthNm'>>;
   reason: string;
 }
 
@@ -430,6 +436,62 @@ export function recommendIamsarSubAreaFill(
 }
 
 /* ============================================================
+ * TRACK SPACING S DARI TABEL/KURVA IAMSAR (permintaan operator:
+ * nilai S tidak menyusahkan user — dari Tabel App. N + EA baris 9/10;
+ * worksheet Alokasi Aset memakai S + jarak transit S go/S back untuk
+ * TSF → OSE, dan OSE diteruskan ke worksheet Zta)
+ * ========================================================== */
+
+/**
+ * Rantai S per fasilitas dari kondisi worksheet + Alokasi Aset — hasil penuh
+ * (pilihan + alasan) untuk chip Pusat Keputusan dan saran auto-fill. MURNI.
+ */
+export function iamsarTrackSpacingFacilityResults(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+  entries: IamsarAutoFillAssetEntry[],
+): IamsarTrackSpacingFacility[] {
+  const env = {
+    objectText: `${store.values['id.searchObject'] ?? ''} ${store.values['lw.entry'] ?? ''}`.trim(),
+    visibilityNm: numberOrNull(store.values['zta.visNm']),
+    weatherBand: parseWeatherBandN7(store.values['zta.weather']),
+  };
+  const facilities = entries.slice(0, 5).map(({ asset, plan, domain }, idx) => {
+    // Kolom EA fasilitas (plan.eaColumn menang; fallback urutan daftar).
+    const column = Math.min(5, Math.max(1, plan?.eaColumn || idx + 1));
+    const ztaW = results.zta?.columns[column - 1]?.wNm ?? null;
+    const authoritativeWNm = ztaW !== null && ztaW > 0 ? ztaW : null;
+    const altitudeFt = plan?.searchAltitudeM != null && plan.searchAltitudeM > 0
+      ? ftFromMeters(plan.searchAltitudeM)
+      : numberOrNull(store.values[`zta.c${column}.r7`]);
+    return {
+      facilityId: asset.id,
+      name: asset.name,
+      domain,
+      assetType: String(asset.type),
+      searchSpeedKts: asset.searchSpeedKts,
+      altitudeFt,
+      coNm: results.ea?.co ?? null,
+      authoritativeWNm,
+      eaColumn: column,
+      currentSNm: numberOrNull(store.values[`ea.c${column}.s`]),
+    };
+  });
+  return resolveIamsarTrackSpacing(env, facilities);
+}
+
+/** Band altitude udara dengan W terbesar (deterministik) — null bila nihil. */
+export function pickIamsarAltitudeForLookup(
+  facility: IamsarTrackSpacingFacility,
+): { altitudeFt: number; altitudeM: number; wNm: number | null; recommendedNm: number | null; sources: string[] } | null {
+  if (!facility.needsAltitude) return null;
+  const valid = facility.altitudeAlternatives.filter((a) => a.recommendedNm !== null);
+  if (valid.length === 0) return null;
+  const best = valid.reduce((acc, a) => ((a.wNm ?? 0) > (acc.wNm ?? 0) ? a : acc));
+  return { altitudeFt: best.altitudeFt, altitudeM: best.altitudeM, wNm: best.wNm, recommendedNm: best.recommendedNm, sources: best.sources };
+}
+
+/* ============================================================
  * AGREGATOR UTAMA — kumpulkan SEMUA saran (hanya-empty)
  * ========================================================== */
 
@@ -473,6 +535,42 @@ export function buildIamsarAutoFillSuggestions(ctx: IamsarAutoFillContext): Iams
   // 4) Sub-area: aktifkan + isi fasilitas dari Alokasi Aset / EST.
   const subAreaSuggestions = recommendIamsarSubAreaFill(store, results, entries, persistCsp, persistExit);
   decisions.push(...subAreaSuggestions);
+
+  // 4b) Track spacing S (EA baris 10) dari tabel/kurva IAMSAR — pilihan
+  //     "nearest assignable" terhitung; HANYA kolom KOSONG yang diisi
+  //     (keputusan planner menang). S makanan rantai OSE: S + jarak transit
+  //     go/back (lembar EST) → TSF → OSE → Zta.
+  const planFills: IamsarPlanFillSuggestion[] = [];
+  const assetPatches: IamsarAssetPatchSuggestion[] = [];
+  const spacingFacilities = iamsarTrackSpacingFacilityResults(store, results, entries);
+  for (const facility of spacingFacilities) {
+    const storeKey = `ea.c${facility.eaColumn}.s`;
+    if (!isFilled(store.values[storeKey])) {
+      const altitudePick = pickIamsarAltitudeForLookup(facility);
+      const recommended = facility.recommendedNm ?? altitudePick?.recommendedNm ?? null;
+      if (recommended !== null) {
+        decisions.push({
+          key: storeKey,
+          value: String(recommended),
+          label: `S ${facility.name} = ${recommended} NM (EA baris 10, kolom ${facility.eaColumn})`,
+          reason: altitudePick
+            ? `Lookup Tabel App. N untuk alut udara memakai baris altitude: dipilih ${altitudePick.altitudeM} m (${altitudePick.altitudeFt} ft — baris dengan W terbesar). ${altitudePick.sources.join(' ')} So = W/Co (EA baris 9) → S nearest assignable = ${recommended} NM.`
+            : `Nilai dari tabel/kurva IAMSAR: ${facility.sources.join(' ') || 'W = Zta baris 12'} So = W/Co (EA baris 9) → S = nearest assignable ${recommended} NM (EA baris 10).`,
+          reference: 'IAMSAR Vol II — App. N (Tabel Wu/fw/fv) + App. L-7/L-8 baris 8-10',
+        });
+      }
+    }
+    // S aset (Alokasi Aset) otomatis dari rantai yang sama — worksheet EST
+    // memakai S ini untuk A = (OSE/60) × V cari × S.
+    const spacingAsset = entries.find((entry) => entry.asset.id === facility.facilityId)?.asset;
+    if (spacingAsset && !(spacingAsset.sweepWidthNm > 0) && facility.recommendedNm !== null) {
+      assetPatches.push({
+        assetId: facility.facilityId,
+        patch: { sweepWidthNm: facility.recommendedNm },
+        reason: `Track spacing S ${facility.name} = ${facility.recommendedNm} NM dari tabel/kurva IAMSAR (${facility.sources.join(' ') || 'W = Zta baris 12'}; So = W/Co → nearest assignable) — dipakai lembar EST untuk A = (OSE/60) × V cari × S.`,
+      });
+    }
+  }
 
   // 5) Geometri sub-area SETELAH saran dianggap terisi — sumber rect per SRU.
   const mergedFacilities = (() => {
@@ -521,8 +619,7 @@ export function buildIamsarAutoFillSuggestions(ctx: IamsarAutoFillContext): Iams
   })();
 
   // 6) Patch rencana per SRU (hanya field kosong).
-  const planFills: IamsarPlanFillSuggestion[] = [];
-  const assetPatches: IamsarAssetPatchSuggestion[] = [];
+  const spacingByAsset = new Map(spacingFacilities.map((f) => [f.facilityId, f]));
   for (const { asset, plan, domain, depTime } of entries) {
     const base = plan ?? emptyAssetPatternPlan(asset.id);
     const patch: Partial<IamsarAssetPatternPlan> = {};
@@ -617,6 +714,18 @@ export function buildIamsarAutoFillSuggestions(ctx: IamsarAutoFillContext): Iams
     if (base.transitSpeedBackKts === 0 && asset.transitSpeedKts > 0) {
       patch.transitSpeedBackKts = asset.transitSpeedKts;
       reasons.push(`V transit Back = ${asset.transitSpeedKts} kt (V jelajah Alokasi Aset).`);
+    }
+
+    // Altitude cari (udara) dari baris altitude Tabel N-5/N-6 — lookup Wu
+    // fail-closed tanpa altitude; dipilih baris dengan W terbesar
+    // (deterministik, dari tabel — bukan angka rekaan).
+    const spacingFacility = spacingByAsset.get(asset.id);
+    if (domain === 'udara' && base.searchAltitudeM === 0 && spacingFacility?.needsAltitude) {
+      const altitudePick = pickIamsarAltitudeForLookup(spacingFacility);
+      if (altitudePick && altitudePick.altitudeM > 0) {
+        patch.searchAltitudeM = altitudePick.altitudeM;
+        reasons.push(`searchAltitude = ${altitudePick.altitudeM} m (${altitudePick.altitudeFt} ft) — baris altitude Tabel N-5/N-6 dengan W terbesar (${altitudePick.wNm ?? '—'} NM) yang dibutuhkan lookup Wu (tanpa altitude, Wu fail-closed).`);
+      }
     }
 
     // Arah putar SS/VS.
