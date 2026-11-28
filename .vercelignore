@@ -1,0 +1,20 @@
+# Mencegah upload bengkak saat deploy CLI (limit source 100 MB di Hobby).
+# Build di Vercel hanya butuh source aplikasi; sisanya di-install/generate remote.
+.next
+.vercel
+node_modules
+core
+
+# Folder non-runtime (di-exclude juga dari tracing function di next.config.ts)
+upload
+.uploads
+db
+tests
+docs
+tools
+mini-services
+cloudflare
+scripts
+examples
+*.db
+*.db-journal
