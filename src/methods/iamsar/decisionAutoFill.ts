@@ -1,0 +1,765 @@
+/**
+ * AUTO-FILL KEPUTUSAN IAMSAR — Pusat Keputusan mengisi kekosongan otomatis
+ * (permintaan operator: "rekomendasi dan opsi lain kalau di klik dan disimpan
+ * pada notifikasi keputusan user, langsung otomatis mengisi kekosongan semua
+ * isian worksheet atau keputusan user lain yang masih kosong").
+ *
+ * SUMBER NILAI (semua terverifikasi — TANPA angka rekaan):
+ *  - Worksheet lain      : datum (G.1-G.3, F.1), ASWDVe (ASW), S (EA baris 10),
+ *                          endpoint base line (ea.left/right Lat-Lng), Alokasi
+ *                          Aset (home base, V transit/cari, sweep width),
+ *                          waktu keberangkatan (depTimeByAsset).
+ *  - Ketentuan IAMSAR    : DD vs 4E (Fig L-2/L-3), orientasi legs sejajar arah
+ *                          drift (App. L-13) = arah LKP → Titik Datum, VS semua
+ *                          belokan starboard + sektor 120° (§5.5.3), radius VS
+ *                          pesawat 5-20 NM / kapal 2-5 NM (§5.5.1), kondisi
+ *                          sweep width ideal/normal (App. N Figure N-3/N-4),
+ *                          pembagian sub-area A = V×T×S (App. L-23/L-13).
+ *  - Data kasus AI       : nilai yang diekstraksi asisten masuk lewat store/
+ *                          Alokasi Aset — modul ini hanya MEMBACA store.
+ *
+ * ATURAN MAIN (fail-closed, konsisten dengan modul lain):
+ *  - HANYA field yang masih KOSONG yang diisi — keputusan planner TIDAK pernah
+ *    ditimpa (aturan yang sama dengan withComputedMultiUnitDefaults).
+ *  - Tidak ada data pendukung → TIDAK ada saran (suggestion dilewati, bukan
+ *    dikarang) — sebab tetap tampil sebagai keputusan yang diperlukan.
+ *  - Setiap saran membawa alasan + referensi IAMSAR agar planner bisa
+ *    memverifikasi pada tab IAMSAR Manual.
+ */
+
+import { bearingDeg, distanceNm, type LatLng } from '../../lib/sar/sarCalculations';
+import { calculateSruAsset, type SruAssetInput } from '../../lib/sar/assetAllocation';
+import type { IamsarFormStore } from '../../lib/sar/iamsarFormState';
+import type { IamsarEngineResults } from './forms/types';
+import { iamsarLkpDatumBearing } from '../../lib/sar/iamsarPatternState';
+import { parseDegText } from '../../lib/sar/iamsarWs1State';
+import {
+  splitIamsarSubAreas,
+  type IamsarSubAreaFacility,
+  type IamsarSubAreaGeom,
+} from '../../lib/sar/iamsarSubAreas';
+import {
+  computeAssetPatternGeometry,
+  effectivePlanPoints,
+  emptyAssetPatternPlan,
+  type IamsarAssetPatternPlan,
+} from './assetPattern';
+import { iamsarHemisphereFromLatitude } from './engine/wcK26';
+import type { IamsarCoordinatedPatternMethod } from './multiUnit';
+import {
+  recommendIamsarSearchPatterns,
+  getIamsarPatternInfo,
+} from './patternsN';
+
+/* ============================================================
+ * TIPE
+ * ========================================================== */
+
+export interface IamsarAutoFillAssetEntry {
+  asset: SruAssetInput;
+  plan: IamsarAssetPatternPlan | null;
+  domain: 'udara' | 'laut';
+  /** Waktu keberangkatan "HH:MM" dari Alokasi Aset (depTimeByAsset). */
+  depTime: string;
+}
+
+/** Satu saran nilai store (worksheet/keputusan) dengan alasan + referensi. */
+export interface IamsarDecisionSuggestion {
+  /** Kunci store tujuan (mis. 'ea.datumKind', 'sa.fac.1.name'). */
+  key: string;
+  value: string;
+  label: string;
+  reason: string;
+  reference: string;
+}
+
+/** Patch rencana pattern satu SRU — hanya field yang masih kosong. */
+export interface IamsarPlanFillSuggestion {
+  assetId: string;
+  assetName: string;
+  patch: Partial<IamsarAssetPatternPlan>;
+  reasons: string[];
+}
+
+/** Patch data aset (mis. assignedSubArea) — hanya field yang masih kosong. */
+export interface IamsarAssetPatchSuggestion {
+  assetId: string;
+  patch: Partial<Pick<SruAssetInput, 'assignedSubArea'>>;
+  reason: string;
+}
+
+export interface IamsarAutoFillSuggestions {
+  /** Saran nilai store (datumKind, fsMode, map.domain, areaShape, sa.fac.*). */
+  decisions: IamsarDecisionSuggestion[];
+  /** Patch rencana pattern per SRU (code, orientasi, dimensi, transit). */
+  planFills: IamsarPlanFillSuggestion[];
+  /** Patch data aset (assignedSubArea). */
+  assetPatches: IamsarAssetPatchSuggestion[];
+  /** Mode Operation Group dari jumlah SRU (null = sudah dikonfigurasi). */
+  groupMode: { value: 'single' | 'multi'; reason: string } | null;
+  /** Kemiringan (orientasi) search pattern: arah LKP → Titik Datum / area. */
+  patternOrientationDeg: { value: number; source: string } | null;
+  /** Arah putar SS/VS (VS = starboard §5.5.3; SS = default sistem). */
+  turnDirection: { value: 'right' | 'left'; reason: string; reference: string } | null;
+  /** Parameter sektor VS (§5.5.1/§5.5.3) bila pola VS dipilih. */
+  vsSector: { sectorAngleDeg: number; sectorLegLengthNm: number; sectorLegCount: number; reason: string } | null;
+  /** SRU otomatis untuk worksheet Search Pattern tunggal (bila belum pilih). */
+  sruSelection: { value: string; reason: string } | null;
+}
+
+export interface IamsarAutoFillContext {
+  store: IamsarFormStore;
+  results: IamsarEngineResults;
+  /** Entri Alokasi Aset (persist) — plan boleh null (belum dibuat). */
+  entries: IamsarAutoFillAssetEntry[];
+  /** CSP/Exit global persist (fallback perhitungan OSE per aset). */
+  persistCsp: LatLng | null;
+  persistExit: LatLng | null;
+  /** Operation Group SUDAH dikonfigurasi planner (raw localStorage ada)? */
+  operationGroupConfigured: boolean;
+  /** Metode koordinasi CSC aktif → aircraft CS, vessel mengikuti sumbu utama. */
+  coordinatedMethod: string;
+}
+
+/* ============================================================
+ * HELPER KECIL
+ * ========================================================== */
+
+const isFilled = (raw: string | undefined | null): boolean => raw != null && String(raw).trim() !== '' && String(raw).trim() !== '-';
+
+const norm360 = (deg: number): number => ((deg % 360) + 360) % 360;
+
+/** "HH:MM" → menit sejak 00:00 (null bila tidak valid). */
+export function parseHmMinutes(value: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((value ?? '').trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(min) || h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+
+/** Menit sejak 00:00 → "HH:MM" (mod 24 jam). */
+export function formatHmMinutes(totalMinutes: number): string {
+  const wrapped = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const h = Math.floor(wrapped / 60);
+  const min = wrapped % 60;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/* ============================================================
+ * RUTE TRANSIT (garis putus-putus peta) — Tr Go = Departure → CSP,
+ * Tr Back = Exit → Return (EST: Tr masuk TSF; master prompt §7/§8).
+ * Fungsi MURNI — dipakai overlay peta (multi-unit & pola tunggal) dan test.
+ * ========================================================== */
+
+export const IAMSAR_TRANSIT_COLOR_GO = '#475569';
+export const IAMSAR_TRANSIT_COLOR_BACK = '#a16207';
+
+export const IAMSAR_TRANSIT_SOURCE = 'EST worksheet Tr Go/Tr Back — Tr Go = Departure → CSP, Tr Back = Exit → Return (masuk TSF/EST; garis putus-putus = rute transit, bukan area pencarian)';
+
+export interface IamsarTransitLine {
+  kind: 'Tr Go' | 'Tr Back';
+  name: string;
+  from: LatLng;
+  to: LatLng;
+  dirDegT: number;
+  distNm: number;
+  /** Menit tempuh @ kecepatan transit (null bila kecepatan belum ada). */
+  minutes: number | null;
+  color: string;
+  label: string;
+  /** Marker titik ujung rute (Departure untuk Tr Go, Return untuk Tr Back). */
+  endpointMarker: { position: LatLng; label: string };
+  source: string;
+}
+
+const fmtMapNm = (v: number): string => {
+  const rounded = Math.round(v * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+};
+
+/**
+ * Bangun satu garis transit. Null bila jarak ≈ 0 (departure = CSP) —
+ * tanpa garis kosong, tanpa angka rekaan.
+ */
+export function buildIamsarTransitLine(
+  kind: 'Tr Go' | 'Tr Back',
+  name: string,
+  from: LatLng,
+  to: LatLng,
+  speedKts: number,
+): IamsarTransitLine | null {
+  const distNm = distanceNm(from, to);
+  if (!(distNm > 0.01)) return null;
+  const minutes = speedKts > 0 ? Math.round((distNm / speedKts) * 60) : null;
+  const color = kind === 'Tr Go' ? IAMSAR_TRANSIT_COLOR_GO : IAMSAR_TRANSIT_COLOR_BACK;
+  const dirDegT = norm360(bearingDeg(from, to));
+  const label = `${kind} · ${name} - ${Math.round(dirDegT)}°/${fmtMapNm(distNm)} nm${minutes !== null ? ` · ${minutes} min` : ''}`;
+  return {
+    kind,
+    name,
+    from,
+    to,
+    dirDegT,
+    distNm,
+    minutes,
+    color,
+    label,
+    endpointMarker: {
+      position: kind === 'Tr Go' ? from : to,
+      label: `${kind === 'Tr Go' ? 'Departure' : 'Return'} · ${name}`,
+    },
+    source: IAMSAR_TRANSIT_SOURCE,
+  };
+}
+
+/* ============================================================
+ * METODE KOORDINASI (dipindah dari IamsarDecisionCenter — satu
+ * sumber untuk dialog & auto-fill)
+ * ========================================================== */
+
+export interface CoordinatedRecommendation {
+  method: IamsarCoordinatedPatternMethod;
+  reason: string;
+}
+
+/** Rekomendasi Coordinated Search Pattern dari komposisi SRU (IAMSAR Vol II
+ *  §5.5.12–5.5.13 CSC air–surface; §5.5.8–5.5.10 parallel multi-unit surface). */
+export function recommendCoordinatedMethod(
+  assetEntries: IamsarAutoFillAssetEntry[],
+  patternCode: string,
+): CoordinatedRecommendation | null {
+  const aircraftCount = assetEntries.filter(({ domain }) => domain === 'udara').length;
+  const vesselCount = assetEntries.filter(({ domain }) => domain === 'laut').length;
+  if (aircraftCount >= 1 && vesselCount >= 1) {
+    if (patternCode === 'CSC') return { method: 'csc', reason: 'Pola CSC dipilih pada Search Pattern — CSC (Creeping line search, coordinated) IAMSAR §5.5.12–5.5.13.' };
+    return { method: 'independent-sector', reason: 'Aircraft dan vessel menutup sub-area masing-masing (Independent Sector) — paling aman tanpa manuver gabungan.' };
+  }
+  if (vesselCount >= 2) return { method: 'surface-parallel', reason: 'Beberapa fasilitas laut tanpa aircraft — Surface Parallel Tracks (IAMSAR §5.5.8–5.5.10).' };
+  if (aircraftCount >= 1) return { method: 'electronic-visual', reason: 'Hanya aircraft pada Alokasi Aset — kombinasi deteksi electronic + visual.' };
+  return null;
+}
+
+/* ============================================================
+ * SARAN KEPUTUSAN STORE (hanya bila field masih kosong)
+ * ========================================================== */
+
+/**
+ * Jenis datum (ea.datumKind) dari kondisi engine Datum:
+ *  - endpoint base line ea.left/right terisi → 'line' (App. L-13);
+ *  - DD > 0 tanpa base line → datum menyebar divergence → 'leeway' (App. L-12);
+ *  - datum tunggal (DD ≈ 0) → 'point'.
+ */
+export function recommendIamsarDatumKind(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): IamsarDecisionSuggestion | null {
+  if (isFilled(store.values['ea.datumKind'])) return null;
+  const leftLat = parseDegText(store.values['ea.leftLat'] ?? '');
+  const leftLng = parseDegText(store.values['ea.leftLng'] ?? '');
+  const rightLat = parseDegText(store.values['ea.rightLat'] ?? '');
+  const rightLng = parseDegText(store.values['ea.rightLng'] ?? '');
+  if (leftLat !== null && leftLng !== null && rightLat !== null && rightLng !== null) {
+    return {
+      key: 'ea.datumKind', value: 'line', label: 'Line Datum',
+      reason: 'Endpoint base line terisi pada worksheet EA (left/right Lat-Lng) — area menyebar sepanjang datum line.',
+      reference: 'IAMSAR Vol II App. L-13 (line datum)',
+    };
+  }
+  const ddNm = results.datum?.ddNm ?? null;
+  const datumExists = Boolean(results.datum?.datumLeft || results.datum?.datumRight);
+  if (datumExists && ddNm !== null && ddNm > 0.05) {
+    return {
+      key: 'ea.datumKind', value: 'leeway', label: 'Area Datum (leeway)',
+      reason: `Divergence leeway menghasilkan dua datum terpisah (DD ${ddNm.toFixed(1)} NM > 0, Datum F.1/G.3) — datum menyebar mengikuti drift angin.`,
+      reference: 'IAMSAR Vol II App. L-12 (datum distribution — Fig L-2/L-3)',
+    };
+  }
+  if (datumExists) {
+    return {
+      key: 'ea.datumKind', value: 'point', label: 'Point Datum',
+      reason: 'Datum tunggal terhitung pada Worksheet Datum (G.1) tanpa pemisahan divergence berarti — satu perkiraan posisi.',
+      reference: 'IAMSAR Vol II App. L-11 / §5.5.4 (point datum)',
+    };
+  }
+  return null;
+}
+
+/**
+ * Kondisi sweep width (ea.fsMode) dari indikator lingkungan: arus angin
+ * efektif ASWDVe (worksheet ASW) + TAF alut udara. Ideal = laut tenang
+ * (ASWDVe kecil) tanpa cuaca menurun; selain itu normal (App. N).
+ */
+export function recommendIamsarFsMode(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+  entries: IamsarAutoFillAssetEntry[],
+): IamsarDecisionSuggestion | null {
+  if (isFilled(store.values['ea.fsMode'])) return null;
+  const aswdVeKts = results.datumInput?.aswdVeKts ?? null;
+  if (aswdVeKts === null) return null;
+  const degradedTaf = entries.some(({ asset, domain }) =>
+    domain === 'udara' && (asset.tafCondition === 'inter' || asset.tafCondition === 'tempo'));
+  const value = aswdVeKts < 0.5 && !degradedTaf ? 'ideal' : 'normal';
+  return {
+    key: 'ea.fsMode', value, label: value === 'ideal' ? 'Ideal conditions' : 'Normal conditions',
+    reason: `Arus angin efektif ASWDVe ${aswdVeKts.toFixed(2)} kts (worksheet ASW/ASWDVe)${degradedTaf ? ' + TAF INTER/TEMPO alut udara' : ''} → kondisi ${value}.`,
+    reference: 'IAMSAR Vol II App. N — Figure N-3/N-4 (ideal vs normal conditions)',
+  };
+}
+
+/** Domain peta (map.domain): ada SRU laut → media peta laut. */
+export function recommendIamsarMapDomain(
+  store: IamsarFormStore,
+  entries: IamsarAutoFillAssetEntry[],
+): IamsarDecisionSuggestion | null {
+  if (isFilled(store.values['map.domain'])) return null;
+  const hasVessel = entries.some(({ domain }) => domain === 'laut');
+  if (!hasVessel) return null;
+  return {
+    key: 'map.domain', value: 'laut', label: 'Peta laut',
+    reason: 'Alokasi Aset memuat SRU laut — media plot utama mengikuti area operasi maritim.',
+    reference: 'IAMSAR Vol III (UPS/media) — media mengikuti area operasi',
+  };
+}
+
+/**
+ * Bentuk area leeway (ea.areaShape) dari aturan tercetak App. L-12:
+ * DD < 4E → single rectangle (Fig L-2); DD > 4E → two squares (Fig L-3).
+ */
+export function recommendIamsarAreaShape(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+  datumKind: string,
+): IamsarDecisionSuggestion | null {
+  if (datumKind !== 'leeway' || isFilled(store.values['ea.areaShape'])) return null;
+  const ddNm = results.datum?.ddNm ?? null;
+  const eNm = results.datum?.e?.E ?? null;
+  if (ddNm === null || eNm === null || !(eNm > 0)) return null;
+  const value = ddNm < 4 * eNm ? 'rectangle' : 'squares';
+  return {
+    key: 'ea.areaShape', value, label: value === 'rectangle' ? 'Rectangle — satu kotak panjang' : 'Two squares — dua kotak',
+    reason: `DD ${ddNm.toFixed(1)} NM vs 4×E ${(4 * eNm).toFixed(1)} NM → ${value === 'rectangle' ? 'single rectangle (Fig L-2)' : 'two squares (Fig L-3)'}.`,
+    reference: 'IAMSAR Vol II App. L-12 (teks/caption Fig L-2/L-3)',
+  };
+}
+
+/**
+ * Kemiringan (orientasi) search pattern — permintaan operator: dari arah
+ * LKP → Titik Datum. Prioritas: orientasi search area (ea.orientation, yang
+ * sendirinya otomatis dari arah drift) → fallback arah LKP → Datum langsung
+ * (iamsarLkpDatumBearing). Null bila tidak ada sumber.
+ */
+export function recommendIamsarPatternOrientation(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): { value: number; source: string } | null {
+  const eaRaw = parseFloat((store.values['ea.orientation'] ?? '').trim());
+  if (Number.isFinite(eaRaw) && eaRaw >= 0 && eaRaw < 360) {
+    return { value: norm360(eaRaw), source: 'orientasi search area (ea.orientation — legs sejajar arah drift, App. L-13)' };
+  }
+  const bearing = iamsarLkpDatumBearing(store, results).bearingDegT;
+  if (bearing !== null) {
+    return { value: norm360(bearing), source: 'arah LKP → Titik Datum (kemiringan mengikuti arah drift — App. L-13)' };
+  }
+  return null;
+}
+
+/* ============================================================
+ * SUB-AREA (sa.enabled + sa.fac.*) — pembagian area per SRU
+ * ========================================================== */
+
+/**
+ * Saran pembagian sub-area: aktifkan panel Sub-area (sa.enabled) + isi
+ * fasilitas dari data Alokasi Aset (nama, V cari, S sweep width, T = EST
+ * on-scene × 85%). Hanya field kosong yang diisi.
+ */
+export function recommendIamsarSubAreaFill(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+  entries: IamsarAutoFillAssetEntry[],
+  persistCsp: LatLng | null,
+  persistExit: LatLng | null,
+): IamsarDecisionSuggestion[] {
+  const suggestions: IamsarDecisionSuggestion[] = [];
+  if (entries.length === 0 || entries.length > 4) return suggestions;
+  if (!(results.ea?.lengthNm && results.ea.widthNm)) return suggestions;
+  if (!isFilled(store.values['sa.enabled'])) {
+    suggestions.push({
+      key: 'sa.enabled', value: 'ya', label: 'Aktifkan pembagian sub-area',
+      reason: `Area ${results.ea.lengthNm.toFixed(1)} × ${results.ea.widthNm.toFixed(1)} NM dengan ${entries.length} SRU — pembagian per fasilitas A = V×T×S.`,
+      reference: 'IAMSAR Vol II App. L-23/L-13 (sub-area per fasilitas)',
+    });
+  }
+  entries.slice(0, 4).forEach(({ asset }, idx) => {
+    const i = idx + 1;
+    if (!isFilled(store.values[`sa.fac.${i}.name`])) {
+      suggestions.push({
+        key: `sa.fac.${i}.name`, value: asset.name, label: `Fasilitas ${i} = ${asset.name}`,
+        reason: 'Nama fasilitas dari lembar Alokasi Aset (pemilik rencana pattern).',
+        reference: 'IAMSAR Vol II App. L-23 (identity of facility)',
+      });
+    }
+    if (!isFilled(store.values[`sa.fac.${i}.v`]) && asset.searchSpeedKts > 0) {
+      suggestions.push({
+        key: `sa.fac.${i}.v`, value: String(asset.searchSpeedKts), label: `V ${asset.name} = ${asset.searchSpeedKts} kt`,
+        reason: 'Kecepatan cari (V) dari lembar Alokasi Aset.',
+        reference: 'IAMSAR Vol II App. L-23 baris 3 (speed of the search facility)',
+      });
+    }
+    if (!isFilled(store.values[`sa.fac.${i}.s`]) && asset.sweepWidthNm > 0) {
+      suggestions.push({
+        key: `sa.fac.${i}.s`, value: String(asset.sweepWidthNm), label: `S ${asset.name} = ${asset.sweepWidthNm} NM`,
+        reason: 'Track spacing S rencana dari lembar Alokasi Aset (fallback sweep width aset).',
+        reference: 'IAMSAR Vol II App. L-23 baris 10 (nearest assignable track spacing)',
+      });
+    }
+    if (!isFilled(store.values[`sa.fac.${i}.t`]) && persistCsp && persistExit) {
+      const calc = calculateSruAsset(asset, persistCsp, persistExit);
+      if (calc.effectiveSearchHours > 0) {
+        suggestions.push({
+          key: `sa.fac.${i}.t`, value: calc.effectiveSearchHours.toFixed(2), label: `T ${asset.name} = ${calc.effectiveSearchHours.toFixed(2)} jam`,
+          reason: `Endurance efektif on-scene = (endurance − TSF) × 85% (TSF ${calc.totalSafetyFuelMinutes?.toFixed(0) ?? '—'} menit).`,
+          reference: 'IAMSAR Vol III EST — on-scene endurance × 85% (App. L-23 baris 6)',
+        });
+      }
+    }
+  });
+  return suggestions;
+}
+
+/* ============================================================
+ * AGREGATOR UTAMA — kumpulkan SEMUA saran (hanya-empty)
+ * ========================================================== */
+
+/**
+ * Hitung seluruh saran auto-fill dari kondisi worksheet + Alokasi Aset.
+ * MURNI — tidak menulis state; pemanggil (Pusat Keputusan) yang menerapkan.
+ */
+export function buildIamsarAutoFillSuggestions(ctx: IamsarAutoFillContext): IamsarAutoFillSuggestions {
+  const { store, results, entries, persistCsp, persistExit, operationGroupConfigured } = ctx;
+  const decisions: IamsarDecisionSuggestion[] = [];
+
+  // 1) Jenis datum → menentukan saran turunan lain.
+  const datumSuggestion = recommendIamsarDatumKind(store, results);
+  const datumKind = datumSuggestion?.value ?? (store.values['ea.datumKind'] ?? '').trim();
+  if (datumSuggestion) decisions.push(datumSuggestion);
+  if (datumKind) {
+    const fsMode = recommendIamsarFsMode(store, results, entries);
+    if (fsMode) decisions.push(fsMode);
+    const domain = recommendIamsarMapDomain(store, entries);
+    if (domain) decisions.push(domain);
+    const shape = recommendIamsarAreaShape(store, results, datumKind);
+    if (shape) decisions.push(shape);
+  }
+
+  // 2) Kemiringan pola (arah LKP → Datum / orientasi area).
+  const patternOrientationDeg = recommendIamsarPatternOrientation(store, results);
+
+  // 3) Rekomendasi pola dari data worksheet (katalog §5.5).
+  const recommendedPatternCode = (() => {
+    const list = recommendIamsarSearchPatterns({
+      datumKind,
+      datumAvailable: Boolean(results.datum?.datumLeft || results.datum?.datumRight),
+      areaLengthNm: results.ea?.lengthNm ?? 0,
+      areaWidthNm: results.ea?.widthNm ?? 0,
+      aircraftCount: entries.filter(({ domain }) => domain === 'udara').length,
+      vesselCount: entries.filter(({ domain }) => domain === 'laut').length,
+    });
+    return list.find((item) => item.fit === 'recommended')?.code ?? null;
+  })();
+
+  // 4) Sub-area: aktifkan + isi fasilitas dari Alokasi Aset / EST.
+  const subAreaSuggestions = recommendIamsarSubAreaFill(store, results, entries, persistCsp, persistExit);
+  decisions.push(...subAreaSuggestions);
+
+  // 5) Geometri sub-area SETELAH saran dianggap terisi — sumber rect per SRU.
+  const mergedFacilities = (() => {
+    const apply = new Map(subAreaSuggestions.map((s) => [s.key, s.value]));
+    const valueFor = (key: string): string => apply.get(key) ?? (store.values[key] ?? '');
+    const facilities: IamsarSubAreaFacility[] = [];
+    for (let i = 1; i <= 4; i += 1) {
+      const name = valueFor(`sa.fac.${i}.name`).trim();
+      const v = parseFloat(valueFor(`sa.fac.${i}.v`));
+      const t = parseFloat(valueFor(`sa.fac.${i}.t`));
+      const s = parseFloat(valueFor(`sa.fac.${i}.s`));
+      if (!name && !Number.isFinite(v)) continue;
+      facilities.push({
+        name: name || `SRU ${i}`,
+        vKts: Number.isFinite(v) ? v : 0,
+        tHours: Number.isFinite(t) ? t : 0,
+        sNm: Number.isFinite(s) && s > 0 ? s : null,
+        soNm: results.ea?.soByColumn?.[i - 1] ?? null,
+      });
+    }
+    return facilities;
+  })();
+  const areaOrientationRaw = parseFloat((store.values['ea.orientation'] ?? '').trim());
+  const areaOrientation = Number.isFinite(areaOrientationRaw) && areaOrientationRaw >= 0 && areaOrientationRaw < 360
+    ? areaOrientationRaw
+    : (patternOrientationDeg?.value ?? null);
+  const subAreas: IamsarSubAreaGeom[] = (() => {
+    if (areaOrientation === null) return [];
+    if (!(results.ea?.lengthNm && results.ea.widthNm)) return [];
+    if (!results.datum?.datumLeft && !results.datum?.datumRight) return [];
+    const datumMid = results.datum?.datumLeft && results.datum?.datumRight
+      ? {
+          lat: (results.datum.datumLeft.lat + results.datum.datumRight.lat) / 2,
+          lng: (results.datum.datumLeft.lng + results.datum.datumRight.lng) / 2,
+        }
+      : results.datum?.datumLeft ?? results.datum?.datumRight ?? null;
+    if (!datumMid) return [];
+    const split = splitIamsarSubAreas({
+      center: datumMid,
+      lengthNm: results.ea.lengthNm,
+      widthNm: results.ea.widthNm,
+      orientationDegT: areaOrientation,
+      facilities: mergedFacilities,
+    });
+    return split.subAreas;
+  })();
+
+  // 6) Patch rencana per SRU (hanya field kosong).
+  const planFills: IamsarPlanFillSuggestion[] = [];
+  const assetPatches: IamsarAssetPatchSuggestion[] = [];
+  for (const { asset, plan, domain, depTime } of entries) {
+    const base = plan ?? emptyAssetPatternPlan(asset.id);
+    const patch: Partial<IamsarAssetPatternPlan> = {};
+    const reasons: string[] = [];
+
+    // Sub-area rect milik SRU ini (cocokkan eaColumn / nama / urutan).
+    const subArea = (() => {
+      if (subAreas.length === 0) return null;
+      const byColumn = base.eaColumn >= 1
+        ? mergedFacilities[base.eaColumn - 1]?.name ?? null : null;
+      if (byColumn) {
+        const hit = subAreas.find((sa) => sa.facilityName === byColumn);
+        if (hit) return hit;
+      }
+      const byName = subAreas.find((sa) => sa.facilityName.trim().toLowerCase() === asset.name.trim().toLowerCase());
+      if (byName) return byName;
+      const idx = mergedFacilities.findIndex((f) => f.name.trim().toLowerCase() === asset.name.trim().toLowerCase());
+      const byOrder = idx >= 0 ? subAreas.filter((sa) => sa.facilityName === mergedFacilities[idx].name)[0] ?? null : null;
+      return byOrder;
+    })();
+
+    // Kode pola: CSC → aircraft CS; selain itu pola rekomendasi §5.5.
+    if (base.code === '' && recommendedPatternCode) {
+      if (ctx.coordinatedMethod === 'csc' && domain === 'udara') {
+        patch.code = 'CS';
+        reasons.push('code = CS — aircraft pada CSC (§5.5.12–5.5.13: pesawat CS, kapal menyusuri sumbu utama).');
+      } else if (ctx.coordinatedMethod === 'csc' && domain === 'laut') {
+        reasons.push('code dibiarkan kosong — track kapal CSC digambar dari sumbu utama CS aircraft (§5.5.13), bukan pola CS terpisah.');
+      } else {
+        patch.code = recommendedPatternCode;
+        reasons.push(`code = ${recommendedPatternCode} — ${getIamsarPatternInfo(recommendedPatternCode).name} (${getIamsarPatternInfo(recommendedPatternCode).reference}).`);
+      }
+    }
+    const effectiveCode = patch.code ?? base.code;
+
+    // Orientasi pola = kemiringan otomatis (arah drift / LKP → Datum).
+    if (base.orientationDeg === 0 && patternOrientationDeg) {
+      patch.orientationDeg = Math.round(patternOrientationDeg.value * 10) / 10;
+      reasons.push(`orientation = ${patch.orientationDeg}°T — ${patternOrientationDeg.source}.`);
+    }
+
+    // Dimensi + pusat dari rect sub-area; fallback area penuh bila 1 SRU.
+    if (base.center === null && base.lengthNm === 0 && base.widthNm === 0) {
+      if (subArea) {
+        patch.center = subArea.center;
+        patch.lengthNm = subArea.lengthNm;
+        patch.widthNm = subArea.widthNm;
+        reasons.push(`center/dimensi = sub-area ${subArea.designation} (${subArea.lengthNm.toFixed(1)} × ${subArea.widthNm.toFixed(1)} NM) — pembagian A = V×T×S (App. L-23).`);
+      } else if (entries.length === 1 && results.ea?.lengthNm && results.ea.widthNm && areaOrientation !== null && datumMidFor(results)) {
+        patch.center = datumMidFor(results)!;
+        patch.lengthNm = results.ea.lengthNm;
+        patch.widthNm = results.ea.widthNm;
+        reasons.push('center/dimensi = kotak search area penuh (EA baris 14) — satu SRU menutup seluruh area.');
+      }
+    }
+
+    // Sub-area designation + link kolom EA.
+    if (subArea && (base.subAreaId === '-' || base.subAreaId === '')) {
+      patch.subAreaId = subArea.designation;
+      reasons.push(`subAreaId = ${subArea.designation} — designation hasil pembagian sub-area (App. L-23).`);
+      if (!isFilled(asset.assignedSubArea ?? '')) {
+        assetPatches.push({
+          assetId: asset.id,
+          patch: { assignedSubArea: subArea.designation },
+          reason: `assignedSubArea = ${subArea.designation} — penugasan mengikuti pembagian sub-area (App. L-23).`,
+        });
+      }
+    }
+    if (base.eaColumn === 0 && subArea) {
+      const idx = mergedFacilities.findIndex((f) => f.name === subArea.facilityName);
+      if (idx >= 0) {
+        patch.eaColumn = idx + 1;
+        reasons.push(`eaColumn = ${idx + 1} — S final diambil dari baris 10 kolom EA fasilitas ini.`);
+      }
+    }
+
+    // Rute transit: departure/return default pangkalan + V transit aset.
+    if (base.departurePos === null && asset.homeBasePos) {
+      patch.departurePos = asset.homeBasePos;
+      patch.departureName = asset.homeBaseName || 'Pangkalan';
+      reasons.push(`departure = ${asset.homeBaseName || 'pangkalan'} (Alokasi Aset — Tr Go = departure → CSP).`);
+    }
+    if (base.returnPos === null && asset.homeBasePos) {
+      patch.returnPos = asset.homeBasePos;
+      patch.returnName = asset.homeBaseName || 'Pangkalan';
+      reasons.push(`return = ${asset.homeBaseName || 'pangkalan'} (Alokasi Aset — Tr Back = exit → return).`);
+    }
+    if (base.transitSpeedGoKts === 0 && asset.transitSpeedKts > 0) {
+      patch.transitSpeedGoKts = asset.transitSpeedKts;
+      reasons.push(`V transit Go = ${asset.transitSpeedKts} kt (V jelajah Alokasi Aset — bukan V cari).`);
+    }
+    if (base.transitSpeedBackKts === 0 && asset.transitSpeedKts > 0) {
+      patch.transitSpeedBackKts = asset.transitSpeedKts;
+      reasons.push(`V transit Back = ${asset.transitSpeedKts} kt (V jelajah Alokasi Aset).`);
+    }
+
+    // Arah putar SS/VS.
+    if (effectiveCode === 'SS' || effectiveCode === 'VS') {
+      const lat = results.datum?.datumLeft?.lat ?? results.datum?.datumRight?.lat ?? null;
+      const hemi = iamsarHemisphereFromLatitude(lat);
+      if (base.turnDirection === '') {
+        if (effectiveCode === 'VS') {
+          patch.turnDirection = 'right';
+          reasons.push('turnDirection = right — semua belokan VS ke starboard (§5.5.3).');
+        } else {
+          patch.turnDirection = 'right';
+          reasons.push(`turnDirection = right — default sistem (belahan ${hemi || '—'}); arah putar SS adalah pilihan planner (§5.5.4–5.5.5).`);
+        }
+      }
+    }
+
+    // Parameter sektor VS (§5.5.1/§5.5.3).
+    if (effectiveCode === 'VS' && base.sectorAngleDeg === 0) {
+      const radius = recommendSectorLegLength(results.ea?.widthNm ?? 0, domain);
+      if (radius !== null) {
+        patch.sectorAngleDeg = 120;
+        patch.sectorLegCount = 3;
+        patch.sectorLegLengthNm = radius;
+        reasons.push(`VS sector = 120°, 3 leg, radius ${radius} NM (radius ${domain === 'udara' ? 'pesawat 5-20' : 'kapal 2-5'} NM — §5.5.1; sektor 120° §5.5.3).`);
+      }
+    }
+
+    // ETA/commence dari waktu keberangkatan + Tr Go (master prompt §5.1/§7).
+    // Geometri pola bisa gagal bila S belum tersedia → fail-closed (tanpa ETA).
+    const eta = (() => {
+      const depMin = parseHmMinutes(depTime);
+      if (depMin === null) return null;
+      try {
+        const working: IamsarAssetPatternPlan = { ...base, ...patch };
+        if (!working.center || !(working.lengthNm > 0) || !isFilled(working.code)) return null;
+        // S untuk estimasi Tr Go: EA baris 10 → preliminary plan → sweep width
+        // aset (estimasi saja — TIDAK ditulis ke rencana; S final tetap EA).
+        const eaS = working.eaColumn >= 1 ? numberOrNull(store.values[`ea.c${working.eaColumn}.s`]) : null;
+        const sNm = eaS
+          ?? (working.prelimSnm > 0 ? working.prelimSnm : null)
+          ?? (asset.sweepWidthNm > 0 ? asset.sweepWidthNm : null);
+        const geometry = computeAssetPatternGeometry(working, sNm);
+        const points = effectivePlanPoints(working, geometry, sNm);
+        if (!points.csp) return null;
+        const departure = working.departurePos ?? asset.homeBasePos ?? null;
+        if (!departure) return null;
+        const goSpeed = working.transitSpeedGoKts > 0 ? working.transitSpeedGoKts : asset.transitSpeedKts;
+        if (!(goSpeed > 0)) return null;
+        const goNm = distanceNm(departure, points.csp);
+        const minutes = (goNm / goSpeed) * 60;
+        return { arrival: formatHmMinutes(depMin + minutes), goMinutes: Math.round(minutes), goNm };
+      } catch {
+        return null;
+      }
+    })();
+    if (eta) {
+      if (base.arrivalTime === '') {
+        patch.arrivalTime = eta.arrival;
+        reasons.push(`ETA = keberangkatan ${depTime} + Tr Go ${eta.goNm.toFixed(1)} NM (${eta.goMinutes} menit @ V transit) = ${eta.arrival}.`);
+      }
+      if (base.commenceTime === '') {
+        patch.commenceTime = eta.arrival;
+        reasons.push(`commence search = ETA on-scene ${eta.arrival} — pencarian mulai saat tiba di CSP (disesuaikan planner bila ada persiapan).`);
+      }
+    }
+
+    if (Object.keys(patch).length > 0) {
+      planFills.push({ assetId: asset.id, assetName: asset.name, patch, reasons });
+    }
+  }
+
+  // 7) Mode Operation Group dari jumlah SRU (hanya bila belum dikonfigurasi).
+  const groupMode = !operationGroupConfigured && entries.length > 0
+    ? {
+        value: entries.length >= 2 ? ('multi' as const) : ('single' as const),
+        reason: `${entries.length} SRU terdaftar pada Alokasi Aset — ${entries.length >= 2 ? 'Multi-unit Search Planning' : 'single-unit'}.`,
+      }
+    : null;
+
+  // 8) SRU otomatis untuk pola tunggal (bila belum memilih).
+  const sruSelection = (() => {
+    if (entries.length === 0) return null;
+    const withSequence = [...entries].sort((a, b) =>
+      (a.plan?.searchSequence || 99) - (b.plan?.searchSequence || 99));
+    const pick = entries.length === 1 ? entries[0] : withSequence[0];
+    return {
+      value: `${pick.domain}:${pick.asset.id}`,
+      reason: entries.length === 1
+        ? 'Satu-satunya SRU pada Alokasi Aset — tidak ada pilihan lain.'
+        : `SRU dengan search sequence terdepan (Alokasi Aset) — pola tunggal digambar untuk SRU ini.`,
+    };
+  })();
+
+  // 9) Arah putar & sektor untuk worksheet pola tunggal (dialog).
+  const turnDirection = (() => {
+    const lat = results.datum?.datumLeft?.lat ?? results.datum?.datumRight?.lat ?? null;
+    const hemi = iamsarHemisphereFromLatitude(lat);
+    return {
+      value: 'right' as const,
+      reason: `VS: semua belokan starboard (§5.5.3${hemi ? `; belahan ${hemi}` : ''}). SS: default sistem — pilihan planner.`,
+      reference: 'IAMSAR Vol II §5.5.3 (VS) / §5.5.4–5.5.5 (SS)',
+    };
+  })();
+  const vsSector = (() => {
+    const radius = recommendSectorLegLength(results.ea?.widthNm ?? 0, entries.some(({ domain }) => domain === 'udara') ? 'udara' : 'laut');
+    if (radius === null) return null;
+    return {
+      sectorAngleDeg: 120,
+      sectorLegLengthNm: radius,
+      sectorLegCount: 3,
+      reason: `Sektor 120°, 3 leg, radius ${radius} NM (batas radius §5.5.1; sektor 120° §5.5.3).`,
+    };
+  })();
+
+  return {
+    decisions,
+    planFills,
+    assetPatches,
+    groupMode,
+    patternOrientationDeg,
+    turnDirection,
+    vsSector,
+    sruSelection,
+  };
+}
+
+/** Radius sektor VS dari lebar area — dijepit ke batas §5.5.1 per domain. */
+export function recommendSectorLegLength(areaWidthNm: number, domain: 'udara' | 'laut'): number | null {
+  const bounds = domain === 'udara' ? { min: 5, max: 20 } : { min: 2, max: 5 };
+  if (!(areaWidthNm > 0)) return null;
+  const half = areaWidthNm / 2;
+  return Math.min(bounds.max, Math.max(bounds.min, Math.round(half * 10) / 10));
+}
+
+function datumMidFor(results: IamsarEngineResults): LatLng | null {
+  const dl = results.datum?.datumLeft ?? null;
+  const dr = results.datum?.datumRight ?? null;
+  if (dl && dr) return { lat: (dl.lat + dr.lat) / 2, lng: (dl.lng + dr.lng) / 2 };
+  return dl ?? dr;
+}
+
+function numberOrNull(raw: string | undefined): number | null {
+  const v = parseFloat((raw ?? '').trim());
+  return Number.isFinite(v) && v > 0 ? v : null;
+}

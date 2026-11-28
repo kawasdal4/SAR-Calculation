@@ -36,6 +36,11 @@ import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSA
 import { readIamsarAssetAllocPersist, writeIamsarAssetAllocPersist } from '@/lib/sar/iamsarAssetAllocStore';
 import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
+import {
+  buildIamsarAutoFillSuggestions,
+  recommendCoordinatedMethod,
+  type IamsarAutoFillAssetEntry,
+} from '@/methods/iamsar/decisionAutoFill';
 
 const FIELD_LABELS: Record<string, string> = {
   'ea.datumKind': 'Jenis Datum (datum distribution — IAMSAR App. L)',
@@ -62,22 +67,7 @@ const PATTERN_OPTIONS: Array<{ value: GeometricCode; label: string }> = (['PS', 
 const IAMSAR_DEFAULT_PRIMARY_CHANNEL = '123.1 MHz (on-scene aircraft) / VHF Ch 16 (surface)';
 const IAMSAR_DEFAULT_SITREP_SCHEDULE = 'Progress SITREP setiap 30 menit atau saat ada perubahan signifikan';
 
-type AssetEntry = { asset: SruAssetInput; plan?: IamsarAssetPatternPlan; domain: 'udara' | 'laut' };
-
-/** Rekomendasi Coordinated Search Pattern dari komposisi SRU (IAMSAR Vol II
- *  §5.5.12–5.5.13 CSC air–surface; §5.5.8–5.5.10 parallel multi-unit surface).
- *  Sistem yang menghitung duluan — planner tinggal memilih. */
-function recommendCoordinatedMethod(assetEntries: AssetEntry[], patternCode: string): { method: IamsarCoordinatedPatternMethod; reason: string } | null {
-  const aircraftCount = assetEntries.filter(({ domain }) => domain === 'udara').length;
-  const vesselCount = assetEntries.filter(({ domain }) => domain === 'laut').length;
-  if (aircraftCount >= 1 && vesselCount >= 1) {
-    if (patternCode === 'CSC') return { method: 'csc', reason: 'Pola CSC dipilih pada Search Pattern — CSC (Creeping line search, coordinated) IAMSAR §5.5.12–5.5.13.' };
-    return { method: 'independent-sector', reason: 'Aircraft dan vessel menutup sub-area masing-masing (Independent Sector) — paling aman tanpa manuver gabungan.' };
-  }
-  if (vesselCount >= 2) return { method: 'surface-parallel', reason: 'Beberapa fasilitas laut tanpa aircraft — Surface Parallel Tracks (IAMSAR §5.5.8–5.5.10).' };
-  if (aircraftCount >= 1) return { method: 'electronic-visual', reason: 'Hanya aircraft pada Alokasi Aset — kombinasi deteksi electronic + visual.' };
-  return null;
-}
+type AssetEntry = IamsarAutoFillAssetEntry;
 
 /** SIMPLIFIKASI (permintaan operator): terapkan default terhitung ke Operation
  *  Group sebelum dialog ditampilkan — metode koordinasi yang belum ditetapkan
@@ -210,6 +200,12 @@ export default function IamsarDecisionCenter() {
   // (permintaan operator: otomatis per jenis datum, manual harus ber-alasan).
   const [orientationOverride, setOrientationOverride] = useState(false);
   const [orientationReason, setOrientationReason] = useState('');
+  // AUTO-FILL (permintaan operator): log isian yang diisi otomatis sistem
+  // (tampil pada notifikasi keputusan) + patch rencana per SRU dari tombol
+  // "selesaikan otomatis" pada notifikasi. Nilai planner TIDAK ditimpa.
+  const [autoFilledLog, setAutoFilledLog] = useState<string[]>([]);
+  const [planPatches, setPlanPatches] = useState<Record<string, Partial<IamsarAssetPatternPlan>>>({});
+  const [assetPatchState, setAssetPatchState] = useState<Record<string, { assignedSubArea: string }>>({});
 
   const sruOptions = useMemo(() => ([
     ...(assetAlloc.udara?.assets ?? []).map((asset) => ({ domain: 'udara' as const, asset })),
@@ -245,8 +241,8 @@ export default function IamsarDecisionCenter() {
     setPatternDraft(currentPattern);
     const airPersist = readIamsarAssetAllocPersist('udara'); const seaPersist = readIamsarAssetAllocPersist('laut');
     const assetEntries: AssetEntry[] = [
-      ...airPersist.assets.map((asset) => ({ asset, plan: airPersist.plansByAsset?.[asset.id], domain: 'udara' as const })),
-      ...seaPersist.assets.map((asset) => ({ asset, plan: seaPersist.plansByAsset?.[asset.id], domain: 'laut' as const })),
+      ...airPersist.assets.map((asset) => ({ asset, plan: airPersist.plansByAsset?.[asset.id] ?? null, domain: 'udara' as const, depTime: airPersist.depTimeByAsset?.[asset.id] ?? '' })),
+      ...seaPersist.assets.map((asset) => ({ asset, plan: seaPersist.plansByAsset?.[asset.id] ?? null, domain: 'laut' as const, depTime: seaPersist.depTimeByAsset?.[asset.id] ?? '' })),
     ];
     // SIMPLIFIKASI: sistem mengisi duluan — call sign dari nama aset, search
     // sequence urut daftar SRU, role dari domain; user tinggal mengubah bila
@@ -278,6 +274,9 @@ export default function IamsarDecisionCenter() {
     catch { loadedGroup = EMPTY_IAMSAR_OPERATION_GROUP; }
     setMultiGroup(withComputedMultiUnitDefaults(loadedGroup, assetEntries, currentPattern.code, aircraftSnmForCsc));
     setOrientationOverride(false); setOrientationReason('');
+    setPlanPatches({});
+    setAssetPatchState({});
+    setAutoFilledLog([]);
     setAssetSelection(sruOptions.some(({ domain, asset }) => assetKey(domain, asset) === currentPattern.assetRef)
       ? currentPattern.assetRef ?? ''
       : '');
@@ -295,12 +294,149 @@ export default function IamsarDecisionCenter() {
   const coordinatedAssetEntries = useMemo<AssetEntry[]>(() => {
     const air = readIamsarAssetAllocPersist('udara'); const sea = readIamsarAssetAllocPersist('laut');
     return [
-      ...air.assets.map((asset) => ({ asset, plan: air.plansByAsset?.[asset.id], domain: 'udara' as const })),
-      ...sea.assets.map((asset) => ({ asset, plan: sea.plansByAsset?.[asset.id], domain: 'laut' as const })),
+      ...air.assets.map((asset) => ({ asset, plan: air.plansByAsset?.[asset.id] ?? null, domain: 'udara' as const, depTime: air.depTimeByAsset?.[asset.id] ?? '' })),
+      ...sea.assets.map((asset) => ({ asset, plan: sea.plansByAsset?.[asset.id] ?? null, domain: 'laut' as const, depTime: sea.depTimeByAsset?.[asset.id] ?? '' })),
     ];
   // Recompute saat dialog dibuka atau alokasi aset berubah.
   }, [assetAlloc, open]);
   const coordinatedRecommendation = useMemo(() => recommendCoordinatedMethod(coordinatedAssetEntries, patternDraft.code), [coordinatedAssetEntries, patternDraft.code]);
+
+  // === SARAN AUTO-FILL (ketentuan IAMSAR + worksheet lain + data kasus AI)
+  // — dihitung dari kondisi TERKINI; hanya field KOSONG yang disarankan.
+  // Dipakai tombol "Isi otomatis", chip saran per field, dan tombol pada
+  // notifikasi keputusan; setiap saran membawa alasan + referensi IAMSAR.
+  const autoSuggestions = useMemo(() => {
+    const airPersist = readIamsarAssetAllocPersist('udara');
+    const seaPersist = readIamsarAssetAllocPersist('laut');
+    const groupConfigured = (() => {
+      try { return Boolean(JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null')); }
+      catch { return false; }
+    })();
+    const primaryPersist = airPersist.assets.length > 0 ? airPersist : seaPersist;
+    return buildIamsarAutoFillSuggestions({
+      store,
+      results,
+      entries: coordinatedAssetEntries,
+      persistCsp: primaryPersist.csp ?? null,
+      persistExit: primaryPersist.exitPoint ?? null,
+      operationGroupConfigured: groupConfigured,
+      coordinatedMethod: multiGroup.mode === 'multi' ? multiGroup.method : '',
+    });
+  }, [store, results, coordinatedAssetEntries, multiGroup.mode, multiGroup.method]);
+
+  /** Terapkan satu saran ke draft dialog + catat pada log auto-fill. */
+  const applyAutoDecision = (suggestion: { key: string; value: string; label: string; reason: string; reference: string }) => {
+    updateDraft(suggestion.key, suggestion.value);
+    if (suggestion.key === 'ea.datumKind') {
+      updateDraft('ea.orientation', '');
+      setOrientationOverride(false);
+      setOrientationReason('');
+    }
+    setAutoFilledLog((prev) => [...prev, `${suggestion.label} — ${suggestion.reason} (${suggestion.reference})`]);
+  };
+
+  /** Tombol "Isi otomatis": terapkan SEMUA saran untuk isian yang kosong. */
+  const applyAutoFillAll = () => {
+    const applied: string[] = [];
+    const next = { ...draft };
+    for (const suggestion of autoSuggestions.decisions) {
+      if (!(next[suggestion.key] ?? '').trim()) {
+        next[suggestion.key] = suggestion.value;
+        applied.push(`${suggestion.label} — ${suggestion.reason} (${suggestion.reference})`);
+      }
+    }
+    if ((next['ea.datumKind'] ?? '') !== draft['ea.datumKind']) {
+      next['ea.orientation'] = '';
+      setOrientationOverride(false);
+      setOrientationReason('');
+    }
+    // Konfirmasi bentuk area leeway: penyimpanan lewat Pusat Keputusan adalah
+    // tindakan planner (bentuk dipilih dari aturan DD vs 4E — App. L-12).
+    if ((next['ea.datumKind'] ?? '') === 'leeway' && (next['ea.areaShape'] ?? '').trim() !== ''
+      && (next['ea.areaShapeConfirmed'] ?? '') !== 'ya') {
+      next['ea.areaShapeConfirmed'] = 'ya';
+      applied.push('Bentuk area leeway dikonfirmasi lewat Pusat Keputusan (Fig L-2/L-3).');
+    }
+    setDraft(next);
+    if (autoSuggestions.patternOrientationDeg && !(Number(patternDraft.orientationDeg) > 0)) {
+      updatePattern('orientationDeg', String(autoSuggestions.patternOrientationDeg.value));
+      applied.push(`Pattern orientation ${autoSuggestions.patternOrientationDeg.value}°T — ${autoSuggestions.patternOrientationDeg.source}`);
+    }
+    if (autoSuggestions.turnDirection && !patternDraft.turnDirection) {
+      updatePattern('turnDirection', autoSuggestions.turnDirection.value);
+      applied.push(`Turn direction ${autoSuggestions.turnDirection.value} — ${autoSuggestions.turnDirection.reason}`);
+    }
+    if (patternDraft.code === 'VS' && autoSuggestions.vsSector) {
+      const sector = autoSuggestions.vsSector;
+      if (!(Number(patternDraft.sectorAngleDeg) > 0)) updatePattern('sectorAngleDeg', String(sector.sectorAngleDeg));
+      if (!(Number(patternDraft.sectorLegLengthNm) > 0)) updatePattern('sectorLegLengthNm', String(sector.sectorLegLengthNm));
+      if (!(Number(patternDraft.sectorLegCount) >= 3)) updatePattern('sectorLegCount', String(sector.sectorLegCount));
+      applied.push(`VS sector ${sector.sectorAngleDeg}° / 3 leg / ${sector.sectorLegLengthNm} NM — ${sector.reason}`);
+    }
+    if (autoSuggestions.sruSelection && !assetSelection) {
+      setAssetSelection(autoSuggestions.sruSelection.value);
+      applied.push(`SRU pola tunggal = ${autoSuggestions.sruSelection.value} — ${autoSuggestions.sruSelection.reason}`);
+    }
+    if (autoSuggestions.groupMode) {
+      const mode = autoSuggestions.groupMode.value;
+      // Rekomendasi metode dihitung DI LUAR updater (React strict mode
+      // double-invoke → hindari efek samping dalam updater).
+      let nextMethod: IamsarOperationGroup['method'] | null = null;
+      if (mode === 'multi' && !(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(multiGroup.method)) {
+        const recommendation = recommendCoordinatedMethod(coordinatedAssetEntries, patternDraft.code);
+        if (recommendation) {
+          nextMethod = recommendation.method as IamsarOperationGroup['method'];
+          applied.push(`Metode koordinasi ${recommendation.method} — ${recommendation.reason}`);
+        }
+      }
+      setMultiGroup((prev) => nextMethod ? { ...prev, mode, method: nextMethod } : { ...prev, mode });
+      applied.push(`Mode rencana ${mode} — ${autoSuggestions.groupMode.reason}`);
+    }
+    setAutoFilledLog((prev) => [...prev, ...applied]);
+    if (applied.length === 0) {
+      setStatus('Tidak ada isian kosong yang dapat diisi otomatis — sumber data (worksheet/Alokasi Aset) belum tersedia atau sudah diisi planner.');
+    }
+  };
+
+  /** Tombol "selesaikan otomatis" pada notifikasi keputusan. */
+  const resolveNotification = (id: string): { label: string; run: () => void } | null => {
+    if (id.startsWith('assignment:')) {
+      const assetId = id.slice('assignment:'.length);
+      const patchSuggestion = autoSuggestions.assetPatches.find((item) => item.assetId === assetId);
+      if (!patchSuggestion) return null;
+      return {
+        label: `Bagi otomatis → ${patchSuggestion.patch.assignedSubArea}`,
+        run: () => {
+          setAssetPatchState((prev) => ({ ...prev, [assetId]: { assignedSubArea: patchSuggestion.patch.assignedSubArea ?? '' } }));
+          setPlanPatches((prev) => ({ ...prev, [assetId]: { ...prev[assetId], subAreaId: patchSuggestion.patch.assignedSubArea } }));
+          setAutoFilledLog((prev) => [...prev, `Sub-area ${assetId} → ${patchSuggestion.patch.assignedSubArea} — ${patchSuggestion.reason}`]);
+        },
+      };
+    }
+    if (id.startsWith('pattern:')) {
+      const assetId = id.split(':')[1];
+      const fill = autoSuggestions.planFills.find((item) => item.assetId === assetId);
+      if (!fill) return null;
+      return {
+        label: 'Gunakan rencana otomatis IAMSAR',
+        run: () => {
+          setPlanPatches((prev) => ({ ...prev, [assetId]: { ...prev[assetId], ...fill.patch } }));
+          setAutoFilledLog((prev) => [...prev, `Rencana ${fill.assetName} terisi otomatis: ${fill.reasons.join(' ')} `]);
+        },
+      };
+    }
+    if (id === 'operation-mode:unresolved' && autoSuggestions.groupMode) {
+      const mode = autoSuggestions.groupMode.value;
+      return {
+        label: `Atur otomatis → ${mode === 'multi' ? 'Multi-unit' : 'Single-unit'}`,
+        run: () => {
+          setMultiGroup((prev) => ({ ...prev, mode }));
+          setAutoFilledLog((prev) => [...prev, `Mode rencana ${mode} — ${autoSuggestions.groupMode?.reason ?? ''}`]);
+        },
+      };
+    }
+    return null;
+  };
 
   // === REKOMENDASI POLA TERHITUNG (IAMSAR Vol II §5.5) — sistem menilai
   // kandidat pola geometrik dari data worksheet: jenis datum, kotak area EA
@@ -532,15 +668,41 @@ export default function IamsarDecisionCenter() {
       window.localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(savedGroup));
       window.dispatchEvent(new Event(IAMSAR_OPERATION_GROUP_CHANGED_EVENT));
     } catch { toast.error('Keputusan multi-unit tidak dapat disimpan di penyimpanan browser.'); }
+    // AUTO-FILL rencana per SRU (permintaan operator): patch manual dari tombol
+    // notifikasi MENANG, saran engine hanya mengisi field yang masih KOSONG.
+    const autoFillSummary: string[] = [];
     for (const domain of ['udara', 'laut'] as const) {
       const persist = readIamsarAssetAllocPersist(domain);
       const plansByAsset = { ...(persist.plansByAsset ?? {}) };
-      for (const asset of persist.assets) {
+      const assetsNext = persist.assets.map((asset) => {
         const decision = unitEdits[asset.id];
-        if (!decision) continue;
-        plansByAsset[asset.id] = { ...(plansByAsset[asset.id] ?? emptyAssetPatternPlan(asset.id)), ...decision };
-      }
-      writeIamsarAssetAllocPersist(domain, { ...persist, plansByAsset });
+        const manualPatch = planPatches[asset.id];
+        let plan: IamsarAssetPatternPlan = { ...(persist.plansByAsset?.[asset.id] ?? emptyAssetPatternPlan(asset.id)), ...(decision ?? {}) };
+        if (manualPatch) plan = { ...plan, ...manualPatch };
+        const fill = autoSuggestions.planFills.find((item) => item.assetId === asset.id);
+        if (fill) {
+          const merged: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(fill.patch)) {
+            const current = (plan as unknown as Record<string, unknown>)[key];
+            const empty = current === null || current === undefined || current === '' || current === '-'
+              || (typeof current === 'number' && current === 0);
+            if (empty) merged[key] = value;
+          }
+          if (Object.keys(merged).length > 0) {
+            plan = { ...plan, ...merged } as IamsarAssetPatternPlan;
+            autoFillSummary.push(`${asset.name}: ${Object.keys(merged).length} isian rencana terisi otomatis (IAMSAR)`);
+          }
+        }
+        if (decision || manualPatch || Object.keys(plan).length > 0) plansByAsset[asset.id] = plan;
+        const assetPatch = assetPatchState[asset.id]
+          ?? autoSuggestions.assetPatches.find((item) => item.assetId === asset.id)?.patch;
+        if (assetPatch && !(asset.assignedSubArea && asset.assignedSubArea !== '-')) {
+          autoFillSummary.push(`${asset.name} → sub-area ${assetPatch.assignedSubArea} (App. L-23)`);
+          return { ...asset, ...assetPatch };
+        }
+        return asset;
+      });
+      writeIamsarAssetAllocPersist(domain, { ...persist, assets: assetsNext, plansByAsset });
     }
     const values = { ...draft };
     if (datumKind === 'line' && values['ea.ext'] === 'one' && !values['ea.extEnd']) {
@@ -564,6 +726,22 @@ export default function IamsarDecisionCenter() {
       values['ea.orientation'] = formatDeg(orientationAuto.value);
     }
 
+    // AUTO-FILL keputusan store yang masih KOSONG (permintaan operator:
+    // simpan = isi kekosongan semua worksheet sesuai ketentuan IAMSAR —
+    // nilai dari worksheet lain, tabel/kurva, dan data kasus; planner menang).
+    for (const suggestion of autoSuggestions.decisions) {
+      const draftValue = (values[suggestion.key] ?? '').trim();
+      const storeValue = (store.values[suggestion.key] ?? '').trim();
+      if (draftValue === '' && storeValue === '') {
+        values[suggestion.key] = suggestion.value;
+        autoFillSummary.push(`${suggestion.label} (${suggestion.reference})`);
+      }
+    }
+    if ((values['ea.datumKind'] ?? '') === 'leeway' && (values['ea.areaShape'] ?? '').trim() !== ''
+      && (values['ea.areaShapeConfirmed'] ?? '') !== 'ya') {
+      values['ea.areaShapeConfirmed'] = 'ya';
+    }
+
     emitIamsarAiFieldUpdate({ formId: 'iamsar-ea', values });
     const nextStore: IamsarFormStore = { ...store, values: { ...store.values, ...values } };
     const nextResults = buildIamsarResults(nextStore, assetAlloc);
@@ -577,28 +755,41 @@ export default function IamsarDecisionCenter() {
         lng: String(area.center.lng),
         trackSpacingNm: Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : store.values['ea.c1.s'] || '',
         speedKts: patternDraft.speedKts,
-        orientationDeg: patternDraft.orientationDeg || values['ea.orientation'] || '',
+        // Kemiringan pola: pilihan planner → orientasi area → arah otomatis
+        // LKP → Titik Datum (permintaan operator / App. L-13).
+        orientationDeg: patternDraft.orientationDeg || values['ea.orientation'] || String(autoSuggestions.patternOrientationDeg?.value ?? ''),
         lengthNm: String(area.lengthNm),
         widthNm: String(area.widthNm),
-        turnDirection: patternDraft.turnDirection || 'right',
+        turnDirection: patternDraft.turnDirection || autoSuggestions.turnDirection?.value || 'right',
       };
-      nextPattern.assetRef = assetSelection;
-      if (patternDraft.code === 'VS') {
-        nextPattern.sectorAngleDeg = patternDraft.sectorAngleDeg;
-        nextPattern.sectorLegLengthNm = patternDraft.sectorLegLengthNm;
-        nextPattern.sectorLegCount = patternDraft.sectorLegCount;
+      nextPattern.assetRef = assetSelection || autoSuggestions.sruSelection?.value || '';
+      if (nextPattern.code === 'VS') {
+        const sector = autoSuggestions.vsSector;
+        nextPattern.sectorAngleDeg = patternDraft.sectorAngleDeg || String(sector?.sectorAngleDeg ?? '0');
+        nextPattern.sectorLegLengthNm = patternDraft.sectorLegLengthNm || String(sector?.sectorLegLengthNm ?? '0');
+        nextPattern.sectorLegCount = patternDraft.sectorLegCount || String(sector?.sectorLegCount ?? '0');
       }
       if (patternDraft.code === 'SS') nextPattern.lengthNm = String(Math.min(area.lengthNm, area.widthNm));
       applyIamsarPatternInputPatch({ ...patternDraft, ...nextPattern });
+      if (autoFillSummary.length > 0) {
+        toast.success(`Auto-fill IAMSAR: ${autoFillSummary.length} isian kosong terisi otomatis sesuai IAMSAR`, {
+          description: `${autoFillSummary.slice(0, 6).join('\n')}${autoFillSummary.length > 6 ? `\n+${autoFillSummary.length - 6} lainnya — log pada Pusat Keputusan` : ''}`,
+        });
+      }
       if (patternMissing) {
         toast.warning('Kotak area sudah diperbarui. Lengkapi pilihan pola yang masih kurang pada worksheet Search Pattern.');
       } else {
-        toast.success('Pilihan tersimpan. Kotak area dan pola sudah diperbarui pada peta.');
+        toast.success('Pilihan tersimpan. Kotak area, pola, dan rute transit sudah diperbarui pada peta.');
       }
       setOpen(false);
       return;
     }
 
+    if (autoFillSummary.length > 0) {
+      toast.success(`Auto-fill IAMSAR: ${autoFillSummary.length} isian kosong terisi otomatis sesuai IAMSAR`, {
+        description: `${autoFillSummary.slice(0, 6).join('\n')}${autoFillSummary.length > 6 ? `\n+${autoFillSummary.length - 6} lainnya — log pada Pusat Keputusan` : ''}`,
+      });
+    }
     if (!areaRequiredMissing && !area) {
       toast.warning('Pilihan tersimpan. Kotak belum dapat dihitung; lengkapi Zta, datum, dan usaha pencarian pada worksheet.');
     } else {
@@ -607,12 +798,31 @@ export default function IamsarDecisionCenter() {
     setOpen(false);
   };
 
+  const suggestionFor = (key: string) => autoSuggestions.decisions.find((s) => s.key === key) ?? null;
+
+  /** Chip "isi otomatis" untuk satu field (muncul hanya bila field kosong). */
+  const suggestionChip = (key: string) => {
+    const suggestion = suggestionFor(key);
+    if (!suggestion || (draft[key] ?? '').trim() !== '') return null;
+    return (
+      <button
+        type="button"
+        onClick={() => applyAutoDecision(suggestion)}
+        title={`${suggestion.reason} — ${suggestion.reference}`}
+        className="mt-1 rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600"
+      >
+        Isi otomatis: {suggestion.label}
+      </button>
+    );
+  };
+
   const fieldRow = (key: string, options: Array<{ value: string; label: string }>, help?: string) => (
     <div className="rounded-lg border border-slate-200 bg-white p-3" key={key}>
       <SelectField label={FIELD_LABELS[key] ?? key} value={draft[key] ?? ''} onChange={(value) => {
         updateDraft(key, value);
         if (key === 'lw.entry') updateDraft('lw.errSub', '');
       }} options={options} />
+      {suggestionChip(key)}
       {help && <p className="mt-1 text-[11px] text-slate-500">{help}</p>}
     </div>
   );
@@ -644,11 +854,32 @@ export default function IamsarDecisionCenter() {
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+            <section className="rounded-lg border border-emerald-300 bg-emerald-50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-emerald-950">Isi otomatis sesuai IAMSAR</h3>
+                  <p className="text-[11px] text-emerald-900">Sistem mengisi SEMUA keputusan/isian yang masih kosong dari worksheet lain, tabel/kurva IAMSAR, dan data kasus AI — kemiringan pola dari arah LKP → Titik Datum, bentuk area dari DD vs 4E, sub-area per SRU, ETA dari Tr Go. Nilai planner tidak ditimpa; setiap isian membawa alasan + referensi IAMSAR.</p>
+                </div>
+                <button type="button" onClick={applyAutoFillAll} className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600">
+                  Isi otomatis semua keputusan kosong
+                </button>
+              </div>
+              {autoFilledLog.length > 0 && <details className="mt-2 rounded border border-emerald-200 bg-white px-3 py-2" open>
+                <summary className="cursor-pointer text-[11px] font-bold text-emerald-900">Log isian otomatis ({autoFilledLog.length})</summary>
+                <ul className="mt-1 space-y-1">{autoFilledLog.map((item, index) => <li key={index} className="text-[10px] leading-relaxed text-slate-700">• {item}</li>)}</ul>
+              </details>}
+            </section>
             {actionNotifications.length > 0 && <section className="rounded-lg border border-amber-300 bg-amber-50 p-3">
               <h3 className="text-sm font-bold text-amber-950">Keputusan yang masih diperlukan</h3>
-              <ul className="mt-2 space-y-1">{actionNotifications.map((item) => <li key={item.id} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900">
-                {item.question}
-              </li>)}</ul>
+              <ul className="mt-2 space-y-1">{actionNotifications.map((item) => {
+                const action = resolveNotification(item.id);
+                return <li key={item.id} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{item.question}</span>
+                    {action && <button type="button" onClick={action.run} className="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600">{action.label}</button>}
+                  </div>
+                </li>;
+              })}</ul>
             </section>}
             <section className="space-y-2">
               <div>
@@ -666,13 +897,16 @@ export default function IamsarDecisionCenter() {
                   <p className="mt-1 text-sm font-bold text-slate-900">Gunakan hasil hitung (default)</p>
                   <p className="mt-1 text-[11px] text-slate-500">Jalur computed worksheet TWC (K-22) dipakai otomatis; pengamatan langsung hanya bila diatur pada worksheet TWC.</p>
                 </div>
-                <SelectField label={FIELD_LABELS['ea.datumKind']} value={draft['ea.datumKind'] ?? ''} onChange={(value) => {
-                  updateDraft('ea.datumKind', value);
-                  // Orientasi bergantung jenis datum — reset koreksi manual.
-                  updateDraft('ea.orientation', '');
-                  setOrientationOverride(false);
-                  setOrientationReason('');
-                }} options={[{ value: 'point', label: 'Point Datum — satu perkiraan posisi' }, { value: 'leeway', label: 'Area Datum (leeway) — menyebar mengikuti drift angin' }, { value: 'line', label: 'Line Datum — menyebar sepanjang datum line' }]} />
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <SelectField label={FIELD_LABELS['ea.datumKind']} value={draft['ea.datumKind'] ?? ''} onChange={(value) => {
+                    updateDraft('ea.datumKind', value);
+                    // Orientasi bergantung jenis datum — reset koreksi manual.
+                    updateDraft('ea.orientation', '');
+                    setOrientationOverride(false);
+                    setOrientationReason('');
+                  }} options={[{ value: 'point', label: 'Point Datum — satu perkiraan posisi' }, { value: 'leeway', label: 'Area Datum (leeway) — menyebar mengikuti drift angin' }, { value: 'line', label: 'Line Datum — menyebar sepanjang datum line' }]} />
+                  {suggestionChip('ea.datumKind')}
+                </div>
                 {fieldRow('ea.fsMode', [{ value: 'ideal', label: 'Ideal conditions (kondisi ideal)' }, { value: 'normal', label: 'Normal conditions (kondisi normal)' }], 'Pilih kondisi sweep width yang paling sesuai (Figure N — ideal/normal).')}
                 {fieldRow('map.domain', [{ value: 'laut', label: 'Peta laut' }, { value: 'darat', label: 'Peta darat' }])}
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -774,15 +1008,44 @@ export default function IamsarDecisionCenter() {
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <NumberField label="Pattern orientation (°T)" value={patternDraft.orientationDeg} onChange={(value) => updatePattern('orientationDeg', value)} />
+                  {autoSuggestions.patternOrientationDeg && !(Number(patternDraft.orientationDeg) > 0) && (
+                    <button type="button" onClick={() => {
+                      updatePattern('orientationDeg', String(autoSuggestions.patternOrientationDeg!.value));
+                      setAutoFilledLog((prev) => [...prev, `Pattern orientation ${autoSuggestions.patternOrientationDeg!.value}°T — ${autoSuggestions.patternOrientationDeg!.source}`]);
+                    }} title={autoSuggestions.patternOrientationDeg.source} className="mt-1 rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600">
+                      Isi otomatis: {autoSuggestions.patternOrientationDeg.value}°T (arah drift/LKP → Datum)
+                    </button>
+                  )}
                   <p className="mt-1 text-[11px] text-slate-500">Boleh sama dengan arah kotak area jika pola mengikuti orientasi area.</p>
                 </div>
                 {(patternDraft.code === 'SS' || patternDraft.code === 'VS') && (
-                  <SelectField label="Turn direction" value={patternDraft.turnDirection} onChange={(value) => updatePattern('turnDirection', value as 'right' | 'left')} options={[{ value: 'right', label: 'Right (kanan)' }, { value: 'left', label: 'Left (kiri)' }]} />
+                  <div className="rounded-lg border border-slate-200 bg-white p-3">
+                    <SelectField label="Turn direction" value={patternDraft.turnDirection} onChange={(value) => updatePattern('turnDirection', value as 'right' | 'left')} options={[{ value: 'right', label: 'Right (kanan)' }, { value: 'left', label: 'Left (kiri)' }]} />
+                    {autoSuggestions.turnDirection && !patternDraft.turnDirection && (
+                      <button type="button" onClick={() => {
+                        updatePattern('turnDirection', autoSuggestions.turnDirection!.value);
+                        setAutoFilledLog((prev) => [...prev, `Turn direction ${autoSuggestions.turnDirection!.value} — ${autoSuggestions.turnDirection!.reason} (${autoSuggestions.turnDirection!.reference})`]);
+                      }} className="mt-1 rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600">
+                        Isi otomatis: {autoSuggestions.turnDirection.value}
+                      </button>
+                    )}
+                  </div>
                 )}
                 {patternDraft.code === 'VS' && <>
                   <NumberField label="Sector angle (°)" value={patternDraft.sectorAngleDeg} onChange={(value) => updatePattern('sectorAngleDeg', value)} />
                   <NumberField label="Leg length (NM)" value={patternDraft.sectorLegLengthNm} onChange={(value) => updatePattern('sectorLegLengthNm', value)} />
                   <NumberField label="Leg count (≥3)" value={patternDraft.sectorLegCount} onChange={(value) => updatePattern('sectorLegCount', value)} />
+                  {autoSuggestions.vsSector && !(Number(patternDraft.sectorAngleDeg) > 0) && (
+                    <button type="button" onClick={() => {
+                      const sector = autoSuggestions.vsSector!;
+                      updatePattern('sectorAngleDeg', String(sector.sectorAngleDeg));
+                      updatePattern('sectorLegLengthNm', String(sector.sectorLegLengthNm));
+                      updatePattern('sectorLegCount', String(sector.sectorLegCount));
+                      setAutoFilledLog((prev) => [...prev, `VS sector ${sector.sectorAngleDeg}° / 3 leg / ${sector.sectorLegLengthNm} NM — ${sector.reason}`]);
+                    }} className="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600 sm:col-span-2">
+                      Isi otomatis sektor VS: {autoSuggestions.vsSector.sectorAngleDeg}° · 3 leg · {autoSuggestions.vsSector.sectorLegLengthNm} NM (§5.5.1/§5.5.3)
+                    </button>
+                  )}
                 </>}
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
