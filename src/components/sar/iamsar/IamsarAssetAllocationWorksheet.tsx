@@ -105,6 +105,7 @@ import {
   EST_MAR_PDF_PATH,
 } from '@/methods/iamsar/estSheetOverlay';
 import { prefetchOriginalPdf } from '@/lib/pdf/originalPageLoader';
+import { computedIamsarPatternPoints } from '@/lib/sar/iamsarPatternState';
 
 const SRU_TYPE_LABELS: Record<SruType, string> = {
   'rescue-vessel': 'Rescue Vessel',
@@ -146,6 +147,88 @@ export default function IamsarAssetAllocationWorksheet({
   const [plansByAsset, setPlansByAsset] = useState<Record<string, IamsarAssetPatternPlan>>({});
   // Tanda persist lokal sudah dimuat — mencegah save default menimpa data.
   const [hydrated, setHydrated] = useState(false);
+
+  // AUTO-WIRING CSP/Exit Point dari Search Pattern yang SUDAH tergambar
+  // (permintaan operator: "CSP dan exit point ditentukan otomatis saat search
+  // pattern sudah tergambar; nilai S pun belum muncul"). Pattern digambar
+  // operator di tab Pola & Plotting (state `sar.iamsar.pattern.v1`); sebelum
+  // wiring ini lembar Alokasi Aset TIDAK membacanya — CSP/Exit global tetap
+  // 0,0 → lembar EST tanpa rencana per-SRU menampilkan NOTES "BELUM DAPAT
+  // DINILAI — CSP/Exit Point belum diisi" dan nilai S go/S back tidak muncul.
+  // Keputusan manual planner TETAP MENANG: begitu operator mengedit salah satu
+  // titik, sinkronisasi otomatis untuk titik itu berhenti (dapat dipulihkan
+  // lewat tombol "Sinkron ulang dari pattern").
+  const [patternAutoSource, setPatternAutoSource] = useState<string | null>(null);
+  const cspManualRef = useRef(false);
+  const exitManualRef = useRef(false);
+  const lastAutoRef = useRef<{ csp: { lat: number; lng: number } | null; exit: { lat: number; lng: number } | null }>({ csp: null, exit: null });
+  const posEquals = (a: { lat: number; lng: number } | null, b: { lat: number; lng: number } | null): boolean =>
+    a !== null && b !== null && a.lat === b.lat && a.lng === b.lng;
+  useEffect(() => {
+    if (!hydrated) return;
+    const auto = computedIamsarPatternPoints();
+    if (!auto) {
+      setPatternAutoSource(null);
+      return;
+    }
+    const source = `Pola ${auto.code} (S ${auto.trackSpacingNm} NM) — tab Pola & Plotting`;
+    // CSP: isi otomatis bila kosong, masih sama dengan nilai auto sebelumnya
+    // (operator belum mengubah), atau sudah persis sama (sinkron ulang).
+    const cspUnset = csp.lat === 0 && csp.lng === 0;
+    if (!cspManualRef.current || posEquals(csp, lastAutoRef.current.csp)) {
+      if (!posEquals(csp, auto.csp)) {
+        setCsp(auto.csp);
+        cspManualRef.current = false;
+      }
+      lastAutoRef.current.csp = auto.csp;
+      setPatternAutoSource(source);
+    } else if (cspUnset) {
+      setCsp(auto.csp);
+      cspManualRef.current = false;
+      lastAutoRef.current.csp = auto.csp;
+      setPatternAutoSource(source);
+    }
+    const exitUnset = exitPoint.lat === 0 && exitPoint.lng === 0;
+    if (!exitManualRef.current || posEquals(exitPoint, lastAutoRef.current.exit)) {
+      if (!posEquals(exitPoint, auto.exit)) {
+        setExitPoint(auto.exit);
+        exitManualRef.current = false;
+      }
+      lastAutoRef.current.exit = auto.exit;
+      setPatternAutoSource(source);
+    } else if (exitUnset) {
+      setExitPoint(auto.exit);
+      exitManualRef.current = false;
+      lastAutoRef.current.exit = auto.exit;
+      setPatternAutoSource(source);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, domain]);
+  // Ikuti perubahan pattern LIVE — operator menggambar/mengubah pola di tab
+  // Pola & Plotting lalu kembali ke tab ini (juga saat event input dari
+  // dialog Keputusan IAMSAR yang menulis pola lewat applyIamsarPatternInputPatch).
+  useEffect(() => {
+    const resync = () => {
+      cspManualRef.current = false;
+      exitManualRef.current = false;
+      setHydrated((v) => v);
+      setPatternAutoSource((cur) => cur); // trigger render; efek utama baca ulang via event di bawah
+      const auto = computedIamsarPatternPoints();
+      if (!auto) return;
+      const source = `Pola ${auto.code} (S ${auto.trackSpacingNm} NM) — tab Pola & Plotting`;
+      if (!cspManualRef.current && !posEquals(csp, auto.csp)) setCsp(auto.csp);
+      if (!exitManualRef.current && !posEquals(exitPoint, auto.exit)) setExitPoint(auto.exit);
+      lastAutoRef.current = { csp: auto.csp, exit: auto.exit };
+      setPatternAutoSource(source);
+    };
+    window.addEventListener('sar:iamsar-pattern-changed', resync);
+    window.addEventListener('sar:iamsar-pattern-input-updated', resync);
+    return () => {
+      window.removeEventListener('sar:iamsar-pattern-changed', resync);
+      window.removeEventListener('sar:iamsar-pattern-input-updated', resync);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, csp, exitPoint]);
 
   // Muat persist lokal (khusus IAMSAR — tidak menyentuh state profil AusSAR).
   // Konteks operasi (CSP/Exit Point & Ao) = referensi level OPERASI yang sama

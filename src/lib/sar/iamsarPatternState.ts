@@ -113,6 +113,62 @@ export const IAMSAR_PATTERN_CLEAN_INPUTS: IamsarPatternInputs = {
 
 export const IAMSAR_PATTERN_STORAGE_KEY = 'sar.iamsar.pattern.v1';
 
+/** Bentuk persist panel pola (inputs + snapshot hasil disahkan planner). */
+export interface IamsarPatternPersistedState {
+  inputs: IamsarPatternInputs;
+  snapshot: {
+    inputsKey: string;
+    result: string;
+    at: number;
+  } | null;
+}
+
+/**
+ * Baca state panel pola dari localStorage (SSR-safe — server → kondisi bersih).
+ * MURNI — dipakai lintas tab (mis. auto-wiring CSP/Exit Point ke lembar
+ * Alokasi Aset dari pattern yang SUDAH tergambar di tab Pola & Plotting).
+ */
+export function readPersistedIamsarPatternPanel(): IamsarPatternPersistedState {
+  if (typeof window === 'undefined') return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
+  try {
+    const raw = window.localStorage.getItem(IAMSAR_PATTERN_STORAGE_KEY);
+    if (!raw) return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
+    const parsed = JSON.parse(raw) as Partial<IamsarPatternPersistedState>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.inputs) {
+      return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
+    }
+    return {
+      inputs: { ...IAMSAR_PATTERN_CLEAN_INPUTS, ...parsed.inputs },
+      snapshot: parsed.snapshot ?? null,
+    };
+  } catch {
+    return { inputs: IAMSAR_PATTERN_CLEAN_INPUTS, snapshot: null };
+  }
+}
+
+/**
+ * CSP & Exit Point hasil pattern yang SUDAH tergambar pada tab Pola &
+ * Plotting (state panel `sar.iamsar.pattern.v1`), dihitung dengan engine yang
+ * SAMA (computeIamsarPattern). Null bila pattern belum tergambar/tidak valid
+ * — pemanggil TIDAK boleh mengarang titik pengganti.
+ */
+export function computedIamsarPatternPoints(): {
+  code: string;
+  csp: LatLng;
+  exit: LatLng;
+  trackSpacingNm: number;
+} | null {
+  const { inputs } = readPersistedIamsarPatternPanel();
+  const computed = computeIamsarPattern(inputs);
+  if (!computed.result) return null;
+  return {
+    code: inputs.mode === 'trackline' ? inputs.variant : inputs.code,
+    csp: computed.result.csp,
+    exit: computed.result.exitPoint,
+    trackSpacingNm: Number(inputs.trackSpacingNm) || 0,
+  };
+}
+
 export function applyIamsarPatternInputPatch(patch: Partial<IamsarPatternInputs>): IamsarPatternInputs {
   if (typeof window === 'undefined') return { ...IAMSAR_PATTERN_CLEAN_INPUTS, ...patch };
   let saved: { inputs?: Partial<IamsarPatternInputs>; [key: string]: unknown } = {};
