@@ -33,6 +33,7 @@ import { computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrack
 import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import { sanitizeIamsarOperationGroup, validateIamsarMultiUnit, validateIamsarSubAreas, validateZoneIntersections, IAMSAR_OPERATION_GROUP_KEY } from '@/methods/iamsar/multiUnit';
 import { parseDegText } from './iamsarWs1State';
+import { computedIamsarPatternPoints, readPersistedIamsarPatternPanel } from './iamsarPatternState';
 import type { IamsarAeroPlot } from '@/lib/ai/iamsarCasePlan';
 import {
   buildIamsarAreaShapes,
@@ -160,6 +161,47 @@ const fmtMapNm = (v: number): string => {
 /** Format label vektor AusSAR: "NAMA - ddd°/d.d nm". */
 const fmtVecLabel = (name: string, dirDegT: number, distNm: number): string =>
   `${name} - ${Math.round(((dirDegT % 360) + 360) % 360)}°/${fmtMapNm(distNm)} nm`;
+
+/* RUTE TRANSIT (permintaan operator: garis putus-putus Transit Go & Transit
+ * Back langsung tergambar) — Tr Go = Departure → CSP, Tr Back = Exit →
+ * Return. Logika garis = fungsi murni decisionAutoFill (satu sumber dengan
+ * test); warna membedakan Go/Back. */
+import {
+  buildIamsarTransitLine,
+  IAMSAR_TRANSIT_COLOR_BACK,
+  IAMSAR_TRANSIT_COLOR_GO,
+} from '@/methods/iamsar/decisionAutoFill';
+
+function pushTransitLine(
+  lines: IamsarMapLine[],
+  markers: IamsarMapMarker[],
+  kind: 'Tr Go' | 'Tr Back',
+  name: string,
+  from: LatLng,
+  to: LatLng,
+  speedKts: number,
+): void {
+  const line = buildIamsarTransitLine(kind, name, from, to, speedKts);
+  if (!line) return;
+  const color = kind === 'Tr Go' ? IAMSAR_TRANSIT_COLOR_GO : IAMSAR_TRANSIT_COLOR_BACK;
+  lines.push({
+    from: line.from,
+    to: line.to,
+    color,
+    dashed: true,
+    weight: 1.5,
+    arrow: true,
+    label: line.label,
+    source: line.source,
+  });
+  markers.push({
+    position: line.endpointMarker.position,
+    label: line.endpointMarker.label,
+    color,
+    showLabel: true,
+    source: line.source,
+  });
+}
 
 /* ============================================================================
  * LINK ANTAR-WORKSHEET PADA PERINGATAN (permintaan operator): keterangan
@@ -689,6 +731,25 @@ export function buildIamsarMapOverlay(
     const air = readIamsarAssetAllocPersist('udara');
     const sea = readIamsarAssetAllocPersist('laut');
     const units = [air, sea].flatMap((saved) => saved.assets.map((asset) => ({ asset, plan: saved.plansByAsset?.[asset.id] })));
+    // RUTE TRANSIT POLA TUNGGAL — SRU terpilih pada worksheet Search Pattern
+    // (assetRef "domain:assetId"); CSP/Exit dari engine pola yang SAMA.
+    // Tanpa pola tergambar / tanpa SRU → tanpa garis (fail-closed).
+    if (group.mode !== 'multi') {
+      const patternPoints = computedIamsarPatternPoints();
+      const assetRef = readPersistedIamsarPatternPanel().inputs.assetRef ?? '';
+      const refParts = assetRef.split(':');
+      if (patternPoints && refParts.length === 2) {
+        const [refDomain, refId] = refParts;
+        const persist = refDomain === 'udara' ? air : sea;
+        const unit = persist.assets.find((a) => a.id === refId);
+        if (unit && unit.homeBasePos) {
+          const unitName = unit.name || unit.id;
+          const goSpeedKts = unit.transitSpeedKts;
+          pushTransitLine(lines, markers, 'Tr Go', unitName, unit.homeBasePos, patternPoints.csp, goSpeedKts);
+          pushTransitLine(lines, markers, 'Tr Back', unitName, patternPoints.exit, unit.homeBasePos, goSpeedKts);
+        }
+      }
+    }
     if (group.mode === 'multi') {
       const colors = ['#7c3aed', '#ea580c', '#0891b2', '#16a34a', '#db2777', '#4f46e5', '#ca8a04'];
       units.forEach(({ asset, plan }, index) => {
@@ -711,6 +772,20 @@ export function buildIamsarMapOverlay(
         if (points.csp) markers.push({ position: points.csp, label: `${label} · CSP`, showLabel: true, color, isStart: true, source: 'Alokasi Aset SRU · geometry engine IAMSAR' });
         if (points.exit) markers.push({ position: points.exit, label: `${label} · Exit`, showLabel: true, color, source: 'Alokasi Aset SRU · waypoint akhir / override planner' });
         geometry.result?.segments.forEach((segment) => lines.push({ from: segment.from, to: segment.to, color, weight: 2, label: `${label} · leg ${segment.legIndex}`, source: `Search Pattern ${plan.code} · S ${eff.sNm ?? '—'} NM` }));
+        // RUTE TRANSIT per SRU (garis putus-putus) — Tr Go = Departure → CSP,
+        // Tr Back = Exit → Return; fallback titik/kecepatan = pangkalan &
+        // V jelajah lembar Alokasi Aset (tanpa nilai → tanpa garis).
+        const departurePos = plan.departurePos ?? asset.homeBasePos ?? null;
+        const returnPos = plan.returnPos ?? asset.homeBasePos ?? null;
+        const goSpeedKts = plan.transitSpeedGoKts > 0 ? plan.transitSpeedGoKts : asset.transitSpeedKts;
+        const backSpeedKts = plan.transitSpeedBackKts > 0 ? plan.transitSpeedBackKts : asset.transitSpeedKts;
+        const unitName = plan.callSign || asset.name || asset.id;
+        if (departurePos && points.csp) {
+          pushTransitLine(lines, markers, 'Tr Go', unitName, departurePos, points.csp, goSpeedKts);
+        }
+        if (returnPos && points.exit) {
+          pushTransitLine(lines, markers, 'Tr Back', unitName, returnPos, points.exit, backSpeedKts);
+        }
         if (plan.center && ['PS','CS','CSC'].includes(plan.code) && plan.lengthNm > 0 && plan.widthNm > 0) {
           const hL = plan.lengthNm / 2; const hW = plan.widthNm / 2; const b = plan.orientationDeg;
           const corners = [
