@@ -881,7 +881,7 @@ export default function IamsarAssetAllocationWorksheet({
               />
               <span className="font-mono text-purple-900 font-bold ml-1">NM²</span>
               <span className="text-[9px] text-purple-700 block mt-0.5 font-sans">
-                Luas area pencarian dari App. L (EA/EA Generalized)
+                Luas Search Area dari App. L (EA/EA Generalized)
               </span>
             </div>
             <div>
@@ -1306,7 +1306,7 @@ export default function IamsarAssetAllocationWorksheet({
               <p className="text-[9px] text-slate-500">
                 Jarak transit diukur di peta (skala 1 menit peta = 1 NM): Departure Point → CSP (Go) dan Exit Point → Return Destination (Back) — dari rencana Search Pattern lembar; tanpa rencana → CSP/Exit global fallback.
                 {' '}TSF udara = Tr Go + Tr Back + variable transit (piston 15%/turbin 10%) + reserve (45&apos;/30&apos;) + TAF (cerah 0&apos;/inter 30&apos;/tempo 60&apos;);
-                {' '}TSF laut = Tr Go + Tr Back; OSE = endurance − TSF; luas sapuan A = (OSE/60) × V cari × S —
+                {' '}TSF laut = Tr Go + Tr Back; OSE = endurance − TSF; sweep area A = (OSE/60) × V × S —
                 {' '}tanpa faktor EST 0.85 (engine AusSAR, perbedaan IAMSAR); worksheet berhenti di OSE → nilai diteruskan ke worksheet Zta.
               </p>
             </div>
@@ -1402,12 +1402,12 @@ export default function IamsarAssetAllocationWorksheet({
                 ) : summary.isSufficient ? (
                   <>
                     <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
-                    <span>Kapasitas luas sapuan gabungan memenuhi Search Area (Ao).</span>
+                    <span>Kapasitas sweep area gabungan memenuhi Search Area (Ao).</span>
                   </>
                 ) : (
                   <>
                     <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0" />
-                    <span>Kapasitas luas sapuan belum memenuhi target; defisit {summary.deficitAreaNm2.toFixed(2)} NM².</span>
+                    <span>Kapasitas sweep area belum memenuhi target; defisit {summary.deficitAreaNm2.toFixed(2)} NM².</span>
                   </>
                 )}
               </div>

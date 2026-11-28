@@ -217,7 +217,7 @@ export default function IamsarLandSearchPanel() {
           <ol className="mt-1 list-decimal space-y-0.5 pl-4">
             <li>Wu darat dari <b>Table N-9</b> (visual land search, flat/open terrain) per objek × ketinggian × visibilitas.</li>
             <li>Koreksi vegetasi/terrain <b>ft dari Table N-10</b> — di darat ft berperan sebagai fw: <b>W = Wu × ft</b> (rantai §4.6.7).</li>
-            <li>W tiap facility darat masuk worksheet <b>Zta (L-1)</b> → alokasi usaha <b>App. L (EA)</b>; peta probabilitas awal <b>App. M</b>; POD dibaca <b>Figure N-10</b> saat Evaluation (L-28).</li>
+            <li>W tiap facility darat masuk worksheet <b>Zta (L-1)</b> → Effort Allocation <b>App. L (EA)</b>; peta probabilitas awal <b>App. M</b>; POD dibaca <b>Figure N-10</b> saat Evaluation (L-28).</li>
           </ol>
         </div>
 

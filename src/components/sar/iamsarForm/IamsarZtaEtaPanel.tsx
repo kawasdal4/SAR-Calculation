@@ -532,7 +532,7 @@ export default function IamsarZtaEtaPanel({ store, results, setStore }: IamsarZt
         {!results.datum && (
           <p className="mt-2 text-[11px] font-semibold text-amber-700">
             Koordinat Datum G.1/G.2 belum tersedia — lengkapi Datum Worksheet bagian G (datum
-            divergen akibat leeway) bila kasus memakai dua titik datum.
+            divergen akibat leeway) bila kasus memakai dua datum.
           </p>
         )}
       </div>

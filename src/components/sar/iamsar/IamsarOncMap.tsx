@@ -44,7 +44,7 @@ const ONC_ATTR = '© Esri, East View Cartographic';
 
 /** Disclaimer verbatim fitur ONC (SeaMap) + konteks IAMSAR MAP-17. */
 const ONC_NOTICE =
-  'Peta ONC referensi; bukan pengganti chart/produk aeronautika resmi. Referensi navigasi udara bersama Peta Darat — bukan peta utama area pencarian (MAP-17).';
+  'Peta ONC referensi; bukan pengganti chart/produk aeronautika resmi. Referensi navigasi udara bersama Peta Darat — bukan peta utama search area (MAP-17).';
 
 interface IamsarOncMapProps {
   /** Pusat awal peta (default Indonesia). Diperbarui saat overlay berubah. */

@@ -193,6 +193,15 @@ export function useIamsarMultiUnitPlannerState() {
   }, []);
   useEffect(() => { if (ready) { try { localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(group)); } catch { /* keep in-memory */ } } }, [group, ready]);
 
+  // ---- Identitas operasi dari sumber kebenarannya (worksheet Identity) ----
+  // Dinyatakan sebelum openPlanner — prefill SMC membaca planner aktif.
+  const identity = useMemo(() => ({
+    caseId: store.values['id.caseNumber'] ?? '',
+    datumId: store.values['id.datumNumber'] ?? '',
+    searchPlanId: store.values['id.searchPlan'] ?? '',
+    plannerName: store.values['id.planner'] ?? store.values['id.plannerAuto'] ?? '',
+  }), [store.values]);
+
   const openPlanner = () => {
     let loaded = EMPTY_IAMSAR_OPERATION_GROUP;
     try { loaded = sanitizeIamsarOperationGroup(JSON.parse(localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null')); }
@@ -247,14 +256,6 @@ export function useIamsarMultiUnitPlannerState() {
       })),
     );
   }, [revision, store.values]);
-
-  // ---- Identitas operasi dari sumber kebenarannya (worksheet Identity) ----
-  const identity = useMemo(() => ({
-    caseId: store.values['id.caseNumber'] ?? '',
-    datumId: store.values['id.datumNumber'] ?? '',
-    searchPlanId: store.values['id.searchPlan'] ?? '',
-    plannerName: store.values['id.planner'] ?? store.values['id.plannerAuto'] ?? '',
-  }), [store.values]);
 
   const overlay = useMemo(() => buildIamsarMapOverlay(store, results), [store, results]);
   const overallPolygon = overlay.searchArea?.corners ?? null;
@@ -551,6 +552,37 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
   } = planner;
   const aircraftUnits = units.filter((u) => u.type === 'fixed-wing-aircraft' || u.type === 'helicopter');
   const vesselUnits = units.filter((u) => !(u.type === 'fixed-wing-aircraft' || u.type === 'helicopter'));
+
+  // ==== USULAN ROLE OTOMATIS (SIMPLIFIKASI — permintaan operator) ====
+  // Sistem mengusulkan role per SRU dari data worksheet: aircraft selalu
+  // Search Unit; vessel dengan pattern pada sub-areanya → Search Unit;
+  // vessel tanpa pattern → Surface Support / Evacuation (butuh rute —
+  // validator Bagian B). Planner tinggal menerapkan/usulan atau mengubah.
+  const suggestedRoles = useMemo(() => {
+    const suggestions: Record<string, IamsarSruRole> = {};
+    for (const u of units) {
+      const isAircraft = u.type === 'fixed-wing-aircraft' || u.type === 'helicopter';
+      if (isAircraft) { suggestions[u.id] = 'search-unit'; continue; }
+      suggestions[u.id] = u.plan.code ? 'search-unit' : 'surface-support-evacuation';
+    }
+    return suggestions;
+  }, [units]);
+  const rolesNeedingSuggestion = units.filter((u) => !group.sruRoles[u.id] && suggestedRoles[u.id]);
+  const applySuggestedRoles = () => {
+    if (rolesNeedingSuggestion.length === 0) return;
+    const nextRoles = { ...group.sruRoles };
+    const applied = rolesNeedingSuggestion.map((u) => {
+      nextRoles[u.id] = suggestedRoles[u.id];
+      return `${u.plan.callSign || u.name} → ${IAMSAR_SRU_ROLE_LABELS[suggestedRoles[u.id]]}`;
+    });
+    patchGroup(
+      { sruRoles: nextRoles },
+      'Terapkan usulan role sistem (Bagian B)',
+      `Usulan dari worksheet: ${applied.join('; ')}. Role dapat diubah per SRU — keputusan tetap planner.`,
+    );
+    setStatus(`Usulan role diterapkan pada ${applied.length} SRU — periksa dan sesuaikan bila perlu.`);
+    toast.success('Usulan role sistem diterapkan.');
+  };
   const previewOverlay = useMemo(() => buildPlannerOverlay(planner), [planner]);
   const editCandidates = useMemo(() => {
     if (!previewMethod) return [];
@@ -739,6 +771,11 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
           {/* ================= BAGIAN B ================= */}
           <SectionCard id="bagian-b" step="BAGIAN B" title="2. SRU Assignment &amp; Search Responsibilities" subtitle="SRU diambil otomatis dari SRU Registry &amp; Asset Allocation — field linked/read-only, kecuali keputusan planner." icon={<Ship className="h-4 w-4"/>}>
             {units.length === 0 ? <p className="text-xs text-slate-600">Tambahkan SRU pada worksheet Alokasi Aset terlebih dahulu.</p> : (
+              <>
+              {rolesNeedingSuggestion.length > 0 && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded border border-cyan-300 bg-cyan-50 p-2">
+                <p className="text-[10px] text-cyan-950"><b>Usulan role sistem ({rolesNeedingSuggestion.length} SRU):</b> {rolesNeedingSuggestion.map((u) => `${u.plan.callSign || u.name} → ${IAMSAR_SRU_ROLE_LABELS[suggestedRoles[u.id]]}`).join('; ')} — dari komposisi worksheet (aircraft/vessel dengan pola → Search Unit; vessel tanpa pola → Surface Support / Evacuation).</p>
+                <button type="button" onClick={applySuggestedRoles} className="rounded bg-cyan-800 px-2 py-1 text-[10px] font-bold text-white hover:bg-cyan-700">Terapkan usulan role ({rolesNeedingSuggestion.length})</button>
+              </div>}
               <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                 <table className="w-full min-w-[980px] text-left text-[10px]"><thead><tr className="bg-slate-100">
                   <th className="p-2">SRU (Registry)</th><th className="p-2">Call Sign</th><th className="p-2">Facility Type</th><th className="p-2">Assigned Role (planner)</th><th className="p-2">Assigned Search Sub-area</th><th className="p-2">Search Pattern</th><th className="p-2">CSP</th><th className="p-2">Direction of Creep</th><th className="p-2">Altitude</th><th className="p-2">ETA</th><th className="p-2">Search Availability</th>
@@ -759,6 +796,7 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                           <option value="">Pilih role…</option>
                           {Object.entries(IAMSAR_SRU_ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                         </select>
+                        {!group.sruRoles[u.id] && suggestedRoles[u.id] && <span className="mt-1 block text-[9px] font-bold text-cyan-800">Usulan: {IAMSAR_SRU_ROLE_LABELS[suggestedRoles[u.id]]}</span>}
                       </td>
                       <td className="p-2">{u.plan.subAreaId && u.plan.subAreaId !== '-' ? u.plan.subAreaId : <span className="font-bold text-rose-800">Unassigned</span>}</td>
                       <td className="p-2">{u.plan.code || <span className="text-amber-800">Belum tersedia (Search Pattern)</span>}{u.finalSnm ? <div className="text-slate-500">S final {u.finalSnm} NM (EA)</div> : null}</td>
@@ -771,6 +809,7 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                   })}
                 </tbody></table>
               </div>
+              </>
             )}
             <div className="mt-2 space-y-2">
               <p className="text-[11px] font-semibold text-slate-700">Surface Support / Evacuation Unit — rute pendukung (bukan search legs):</p>

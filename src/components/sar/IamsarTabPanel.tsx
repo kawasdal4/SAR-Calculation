@@ -122,7 +122,7 @@ function IamsarZtaTab() {
       applicability={{
         level: 'WAJIB',
         condition:
-          'Wajib sebelum alokasi usaha — total available search effort Zta GLOBAL dari seluruh Search Facility (baris 14 → L-4/EA; SR baris 15 → SR > 4 ke worksheet L-4). Formulir L-1 asli = 5 kolom; fasilitas ke-6 dst otomatis continuation sheet (Page X of Y — struktur/header/format halaman asli dipertahankan; Zta = ΣZ SEMUA lembar, subtotal per lembar hanya informatif). OSE baris 4 & V baris 3 diisi dari lembar Alokasi Aset Udara/Laut yang cocok; baris 5 daylight = Sunset (tanggal kedatangan) − ETA on-scene (panel di bawah worksheet).',
+          'Wajib sebelum Effort Allocation (EA) — total available search effort Zta GLOBAL dari seluruh Search Facility (baris 14 → L-4/EA; SR baris 15 → SR > 4 ke worksheet L-4). Formulir L-1 asli = 5 kolom; fasilitas ke-6 dst otomatis continuation sheet (Page X of Y — struktur/header/format halaman asli dipertahankan; Zta = ΣZ SEMUA lembar, subtotal per lembar hanya informatif). OSE baris 4 & V baris 3 diisi dari lembar Alokasi Aset Udara/Laut yang cocok; baris 5 daylight = Sunset (tanggal kedatangan) − ETA on-scene (panel di bawah worksheet).',
       }}
       provenanceSource="engine L-2 (T = 85%, W koreksi dibulatkan 1 desimal App. Q, Z = V×T×W, sunset NOAA per tanggal kedatangan, Zta global semua lembar)"
     />
@@ -297,7 +297,7 @@ const PANELS: Record<string, () => JSX.Element> = {
         <p className="mt-1">
           Untuk penjumlahan vektor (AWA, ASW, TWC), plotting posisi datum, dan pengukuran DD
           (IAMSAR App. K: chart, UPS atau calculator). UPS bukan peta dasar operasional —
-          hasil koordinat/geometri dipakai kembali di layer peta area pencarian (Peta Laut/Peta Darat
+          hasil koordinat/geometri dipakai kembali di layer peta search area (Peta Laut/Peta Darat
           mengikuti lokasi LKP), bukan penggantinya. LKP/datum/area/vektor ADW di bawah otomatis
           dari worksheet IAMSAR yang sama (tanpa nilai rekaan).
         </p>

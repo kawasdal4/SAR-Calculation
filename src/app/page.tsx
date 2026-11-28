@@ -4557,7 +4557,7 @@ export default function Home() {
                   <div className="p-3 bg-slate-900 text-white rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div>
                       <span className="text-slate-400 block text-[10px] uppercase tracking-wider">
-                        Total Lintasan Pola Pencarian:
+                        Total Search Track:
                       </span>
                       <span className="text-base font-mono font-bold text-emerald-400">
                         {searchPatternResult.totalDistanceNm.toFixed(1)} NM ({searchPatternResult.segments.length} Search legs)

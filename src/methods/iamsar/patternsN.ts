@@ -104,6 +104,106 @@ export function getIamsarPatternInfo(code: IamsarPatternCode): IamsarPatternInfo
 }
 
 // ---------------------------------------------------------------------------
+// REKOMENDASI POLA TERHITUNG (permintaan operator: sistem menghitung duluan,
+// planner tinggal memilih) — evaluasi pola geometrik Vol II §5.5 dari data
+// worksheet yang sudah ada (jenis datum, kotak area EA, komposisi SRU).
+// Alasan selalu mengutip kriteria tercetak §5.5; sistem TIDAK memaksa pilihan.
+// ---------------------------------------------------------------------------
+
+export type IamsarPatternFit = 'recommended' | 'suitable' | 'less-suitable';
+
+export interface IamsarPatternRecommendation {
+  code: IamsarPatternCode;
+  fit: IamsarPatternFit;
+  reason: string;
+}
+
+export interface IamsarPatternRecommendationInput {
+  /** Jenis datum worksheet EA: '' | 'point' | 'leeway' | 'line'. */
+  datumKind: string;
+  /** Posisi datum (G.1/G.2 Datum worksheet) sudah tersedia. */
+  datumAvailable: boolean;
+  /** Panjang kotak search area (EA 14.a) — 0 bila belum dapat dihitung. */
+  areaLengthNm: number;
+  /** Lebar kotak search area (EA 14.b = 2R) — 0 bila belum dapat dihitung. */
+  areaWidthNm: number;
+  /** Jumlah SRU udara pada Alokasi Aset. */
+  aircraftCount: number;
+  /** Jumlah SRU laut pada Alokasi Aset. */
+  vesselCount: number;
+}
+
+/** Kandidat geometrik yang dinilai (GeometricCode worksheet): tanpa TSR/TSN
+ *  (butuh data jalur kapal hilang) dan tanpa OS (non-geometrik, terrain). */
+const RECOMMENDATION_CODES: IamsarPatternCode[] = ['PS', 'CSC', 'SS', 'VS', 'CS'];
+
+const FIT_ORDER: Record<IamsarPatternFit, number> = {
+  recommended: 0,
+  suitable: 1,
+  'less-suitable': 2,
+};
+
+/** Nilai pola per situasi — hasil engine murni dari input worksheet. */
+export function recommendIamsarSearchPatterns(input: IamsarPatternRecommendationInput): IamsarPatternRecommendation[] {
+  const maxDim = Math.max(input.areaLengthNm, input.areaWidthNm);
+  const areaKnown = maxDim > 0;
+  const areaLarge = areaKnown && maxDim > 20;
+  const areaCompact = areaKnown && maxDim <= 20;
+  const precisePointDatum = input.datumKind === 'point' && input.datumAvailable;
+  const airSurface = input.aircraftCount >= 1 && input.vesselCount >= 1;
+  const results: IamsarPatternRecommendation[] = [];
+
+  for (const code of RECOMMENDATION_CODES) {
+    if (code === 'CSC') {
+      if (airSurface) {
+        results.push({ code, fit: 'recommended', reason: 'Aircraft + vessel tersedia — CSC (Creeping line search, coordinated) §5.5.12–5.5.13: pesawat CS dan kapal menyusuri sumbu utama, pesawat melewati atas kapal di tengah tiap kaki.' });
+      } else {
+        results.push({ code, fit: 'less-suitable', reason: 'CSC menuntut satu aircraft DAN satu vessel terkoordinasi (§5.5.12) — komposisi SRU saat ini tidak memenuhi.' });
+      }
+      continue;
+    }
+    if (code === 'PS') {
+      if (areaLarge || input.datumKind === 'leeway' || input.datumKind === 'line' || !areaKnown) {
+        results.push({ code, fit: 'recommended', reason: 'Ketidakpastian besar / area luas dengan tutupan seragam — Parallel sweep search paling efisien untuk sub-area banyak fasilitas (§5.5.8–5.5.10).' });
+      } else {
+        results.push({ code, fit: 'suitable', reason: 'Parallel sweep search tetap sesuai (§5.5.8–5.5.10); kaki sejajar sisi panjang, CSP ½S di dalam sudut.' });
+      }
+      continue;
+    }
+    if (code === 'SS') {
+      if (precisePointDatum && areaCompact) {
+        results.push({ code, fit: 'recommended', reason: 'Posisi relatif baik (datum titik) dan area kompak — Expanding square search: CSP = datum, dua kaki pertama = S, tiap pasangan berikut +S (§5.5.4–5.5.5).' });
+      } else if (precisePointDatum || (input.datumAvailable && input.datumKind === 'leeway')) {
+        results.push({ code, fit: 'suitable', reason: 'Expanding square search dapat dipakai dengan CSP di datum (§5.5.4–5.5.5); cocok kapal/boat/helikopter dengan DR navigation.' });
+      } else {
+        results.push({ code, fit: 'less-suitable', reason: 'Expanding square search untuk posisi relatif baik dengan CSP = datum (§5.5.4) — datum belum tersedia atau tidak berupa titik.' });
+      }
+      continue;
+    }
+    if (code === 'VS') {
+      if (precisePointDatum && areaCompact && input.aircraftCount <= 1) {
+        results.push({ code, fit: 'recommended', reason: 'Posisi objek diketahui teliti & area kecil — Sector pattern: radius pesawat 5-20 NM, kapal 2-5 NM, tiap belokan 120° (§5.5.1–5.5.3).' });
+      } else if (precisePointDatum && input.aircraftCount <= 1) {
+        results.push({ code, fit: 'suitable', reason: 'Sector pattern untuk datum teliti pada area kecil (§5.5.1–5.5.3); radius dibatasi pesawat 5-20 NM / kapal 2-5 NM.' });
+      } else if (input.aircraftCount > 1 && precisePointDatum) {
+        results.push({ code, fit: 'less-suitable', reason: 'Sector pattern tidak untuk beberapa pesawat bersamaan (§5.5.3) — ada lebih dari satu aircraft.' });
+      } else {
+        results.push({ code, fit: 'less-suitable', reason: 'Sector pattern menuntut posisi objek diketahui teliti & area kecil (§5.5.1) — datum belum presisi/area belum kompak.' });
+      }
+      continue;
+    }
+    // CS individual
+    if (airSurface) {
+      results.push({ code, fit: 'suitable', reason: 'Creeping line search menyebar sepanjang lebar (§5.5.11) — dengan aircraft + vessel lebih efisien dipakai sebagai CSC.' });
+    } else {
+      results.push({ code, fit: 'less-suitable', reason: 'Creeping line search: sama PS tetapi kaki sejajar sisi pendek — lebih banyak belokan, kurang efisien tanpa koordinasi udara-laut (§5.5.11).' });
+    }
+  }
+
+  return results.sort((a, b) => FIT_ORDER[a.fit] - FIT_ORDER[b.fit]);
+}
+
+// ---------------------------------------------------------------------------
 // Geometri TSR / TSN (Fig 5-4 / 5-5) — kaki pada ±offset dari jalur pesawat.
 // ---------------------------------------------------------------------------
 

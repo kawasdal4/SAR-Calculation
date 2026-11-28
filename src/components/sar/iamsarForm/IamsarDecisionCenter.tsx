@@ -19,7 +19,7 @@ import {
 } from '@/lib/sar/iamsarFormState';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import { bearingDeg, project } from '@/lib/sar/geo';
-import { getIamsarPatternInfo } from '@/methods/iamsar/patternsN';
+import { getIamsarPatternInfo, recommendIamsarSearchPatterns, type IamsarPatternFit } from '@/methods/iamsar/patternsN';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
 import {
@@ -82,9 +82,10 @@ function recommendCoordinatedMethod(assetEntries: AssetEntry[], patternCode: str
 /** SIMPLIFIKASI (permintaan operator): terapkan default terhitung ke Operation
  *  Group sebelum dialog ditampilkan — metode koordinasi yang belum ditetapkan
  *  diisi rekomendasi sistem, kanal komunikasi & SITREP dari default IAMSAR,
- *  parameter CSC dari Alokasi Aset + geometri pola kapal. Nilai terisi HANYA
- *  bila masih kosong — keputusan planner tidak pernah ditimpa. */
-function withComputedMultiUnitDefaults(group: IamsarOperationGroup, assetEntries: AssetEntry[], patternCode: string): IamsarOperationGroup {
+ *  parameter CSC dari Alokasi Aset + geometri pola kapal + kecepatan kapal
+ *  teoritis Vs = (S × Va)/(L + S) (IAMSAR §5.5.13). Nilai terisi HANYA bila
+ *  masih kosong — keputusan planner tidak pernah ditimpa. */
+function withComputedMultiUnitDefaults(group: IamsarOperationGroup, assetEntries: AssetEntry[], patternCode: string, aircraftFinalSnm = 0): IamsarOperationGroup {
   const next: IamsarOperationGroup = { ...group };
   if (group.mode === 'multi' && !(IAMSAR_COORDINATED_PATTERN_METHODS as readonly string[]).includes(group.method)) {
     const recommendation = recommendCoordinatedMethod(assetEntries, patternCode);
@@ -95,7 +96,17 @@ function withComputedMultiUnitDefaults(group: IamsarOperationGroup, assetEntries
   const aircraft = assetEntries.find(({ domain }) => domain === 'udara');
   const vessel = assetEntries.find(({ domain }) => domain === 'laut');
   if (!next.cscAircraftTasKts && aircraft?.asset.searchSpeedKts) next.cscAircraftTasKts = aircraft.asset.searchSpeedKts;
-  if (!next.cscPlannedVesselSpeedKts && vessel?.asset.searchSpeedKts) next.cscPlannedVesselSpeedKts = vessel.asset.searchSpeedKts;
+  if (!next.cscPlannedVesselSpeedKts && vessel) {
+    // Kecepatan kapal CSC = kecepatan teoritis IAMSAR §5.5.13 Vs = (S × Va)/(L + S);
+    // fallback kecepatan cari kapal bila S/L belum dapat dihitung.
+    const vaKts = aircraft?.asset.searchSpeedKts || 0;
+    const trackLengthNm = Number(vessel.plan?.lengthNm) || 0;
+    if (vaKts > 0 && aircraftFinalSnm > 0 && trackLengthNm > 0) {
+      next.cscPlannedVesselSpeedKts = Math.round(((aircraftFinalSnm * vaKts) / (trackLengthNm + aircraftFinalSnm)) * 1000) / 1000;
+    } else if (vessel.asset.searchSpeedKts) {
+      next.cscPlannedVesselSpeedKts = vessel.asset.searchSpeedKts;
+    }
+  }
   if (!next.cscVesselTrackStart && vessel?.plan?.center) {
     next.cscVesselTrackStart = vessel.plan.center;
     const lengthNm = Number(vessel.plan.lengthNm) || 0;
@@ -104,6 +115,13 @@ function withComputedMultiUnitDefaults(group: IamsarOperationGroup, assetEntries
   }
   return next;
 }
+
+/** Badge kesesuaian pola terhitung (IAMSAR §5.5) untuk chips rekomendasi. */
+const PATTERN_FIT_BADGE: Record<IamsarPatternFit, { label: string; className: string }> = {
+  recommended: { label: 'Recommended', className: 'border-emerald-300 bg-emerald-100 text-emerald-900' },
+  suitable: { label: 'Suitable', className: 'border-sky-300 bg-sky-100 text-sky-900' },
+  'less-suitable': { label: 'Less suitable', className: 'border-slate-300 bg-slate-100 text-slate-600' },
+};
 
 // Keputusan yang BENAR-BENAR milik dialog ini. Field tertaut tidak masuk
 // daftar (permintaan operator — hapus keputusan yang tidak perlu):
@@ -247,12 +265,18 @@ export default function IamsarDecisionCenter() {
     })));
     // Operation Group: prefill keputusan yang bisa dihitung sistem (metode
     // koordinasi direkomendasikan dari komposisi SRU, kanal & SITREP default
-    // IAMSAR, parameter CSC dari aset/pola kapal) — lihat
+    // IAMSAR, parameter CSC dari aset/pola kapal + Vs teoritis §5.5.13) — lihat
     // withComputedMultiUnitDefaults.
+    const aircraftEntryForS = assetEntries.find(({ domain }) => domain === 'udara');
+    const aircraftSnmForCsc = (() => {
+      const col = aircraftEntryForS?.plan?.eaColumn || 1;
+      const value = Number(store.values[`ea.c${col}.s`]) || Number(store.values['ea.c1.s']) || 0;
+      return value > 0 ? value : 0;
+    })();
     let loadedGroup = EMPTY_IAMSAR_OPERATION_GROUP;
     try { loadedGroup = sanitizeIamsarOperationGroup(JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null')); }
     catch { loadedGroup = EMPTY_IAMSAR_OPERATION_GROUP; }
-    setMultiGroup(withComputedMultiUnitDefaults(loadedGroup, assetEntries, currentPattern.code));
+    setMultiGroup(withComputedMultiUnitDefaults(loadedGroup, assetEntries, currentPattern.code, aircraftSnmForCsc));
     setOrientationOverride(false); setOrientationReason('');
     setAssetSelection(sruOptions.some(({ domain, asset }) => assetKey(domain, asset) === currentPattern.assetRef)
       ? currentPattern.assetRef ?? ''
@@ -277,6 +301,41 @@ export default function IamsarDecisionCenter() {
   // Recompute saat dialog dibuka atau alokasi aset berubah.
   }, [assetAlloc, open]);
   const coordinatedRecommendation = useMemo(() => recommendCoordinatedMethod(coordinatedAssetEntries, patternDraft.code), [coordinatedAssetEntries, patternDraft.code]);
+
+  // === REKOMENDASI POLA TERHITUNG (IAMSAR Vol II §5.5) — sistem menilai
+  // kandidat pola geometrik dari data worksheet: jenis datum, kotak area EA
+  // (14.a/14.b), posisi datum, dan komposisi SRU Alokasi Aset. Planner tinggal
+  // memilih dari opsi terhitung; keputusan tetap milik planner.
+  const patternRecommendations = useMemo(() => recommendIamsarSearchPatterns({
+    datumKind: store.values['ea.datumKind'] ?? '',
+    datumAvailable: Boolean(results.datum?.datumLeft || results.datum?.datumRight),
+    areaLengthNm: results.ea?.lengthNm ?? 0,
+    areaWidthNm: results.ea?.widthNm ?? 0,
+    aircraftCount: coordinatedAssetEntries.filter(({ domain }) => domain === 'udara').length,
+    vesselCount: coordinatedAssetEntries.filter(({ domain }) => domain === 'laut').length,
+  }), [store.values, results.datum, results.ea, coordinatedAssetEntries]);
+  const recommendedPattern = patternRecommendations.find((item) => item.fit === 'recommended') ?? null;
+
+  // === PARAMETER CSC OTOMATIS (§5.5.13) — dihitung langsung dari sumber
+  // (Alokasi Aset + geometri pola kapal + S final EA); nilai group hanya
+  // fallback bila sumber belum lengkap. Tidak ada input koordinat manual.
+  const cscAuto = useMemo(() => {
+    const aircraftEntry = coordinatedAssetEntries.find(({ asset }) => ['fixed-wing-aircraft', 'helicopter'].includes(asset.type));
+    const vesselEntry = coordinatedAssetEntries.find(({ asset }) => !['fixed-wing-aircraft', 'helicopter'].includes(asset.type));
+    if (!aircraftEntry || !vesselEntry) return null;
+    const vaKts = aircraftEntry.asset.searchSpeedKts || 0;
+    const eaCol = aircraftEntry.plan?.eaColumn || 1;
+    const sNmCsc = Number(store.values[`ea.c${eaCol}.s`]) || Number(store.values['ea.c1.s']) || 0;
+    const vesselPlan = vesselEntry.plan ?? null;
+    const trackLengthNm = Number(vesselPlan?.lengthNm) || 0;
+    const orientationDeg = Number(vesselPlan?.orientationDeg) || 0;
+    const start = vesselPlan?.center ?? null;
+    const end = start && trackLengthNm > 0 && orientationDeg > 0 ? project(start, orientationDeg, trackLengthNm) : null;
+    const theoreticalVsKts = vaKts > 0 && sNmCsc > 0 && trackLengthNm > 0
+      ? Math.round(((sNmCsc * vaKts) / (trackLengthNm + sNmCsc)) * 1000) / 1000
+      : null;
+    return { vaKts, sNm: sNmCsc, trackLengthNm, vesselTrackStart: start, vesselTrackEnd: end, theoreticalVsKts, vesselSearchSpeedKts: vesselEntry.asset.searchSpeedKts || 0 };
+  }, [coordinatedAssetEntries, store.values]);
 
   const updateDraft = (key: string, value: string) => setDraft((prev) => ({ ...prev, [key]: value }));
   const updatePattern = <K extends keyof IamsarPatternInputs>(key: K, value: IamsarPatternInputs[K]) =>
@@ -344,14 +403,14 @@ export default function IamsarDecisionCenter() {
     aircraft: multiUnits.find((unit) => ['fixed-wing-aircraft','helicopter'].includes(unit.type)),
     vessel: multiUnits.find((unit) => !['fixed-wing-aircraft','helicopter'].includes(unit.type)),
     finalSnm: multiUnits.find((unit) => ['fixed-wing-aircraft','helicopter'].includes(unit.type))?.finalSnm ?? null,
-    plannedVesselSpeedKts: multiGroup.cscPlannedVesselSpeedKts || null,
-    aircraftTasKts: multiGroup.cscAircraftTasKts || null,
+    plannedVesselSpeedKts: multiGroup.cscPlannedVesselSpeedKts || cscAuto?.theoreticalVsKts || cscAuto?.vesselSearchSpeedKts || 0,
+    aircraftTasKts: multiGroup.cscAircraftTasKts || cscAuto?.vaKts || 0,
     aircraftStartTime: multiUnits.find((unit) => ['fixed-wing-aircraft','helicopter'].includes(unit.type))?.plan.commenceTime ?? '',
     vesselStartTime: multiUnits.find((unit) => !['fixed-wing-aircraft','helicopter'].includes(unit.type))?.plan.commenceTime ?? '',
     turnTimeMinutes: multiGroup.cscTurnTimeMinutes,
-    vesselTrackStart: multiGroup.cscVesselTrackStart,
-    vesselTrackEnd: multiGroup.cscVesselTrackEnd,
-  }), [multiGroup.cscPlannedVesselSpeedKts, multiUnits]);
+    vesselTrackStart: multiGroup.cscVesselTrackStart ?? cscAuto?.vesselTrackStart ?? null,
+    vesselTrackEnd: multiGroup.cscVesselTrackEnd ?? cscAuto?.vesselTrackEnd ?? null,
+  }), [multiGroup.cscPlannedVesselSpeedKts, multiGroup.cscAircraftTasKts, multiGroup.cscTurnTimeMinutes, multiGroup.cscVesselTrackStart, multiGroup.cscVesselTrackEnd, cscAuto, multiUnits]);
   // === BELAHAN BUMI (OTOMATIS) — Figure N-1, IAMSAR Vol II 2022 ===
   // Sumber: lintang Search Object pada Datum Worksheet (A.3, fallback ADW
   // A.2) — BUKAN koordinat SRU atau lokasi perangkat pengguna.
@@ -666,8 +725,35 @@ export default function IamsarDecisionCenter() {
                 <h3 className="text-sm font-bold text-slate-900">B. Search pattern</h3>
                 <p className="text-[11px] text-slate-500">Pusat dan ukuran pola mengikuti hasil area. Kecepatan diambil dari SRU yang dipilih.</p>
               </div>
+              {/* OPSI POLA TERHITUNG (IAMSAR §5.5) — sistem menilai kandidat
+                  dari data worksheet; planner tinggal memilih (★ = rekomendasi). */}
+              {patternRecommendations.length > 0 && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-emerald-900">Opsi pola terhitung sistem (IAMSAR Vol II §5.5)</p>
+                    {recommendedPattern && patternDraft.code !== recommendedPattern.code && (
+                      <button type="button" onClick={() => updatePattern('code', recommendedPattern.code as GeometricCode)} className="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-600">
+                        Gunakan rekomendasi: {recommendedPattern.code}
+                      </button>
+                    )}
+                    {recommendedPattern && patternDraft.code === recommendedPattern.code && (
+                      <span className="rounded-full border border-emerald-300 bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-800">Sesuai rekomendasi sistem</span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {patternRecommendations.map((item) => (
+                      <button key={item.code} type="button" onClick={() => updatePattern('code', item.code as GeometricCode)} title={item.reason}
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold ${patternDraft.code === item.code ? 'border-slate-900 bg-slate-900 text-white' : PATTERN_FIT_BADGE[item.fit].className}`}>
+                        {item.code}{item.fit === 'recommended' ? ' ★' : ''} · {PATTERN_FIT_BADGE[item.fit].label}
+                      </button>
+                    ))}
+                  </div>
+                  {recommendedPattern && <p className="mt-2 text-[11px] text-emerald-950"><b>Alasan rekomendasi ({recommendedPattern.code}):</b> {recommendedPattern.reason}</p>}
+                  <p className="mt-1 text-[10px] text-emerald-800">Penilaian dari data worksheet (jenis datum, kotak area EA, posisi datum, komposisi SRU) — katalog lengkap TSR/TSN/OS tetap tersedia pada worksheet Search Pattern bila kebutuhan operasi berbeda.</p>
+                </div>
+              )}
               <div className="grid gap-2 sm:grid-cols-2">
-                <SelectField label={FIELD_LABELS['pattern-code']} value={patternDraft.code} onChange={(value) => updatePattern('code', value as GeometricCode)} options={PATTERN_OPTIONS} />
+                <SelectField label={FIELD_LABELS['pattern-code']} value={patternDraft.code} onChange={(value) => updatePattern('code', value as GeometricCode)} options={PATTERN_OPTIONS.map((option) => recommendedPattern?.code === option.value ? { ...option, label: `${option.label} ★ Rekomendasi sistem` } : option)} />
                 <label className="block rounded-lg border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-700">
                   Search facility (SRU)
                   <select className={INPUT_CLASS} value={assetSelection} onChange={(event) => selectAsset(event.target.value)}>
@@ -684,7 +770,7 @@ export default function IamsarDecisionCenter() {
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <p className="text-xs font-semibold text-slate-700">Search speed (kt)</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{Number(patternDraft.speedKts) > 0 ? patternDraft.speedKts : '—'}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">Terisi otomatis saat SRU dipilih, atau dari worksheet alokasi usaha — bukan keputusan dialog.</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Terisi otomatis saat SRU dipilih, atau dari worksheet Effort Allocation (EA) — bukan keputusan dialog.</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <NumberField label="Pattern orientation (°T)" value={patternDraft.orientationDeg} onChange={(value) => updatePattern('orientationDeg', value)} />
@@ -765,10 +851,33 @@ export default function IamsarDecisionCenter() {
                   </tr>; })}
                 </tbody></table>
                 {multiGroup.method === 'csc' && <div className="grid gap-2 border-t p-3 sm:grid-cols-2">
-                  <label className="text-xs font-semibold text-slate-700">Aircraft TAS (Va, kt)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscAircraftTasKts || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscAircraftTasKts: Number(e.target.value)||0 }))}/></label>
-                  <label className="text-xs font-semibold text-slate-700">Planned vessel speed Vs (kt)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscPlannedVesselSpeedKts || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscPlannedVesselSpeedKts: Number(e.target.value)||0 }))}/></label>
-                  <label className="text-xs font-semibold text-slate-700">Turn time between legs (menit)<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscTurnTimeMinutes || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscTurnTimeMinutes: Number(e.target.value)||0 }))}/><span className="text-[10px] font-normal">Kemampuan aircraft/PIC — kosong berarti waktu maneuver belum terverifikasi.</span></label>
-                  {(['cscVesselTrackStart','cscVesselTrackEnd'] as const).map((key) => <div key={key} className="grid grid-cols-2 gap-1"><span className="col-span-2 text-xs font-semibold text-slate-700">{key.endsWith('Start') ? 'Vessel track start' : 'Vessel track end'} (WGS84)</span><label className="text-[10px]">Latitude<input className={INPUT_CLASS} type="number" step="any" value={multiGroup[key]?.lat ?? ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, [key]: { lat: Number(e.target.value)||0, lng: prev[key]?.lng ?? 0 } }))}/></label><label className="text-[10px]">Longitude<input className={INPUT_CLASS} type="number" step="any" value={multiGroup[key]?.lng ?? ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, [key]: { lat: prev[key]?.lat ?? 0, lng: Number(e.target.value)||0 } }))}/></label></div>)}
+                  {/* PARAMETER CSC TERHITUNG OTOMATIS (IAMSAR §5.5.13) —
+                      tidak ada input koordinat/kecepatan manual: Va dari search
+                      speed aircraft (Alokasi Aset), Vs teoritis = (S×Va)/(L+S),
+                      vessel track dari geometri pola kapal, S final dari EA. */}
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+                    <p className="text-[10px] font-semibold text-emerald-900">Aircraft TAS — Va (otomatis)</p>
+                    <p className="text-sm font-bold text-slate-900">{(multiGroup.cscAircraftTasKts || cscAuto?.vaKts) ? `${multiGroup.cscAircraftTasKts || cscAuto?.vaKts} kt` : '— belum tersedia'}</p>
+                    <p className="text-[10px] text-emerald-800">Sumber: search speed aircraft pada Alokasi Aset.</p>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+                    <p className="text-[10px] font-semibold text-emerald-900">Planned vessel speed — Vs (otomatis, teoritis IAMSAR)</p>
+                    <p className="text-sm font-bold text-slate-900">{(multiGroup.cscPlannedVesselSpeedKts || cscAuto?.theoreticalVsKts) ? `${multiGroup.cscPlannedVesselSpeedKts || cscAuto?.theoreticalVsKts} kt` : '— belum dapat dihitung'}</p>
+                    <p className="text-[10px] text-emerald-800">{cscAuto?.theoreticalVsKts ? `Vs = (S × Va)/(L + S) = (${cscAuto.sNm} × ${cscAuto.vaKts})/(${cscAuto.trackLengthNm} + ${cscAuto.sNm}) — §5.5.13.` : 'Perlu S final (EA), Va aircraft, dan panjang track kapal (geometri pola) — fallback: search speed kapal.'}</p>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 sm:col-span-2">
+                    <p className="text-[10px] font-semibold text-emerald-900">Vessel track (otomatis dari geometri pola kapal)</p>
+                    <p className="text-sm font-bold text-slate-900">
+                      {(() => {
+                        const start = multiGroup.cscVesselTrackStart ?? cscAuto?.vesselTrackStart ?? null;
+                        const end = multiGroup.cscVesselTrackEnd ?? cscAuto?.vesselTrackEnd ?? null;
+                        if (!start || !end) return '— lengkapi pola kapal pada Alokasi Aset (center, orientation, length)';
+                        return `${start.lat.toFixed(5)}, ${start.lng.toFixed(5)} → ${end.lat.toFixed(5)}, ${end.lng.toFixed(5)} · L ${cscAuto?.trackLengthNm ?? '—'} NM`;
+                      })()}
+                    </p>
+                    <p className="text-[10px] text-emerald-800">Track sepanjang sumbu utama pola kapal searah creep; panjang leg L dan S final diambil dari geometri CS dan worksheet EA — ubah pola pada Alokasi Aset bila perlu, bukan di sini.</p>
+                  </div>
+                  <label className="text-xs font-semibold text-slate-700">Turn time between legs (menit) — data PIC<input className={INPUT_CLASS} type="number" min="0" step="0.1" value={multiGroup.cscTurnTimeMinutes || ''} onChange={(e) => setMultiGroup((prev) => ({ ...prev, cscTurnTimeMinutes: Number(e.target.value)||0 }))}/><span className="text-[10px] font-normal">Kemampuan aircraft/PIC — kosong berarti waktu maneuver belum terverifikasi.</span></label>
                   <p className="self-end text-[10px] text-slate-600">S final dan panjang leg diambil dari EA/geometri CS. Field ini memisahkan pemeriksaan speed teoritis dan simulasi lintasan; tetap perlu verifikasi Master/PIC.</p>
                 </div>}
               </div>}

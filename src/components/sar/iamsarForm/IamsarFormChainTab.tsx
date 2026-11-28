@@ -690,7 +690,7 @@ export default function IamsarFormChainTab({
                 worksheet A.3 / fallback ADW A.2) per Figure N-1 — bukan
                 pilihan operator; tidak ada select manual. */}
             <div className="block rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
-              <span className="text-[10px] font-semibold text-slate-500">WC — Belahan Bumi (Otomatis)</span>
+              <span className="text-[10px] font-semibold text-slate-500">WC — Hemisphere (otomatis — Figure N-1)</span>
               {(() => {
                 const latText = iamsarSearchObjectLatText(store);
                 const hemi = iamsarHemisphereFromLatitude(parseDegText(latText));
@@ -775,7 +775,7 @@ export default function IamsarFormChainTab({
                   <button
                     type="button"
                     onClick={() => setDecision('ea.orientation', lkpDatum.bearingDegT!.toFixed(1).replace(/\.0$/, ''))}
-                    title="Samakan kemiringan kotak search area dengan arah LKP (worksheet Datum) → Titik Datum"
+                    title="Samakan kemiringan kotak search area dengan arah LKP (worksheet Datum) → Datum"
                     className="inline-flex items-center gap-1 rounded border border-violet-300 bg-violet-50 px-1.5 py-1 text-[10px] font-bold text-violet-800 hover:bg-violet-100"
                   >
                     <Compass className="h-3 w-3" aria-hidden />

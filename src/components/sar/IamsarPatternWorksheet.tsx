@@ -110,7 +110,7 @@ export default function IamsarPatternWorksheet() {
   );
 
   /** Permintaan operator: kemiringan pola = arah titik LKP (worksheet Datum)
-   *  menuju Titik Datum — sekali klik mengambil datum + orientasi dari rantai. */
+   *  menuju Datum — sekali klik mengambil datum + orientasi dari rantai. */
   const applyLkpDatumBearing = () => {
     if (lkpDatum.bearingDegT === null || !lkpDatum.datum) return;
     const b = lkpDatum.bearingDegT.toFixed(1).replace(/\.0$/, '');
@@ -237,19 +237,19 @@ export default function IamsarPatternWorksheet() {
                 )}
               </div>
               {/* Arah LKP → Datum (permintaan operator): kemiringan pola
-                  disamakan dengan arah LKP worksheet Datum → Titik Datum. */}
+                  disamakan dengan arah LKP worksheet Datum → Datum. */}
               <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[10px] text-violet-900">
                 <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 {lkpDatum.bearingDegT !== null && lkpDatum.datum ? (
                   <>
                     <span>
-                      Arah LKP → Titik Datum (worksheet Datum WS 1): <b>{lkpDatum.bearingDegT.toFixed(1)}°T</b> — {lkpDatum.distanceNm?.toFixed(1)} NM
+                      Arah LKP → Datum (worksheet Datum WS 1): <b>{lkpDatum.bearingDegT.toFixed(1)}°T</b> — {lkpDatum.distanceNm?.toFixed(1)} NM
                     </span>
                     <button
                       type="button"
                       onClick={applyLkpDatumBearing}
                       className="rounded border border-violet-300 bg-white px-2 py-1 text-[10px] font-bold text-violet-800 hover:bg-violet-100"
-                      title="Isi datum & orientasi pola dari arah LKP → Titik Datum worksheet Datum"
+                      title="Isi datum & orientasi pola dari arah LKP → Datum worksheet Datum"
                     >
                       Samakan arah &amp; datum
                     </button>
@@ -344,7 +344,7 @@ export default function IamsarPatternWorksheet() {
                 <span>Exit</span>
                 <span className="text-right">{computed.result.exitPoint.lat.toFixed(4)}, {computed.result.exitPoint.lng.toFixed(4)}</span>
                 <span>Waypoints</span><span className="text-right">{computed.result.waypoints.length}</span>
-                <span className="font-bold">Total jalur</span>
+                <span className="font-bold">Total track</span>
                 <span className="text-right font-bold">{computed.result.totalDistanceNm.toFixed(2)} NM</span>
                 <span>Estimasi durasi</span>
                 <span className="text-right">{computed.result.estimatedHours.toFixed(2)} jam</span>

@@ -181,7 +181,7 @@ export function calculateSruAsset(
       ? 'Lengkapi endurance, V_TAS, V_search, S, engine type, dan TAF.'
       : 'Lengkapi endurance, Speed (V), V_search, dan S; TSF laut = Tr Go + Tr Back (otomatis).'
     : isEnduranceDeficit
-      ? `OSE tidak positif (${ose?.toFixed(2)} menit); kapasitas sapuan tidak tersedia.`
+      ? `OSE tidak positif (${ose?.toFixed(2)} menit); kapasitas sweep area tidak tersedia.`
       : 'Perhitungan OSE, EST, dan Sweep Width Area valid.';
 
   return {
@@ -254,8 +254,8 @@ export function calculateAssetAllocationSummary(
       : `Kapasitas armada valid ${totalSweepAreaNm2.toFixed(2)} NM² (${(coverageRatio * 100).toFixed(2)}% dari target ${Ao.toFixed(2)} NM²).`;
   } else {
     recommendation = validAssets.length
-      ? `Kapasitas sapuan gabungan ${totalSweepAreaNm2.toFixed(2)} NM² (${(coverageRatio * 100).toFixed(2)}%); defisit ${deficitAreaNm2.toFixed(2)} NM².`
-      : 'Belum ada SRU dengan parameter OSE/EST dan kapasitas sapuan yang lengkap.';
+      ? `Kapasitas sweep area gabungan ${totalSweepAreaNm2.toFixed(2)} NM² (${(coverageRatio * 100).toFixed(2)}%); defisit ${deficitAreaNm2.toFixed(2)} NM².`
+      : 'Belum ada SRU dengan parameter OSE/EST dan kapasitas sweep area yang lengkap.';
   }
 
   return {

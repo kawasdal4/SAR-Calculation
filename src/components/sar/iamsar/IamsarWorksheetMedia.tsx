@@ -199,7 +199,7 @@ const MEDIA_TAB_LABEL: Record<MediaKind, string> = {
 const MEDIA_LABEL: Record<MediaKind, string> = {
   mobo: 'MoBo (Manoeuvring Board) — papan manuver vektor dari nilai worksheet yang sama',
   laut: 'Peta Laut — media utama LKP laut (Leaflet digital OSM + OpenSeaMap, MAP-16)',
-  darat: 'Peta Darat — media utama area pencarian (LKP darat)',
+  darat: 'Peta Darat — media utama search area (LKP darat)',
   onc: 'Peta ONC — referensi navigasi udara (bersama media utama)',
   ups: 'UPS — lembar plotting vektor & posisi (alat bantu lokal)',
 };
