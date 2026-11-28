@@ -1,20 +1,21 @@
 # Mencegah upload bengkak saat deploy CLI (limit source 100 MB di Hobby).
+# PENTING: pola HARUS di-anchor dengan "/" agar hanya cocok di root repo —
+# pola tanpa anchor (mis. "tools") akan men-exclude direktori bernama sama
+# di kedalaman mana pun (contoh: src/lib/ai/tools) dan merusak build.
 # Build di Vercel hanya butuh source aplikasi; sisanya di-install/generate remote.
-.next
-.vercel
-node_modules
-core
-
-# Folder non-runtime (di-exclude juga dari tracing function di next.config.ts)
-upload
-.uploads
-db
-tests
-docs
-tools
-mini-services
-cloudflare
-scripts
-examples
+/.next
+/.vercel
+/node_modules
+/core
+/upload
+/.uploads
+/db
+/tests
+/docs
+/tools
+/mini-services
+/cloudflare
+/scripts
+/examples
 *.db
 *.db-journal
