@@ -36,7 +36,6 @@ import {
   EST_MAR_PDF_PATH,
   EST_SHEET_PAGE,
   buildEstSheetOverlayItems,
-  estOverlayTextSize,
 } from '@/methods/iamsar/estSheetOverlay';
 import {
   FILL_COLOR,
@@ -293,8 +292,9 @@ export default function IamsarEstOriginalSheet({
               >
                 {items.map((it) => {
                   const boxW = it.box.x1 - it.box.x0;
-                  const size =
-                    it.text !== null ? estOverlayTextSize(it.text, boxW, it.box.align) : 0;
+                  // Ukuran font SERAGAM satu lembar — ditetapkan builder
+                  // (fit tiap kotak → terkecil → seragam; estSheetOverlay.ts).
+                  const size = it.text !== null ? (it.fontSize ?? 9) : 0;
                   const cx = (it.box.x0 + it.box.x1) / 2;
                   const y = EST_SHEET_PAGE.h - it.box.baseline;
                   // Penataan mengikuti contoh pengisian operator: operand rata

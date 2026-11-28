@@ -122,45 +122,47 @@ function buildEstNotesLines(params: {
     : '';
 
   if (params.transitUnset === true) {
+    // Teks RINGKAS — dengan font overlay seragam 9 pt + pembungkusan baris
+    // template, seluruh cabang NOTES harus muat ≤ 4 baris lembar.
     return [
-      'BELUM DAPAT DINILAI — CSP / Exit Point belum diisi (marker 0,0 = kosong).',
-      'Transit Go (pangkalan → CSP) dan Transit Back (Exit Point → pangkalan) tidak dihitung tanpa titik tersebut — tanpa jarak rekaan ke (0,0).',
-      'Isi CSP & Exit Point pada Konteks Operasi lembar ini (atau rencana Search Pattern-nya), lalu TSF/OSE dihitung otomatis.',
+      'BELUM DAPAT DINILAI — CSP/Exit Point belum diisi (0,0 = kosong).',
+      'Transit Go & Transit Back tidak dihitung tanpa titik tersebut.',
+      'Isi CSP & Exit Point (Konteks Operasi / Search Pattern) — TSF/OSE otomatis.',
     ];
   }
   if (!validInputs) {
     return [
       'BELUM DAPAT DINILAI — data lembar EST belum lengkap.',
       isAir
-        ? 'Lengkapi endurance, V TAS, V cari, S, engine type, dan TAF; TSF udara = Tr Go + Tr Back + variable transit + reserve + TAF.'
-        : 'Lengkapi endurance, Speed (V), V cari, dan S; TSF laut = Tr Go + Tr Back (otomatis).',
+        ? 'Lengkapi endurance, V TAS, V cari, S, engine type & TAF — TSF udara = Tr Go + Tr Back + variable + reserve + TAF.'
+        : 'Lengkapi endurance, Speed (V), V cari, dan S — TSF laut = Tr Go + Tr Back (otomatis).',
     ];
   }
   if (oseMinutes !== null && oseMinutes <= 0) {
     return [
       'TIDAK MAMPU menyapu search area.',
       `Alasan: TSF ${fmt(tsfMinutes ?? 0)} menit >= Endurance ${fmt(enduranceMinutes)} menit — transit pergi/pulang${
-        isAir ? ' (+ variable transit/reserve/TAF)' : ''
-      } sudah melebihi ketahanan alut.`,
-      `Selisih waktu: TSF melebihi endurance ${fmt((tsfMinutes ?? 0) - enduranceMinutes)} menit (OSE defisit; tidak ada waktu sapu tersisa).`,
+        isAir ? ' (+ variable/reserve/TAF)' : ''
+      } melebihi ketahanan alut.`,
+      `Selisih waktu: TSF melebihi endurance ${fmt((tsfMinutes ?? 0) - enduranceMinutes)} menit (OSE defisit).`,
     ];
   }
   if (assignedAreaNm2 <= 0) {
     return [
       `Kapasitas sapuan A = (OSE/60) × V cari × S = ${fmt(sweepAreaNm2)} NM² (OSE ${fmt(oseMinutes ?? 0)} menit).`,
-      'Luas search area yang ditugaskan belum diisi — nilai mampu/tidak belum dapat ditentukan (tanpa angka rekaan).',
+      'Luas search area yang ditugaskan belum diisi — nilai mampu/tidak belum dapat ditentukan.',
     ];
   }
   if (sweepTimeNeededHours !== null && timeDeficitHours !== null && timeDeficitHours <= 0) {
     return [
       `MAMPU menyapu search area${areaLabel} seluas ${fmt(assignedAreaNm2)} NM².`,
-      `Waktu sapu dibutuhkan ${fmt(sweepTimeNeededHours)} jam <= OSE ${fmt(oseHours ?? 0)} jam; kapasitas sapuan ${fmt(sweepAreaNm2)} NM² (surplus ${fmt(sweepAreaNm2 - assignedAreaNm2)} NM²).`,
+      `Waktu sapu ${fmt(sweepTimeNeededHours)} jam <= OSE ${fmt(oseHours ?? 0)} jam; kapasitas sapuan ${fmt(sweepAreaNm2)} NM² (surplus ${fmt(sweepAreaNm2 - assignedAreaNm2)} NM²).`,
     ];
   }
   return [
-    `TIDAK MAMPU menyapu search area${areaLabel} seluas ${fmt(assignedAreaNm2)} NM² secara penuh.`,
-    `Alasan: waktu sapu yang dibutuhkan ${fmt(sweepTimeNeededHours ?? 0)} jam (area ÷ (V cari × S)) melebihi OSE ${fmt(oseHours ?? 0)} jam.`,
-    `Selisih waktu: ${fmt(timeDeficitHours ?? 0)} jam (butuh ${fmt(sweepTimeNeededHours ?? 0)} jam, tersedia ${fmt(oseHours ?? 0)} jam) — perlu SRU tambahan atau pembagian sub-area.`,
+    `TIDAK MAMPU menyapu search area${areaLabel} seluas ${fmt(assignedAreaNm2)} NM² penuh.`,
+    `Waktu sapu ${fmt(sweepTimeNeededHours ?? 0)} jam (area ÷ (V cari × S)) melebihi OSE ${fmt(oseHours ?? 0)} jam.`,
+    `Selisih ${fmt(timeDeficitHours ?? 0)} jam — perlu SRU tambahan / pembagian sub-area.`,
   ];
 }
 

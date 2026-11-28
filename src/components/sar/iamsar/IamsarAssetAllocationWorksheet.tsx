@@ -45,6 +45,7 @@ import {
   Compass,
   Printer,
   FileDown,
+  Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { type LatLng } from '@/lib/sar/sarCalculations';
@@ -147,12 +148,22 @@ export default function IamsarAssetAllocationWorksheet({
   const [hydrated, setHydrated] = useState(false);
 
   // Muat persist lokal (khusus IAMSAR — tidak menyentuh state profil AusSAR).
+  // Konteks operasi (CSP/Exit Point & Ao) = referensi level OPERASI yang sama
+  // dengan pasangan GLOBAL ekspor Excel (§18.3) — dipakai BERSAMA kedua tab
+  // domain: bila domain ini belum mengisi, pakai pasangan domain lain agar
+  // nilai S go/S back (jarak pangkalan → CSP/Exit) langsung muncul di lembar
+  // EST tanpa harus mengisi ulang di tiap tab (penyebab "Nilai S belum
+  // muncul" — pengisian di tab laut tidak terbaca tab udara, dan sebaliknya).
   useEffect(() => {
     const saved = readIamsarAssetAllocPersist(domain);
+    const other = readIamsarAssetAllocPersist(domain === 'udara' ? 'laut' : 'udara');
     if (saved.assets.length > 0) setAssets(saved.assets);
-    if (saved.csp.lat !== 0 || saved.csp.lng !== 0) setCsp(saved.csp);
-    if (saved.exitPoint.lat !== 0 || saved.exitPoint.lng !== 0) setExitPoint(saved.exitPoint);
-    if (saved.ao > 0) setAo(saved.ao);
+    const effCsp = saved.csp.lat !== 0 || saved.csp.lng !== 0 ? saved.csp : other.csp;
+    const effExit = saved.exitPoint.lat !== 0 || saved.exitPoint.lng !== 0 ? saved.exitPoint : other.exitPoint;
+    const effAo = saved.ao > 0 ? saved.ao : other.ao;
+    if (effCsp.lat !== 0 || effCsp.lng !== 0) setCsp(effCsp);
+    if (effExit.lat !== 0 || effExit.lng !== 0) setExitPoint(effExit);
+    if (effAo > 0) setAo(effAo);
     if (saved.depTimeByAsset) setDepTimeByAsset(saved.depTimeByAsset);
     if (saved.plansByAsset) setPlansByAsset(saved.plansByAsset);
     setHydrated(true);
@@ -170,6 +181,22 @@ export default function IamsarAssetAllocationWorksheet({
     if (!hydrated) return;
     writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao, depTimeByAsset, plansByAsset } satisfies IamsarAssetAllocPersist);
   }, [domain, hydrated, assets, csp, exitPoint, ao, depTimeByAsset, plansByAsset]);
+
+  // Konteks operasi LINTAS DOMAIN (paritas pasangan GLOBAL ekspor Excel §18.3):
+  // CSP/Exit Point & Ao yang diisi pada tab ini langsung dipakai tab domain
+  // lain (udara ↔ laut) — cukup mengisi SATU kali untuk kedua lembar; inilah
+  // yang membuat nilai S go/S back di lembar EST tab lain ikut muncul.
+  useEffect(() => {
+    if (!hydrated) return;
+    if ((csp.lat === 0 && csp.lng === 0) && (exitPoint.lat === 0 && exitPoint.lng === 0) && ao <= 0) return;
+    const otherDomain = domain === 'udara' ? 'laut' : 'udara';
+    const other = readIamsarAssetAllocPersist(otherDomain);
+    const sameCsp = other.csp.lat === csp.lat && other.csp.lng === csp.lng;
+    const sameExit = other.exitPoint.lat === exitPoint.lat && other.exitPoint.lng === exitPoint.lng;
+    const sameAo = other.ao === ao;
+    if (sameCsp && sameExit && sameAo) return;
+    writeIamsarAssetAllocPersist(otherDomain, { ...other, csp, exitPoint, ao });
+  }, [domain, hydrated, csp, exitPoint, ao]);
 
   // "Bersihkan Semua" profil IAMSAR (page.tsx) menyiarkan event ini —
   // kosongkan instansi alokasi aset IAMSAR juga.
@@ -622,6 +649,36 @@ export default function IamsarAssetAllocationWorksheet({
               <FileDown className="h-4 w-4 text-purple-700" />
               Lembar EST Template Asli — 1 Worksheet = 1 SRU
             </h3>
+            {/* Tombol pindah lembar SRU LANGSUNG di panel lembar EST (permintaan
+                operator — tanpa perlu mencari bar pilih lembar di bawah):
+                klik chip = lembar EST & formulir ikut SRU itu (activeAssetId
+                sama dengan bar pilih lembar — dua arah sinkron). */}
+            {assets.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">
+                  <Layers className="h-3 w-3" />
+                  Pilih lembar SRU:
+                </span>
+                {assets.map((asset, index) => {
+                  const isActive = activeAsset?.id === asset.id;
+                  return (
+                    <button
+                      key={asset.id}
+                      type="button"
+                      onClick={() => setActiveAssetId(asset.id)}
+                      className={`inline-flex max-w-52 items-center truncate rounded-full border px-2.5 py-0.5 text-[9px] font-bold transition-colors ${
+                        isActive
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-300 bg-slate-50 text-slate-600 hover:border-emerald-500 hover:text-emerald-700'
+                      }`}
+                      title={`Tampilkan lembar EST milik ${asset.name?.trim() || `SRU ${index + 1}`}`}
+                    >
+                      {asset.name?.trim() || `SRU ${index + 1}`}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <IamsarEstOriginalSheet domain={domain} asset={activeAsset} result={activeResult} />
           </div>
 

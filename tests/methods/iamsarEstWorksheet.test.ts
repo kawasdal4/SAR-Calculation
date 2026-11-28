@@ -92,7 +92,7 @@ describe('fail-closed CSP/Exit kosong (0,0 = marker belum diisi)', () => {
     expect(r.tsfMinutes).toBeNull();
     expect(r.oseMinutes).toBeNull();
     expect(r.oseHours).toBeNull();
-    expect(r.notes.some((n) => n.includes('CSP / Exit Point belum diisi'))).toBe(true);
+    expect(r.notes.some((n) => n.includes('CSP/Exit Point belum diisi'))).toBe(true);
   });
   test('laut: salah satu titik kosong → TSF/OSE null (fail-closed, kedua titik wajib)', () => {
     const input = baseAsset({
@@ -104,7 +104,7 @@ describe('fail-closed CSP/Exit kosong (0,0 = marker belum diisi)', () => {
     expect(r.transitBackDistanceNm).toBeGreaterThan(0); // leg exit tetap terukur
     expect(r.tsfMinutes).toBeNull(); // TSF butuh KEDUA titik — bukan Tr Back saja
     expect(r.oseMinutes).toBeNull();
-    expect(r.notes.some((n) => n.includes('CSP / Exit Point belum diisi'))).toBe(true);
+    expect(r.notes.some((n) => n.includes('CSP/Exit Point belum diisi'))).toBe(true);
   });
   test('sah: CSP/Exit benar-benar terisi → perilaku penuh tak berubah', () => {
     const input = baseAsset({ airEngineType: 'turbine', tafCondition: 'cerah' });
@@ -239,7 +239,7 @@ describe('NOTES lembar EST (mampu menyapu search area?)', () => {
     expect(r.notes[0]).toContain('TIDAK MAMPU');
     expect(r.notes[0]).toContain('Sub-Area B');
     expect(r.notes.some((line) => line.includes('melebihi OSE'))).toBe(true);
-    expect(r.notes.some((line) => line.includes('Selisih waktu'))).toBe(true);
+    expect(r.notes.some((line) => line.includes('Selisih'))).toBe(true);
     // Butuh 3000/120 = 25 jam vs OSE 2.4833 jam → defisit 22.5167 jam.
     expect(close(r.sweepTimeNeededHours!, 25, 1e-9)).toBe(true);
     expect(close(r.timeDeficitHours!, 25 - 149 / 60, 1e-6)).toBe(true);

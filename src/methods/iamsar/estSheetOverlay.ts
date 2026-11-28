@@ -20,6 +20,11 @@
  *  - Menit/jarak/speed dibulatkan INTEGER (tampilan Excel 0 desimal —
  *    contoh: 68+10,2+45+30 tampil "153"); OSE jam 4 desimal dengan koma
  *    (contoh: "1,5" & "-0,5533").
+ * UKURAN FONT SERAGAM (permintaan operator "ikuti besar font yang terkecil"):
+ * seluruh nilai & teks overlay memakai SATU ukuran EST_OVERLAY_FONT_SIZE
+ * (9 pt — ukuran isian teks terkecil sebelumnya; nilai angka tidak lagi
+ * 11,5 pt). Baris NOTES panjang DIBUNGKUS ke baris-baris template (tanpa
+ * potong kata) sehingga tidak ada lagi baris yang mengecil ekstrem.
  * Angka '0' bawaan template lembar EST Mar (J11/J12 =V, D20 =E, H21 =E)
  * di-MASK kotak putih kecil hanya saat nilai overlay digambar — tanpa itu
  * teks berbayang dua.
@@ -73,6 +78,12 @@ export interface EstOverlayItem {
   note: string;
   /** Mask '0' template — digambar hanya bila text != null. */
   mask?: EstOverlayMask;
+  /**
+   * Ukuran font item ini (pt) — SELALU sama untuk semua item terisi satu
+   * lembar (ukuran global terkecil hasil algoritma seragam; lihat
+   * buildEstSheetOverlayItems).
+   */
+  fontSize?: number;
 }
 
 /** Jenis mesin alut udara (paritas engine EST — lihat estWorksheet.ts). */
@@ -91,12 +102,28 @@ function nfmt(value: number, digits = 0): string {
   return Number(value.toFixed(digits)).toString().replace('.', ',');
 }
 
-/** Baris NOTES — font mengecil proporsional sampai muat (TANPA potong). */
-function noteSize(text: string, maxW: number): number {
-  const start = 9;
-  const widthAtStart = helveticaBoldTextWidth(text, start);
-  if (widthAtStart <= maxW) return start;
-  return Math.max(4.5, (start * maxW) / widthAtStart);
+/**
+ * Ukuran font overlay — ALGORITMA SERAGAM (permintaan operator):
+ *  1. FIT tiap kotak isian: teks mulai dari batas atas yang sama
+ *     (EST_OVERLAY_FONT_MAX), mengecil sampai muat pada kotaknya — posisi
+ *     rata tengah/kanan/kiri dipertahankan dan teks tidak keluar batas.
+ *  2. PILIH ukuran TERKECIL dari semua kotak terisi (termasuk ukuran yang
+ *     membuat seluruh baris NOTES habis dibungkus pada baris template).
+ *  3. SERAGAMKAN: SEMUA item dirender pada ukuran terkecil itu — tidak ada
+ *     lagi campuran besar-kecil pada satu lembar.
+ */
+export const EST_OVERLAY_FONT_MAX = 11.5;
+export const EST_OVERLAY_FONT_MIN = 4.5;
+
+/**
+ * Ukuran muat SATU kotak: ukuran terbesar ≤ EST_OVERLAY_FONT_MAX yang membuat
+ * teks muat pada lebar kotak (mengecil proporsional bila perlu, min
+ * EST_OVERLAY_FONT_MIN — tanpa potong teks, aturan B.5).
+ */
+function fitBoxSize(text: string, boxWidth: number): number {
+  const widthAtMax = helveticaBoldTextWidth(text, EST_OVERLAY_FONT_MAX);
+  if (widthAtMax <= boxWidth) return EST_OVERLAY_FONT_MAX;
+  return Math.max(EST_OVERLAY_FONT_MIN, (EST_OVERLAY_FONT_MAX * boxWidth) / widthAtMax);
 }
 
 // ============================================================================
@@ -229,12 +256,68 @@ function item(
   return { id: box.id, box, text, color, note, mask };
 }
 
+/**
+ * Bungkus SATU baris NOTES logis menjadi potongan yang muat pada lebar
+ * kotak pada ukuran font `size` — pemenggalan di spasi (tanpa potong kata);
+ * kata tunggal yang lebih lebar dari kotak dipotong per karakter (kasus
+ * langka).
+ */
+function wrapNoteLine(text: string, maxW: number, size: number): string[] {
+  if (helveticaBoldTextWidth(text, size) <= maxW) return [text];
+  const lines: string[] = [];
+  let cur = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const cand = cur === '' ? word : `${cur} ${word}`;
+    if (helveticaBoldTextWidth(cand, size) <= maxW) {
+      cur = cand;
+      continue;
+    }
+    if (cur !== '') lines.push(cur);
+    if (helveticaBoldTextWidth(word, size) <= maxW) {
+      cur = word;
+    } else {
+      // Kata tunggal melebihi lebar kotak — potong per karakter.
+      let piece = '';
+      for (const ch of word) {
+        if (piece !== '' && helveticaBoldTextWidth(piece + ch, size) > maxW) {
+          lines.push(piece);
+          piece = ch;
+        } else {
+          piece += ch;
+        }
+      }
+      cur = piece;
+    }
+  }
+  if (cur !== '') lines.push(cur);
+  return lines;
+}
+
+/**
+ * Ukuran NOTES: ukuran terbesar ≤ batas atas yang membuat SEMUA baris NOTES
+ * logis habis dibungkus ≤ jumlah baris template pada lebar kotak. Ikut
+ * menentukan ukuran global lembar (langkah 2 algoritma seragam).
+ */
+function noteFitSize(notes: readonly string[], maxW: number, lineCount: number): number {
+  if (notes.length === 0) return EST_OVERLAY_FONT_MAX;
+  for (let s = EST_OVERLAY_FONT_MAX; s >= EST_OVERLAY_FONT_MIN; s -= 0.25) {
+    const chunks = notes.flatMap((line) => wrapNoteLine(line, maxW, s));
+    if (chunks.length <= lineCount) return s;
+  }
+  return EST_OVERLAY_FONT_MIN;
+}
+
 function noteItems(
   domain: 'air' | 'mar',
   geo: { x0: number; x1: number; lines: readonly number[] },
   notes: readonly string[],
+  size: number,
 ): EstOverlayItem[] {
-  return notes.slice(0, 4).map((line, i) => ({
+  const maxW = geo.x1 - geo.x0;
+  // Baris NOTES logis dibungkus pada UKURAN GLOBAL lembar — jumlah baris
+  // template terbatas (ukuran global ≤ noteFitSize → pasti muat).
+  const wrapped = notes.flatMap((line) => wrapNoteLine(line, maxW, size));
+  return wrapped.slice(0, geo.lines.length).map((line, i) => ({
     id: `${domain}-note-${i}`,
     box: {
       id: `${domain}-note-${i}`,
@@ -246,17 +329,19 @@ function noteItems(
     text: line,
     color: 'fill' as const,
     note: `Baris NOTES ${i + 1} — penilaian lembar EST (mampu/tidak menyapu area)`,
+    fontSize: size,
   }));
 }
 
 /**
- * Bangun item overlay lembar EST AIR — nilai dari data lembar (input
- * operator) dan hasil engine (IamsarAssetCalculation — engine sama dengan
- * rekapitulasi & ekspor Excel EST). Kotak baris yang TIDAK dipilih (mesin/
- * reserve/TAF lain) dibiarkan kosong — paritas patch Excel
+ * Item NILAI lembar EST AIR (tanpa baris NOTES — NOTES dirakit
+ * buildEstSheetOverlayItems pada ukuran global lembar). Nilai dari data
+ * lembar (input operator) dan hasil engine (IamsarAssetCalculation — engine
+ * sama dengan rekapitulasi & ekspor Excel EST). Kotak baris yang TIDAK
+ * dipilih (mesin/reserve/TAF lain) dibiarkan kosong — paritas patch Excel
  * buildEstAirSheetPatches (baris tidak aktif tidak diisi).
  */
-export function buildEstAirOverlayItems({ asset, result }: EstSheetValueContext): EstOverlayItem[] {
+function buildEstAirValueItems({ asset, result }: EstSheetValueContext): EstOverlayItem[] {
   const engine = engineOf(asset);
   const r = result;
   const name = asset.name.trim();
@@ -310,16 +395,15 @@ export function buildEstAirOverlayItems({ asset, result }: EstSheetValueContext)
     item(AIR.ose.tsf, r?.tsfMinutes != null ? nfmt(r.tsfMinutes) : null, 'derived', 'TSF — Total Safety Fuel (menit)'),
     item(AIR.ose.result, r?.oseMinutes != null ? nfmt(r.oseMinutes) : null, 'derived', 'On Scene Endurance (OSE) = E − TSF (menit)'),
     item(AIR.hrs.result, r?.oseHours != null ? nfmt(r.oseHours, 4) : null, 'derived', 'OSE dalam jam = OSE / 60'),
-    ...noteItems('air', AIR.notes, r?.notes ?? []),
   ];
 }
 
 /**
- * Bangun item overlay lembar EST MAR — TSF = Tr Go + Tr Back (tanpa
- * variable/reserve/TAF); celah komposisi TSF dibiarkan kosong mengikuti
- * contoh operator; mask '0' bawaan template ditutup saat nilai ada.
+ * Item NILAI lembar EST MAR (tanpa baris NOTES) — TSF = Tr Go + Tr Back
+ * (tanpa variable/reserve/TAF); celah komposisi TSF dibiarkan kosong
+ * mengikuti contoh operator; mask '0' bawaan template ditutup saat nilai ada.
  */
-export function buildEstMarOverlayItems({ asset, result }: EstSheetValueContext): EstOverlayItem[] {
+function buildEstMarValueItems({ asset, result }: EstSheetValueContext): EstOverlayItem[] {
   const r = result;
   const name = asset.name.trim();
   const pic = (asset.pic ?? '').trim();
@@ -353,24 +437,41 @@ export function buildEstMarOverlayItems({ asset, result }: EstSheetValueContext)
     item(MAR.ose.tsf, r?.tsfMinutes != null ? nfmt(r.tsfMinutes) : null, 'derived', 'TSF — Total Safety Fuel (menit)'),
     item(MAR.ose.result, r?.oseMinutes != null ? nfmt(r.oseMinutes) : null, 'derived', 'On Scene Endurance (OSE) = E − TSF (menit)'),
     item(MAR.hrs.result, r?.oseHours != null ? nfmt(r.oseHours, 4) : null, 'derived', 'OSE dalam jam = OSE / 60'),
-    ...noteItems('mar', MAR.notes, r?.notes ?? []),
   ];
 }
 
-/** Pilih builder sesuai domain tab. */
+/**
+ * Bangun SELURUH item overlay satu lembar EST dengan UKURAN FONT SERAGAM
+ * (permintaan operator — algoritma:
+ *  1. fit tiap kotak isian pada kotaknya masing-masing: teks mulai dari
+ *     batas atas yang sama, mengecil sampai muat — posisi rata tengah/
+ *     kanan/kiri dipertahankan, tidak keluar batas kotak;
+ *  2. pilih ukuran TERKECIL di antara semua kotak terisi + ukuran yang
+ *     membuat seluruh baris NOTES habis dibungkus pada baris template;
+ *  3. seragamkan: SEMUA item dirender pada ukuran terkecil itu).
+ */
 export function buildEstSheetOverlayItems(
   domain: 'udara' | 'laut',
   ctx: EstSheetValueContext,
 ): EstOverlayItem[] {
-  return domain === 'udara' ? buildEstAirOverlayItems(ctx) : buildEstMarOverlayItems(ctx);
-}
+  const isAir = domain === 'udara';
+  const values = isAir ? buildEstAirValueItems(ctx) : buildEstMarValueItems(ctx);
+  const notesGeo = isAir ? AIR.notes : MAR.notes;
+  const notes = ctx.result?.notes ?? [];
 
-/** Ukuran font nilai pada kotak (auto-shrink — aturan B.5, tanpa potong). */
-export function estOverlayTextSize(text: string, boxWidth: number, align: EstOverlayAlign): number {
-  if (align === 'left') return noteSize(text, boxWidth);
-  // Rata tengah/kanan: mulai 11.5 pt, kecilkan sampai muat (min 6 pt — tetap utuh).
-  const start = 11.5;
-  const widthAtStart = helveticaBoldTextWidth(text, start);
-  if (widthAtStart <= boxWidth) return start;
-  return Math.max(6, (start * boxWidth) / widthAtStart);
+  // Langkah 1+2 — ukuran global = terkecil dari fit semua kotak terisi & fit NOTES.
+  let size = EST_OVERLAY_FONT_MAX;
+  for (const it of values) {
+    if (it.text === null) continue;
+    size = Math.min(size, fitBoxSize(it.text, it.box.x1 - it.box.x0));
+  }
+  size = Math.min(size, noteFitSize(notes, notesGeo.x1 - notesGeo.x0, notesGeo.lines.length));
+  // Kuantisasi ke bawah 0,25 pt — stabil antar-render & tetap muat.
+  size = Math.max(EST_OVERLAY_FONT_MIN, Math.floor(size * 4) / 4);
+
+  // Langkah 3 — semua item memakai ukuran global yang sama.
+  return [
+    ...values.map((it) => ({ ...it, fontSize: it.text !== null ? size : undefined })),
+    ...noteItems(isAir ? 'air' : 'mar', notesGeo, notes, size),
+  ];
 }
