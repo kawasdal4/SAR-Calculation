@@ -51,6 +51,14 @@ export interface IamsarAssetAllocPersist {
    */
   depTimeByAsset?: Record<string, string>;
   /**
+   * Titik CSP/Exit Point yang SENGJAHA diedit manual planner (bukan hasil
+   * sinkron otomatis dari Search Pattern tab Pola & Plotting). Manual MENANG:
+   * sinkronisasi otomatis untuk titik itu berhenti sampai planner menekan
+   * "Sinkron ulang dari pattern". Persist agar keputusan manual tetap hidup
+   * setelah reload (bukan hanya dalam sesi).
+   */
+  manualPoints?: { csp?: boolean; exit?: boolean };
+  /**
    * Rencana Search Pattern & Transit Route per lembar SRU (assetId → plan;
    * master prompt §3/§12 — setiap Search Facility punya pattern, S, CSP,
    * Exit Point, departure/return sendiri). CSP/Exit Point hasil geometri
@@ -95,6 +103,12 @@ export function readIamsarAssetAllocPersist(domain: IamsarAssetAllocDomain): Iam
     if (saved.exitPoint && typeof saved.exitPoint.lat === 'number' && typeof saved.exitPoint.lng === 'number') persist.exitPoint = saved.exitPoint;
     if (typeof saved.ao === 'number') persist.ao = saved.ao;
     if (saved.depTimeByAsset) persist.depTimeByAsset = saved.depTimeByAsset;
+    if (saved.manualPoints && typeof saved.manualPoints === 'object') {
+      persist.manualPoints = {
+        csp: (saved.manualPoints as { csp?: unknown }).csp === true,
+        exit: (saved.manualPoints as { exit?: unknown }).exit === true,
+      };
+    }
     if (saved.plansByAsset && typeof saved.plansByAsset === 'object') {
       const plans: Record<string, IamsarAssetPatternPlan> = {};
       for (const [assetId, raw] of Object.entries(saved.plansByAsset)) {

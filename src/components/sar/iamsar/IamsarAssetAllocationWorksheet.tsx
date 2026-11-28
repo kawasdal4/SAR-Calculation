@@ -94,6 +94,7 @@ import {
 import {
   type IamsarAssetCaseEventDetail,
   type IamsarAssetAllocPersist,
+  IAMSAR_ASSET_ALLOC_CHANGED_EVENT,
   IAMSAR_ASSET_ALLOC_EMPTY_POS,
   IAMSAR_ASSET_CASE_EVENT,
   readIamsarAssetAllocPersist,
@@ -159,76 +160,93 @@ export default function IamsarAssetAllocationWorksheet({
   // titik, sinkronisasi otomatis untuk titik itu berhenti (dapat dipulihkan
   // lewat tombol "Sinkron ulang dari pattern").
   const [patternAutoSource, setPatternAutoSource] = useState<string | null>(null);
-  const cspManualRef = useRef(false);
-  const exitManualRef = useRef(false);
-  const lastAutoRef = useRef<{ csp: { lat: number; lng: number } | null; exit: { lat: number; lng: number } | null }>({ csp: null, exit: null });
-  const posEquals = (a: { lat: number; lng: number } | null, b: { lat: number; lng: number } | null): boolean =>
+  // Titik yang SENGJAHA diedit manual planner (persist — keputusan manual
+  // tetap hidup setelah reload). Manual MENANG atas sinkron otomatis;
+  // "Sinkron ulang dari pattern" memulihkan sinkronisasi kedua titik.
+  const [manualPoints, setManualPoints] = useState<{ csp: boolean; exit: boolean }>({ csp: false, exit: false });
+  // Mirror terbaru state untuk listener event berumur panjang (closureEffect
+  // adopt/autowiring tidak perlu re-registrasi setiap render).
+  const cspRef = useRef(csp);
+  const exitRef = useRef(exitPoint);
+  const aoRef = useRef(ao);
+  const manualPointsRef = useRef(manualPoints);
+  cspRef.current = csp;
+  exitRef.current = exitPoint;
+  aoRef.current = ao;
+  manualPointsRef.current = manualPoints;
+  const lastAutoRef = useRef<{ csp: LatLng | null; exit: LatLng | null }>({ csp: null, exit: null });
+  const posEquals = (a: LatLng | null, b: LatLng | null): boolean =>
     a !== null && b !== null && a.lat === b.lat && a.lng === b.lng;
-  useEffect(() => {
-    if (!hydrated) return;
+
+  /**
+   * Terapkan CSP/Exit Point otomatis dari Search Pattern yang SUDAH tergambar
+   * di tab Pola & Plotting (SATU sumber logika untuk mount, event pattern
+   * live, dan tombol "Sinkron ulang"). Aturan:
+   *  - pattern belum tergambar → label auto dikosongkan, nilai tidak disentuh;
+   *  - titik manual (manualPoints) TIDAK ditimpa otomatis — kecuali nilai
+   *    manual itu masih persis nilai auto sebelumnya (operator belum
+   *    mengubah apa pun) atau `force` (tombol sinkron ulang);
+   *  - nilai tidak berubah → tidak ada setState (tanpa loop render).
+   */
+  const applyPatternAuto = (
+    cspCur: LatLng,
+    exitCur: LatLng,
+    manual: { csp: boolean; exit: boolean },
+    force = false,
+  ): void => {
     const auto = computedIamsarPatternPoints();
     if (!auto) {
       setPatternAutoSource(null);
       return;
     }
     const source = `Pola ${auto.code} (S ${auto.trackSpacingNm} NM) — tab Pola & Plotting`;
-    // CSP: isi otomatis bila kosong, masih sama dengan nilai auto sebelumnya
-    // (operator belum mengubah), atau sudah persis sama (sinkron ulang).
-    const cspUnset = csp.lat === 0 && csp.lng === 0;
-    if (!cspManualRef.current || posEquals(csp, lastAutoRef.current.csp)) {
-      if (!posEquals(csp, auto.csp)) {
-        setCsp(auto.csp);
-        cspManualRef.current = false;
+    let changed = false;
+    const sync = (kind: 'csp' | 'exit', autoPos: LatLng, cur: LatLng, isManual: boolean): void => {
+      const lastAuto = kind === 'csp' ? lastAutoRef.current.csp : lastAutoRef.current.exit;
+      if (isManual && !force && !posEquals(cur, lastAuto)) return; // manual menang
+      if (!posEquals(cur, autoPos)) {
+        if (kind === 'csp') setCsp(autoPos);
+        else setExitPoint(autoPos);
+        changed = true;
       }
-      lastAutoRef.current.csp = auto.csp;
-      setPatternAutoSource(source);
-    } else if (cspUnset) {
-      setCsp(auto.csp);
-      cspManualRef.current = false;
-      lastAutoRef.current.csp = auto.csp;
-      setPatternAutoSource(source);
-    }
-    const exitUnset = exitPoint.lat === 0 && exitPoint.lng === 0;
-    if (!exitManualRef.current || posEquals(exitPoint, lastAutoRef.current.exit)) {
-      if (!posEquals(exitPoint, auto.exit)) {
-        setExitPoint(auto.exit);
-        exitManualRef.current = false;
-      }
-      lastAutoRef.current.exit = auto.exit;
-      setPatternAutoSource(source);
-    } else if (exitUnset) {
-      setExitPoint(auto.exit);
-      exitManualRef.current = false;
-      lastAutoRef.current.exit = auto.exit;
-      setPatternAutoSource(source);
-    }
+      if (kind === 'csp') lastAutoRef.current.csp = autoPos;
+      else lastAutoRef.current.exit = autoPos;
+    };
+    sync('csp', auto.csp, cspCur, manual.csp);
+    sync('exit', auto.exit, exitCur, manual.exit);
+    if (changed || force) setPatternAutoSource(source);
+  };
+
+  // Sinkron saat mount/hydration (pattern tergambar sebelumnya langsung mengisi).
+  useEffect(() => {
+    if (!hydrated) return;
+    applyPatternAuto(csp, exitPoint, manualPoints);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, domain]);
   // Ikuti perubahan pattern LIVE — operator menggambar/mengubah pola di tab
   // Pola & Plotting lalu kembali ke tab ini (juga saat event input dari
   // dialog Keputusan IAMSAR yang menulis pola lewat applyIamsarPatternInputPatch).
   useEffect(() => {
-    const resync = () => {
-      cspManualRef.current = false;
-      exitManualRef.current = false;
-      setHydrated((v) => v);
-      setPatternAutoSource((cur) => cur); // trigger render; efek utama baca ulang via event di bawah
-      const auto = computedIamsarPatternPoints();
-      if (!auto) return;
-      const source = `Pola ${auto.code} (S ${auto.trackSpacingNm} NM) — tab Pola & Plotting`;
-      if (!cspManualRef.current && !posEquals(csp, auto.csp)) setCsp(auto.csp);
-      if (!exitManualRef.current && !posEquals(exitPoint, auto.exit)) setExitPoint(auto.exit);
-      lastAutoRef.current = { csp: auto.csp, exit: auto.exit };
-      setPatternAutoSource(source);
-    };
+    const resync = () => applyPatternAuto(csp, exitPoint, manualPoints);
     window.addEventListener('sar:iamsar-pattern-changed', resync);
     window.addEventListener('sar:iamsar-pattern-input-updated', resync);
     return () => {
       window.removeEventListener('sar:iamsar-pattern-changed', resync);
       window.removeEventListener('sar:iamsar-pattern-input-updated', resync);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, csp, exitPoint]);
+  }, [hydrated, csp, exitPoint, manualPoints]);
+  /** Sinkron ulang PAKSA kedua titik dari pattern — mengembalikan sinkronisasi
+   *  otomatis yang berhenti karena edit manual (flag manual direset). */
+  const resyncFromPattern = () => {
+    setManualPoints({ csp: false, exit: false });
+    applyPatternAuto(csp, exitPoint, { csp: false, exit: false }, true);
+  };
+  /** Edit manual titik — menandai titik itu manual (persist; otomatis berhenti). */
+  const editPointManually = (kind: 'csp' | 'exit', patch: Partial<LatLng>) => {
+    setManualPoints((prev) => ({ ...prev, [kind]: true }));
+    if (kind === 'csp') setCsp((prev) => ({ ...prev, ...patch }));
+    else setExitPoint((prev) => ({ ...prev, ...patch }));
+  };
 
   // Muat persist lokal (khusus IAMSAR — tidak menyentuh state profil AusSAR).
   // Konteks operasi (CSP/Exit Point & Ao) = referensi level OPERASI yang sama
@@ -249,6 +267,7 @@ export default function IamsarAssetAllocationWorksheet({
     if (effAo > 0) setAo(effAo);
     if (saved.depTimeByAsset) setDepTimeByAsset(saved.depTimeByAsset);
     if (saved.plansByAsset) setPlansByAsset(saved.plansByAsset);
+    if (saved.manualPoints) setManualPoints({ csp: saved.manualPoints.csp === true, exit: saved.manualPoints.exit === true });
     setHydrated(true);
   }, [domain]);
 
@@ -262,8 +281,8 @@ export default function IamsarAssetAllocationWorksheet({
   // Simpan setiap perubahan setelah hydration (instansi mandiri per domain).
   useEffect(() => {
     if (!hydrated) return;
-    writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao, depTimeByAsset, plansByAsset } satisfies IamsarAssetAllocPersist);
-  }, [domain, hydrated, assets, csp, exitPoint, ao, depTimeByAsset, plansByAsset]);
+    writeIamsarAssetAllocPersist(domain, { assets, csp, exitPoint, ao, depTimeByAsset, manualPoints, plansByAsset } satisfies IamsarAssetAllocPersist);
+  }, [domain, hydrated, assets, csp, exitPoint, ao, depTimeByAsset, manualPoints, plansByAsset]);
 
   // Konteks operasi LINTAS DOMAIN (paritas pasangan GLOBAL ekspor Excel §18.3):
   // CSP/Exit Point & Ao yang diisi pada tab ini langsung dipakai tab domain
@@ -321,6 +340,38 @@ export default function IamsarAssetAllocationWorksheet({
     window.addEventListener(IAMSAR_ASSET_CASE_EVENT, onCase);
     return () => window.removeEventListener(IAMSAR_ASSET_CASE_EVENT, onCase);
   }, [domain]);
+
+  // Keputusan dari popup Notifikasi / Multi-Unit Planner (Decision Center —
+  // writeIamsarAssetAllocPersist) langsung DIADOPSI worksheet yang ter-mount:
+  // keputusan per SRU (call sign, altitude, ETA, commence, urutan, peran) ke
+  // plansByAsset, CSP/Exit/Ao lintas domain. Aman dari loop simpan-sendiri:
+  // event hasil simpanan worksheet ini memuat state yang sama → JSON
+  // identik → setter mengembalikan referensi lama (tanpa re-render). Titik
+  // yang diedit manual di tab ini TIDAK ditimpa (manual menang).
+  useEffect(() => {
+    if (!hydrated) return;
+    const adopt = (event: Event) => {
+      const detail = (event as CustomEvent<{ domain?: string }>).detail;
+      if (detail?.domain && detail.domain !== domain) return;
+      const saved = readIamsarAssetAllocPersist(domain);
+      const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+      setPlansByAsset((prev) => {
+        const next = saved.plansByAsset ?? {};
+        return sameJson(prev, next) ? prev : next;
+      });
+      setDepTimeByAsset((prev) => {
+        const next = saved.depTimeByAsset ?? {};
+        return sameJson(prev, next) ? prev : next;
+      });
+      setAssets((prev) => (sameJson(prev, saved.assets) ? prev : saved.assets));
+      const samePos = (a: LatLng, b: LatLng): boolean => a.lat === b.lat && a.lng === b.lng;
+      if (!manualPointsRef.current.csp && !samePos(saved.csp, cspRef.current)) setCsp(saved.csp);
+      if (!manualPointsRef.current.exit && !samePos(saved.exitPoint, exitRef.current)) setExitPoint(saved.exitPoint);
+      if (saved.ao !== aoRef.current) setAo(saved.ao);
+    };
+    window.addEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, adopt);
+    return () => window.removeEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, adopt);
+  }, [domain, hydrated]);
 
   // Kalkulasi versi IAMSAR — TANPA penghitungan EST (lihat header modul).
   // Track spacing & rute per-SRU: S final (baris 10 EA kolom tertaut) menang
@@ -789,6 +840,35 @@ export default function IamsarAssetAllocationWorksheet({
               kini FALLBACK untuk lembar tanpa rencana Search Pattern —
               lembar dengan rencana memakai CSP/Exit geometrinya sendiri. */}
           <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-3 text-[9px] grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* Status sinkron otomatis dari Search Pattern tergambar — CSP &
+                Exit Point otomatis saat pola sudah ada; edit manual menghentikan
+                sinkron titik itu (dapat dipulihkan lewat tombol sinkron ulang). */}
+            <div className="md:col-span-3 flex flex-wrap items-center gap-1.5">
+              {patternAutoSource ? (
+                <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-900">
+                  CSP &amp; Exit Point otomatis: {patternAutoSource}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[9px] font-bold text-slate-600">
+                  CSP &amp; Exit Point otomatis menunggu Search Pattern tergambar (tab Pola &amp; Plotting) atau rencana pola per lembar
+                </span>
+              )}
+              {(manualPoints.csp || manualPoints.exit) && (
+                <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-900">
+                  {[
+                    manualPoints.csp ? 'CSP manual' : null,
+                    manualPoints.exit ? 'Exit Point manual' : null,
+                  ].filter(Boolean).join(' · ')} — otomatis berhenti untuk titik itu
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={resyncFromPattern}
+                className="rounded bg-purple-700 px-2 py-0.5 text-[9px] font-bold text-white hover:bg-purple-600"
+              >
+                Sinkron ulang dari pattern
+              </button>
+            </div>
             <div>
               <label className="text-purple-900 font-bold block mb-1">Target Search Area (Ao):</label>
               <input
@@ -805,18 +885,20 @@ export default function IamsarAssetAllocationWorksheet({
               </span>
             </div>
             <div>
-              <span className="text-purple-900 font-bold block mb-1">CSP Global (fallback):</span>
+              <span className="text-purple-900 font-bold block mb-1">
+                CSP Global (fallback){manualPoints.csp ? ' — manual' : ''}:
+              </span>
               <div className="flex gap-1.5">
                 <CoordinateFieldPopup
                   axis="lat"
                   value={csp.lat}
-                  onChange={(lat) => setCsp((prev) => ({ ...prev, lat }))}
+                  onChange={(lat) => editPointManually('csp', { lat })}
                   className="w-full bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono"
                 />
                 <CoordinateFieldPopup
                   axis="lng"
                   value={csp.lng}
-                  onChange={(lng) => setCsp((prev) => ({ ...prev, lng }))}
+                  onChange={(lng) => editPointManually('csp', { lng })}
                   className="w-full bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono"
                 />
               </div>
@@ -825,18 +907,20 @@ export default function IamsarAssetAllocationWorksheet({
               </span>
             </div>
             <div>
-              <span className="text-purple-900 font-bold block mb-1">Exit Point Global (fallback):</span>
+              <span className="text-purple-900 font-bold block mb-1">
+                Exit Point Global (fallback){manualPoints.exit ? ' — manual' : ''}:
+              </span>
               <div className="flex gap-1.5">
                 <CoordinateFieldPopup
                   axis="lat"
                   value={exitPoint.lat}
-                  onChange={(lat) => setExitPoint((prev) => ({ ...prev, lat }))}
+                  onChange={(lat) => editPointManually('exit', { lat })}
                   className="w-full bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono"
                 />
                 <CoordinateFieldPopup
                   axis="lng"
                   value={exitPoint.lng}
-                  onChange={(lng) => setExitPoint((prev) => ({ ...prev, lng }))}
+                  onChange={(lng) => editPointManually('exit', { lng })}
                   className="w-full bg-white border border-purple-300 rounded px-2 py-1 text-right font-mono"
                 />
               </div>
