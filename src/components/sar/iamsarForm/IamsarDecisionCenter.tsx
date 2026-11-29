@@ -794,13 +794,24 @@ export default function IamsarDecisionCenter() {
     // pilihan sistem (baris dengan W terbesar) diteruskan ke kolom assignment.
     // HANYA kolom kosong yang diisi (planner menang). Sumber: rencana SRU yang
     // baru ditulis di atas (patch manual chip + auto-fill baris W terbesar).
+    // PEMETAAN KOLOM DISATUKAN dengan engine (aturan b.2): kolom = hasil
+    // pencocokan alokasi di results.zta (identitas r1/r2 atau fallback posisi
+    // ztaColumnInputs) dulu — eaColumn/index hanya fallback terakhir, sehingga
+    // r7 tidak tertulis di kolom yang salah.
+    const altitudeColumnByAllocation = new Map<string, number>();
+    (results?.zta?.columns ?? []).forEach((col, idx) => {
+      if (col.allocation && !altitudeColumnByAllocation.has(col.allocation.assetId)) {
+        altitudeColumnByAllocation.set(col.allocation.assetId, idx + 1);
+      }
+    });
     const altitudeColumnFallback = new Map(coordinatedAssetEntries.map((entry, idx) => [entry.asset.id, entry.plan?.eaColumn || idx + 1] as const));
     const airPersist = readIamsarAssetAllocPersist('udara');
     airPersist.assets.forEach((asset, idx) => {
       const plan = airPersist.plansByAsset?.[asset.id];
       const altitudeM = plan?.searchAltitudeM ?? 0;
       if (!(altitudeM > 0)) return;
-      const column = plan && plan.eaColumn >= 1 ? plan.eaColumn : (altitudeColumnFallback.get(asset.id) ?? idx + 1);
+      const column = altitudeColumnByAllocation.get(asset.id)
+        ?? (plan && plan.eaColumn >= 1 ? plan.eaColumn : (altitudeColumnFallback.get(asset.id) ?? idx + 1));
       const key = `zta.c${column}.r7`;
       if ((values[key] ?? '').trim() !== '' || (store.values[key] ?? '').trim() !== '') return;
       const altitudeFt = Math.round(altitudeM / 0.3048);
@@ -808,6 +819,27 @@ export default function IamsarDecisionCenter() {
       autoFillSummary.push(`${asset.name}: search altitude ${altitudeFt} ft → Zta kolom ${column} baris 7 (baris Tabel N-5/N-6 dengan W terbesar — dipakai lookup Wu WS2)`);
     });
 
+    // SUNSET REFERENCE otomatis per kolom Zta (keputusan sistem — planner
+    // menang; permintaan operator "semua harus berjalan otomatis"): kolom
+    // ber-alokasi tanpa pilihan memakai G.1/G.2 dari engine Datum — BOTH bila
+    // kedua titik ada (konservatif: sunset lebih awal jadi batas daylight,
+    // kebijakan §3/§4), satu titik → titik itu. Tanpa datum engine → dibiarkan
+    // kosong (fail-closed, tanpa rekaan).
+    const datumLeftPt = results?.datum?.datumLeft ?? null;
+    const datumRightPt = results?.datum?.datumRight ?? null;
+    const sunsetRefValue: 'G1' | 'G2' | 'BOTH' | '' =
+      datumLeftPt && datumRightPt ? 'BOTH' : datumLeftPt ? 'G1' : datumRightPt ? 'G2' : '';
+    if (sunsetRefValue) {
+      const ztaColumns = results?.zta?.columns ?? [];
+      ztaColumns.forEach((col, colIdx) => {
+        if (!col.allocation) return;
+        const key = `zta.c${colIdx + 1}.sunsetRef`;
+        if ((values[key] ?? '').trim() !== '') return;
+        if ((store.values[key] ?? '').trim() !== '') return;
+        values[key] = sunsetRefValue;
+        autoFillSummary.push(`Sunset reference kolom ${colIdx + 1} = ${sunsetRefValue} (titik datum engine — batas daylight per fasilitas)`);
+      });
+    }
     emitIamsarAiFieldUpdate({ formId: 'iamsar-ea', values });
     const nextStore: IamsarFormStore = { ...store, values: { ...store.values, ...values } };
     const nextResults = buildIamsarResults(nextStore, assetAlloc);

@@ -676,6 +676,81 @@ function eaColumnSnmResolver(store: IamsarFormStore): (eaColumn: number) => numb
   };
 }
 
+/**
+ * Derivasi alokasi Zta untuk SATU aset yang sudah cocok — dipakai pencocokan
+ * identitas (r1/r2) maupun pencocokan posisi kolom (fallback — di bawah).
+ * route null = fail-closed §18.1 (rencana aktif belum lengkap → tanpa derivasi).
+ */
+function deriveZtaAllocation(
+  matched: SruAssetInput,
+  persist: NonNullable<IamsarAssetAllocSnapshot['udara']>,
+  domain: 'udara' | 'laut',
+  eaColumnSnmFor?: (eaColumn: number) => number | null,
+): IamsarZtaAllocationDerivation | null {
+  const depTime = (persist.depTimeByAsset?.[matched.id] ?? '').trim();
+  // Rute per-SRU (CSP/Exit/departure/return dari geometri pattern lembar)
+  // — tanpa plan → fallback CSP/Exit global persist (perilaku lama);
+  // rencana AKTIF yang titiknya belum lengkap → null = fail-closed §18.1
+  // (tidak ada derivasi — kolom Zta memakai input manual, tanpa global).
+  const route = eaColumnSnmFor
+    ? assetRouteForPlan(persist, matched.id, eaColumnSnmFor)
+    : assetRouteForPlan(persist, matched.id);
+  if (route === null) return null;
+  const calc = calculateIamsarSruAsset(matched, persist.csp, persist.exitPoint, 0, route);
+  return {
+    assetId: matched.id,
+    assetName: matched.name,
+    domain,
+    oseH: calc.oseMinutes !== null && calc.oseMinutes > 0 ? calc.oseMinutes / 60 : null,
+    vKts: matched.searchSpeedKts > 0 ? matched.searchSpeedKts : null,
+    transitGoH: calc.transitGoHours > 0 ? calc.transitGoHours : null,
+    depTime,
+    assignedSubArea: matched.assignedSubArea ?? '',
+    // Tipe alut + S rencana — wiring tabel Appendix N (platform lookup)
+    // dan fallback kolom S worksheet EA (aturan b.2: manual menang).
+    assetType: matched.type,
+    sweepWidthNm: matched.sweepWidthNm > 0 ? matched.sweepWidthNm : null,
+  };
+}
+
+/**
+ * DAFTAR ASET TERURUT PER KOLOM ZTA — fallback pencocokan POSISI (keystone
+ * wiring hilir, permintaan operator: Zta/EA otomatis terisi tanpa ketikan
+ * r1/r2). Urutan meniru Pusat Keputusan: aset dengan `eaColumn` rencana eksplisit
+ * lebih dulu (urut angka), sisanya urut domain (udara → laut) lalu urutan lembar
+ * Alokasi Aset. Deterministik — kolom ke-N memakai entri ke-N bila identitas
+ * kolom (r1/r2) KOSONG SEMUA dan aset belum dipakai kolom lain (tidak ada
+ * aset dobel antar kolom). Ketikan operator/AI (r1/r2 terisi) TIDAK pernah
+ * ditimpa oleh fallback ini.
+ */
+function iamsarAllocColumnOrder(
+  snapshot: IamsarAssetAllocSnapshot | null,
+): ReadonlyArray<{
+  asset: SruAssetInput;
+  persist: NonNullable<IamsarAssetAllocSnapshot['udara']>;
+  domain: 'udara' | 'laut';
+}> {
+  if (!snapshot) return [];
+  const entries: Array<{
+    asset: SruAssetInput;
+    persist: NonNullable<IamsarAssetAllocSnapshot['udara']>;
+    domain: 'udara' | 'laut';
+    ea: number;
+    order: number;
+  }> = [];
+  (['udara', 'laut'] as const).forEach((domain, domainIdx) => {
+    const persist = snapshot[domain];
+    if (!persist?.assets?.length) return;
+    persist.assets.forEach((asset, idx) => {
+      const ea = persist.plansByAsset?.[asset.id]?.eaColumn ?? 0;
+      entries.push({ asset, persist, domain, ea, order: domainIdx * 1000 + idx });
+    });
+  });
+  entries.sort((a, b) =>
+    (a.ea > 0 ? a.ea : 10000 + a.order) - (b.ea > 0 ? b.ea : 10000 + b.order));
+  return entries.map(({ asset, persist, domain }) => ({ asset, persist, domain }));
+}
+
 function matchAssetAllocation(
   snapshot: IamsarAssetAllocSnapshot | null,
   facility: string,
@@ -688,7 +763,6 @@ function matchAssetAllocation(
     const persist = snapshot[domain];
     if (!persist?.assets?.length) continue;
     let matched: SruAssetInput | undefined;
-    let depTime = '';
     if (fac !== '') {
       matched = persist.assets.find((a) => a.name.trim().toLowerCase() === fac);
       if (!matched) {
@@ -703,30 +777,7 @@ function matchAssetAllocation(
       matched = persist.assets.find((a) => (a.assignedSubArea ?? '').trim().toLowerCase() === desig);
     }
     if (!matched) continue;
-    depTime = (persist.depTimeByAsset?.[matched.id] ?? '').trim();
-    // Rute per-SRU (CSP/Exit/departure/return dari geometri pattern lembar)
-    // — tanpa plan → fallback CSP/Exit global persist (perilaku lama);
-    // rencana AKTIF yang titiknya belum lengkap → null = fail-closed §18.1
-    // (tidak ada derivasi — kolom Zta memakai input manual, tanpa global).
-    const route = eaColumnSnmFor
-      ? assetRouteForPlan(persist, matched.id, eaColumnSnmFor)
-      : assetRouteForPlan(persist, matched.id);
-    if (route === null) return null;
-    const calc = calculateIamsarSruAsset(matched, persist.csp, persist.exitPoint, 0, route);
-    return {
-      assetId: matched.id,
-      assetName: matched.name,
-      domain,
-      oseH: calc.oseMinutes !== null && calc.oseMinutes > 0 ? calc.oseMinutes / 60 : null,
-      vKts: matched.searchSpeedKts > 0 ? matched.searchSpeedKts : null,
-      transitGoH: calc.transitGoHours > 0 ? calc.transitGoHours : null,
-      depTime,
-      assignedSubArea: matched.assignedSubArea ?? '',
-      // Tipe alut + S rencana — wiring tabel Appendix N (platform lookup)
-      // dan fallback kolom S worksheet EA (aturan b.2: manual menang).
-      assetType: matched.type,
-      sweepWidthNm: matched.sweepWidthNm > 0 ? matched.sweepWidthNm : null,
-    };
+    return deriveZtaAllocation(matched, persist, domain, eaColumnSnmFor);
   }
   return null;
 }
@@ -899,11 +950,23 @@ function ztaColumnInputs(
   const tz = ztaTzOffsetHours(store);
   const pair = ztaDatumPairOf(ctx.datumLeft, ctx.datumRight);
   const globalOverride = ztaGlobalSunsetOverride(store);
+  // FALLBACK POSISI (lihat iamsarAllocColumnOrder) — sekali dibangun per render
+  // results; kolom tanpa identitas (r1/r2 kosong) memakai entri terurut yang
+  // belum dipakai kolom lain.
+  const positionalAlloc = iamsarAllocColumnOrder(ctx.assetAlloc);
+  const consumedAssetIds = new Set<string>();
   const cols: IamsarZtaInput['columns'] = [];
   for (let c = 1; c <= IAMSAR_ZTA_MAX_COLS; c++) {
     const designation = lookupValue(store, `zta.c${c}.r1`);
     const facility = lookupValue(store, `zta.c${c}.r2`);
-    const allocation = matchAssetAllocation(ctx.assetAlloc, facility, designation, eaColumnSnmResolver(store));
+    let allocation = matchAssetAllocation(ctx.assetAlloc, facility, designation, eaColumnSnmResolver(store));
+    if (!allocation && !designation.trim() && !facility.trim()) {
+      const cand = positionalAlloc[c - 1];
+      if (cand && !consumedAssetIds.has(cand.asset.id)) {
+        allocation = deriveZtaAllocation(cand.asset, cand.persist, cand.domain, eaColumnSnmResolver(store));
+      }
+    }
+    if (allocation?.assetId) consumedAssetIds.add(allocation.assetId);
     const altitude = lookupValue(store, `zta.c${c}.r7`);
     const vCol = lookupValue(store, `zta.c${c}.r3`);
     // LOOKUP OPSIONAL Appendix N (§5.2/§9 — wiring tabel/kurva yang kosong, permintaan
@@ -1292,12 +1355,17 @@ export function buildIamsarResults(
     zta.ztaNm2 !== null ? String(zta.ztaNm2) : lookupValue(store, 'ea.1');
   const eaW = zta.columns.map((c) => c.wNm);
   const eaV = zta.columns.map((c) => (c.valid ? parseFloat(lookupValue(store, `ea.v${ZTA_COLS === 5 ? '' : ''}`)) ?? null : null));
-  // V/T kolom EA = kolom Zta (baris 3/6) — baca dari hasil zta via input mentah
+  // V/T kolom EA = kolom Zta (baris 3/6) — baca dari hasil zta via input mentah.
+  // V kosong di baris 3 L-1 → fallback V alokasi aset kolom itu (aturan b.2 —
+  // derivasi §6 yang sama dengan tampilan baris 3), sehingga A = V×T×S dan
+  // area 14.a/14.b mengalir otomatis tanpa ketikan V manual (permintaan
+  // operator: worksheet hilir terisi dari data worksheet sebelumnya).
   const eaVCol: (number | null)[] = [];
   const eaTCol: (number | null)[] = [];
   for (let c = 1; c <= ZTA_COLS; c++) {
     const v = parseFloat(lookupValue(store, `zta.c${c}.r3`));
-    eaVCol.push(Number.isFinite(v) && v >= 0 ? v : null);
+    const vFallback = zta.columns[c - 1]?.allocation?.vKts ?? null;
+    eaVCol.push(Number.isFinite(v) && v >= 0 ? v : vFallback);
     eaTCol.push(zta.columns[c - 1]?.tH ?? null);
   }
   void eaV;

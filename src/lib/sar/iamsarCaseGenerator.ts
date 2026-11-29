@@ -83,12 +83,16 @@ interface LeewayBank {
   pct: number;
   /** Divergence leeway (±°). */
   divDeg: number;
+  /** Label objek katalog N-4 (searchObjectCatalog) — wiring WS2/Zta otomatis. */
+  searchObject: string;
+  /** Id kategori leeway Figure N-2/N-3 (leeway_iamsar2022.json) — kunci lw.entry. */
+  lwCategory: string;
 }
 const LEEWAY_BANK: LeewayBank[] = [
-  { object: 'kapal karet 6 orang (liferaft)', pct: 1.3, divDeg: 15 },
-  { object: 'perahu kayu tanpa daya', pct: 1.8, divDeg: 20 },
-  { object: 'kontainer kosong mengapung', pct: 1.6, divDeg: 25 },
-  { object: 'kapal nelayan 5 GT tanpa daya', pct: 1.2, divDeg: 18 },
+  { object: 'kapal karet 6 orang (liferaft)', pct: 1.3, divDeg: 15, searchObject: '6-person liferaft', lwCategory: 'n2-no-ballast-canopy-unknown' },
+  { object: 'perahu kayu tanpa daya', pct: 1.8, divDeg: 20, searchObject: 'Boat <5 m (17 ft)', lwCategory: 'n3-skiff-flat-bottom' },
+  { object: 'perahu motor 7 m tanpa daya', pct: 1.6, divDeg: 25, searchObject: 'Boat 7 m (23 ft)', lwCategory: 'n3-sport-boats-cuddy' },
+  { object: 'kapal nelayan 5 GT tanpa daya', pct: 1.2, divDeg: 18, searchObject: 'Boat 12 m (40 ft)', lwCategory: 'n3-coastal-fishing-vessel-125m' },
 ];
 
 interface SruBank {
@@ -256,6 +260,8 @@ export interface IamsarGeneratedCase {
   n1: { currentKts: number; divDeg: number };
   /** Probable error angin current (kts) — data soal (WC baris 7). */
   wcErrorKts: number;
+  /** Visibilitas aktual (NM) — data soal marine; wiring lookup WS2/Zta (N-4/N-5/N-6). */
+  visibilityNm: number;
   aircraft?: {
     tasKts: number;
     glideRatio: number;
@@ -465,6 +471,11 @@ export function generateIamsarCase(params: GenerateIamsarCaseParams): {
     warnings.push('Skenario darat: worksheet marine drift App. K TIDAK berlaku — pakai pencarian darat (App. L, spacing/POD darat).');
   }
 
+  // Visibilitas aktual MARINE (data soal — wiring lookup WS2/Zta Appendix N):
+  // dipilih persis di kolom Tabel N-4 (5/10/15/20 NM) agar rantai lookup
+  // berjalan tanpa keputusan planner tambahan.
+  const visibilityNm = params.scenarioType === 'marine' ? pick(rand, [5, 10, 15, 20]) : 0;
+
   const caseOut: IamsarGeneratedCase = {
     scenarioType: params.scenarioType,
     params: { seed: params.seed, scenarioType: params.scenarioType, difficulty, datumIntervalH, incidentDateISO: dateISO },
@@ -480,6 +491,7 @@ export function generateIamsarCase(params: GenerateIamsarCaseParams): {
     n1WindKts,
     n1,
     wcErrorKts,
+    visibilityNm,
     aircraft,
     ground,
     sru,
@@ -580,6 +592,31 @@ export function buildIamsarApplyPlan(c: IamsarGeneratedCase): IamsarPlanEntry[] 
         facilityFixErrorNm: '0.1',
       },
       note: 'Default instruksi K-31: fix error Tabel N-1/N-2 (GPS 0.1 NM), DR rate Tabel N-3, jarak DR 0 (posisi fix).',
+    });
+
+    // SEARCH CONDITIONS + IDENTITAS (wiring hilir otomatis — permintaan
+    // operator "Zta, Ea, dan seterusnya masih belum terisi"): objek katalog
+    // N-4, visibilitas aktual (kolom persis Tabel N-4) dan band cuaca N-7
+    // dari angin efektif — ketiga kunci ini dipakai lookup WS2 (Wu/fw) dan
+    // Zta (baris 8/9) sehingga W otomatis mengalir ke baris 12 L-1.
+    plan.push({
+      formId: 'iamsar-zta',
+      values: {
+        'id.caseTitle': c.incident.label,
+        'id.searchObject': c.leeway.searchObject,
+        'zta.visNm': String(c.visibilityNm),
+        'zta.weather': c.n1WindKts > 25 ? 'severe' : c.n1WindKts > 15 ? 'moderate' : 'calm',
+      },
+      note: `Objek katalog N-4 (${c.leeway.searchObject}), visibilitas ${c.visibilityNm} NM, band N-7 dari angin efektif ${c.n1WindKts} kts.`,
+    });
+
+    // LEEWAY ENTRY (K-28) — kategori Figure N-2/N-3 untuk objek soal →
+    // engine Leeway → rantai Datum E.1/E.2/E.3. Tanpa ini baris Datum (G.1/G.2)
+    // kosong dan Zta/EA tidak mengalir.
+    plan.push({
+      formId: 'iamsar-lw',
+      values: { 'lw.entry': c.leeway.lwCategory },
+      note: `Kategori leeway Figure N-2/N-3 untuk objek soal (${c.leeway.object}).`,
     });
   }
 
@@ -713,6 +750,7 @@ function marineDataBlock(c: IamsarGeneratedCase): string[] {
     `  • Waktu distress: ${c.incident.dateISO} ${fmtZ(c.incident.distressTimeZ)}`,
     `  • Waktu datum: ${fmtZ(c.datumTimeZ)} (${c.driftIntervalH} jam setelah distress)`,
     `  • Objek: ${c.leeway.object} — leeway ${c.leeway.pct}% dari angin, divergence ±${c.leeway.divDeg}°`,
+    ...(c.visibilityNm > 0 ? [`  • Visibilitas aktual: ${c.visibilityNm} NM`] : []),
     ...rows,
     ...currents,
     `  • Wind current (baca Figure N-1 pada angin efektif ${c.n1WindKts} kts): ${c.n1.currentKts} kts, divergence ±${c.n1.divDeg}°`,

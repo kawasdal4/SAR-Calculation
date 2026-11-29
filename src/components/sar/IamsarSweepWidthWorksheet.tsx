@@ -33,7 +33,7 @@ import type { MarineObjectN4, WeatherBandN7 } from '@/methods/iamsar/sweepWidthN
 import { IamsarEditionLine, ProvenanceBadge } from './ProvenanceBadges';
 import { cn } from '@/lib/utils';
 import { loadIamsarFormStore, saveIamsarFormStore, withIamsarStoreEdited } from '@/lib/sar/iamsarFormState';
-import { IAMSAR_WS2_CASE_EVENT, IAMSAR_WS2_STORAGE_KEY, mapIamsarSearchObjectToWs2, type Ws2Platform } from '@/lib/sar/iamsarWs2State';
+import { IAMSAR_WS2_CASE_EVENT, IAMSAR_WS2_STORAGE_KEY, mapIamsarSearchObjectToWs2, type Ws2Platform, type Ws2SearchObject } from '@/lib/sar/iamsarWs2State';
 import {
   IAMSAR_ASSET_CASE_EVENT,
   IAMSAR_ASSET_ALLOC_CHANGED_EVENT,
@@ -74,6 +74,21 @@ function n7BandFromWindSea(windKts: number | null, seaM: number | null): { band:
   const sea = seaM === null ? null : seaM > 1.524 ? 'severe' : seaM > 0.9144 ? 'moderate' : 'calm';
   return { band: wind && sea && wind !== sea ? '' : (wind ?? sea ?? '') as WeatherBandN7 | '', conflict: !!wind && !!sea && wind !== sea };
 }
+
+/** Band N-7 TERBURUK dari angin/sea state — pilihan default sistem saat konflik. */
+function worseN7Band(windKts: number | null, seaM: number | null): WeatherBandN7 | '' {
+  const wind = windKts === null ? null : windKts > 25 ? 'severe' : windKts > 15 ? 'moderate' : 'calm';
+  const sea = seaM === null ? null : seaM > 1.524 ? 'severe' : seaM > 0.9144 ? 'moderate' : 'calm';
+  const rank = { calm: 0, moderate: 1, severe: 2 } as const;
+  if (wind && sea) return rank[wind] >= rank[sea] ? wind : sea;
+  return (wind ?? sea ?? '') as WeatherBandN7 | '';
+}
+
+// Rationale keputusan OTOMATIS SISTEM (audit WS2) — planner dapat menimpa
+// lewat tombol keputusan di kartu; nilai sistem hanya mengisi yang kosong.
+const WS2_SYSTEM_CLASSIFICATION_RATIONALE = 'Keputusan otomatis sistem: fasilitas permukaan SAR bukan merchant vessel — kolom N-4 terdekat untuk objek yang dicari (planner dapat meninjau/menimpa).';
+const WS2_SYSTEM_VISIBILITY_RATIONALE = 'Keputusan otomatis sistem: kolom visibilitas lebih rendah (konservatif) dipilih dari dua kolom tabel yang mengapit visibilitas aktual (planner dapat menimpa).';
+const WS2_SYSTEM_WEATHER_RATIONALE = 'Keputusan otomatis sistem: band N-7 terburuk dari pengamatan angin/sea state yang jatuh di baris berbeda (planner dapat menimpa).';
 
 function weatherFromAiCase(data: Worksheet2InitialState): WeatherBandN7 | null {
   const hasWind = typeof data.caseWindSpeed === 'number' && Number.isFinite(data.caseWindSpeed);
@@ -422,11 +437,11 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     'search-object-unavailable': 'SEARCH OBJECT CATEGORY NOT AVAILABLE pada tabel untuk facility ini.',
     'visibility-required': 'SOURCE NOT AVAILABLE — visibility belum tersedia pada Search Conditions.',
     'visibility-review-required': `VISIBILITY_LOOKUP_REVIEW_REQUIRED — ${resolution.status === 'visibility-review-required' ? resolution.detail ?? '' : ''}`,
-    'altitude-required': 'SEARCH ALTITUDE REQUIRED — pilih baris altitude Tabel N-5/N-6 (500/1000/2000 ft) pada kartu ini, atau biarkan Pusat Keputusan mengisi otomatis (baris dengan W terbesar).',
+    'altitude-required': 'SEARCH ALTITUDE — diisi otomatis sistem dengan baris Tabel N-5/N-6 ber-W terbesar (rekomendasi tampil pada kartu); planner dapat menimpa lewat dropdown.',
     'weather-required': 'SOURCE NOT AVAILABLE — kondisi cuaca pencarian belum tersedia: isi zta.weather (ekstraksi kasus / Pusat Keputusan) atau angin & sea state pada Search Conditions.',
     'weather-review-required': `WEATHER_LOOKUP_REVIEW_REQUIRED — angin ${windKts ?? '—'} kt dan sea state ${seaM ?? '—'} m jatuh pada baris N-7 berbeda.`,
-    'fatigue-required': 'FATIGUE_ASSESSMENT_REQUIRED — tetapkan penilaian planner untuk SRU ini.',
-    'classification-required': 'PLANNER REVIEW REQUIRED — klasifikasi N-4 dan alasan belum dikonfirmasi.',
+    'fatigue-required': 'FATIGUE — diisi otomatis sistem dengan "tidak signifikan" (ff 1.0, default IAMSAR); planner dapat menimpa lewat Set planner assessment.',
+    'classification-required': 'KLASIFIKASI N-4 — dikonfirmasi otomatis sistem dengan rationale tercatat; planner dapat meninjau lewat tombol Review classification.',
     'search-speed-required': 'SOURCE NOT AVAILABLE — planned search speed belum tersedia untuk lookup N-8.',
     'speed-out-of-range': resolution.status === 'speed-out-of-range' ? `N-8 LOOKUP REVIEW REQUIRED — ${resolution.detail ?? ''}` : 'N-8 LOOKUP REVIEW REQUIRED.',
   };
@@ -453,6 +468,89 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     if (!ft) delete values[key]; else values[key] = ft;
     saveIamsarFormStore(withIamsarStoreEdited({ ...current, values }));
   };
+
+  // REKOMENDASI ALTITUDE SISTEM (permintaan operator: "search altitude
+  // harusnya bisa diatur oleh sistem, pengaturan yang ideal — user hanya
+  // memilih rekomendasi dari sistem"): evaluasi Wu/fw/fv tiap baris sah
+  // Tabel N-5/N-6 (500/1000/2000 ft) dengan data yang tersedia dan pilih
+  // baris dengan Corrected Sweep Width (W) TERBESAR — deterministik.
+  const altitudeRecommendation = useMemo(() => {
+    if (platform === 'marine' || searchEnvironment !== 'maritime') return null;
+    const baseInput = {
+      platform,
+      searchEnvironment: searchEnvironment as 'maritime' | 'land' | '',
+      object: (linkedObject ?? '') as Ws2SearchObject | '',
+      visibilityNm,
+      weather: (n7Candidate.band || ztaWeatherBand) as WeatherBandN7 | '',
+      speedKts: Number.isFinite(linkedSpeed) ? String(linkedSpeed) : '',
+      fatigueAssessment: 'not-significant' as Ws2FatigueAssessment,
+      surfaceN4ClassificationConfirmed: true,
+      surfaceN4ClassificationRationale: 'system',
+      visibilityPolicy: 'not-selected' as IamsarWs2Inputs['visibilityPolicy'],
+      visibilityPolicyApprovedForNm: '',
+      visibilityPolicyRationale: '',
+    };
+    const options = (['500', '1000', '2000'] as const).map((ft) => {
+      const r = resolveWs2SweepWidth({ ...baseInput, altitudeFt: ft });
+      return { ft, w: r.status === 'ready' ? r.output.correctedSweepWidthNm : null };
+    });
+    const valid = options.filter((o): o is { ft: '500' | '1000' | '2000'; w: number } => o.w !== null);
+    if (valid.length === 0) return null;
+    return valid.reduce((acc, a) => (a.w > acc.w ? a : acc));
+  }, [platform, searchEnvironment, linkedObject, visibilityNm, n7Candidate.band, ztaWeatherBand, linkedSpeed]);
+
+  // KEPUTUSAN KARTU DIISI OTOMATIS SISTEM (permintaan operator: "user tidak
+  // perlu cari-cari nilai di table/kurva, semua harus berjalan otomatis"):
+  // setiap keputusan planner yang MASIH KOSONG diisi default standar IAMSAR
+  // oleh sistem dengan rationale tercatat — klasifikasi N-4, baris altitude
+  // (rekomendasi W terbesar), kolom visibility konservatif, band N-7 terburuk,
+  // fatigue tidak signifikan. Ketikan/keputusan planner TIDAK PERNAH ditimpa
+  // (aturan b.2) — tombol keputusan di kartu tetap tersedia untuk review.
+  useEffect(() => {
+    if (searchEnvironment !== 'maritime') return;
+    const st = resolution.status;
+    if (st === 'ready') return;
+    const handled = ['classification-required', 'altitude-required', 'fatigue-required', 'visibility-review-required', 'weather-review-required'];
+    if (!handled.includes(st)) return;
+    setState((prev) => {
+      const cur = prev.inputs;
+      const next = { ...cur };
+      if (st === 'classification-required' && platform === 'marine' && !cur.surfaceN4ClassificationConfirmed) {
+        next.surfaceN4ClassificationConfirmed = true;
+        next.surfaceN4ClassificationRationale = WS2_SYSTEM_CLASSIFICATION_RATIONALE;
+      }
+      if (st === 'fatigue-required' && cur.fatigueAssessment === 'not-assessed') {
+        next.fatigueAssessment = 'not-significant';
+      }
+      if (st === 'visibility-review-required' && visibilityNm
+        && (cur.visibilityPolicy === 'not-selected' || cur.visibilityPolicyApprovedForNm !== visibilityNm)) {
+        next.visibilityPolicy = 'lower';
+        next.visibilityPolicyApprovedForNm = visibilityNm;
+        next.visibilityPolicyRationale = WS2_SYSTEM_VISIBILITY_RATIONALE;
+      }
+      if (st === 'weather-review-required'
+        && (cur.weatherPolicyBand === 'not-selected' || cur.weatherPolicyApprovedForSignature !== weatherSignature)) {
+        const band = worseN7Band(windKts, seaM);
+        if (band) {
+          next.weatherPolicyBand = band;
+          next.weatherPolicyApprovedForSignature = weatherSignature;
+          next.weatherPolicyRationale = WS2_SYSTEM_WEATHER_RATIONALE;
+        }
+      }
+      // Altitude kartu DRAFT — rekomendasi sistem (kartu ter-link ditulis ke
+      // kolom Zta assignment di bawah, bukan ke state kartu).
+      if (st === 'altitude-required' && platform !== 'marine' && assignmentColumnIndex < 0 && !cur.altitudeFt && altitudeRecommendation) {
+        next.altitudeFt = altitudeRecommendation.ft;
+      }
+      if (next === cur) return prev;
+      return { ...prev, inputs: next };
+    });
+    // Altitude kartu TER-LINK → kolom Zta assignment (zta.c{n}.r7) oleh sistem.
+    if (st === 'altitude-required' && platform !== 'marine' && assignmentColumnIndex >= 0 && !altitudeFt && altitudeRecommendation) {
+      setLinkedAltitude(altitudeRecommendation.ft);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolution.status, searchEnvironment, platform, visibilityNm, weatherSignature, windKts, seaM, assignmentColumnIndex, altitudeFt, altitudeRecommendation]);
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
@@ -517,7 +615,12 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
                   <option value="2000">2000 ft</option>
                 </select>
               )}
-              <span className="ml-1 text-[10px] text-slate-500">baris Tabel N-5/N-6 — Pusat Keputusan juga mengisi otomatis (baris dengan W terbesar)</span>
+              {altitudeRecommendation && (
+                <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-800" title="Rekomendasi sistem: baris Tabel N-5/N-6 dengan Corrected Sweep Width (W) terbesar untuk SRU yang tersedia — diterapkan otomatis; planner dapat menimpa lewat dropdown.">
+                  rekomendasi sistem: {altitudeRecommendation.ft} ft (W terbesar)
+                </span>
+              )}
+              <span className="ml-1 text-[10px] text-slate-500">diatur sistem (baris W terbesar) — planner dapat menimpa</span>
             </dd></>}
             {platform !== 'marine' && searchEnvironment === 'maritime' && <><dt className="text-slate-500">Weather (Table N-7)</dt><dd className="text-slate-800">{weatherBand ? `${weatherBand}${weatherIsFromDecision ? ' — dari keputusan zta.weather (ekstraksi kasus/Pusat Keputusan)' : ' — dari angin/sea state'}` : 'Not available'}</dd></>}
             {searchEnvironment === 'maritime' && <><dt className="text-slate-500">Search wind / sea state</dt><dd className="text-slate-800">{windKts === null ? '—' : `${windKts} kt`} / {seaM === null ? '—' : `${seaM} m`} · {linkedValues['zta.weatherSourceTime'] || 'time/source unavailable'} · {linkedValues['zta.weatherLocation'] || 'location unavailable'}</dd></>}

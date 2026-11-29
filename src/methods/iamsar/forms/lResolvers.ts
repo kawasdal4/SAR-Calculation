@@ -61,10 +61,17 @@ export function resolveL1FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
     // dijalankan engine per kolom (provenance lookupSources). Nilai efektif
     // = manual ?? lookup — kotak kosong berarti lookup yang tampil; ketikan
     // operator/AI tetap menang (aturan b.2, dicek manual di atas).
-    const colMatch = field.storeKey?.match(/^zta\.c(\d+)\.r([345]|8|9|10)$/);
+    // Baris 1/2 (designation & facility) — wiring hilir otomatis (permintaan
+    // operator "user tidak perlu ketik ulang di Zta"): kolom tanpa ketikan
+    // menampilkan alokasi yang dicocokkan engine (posisi kolom ← Alokasi Aset,
+    // designation AUTO/L-23). Ketikan operator/AI menang (dicek manual di atas).
+    const colMatch = field.storeKey?.match(/^zta\.c(\d+)\.r([12345]|8|9|10)$/);
     if (colMatch && results.zta) {
       const col = results.zta.columns[parseInt(colMatch[1], 10) - 1];
       if (col) {
+        if ((colMatch[2] === '1' || colMatch[2] === '2') && col.allocation) {
+          return colMatch[2] === '1' ? col.allocation.assignedSubArea : col.allocation.assetName;
+        }
         if (colMatch[2] === '3' && col.vSource === 'allocation' && col.allocation) {
           return fmt(col.allocation.vKts, 1);
         }
