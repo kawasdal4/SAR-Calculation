@@ -99,6 +99,9 @@ export default function LoginPage() {
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="Username / Email / NIP"
                   autoComplete="username"
+                  // Ekstensi browser (mis. Microsoft Editor) menyuntikkan
+                  // spellcheck/data-ms-editor sebelum hydrate — aman diabaikan.
+                  suppressHydrationWarning
                   required
                   className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200 sm:py-3"
                 />
@@ -112,6 +115,8 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
                   autoComplete="current-password"
+                  // Sama seperti input di atas: atribut ekstensi browser.
+                  suppressHydrationWarning
                   required
                   className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-11 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200 sm:py-3"
                 />
