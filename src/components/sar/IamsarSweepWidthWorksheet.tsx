@@ -216,6 +216,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const linkedValues = formStore.values;
   const rawObject = linkedValues['id.searchObject'] || linkedValues['lw.entry'] || '';
   const linkedObject = mapIamsarSearchObjectToWs2(rawObject, platform);
+  const linkedObjectLabel = linkedObject ? (OBJECT_LABELS[linkedObject as MarineObjectN4] ?? AIR_OBJECT_LABELS[linkedObject]) : '';
   const assignmentEnvironment = assignmentColumnIndex >= 0 ? linkedValues[`zta.c${assignmentColumnIndex + 1}.searchEnvironment`] : '';
   const rawEnvironment = assignmentEnvironment || linkedValues['zta.searchEnvironment'];
   const searchEnvironment = rawEnvironment === 'maritime' ? 'maritime' : rawEnvironment === 'land' ? 'land' : '';
@@ -594,7 +595,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
         <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
           <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">Linked Search Conditions (read only)</h3>
           <dl className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-x-3 gap-y-1 text-xs">
-            <dt className="text-slate-500">Search object</dt><dd className="font-semibold text-slate-800">{linkedObject ? (OBJECT_LABELS[linkedObject as MarineObjectN4] ?? AIR_OBJECT_LABELS[linkedObject]) : rawObject ? `${rawObject} — category unavailable` : 'Not available'}{linkedObject && formStore.aiFilled?.['id.searchObject'] && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-bold text-sky-800" title={`Hasil ekstraksi AI Asisten (${formStore.aiFilled['id.searchObject']})`}>AI</span>}</dd>
+            <dt className="text-slate-500">Search object</dt><dd className="font-semibold text-slate-800">{linkedObject ? (<>{linkedObjectLabel}{(rawObject && rawObject !== linkedObjectLabel) && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-900" title={`Objek kasus "${rawObject}" dipetakan sistem ke kategori tabel udara terdekat di sisi kecil (konservatif, Wu lebih kecil — cakupan terjamin). Padanan kategori: ${linkedObjectLabel}. Planner dapat menimpa lewat Datum/Case Data.`}>padanan {platform === 'marine' ? 'N-4' : 'N-5/N-6'}</span>}{linkedObject && formStore.aiFilled?.['id.searchObject'] && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-bold text-sky-800" title={`Hasil ekstraksi AI Asisten (${formStore.aiFilled['id.searchObject']})`}>AI</span>}</>) : rawObject ? `${rawObject} — category unavailable` : 'Not available'}</dd>
             <dt className="text-slate-500">Visibility (actual)</dt><dd className="text-slate-800">{visibilityNm ? `${visibilityNm} NM` : 'Not available'}{visibilityNm && formStore.aiFilled?.['zta.visNm'] && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-bold text-sky-800" title={`Hasil ekstraksi AI Asisten dari soal kasus (${formStore.aiFilled['zta.visNm']})`}>AI</span>}</dd>
             {platform !== 'marine' && <><dt className="text-slate-500">Search altitude</dt><dd>
               {assignmentColumnIndex >= 0 ? (

@@ -29,6 +29,8 @@
 
 import { hashSeedToNumber, mulberry32 } from './caseGenerator';
 import { formatBasarnasDateLabel } from '@/methods/aussar/aswTime';
+import { serializeAswSourceWindData } from './iamsarAswIntervals';
+import { buildAswWorksheetRows } from './iamsarAswIntervals';
 import {
   IAMSAR_ALUT_BANK,
   IAMSAR_TRANSPORT_BASES,
@@ -365,26 +367,54 @@ export function generateIamsarCase(params: GenerateIamsarCaseParams): {
   const distressTimeZ = fmtHM(distressHour);
   const datumTime = addHoursISO(dateISO, distressHour + datumIntervalH);
 
-  // Angin permukaan per interval 6 jam (arah darat 250-340°, 8-25 kts).
-  const windSurface: IamsarWindRow[] = [];
-  let cursor = distressHour;
-  for (let i = 0; i < knob.windRows; i++) {
-    const from = cursor;
-    const to = cursor + 6;
-    const dir = rangeInt(rand, 250, 340);
-    const spd = rangeInt(rand, 8, 25);
-    windSurface.push({
-      obsTime: fmtHM(from),
-      intFrom: fmtHM(from),
-      intTo: fmtHM(to),
-      dirDeg: dir,
-      spdKts: spd,
+  // Angin permukaan = OBSERVASI BMKG per 6 jam pada JAM SINKOPTIK
+  // (00/06/12/18 — format tabel BMKG di soal kasus nyata): rentang observasi
+  // mencakup distress→datum. Jam sinkoptik WAJIB karena potongan jendela
+  // worksheet ASW (buildAswWorksheetRows, pasangan angin ±15 menit) hanya
+  // menempel angin pada jendela ber-jam obs sinkoptik; obs di jam lain
+  // membuat jendela tanpa angin → leeway kosong → datum null.
+  const spanEndH = distressHour + datumIntervalH;
+  const synStart = Math.floor(distressHour / 6) * 6;
+  const synEnd = Math.ceil(spanEndH / 6) * 6;
+  const synObs: Array<{ obsTime: string; dirDeg: number; spdKts: number }> = [];
+  for (let h = synStart; h <= synEnd; h += 6) {
+    synObs.push({
+      obsTime: fmtHM(((h % 24) + 24) % 24),
+      dirDeg: rangeInt(rand, 250, 340),
+      spdKts: rangeInt(rand, 8, 25),
     });
-    cursor = to;
   }
-  // Angin efektif untuk kutipan Figure N-1: rata-rata tertimbang durasi.
-  const totalH = knob.windRows * 6;
-  const n1WindKts = Math.round(windSurface.reduce((s, r) => s + r.spdKts * 6, 0) / totalH);
+  const distressHhmm = fmtHM(distressHour);
+  const datumHhmm = fmtHM(spanEndH % 24);
+  const cutRows = buildAswWorksheetRows(
+    synObs.map((o) => ({ obsTime: o.obsTime, windDirFrom: o.dirDeg, windSpeedKts: o.spdKts })),
+    distressHhmm,
+    datumHhmm,
+    '6h',
+  ) ?? [];
+  const windSurface: IamsarWindRow[] = cutRows.length >= 2
+    ? cutRows.map((row) => ({
+      obsTime: row.timeObs,
+      intFrom: row.intFrom,
+      intTo: row.intTo,
+      dirDeg: row.windDirFrom ?? 0,
+      spdKts: row.windSpeedKts ?? 0,
+    }))
+    : synObs.map((o, i) => ({
+      obsTime: o.obsTime,
+      intFrom: o.obsTime,
+      intTo: fmtHM(((((synStart + (i + 1) * 6) % 24) + 24) % 24)),
+      dirDeg: o.dirDeg,
+      spdKts: o.spdKts,
+    }));
+  // Angin efektif untuk kutipan Figure N-1: rata-rata tertimbang durasi
+  // jendela distress→datum (hasil potongan resmi — bukan asumsi 6 jam flat).
+  const totalH = cutRows.length >= 2
+    ? cutRows.reduce((s, r) => s + r.hours, 0)
+    : windSurface.length * 6;
+  const n1WindKts = cutRows.length >= 2
+    ? Math.round(cutRows.reduce((s, r) => s + (r.windSpeedKts ?? 0) * r.hours, 0) / Math.max(1e-9, totalH))
+    : Math.round(windSurface.reduce((s, r) => s + r.spdKts, 0) / Math.max(1, windSurface.length));
   const n1 = figureN1Lookup(n1WindKts);
   const wcErrorKts = rangeFloat(rand, 0.1, 0.3, 1);
 
@@ -536,6 +566,36 @@ export function buildIamsarApplyPlan(c: IamsarGeneratedCase): IamsarPlanEntry[] 
       asw[`asw.A.1-r${rk}-dir`] = String(r.dirDeg);
       asw[`asw.A.1-r${rk}-spd`] = String(r.spdKts);
     });
+    // SUMBER ANGIN (kunci keputusan asw.sourceWindData) — data BMKG soal
+    // sebagai deret observasi: panel ASW memotong jendela distress→datum
+    // dari deret INI (buildAswWorksheetRows — angin menempel per jendela,
+    // ±15 menit) sehingga potong-ulang otomatis TIDAK PERNAH menghapus
+    // angin (root cause lama: baris dir/spd langsung tertimpa '' saat
+    // pemotongan jendela → leeway LW (K-28) kosong → datum G.1/G.2 null →
+    // seluruh rantai Zta/EA mati).
+    asw['asw.sourceWindData'] = serializeAswSourceWindData(
+      c.windSurface.map((r) => ({
+        obsTime: r.obsTime ?? '',
+        windDirFrom: r.dirDeg,
+        windSpeedKts: r.spdKts,
+      })),
+    );
+    asw['asw.obsIntervalMode'] = '6h';
+    // WAKTU DISTRESS/DATUM (format Basarnas "MMDD.HHMM" — data soal):
+    // kunci keputusan rantai hilir — kotak Date/time header L-1/L-4/L-7
+    // (identityHeader) dan seed waktu keberangkat Pusat Keputusan membaca
+    // kunci ini; tanpa itu ETA/daylight/T/Z seluruhnya kosong.
+    const mmddOf = (iso: string): string => {
+      const m = iso.match(/^\d{4}-(\d{2})-(\d{2})/);
+      return m ? `${m[1]}${m[2]}` : '';
+    };
+    const hhmmOf = (z: string): string => (z.match(/(\d{4})/)?.[1] ?? '');
+    if (mmddOf(c.incident.dateISO) && hhmmOf(c.incident.distressTimeZ)) {
+      asw['asw.distressTime'] = `${mmddOf(c.incident.dateISO)}.${hhmmOf(c.incident.distressTimeZ)}`;
+    }
+    if (mmddOf(c.datumDateISO) && hhmmOf(c.datumTimeZ)) {
+      asw['asw.datumTime'] = `${mmddOf(c.datumDateISO)}.${hhmmOf(c.datumTimeZ)}`;
+    }
     plan.push({ formId: 'iamsar-asw', values: asw });
 
     // WC (K-26) — baris 3/4 dikutip dari Figure N-1 (data soal); baris 7
@@ -738,7 +798,7 @@ export function formatCoordStr(latStr: string, lngStr: string): string {
 
 function marineDataBlock(c: IamsarGeneratedCase): string[] {
   const rows = c.windSurface.map(
-    (r, i) => `  • Interval ${i + 1} (${r.intFrom}–${r.intTo}Z): arah ${r.dirDeg}°T, kecepatan ${r.spdKts} kts`,
+    (r, i) => `  • Observasi angin BMKG ${i + 1} (jam ${r.obsTime}Z, interval ${r.intFrom}–${r.intTo}Z): arah ${r.dirDeg}°T, kecepatan ${r.spdKts} kts`,
   );
   const currents = [
     `  • Arus tidal: ${c.currents.tc.dirDeg}°T / ${c.currents.tc.spdKts} kts`,

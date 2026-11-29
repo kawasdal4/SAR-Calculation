@@ -35,6 +35,11 @@ import { CheckCircle2, ClipboardCopy, Cog, Loader2, AlertTriangle, Sparkles, Tab
 import { parseIamsarFieldsArgs } from '@/lib/ai/tools/iamsarFields';
 import { emitIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
 import {
+  mergeIamsarAssetAllocCase,
+  writeIamsarAssetAllocPersist,
+  type IamsarAssetAllocDomain,
+} from '@/lib/sar/iamsarAssetAllocStore';
+import {
   IAMSAR_SCENARIO_TYPES,
   IAMSAR_SCENARIO_LABELS,
   IAMSAR_GEN_STYLES,
@@ -135,9 +140,39 @@ export default function IamsarScenarioGeneratorPanel() {
       appliedForms += 1;
       appliedFields += Object.keys(parsed.applied.values).length;
     }
+    // KOMPOSISI SRU SOAL → ALOKASI ASET (permintaan operator "semua harus
+    // berjalan otomatis"): setiap SRU di soal menjadi lembar Alokasi Aset
+    // (1 alut = 1 lembar) DENGAN data bank — kecepatan cari, endurance, dan
+    // pangkalan asal — sehingga kartu WS2 tidak macet "search speed not
+    // available" dan rantai WS2 → Zta → EA jalan tanpa ketikan operator.
+    // Lembar dicocokkan per nama (upsert, tanpa duplikat); kecepatan transit
+    // kosong tidak menimpa nilai lembar yang sudah ada.
+    let appliedSru = 0;
+    for (const sru of result.case.sru) {
+      try {
+        const domain = sru.domain as IamsarAssetAllocDomain;
+        const { persist } = mergeIamsarAssetAllocCase(domain, {
+          sruName: sru.type,
+          sruType: sru.sruType,
+          homeBaseName: sru.baseName,
+          homeBaseLat: sru.baseLat,
+          homeBaseLng: sru.baseLng,
+          searchSpeedKts: sru.speedKts,
+          // Soal IAMSAR umumnya menyebut SATU kecepatan alut — dipakai juga
+          // sebagai V transit awal (seed sistem, planner menimpa di lembar);
+          // tanpa ini Tr Go/ETA/OSE tidak dapat dihitung (V transit kosong).
+          transitSpeedKts: sru.speedKts,
+          enduranceHours: sru.enduranceH,
+        }, { lat: sru.baseLat ?? 0, lng: sru.baseLng ?? 0 });
+        writeIamsarAssetAllocPersist(domain, persist);
+        appliedSru += 1;
+      } catch (e) {
+        failed.push(`alokasi aset (${sru.type}): ${(e as Error).message}`);
+      }
+    }
     setApplyMsg(
       failed.length === 0
-        ? `Plan diterapkan: ${appliedForms} form, ${appliedFields} field — nilai bertanda "diisi asisten" di toolbar form; sunting manual menggantinya.`
+        ? `Plan diterapkan: ${appliedForms} form, ${appliedFields} field${appliedSru > 0 ? `, ${appliedSru} lembar Alokasi Aset` : ''} — nilai bertanda "diisi asisten" di toolbar form; sunting manual menggantinya.`
         : `Sebagian gagal: ${failed.join(' · ')}`,
     );
   }, [result]);

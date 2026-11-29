@@ -57,6 +57,19 @@ export function mapIamsarSearchObjectToWs2(raw: string, platform: Ws2Platform = 
     const marineRaft = label.match(/^(\d+)\s*[- ]?person\s*liferaft$/);
     if (marineRaft && ['4', '6', '15', '25'].includes(marineRaft[1])) return `liferaft-${marineRaft[1]}` as AirObjectN56;
     if (/^boat\s*<\s*5\s*m/.test(label)) return 'power-boat-lt5m';
+    // PADANAN KONSERVATIF N-4 → N-5/N-6 (permintaan operator "user tidak
+    // perlu cari-cari nilai di table/kurva, semua harus berjalan otomatis"):
+    // objek N-4 tanpa baris eksplisit di tabel udara (Boat 7 m / Boat 12 m)
+    // memakai kategori Power boat N-5/N-6 terdekat DI SISI KECIL (Wu lebih
+    // kecil = konservatif, cakupan terjamin). Padanan tampil pada kartu WS2
+    // sebagai rationale sistem; planner tetap dapat menimpa lewat pilihan
+    // objek pada Datum/Case Data.
+    const marineBoat = label.match(/^boat\s*(7|12|24)\s*m/);
+    if (marineBoat) {
+      if (marineBoat[1] === '7') return 'power-boat-6m';
+      if (marineBoat[1] === '12') return 'power-boat-10m';
+      return 'power-boat-24m';
+    }
     return null;
   }
   const raft = label.match(/(?:^(\d+)\s*[- ]?person\s*liferaft$|^raft\s*(\d+)\s*[- ]?person$)/);

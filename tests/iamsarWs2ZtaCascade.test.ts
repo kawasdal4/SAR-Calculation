@@ -15,6 +15,7 @@ import {
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
 import { buildIamsarApplyPlan, generateIamsarCase } from '@/lib/sar/iamsarCaseGenerator';
+import { mapIamsarSearchObjectToWs2 } from '@/lib/sar/iamsarWs2State';
 
 function storeWith(values: Record<string, string>): IamsarFormStore {
   return formStoreFromValues(values);
@@ -95,6 +96,26 @@ test('buildIamsarApplyPlan marine mengisi kunci wiring hilir WS2/Zta/LW', () => 
   const lwEntry = plan.find((p) => p.formId === 'iamsar-lw');
   assert.ok(lwEntry, 'plan marine harus memuat entry iamsar-lw');
   assert.match(lwEntry.values['lw.entry'] ?? '', /^n[23]-/, 'lw.entry = id kategori Figure N-2/N-3');
+  // WAKTU DISTRESS/DATUM — kunci keputusan rantai hilir (Date/time header L-1
+  // + seed waktu keberangkat Pusat Keputusan); format Basarnas "MMDD.HHMM".
+  const aswEntry = plan.find((p) => p.formId === 'iamsar-asw');
+  assert.ok(aswEntry, 'plan marine harus memuat entry iamsar-asw');
+  assert.match(aswEntry.values['asw.distressTime'] ?? '', /^\d{4}\.\d{4}$/, 'asw.distressTime format MMDD.HHMM');
+  assert.match(aswEntry.values['asw.datumTime'] ?? '', /^\d{4}\.\d{4}$/, 'asw.datumTime format MMDD.HHMM');
+});
+
+test('padanan konservatif N-4 → N-5/N-6 untuk SRU udara (objek kasus marine tanpa baris udara)', () => {
+  // Objek N-4 (Boat 7 m / 12 m) tidak punya baris eksplisit di tabel udara;
+  // SRU udara tidak boleh macet "category unavailable" — sistem memakai
+  // kategori Power boat N-5/N-6 terdekat di sisi kecil (konservatif).
+  assert.equal(mapIamsarSearchObjectToWs2('Boat 7 m (23 ft)', 'fixed-wing'), 'power-boat-6m');
+  assert.equal(mapIamsarSearchObjectToWs2('Boat 7 m (23 ft)', 'helicopter'), 'power-boat-6m');
+  assert.equal(mapIamsarSearchObjectToWs2('Boat 12 m (40 ft)', 'fixed-wing'), 'power-boat-10m');
+  assert.equal(mapIamsarSearchObjectToWs2('Boat 24 m (79 ft)', 'fixed-wing'), 'power-boat-24m');
+  assert.equal(mapIamsarSearchObjectToWs2('Boat <5 m (17 ft)', 'fixed-wing'), 'power-boat-lt5m');
+  // Platform marine tetap memakai baris N-4 eksplisit.
+  assert.equal(mapIamsarSearchObjectToWs2('Boat 7 m (23 ft)', 'marine'), 'boat-7m');
+  assert.equal(mapIamsarSearchObjectToWs2('6-person liferaft', 'fixed-wing'), 'liferaft-6');
 });
 
 test('rantai penuh: W dari ws2.w + keputusan Pusat Keputusan → Zta T/Z/Za → EA So/S/area', () => {

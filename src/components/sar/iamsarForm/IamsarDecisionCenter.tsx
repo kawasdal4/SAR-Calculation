@@ -30,6 +30,7 @@ import {
   type IamsarPatternInputs,
 } from '@/lib/sar/iamsarPatternState';
 import { iamsarHemisphereFromLatitude } from '@/methods/iamsar/engine/wcK26';
+import { deriveIamsarDatumTimeDtg } from '@/methods/iamsar/forms/identityHeader';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import { toast } from 'sonner';
 import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
@@ -838,6 +839,71 @@ export default function IamsarDecisionCenter() {
         values[key] = sunsetRefValue;
         autoFillSummary.push(`Sunset reference kolom ${colIdx + 1} = ${sunsetRefValue} (titik datum engine — batas daylight per fasilitas)`);
       });
+    }
+
+    // SEED RANTAI WAKTU/TRANSIT (keputusan sistem — planner menang; permintaan
+    // operator "semua harus berjalan otomatis"): rantai Zta Tr Go → ETA →
+    // sunset → daylight → T → Z butuh TITIK AWAL TRANSIT dan WAKTU BERANGKAT.
+    // 1) CSP/Exit Point GLOBAL yang masih kosong (0,0 = penanda belum diisi)
+    //    diisi TITIK DATUM engine (tengah G.1–G.2, atau titik tunggal) — seed
+    //    awal "pencarian dimulai di datum"; rencana Search Pattern yang
+    //    lengkap SELALU menimpa seed ini lewat geometri pola per lembar
+    //    (assetRouteForPlan — route plan menang atas global).
+    // 2) Waktu keberangkat lembar yang masih kosong diisi DATUM TIME kasus
+    //    (id.dateTime "MMDD.HHMM Z" — data soal, bukan angka rekaan); planner
+    //    melengkapi waktu berangkat aktual pada lembar Alokasi Aset bila
+    //    berbeda (aturan b.2 — nilai lembar/plan tidak pernah ditimpa).
+    const datumSeedPt = (() => {
+      const l = results?.datum?.datumLeft ?? null;
+      const r = results?.datum?.datumRight ?? null;
+      if (l && r) return { lat: (l.lat + r.lat) / 2, lng: (l.lng + r.lng) / 2 };
+      return l ?? r ?? null;
+    })();
+    const datumTimeSeedM = (store.values['id.dateTime'] ?? '').trim().match(/\d{2}\.(\d{4})(?:\s*Z)?$/);
+    const datumTimeDerivedM = (() => {
+      if (datumTimeSeedM) return null;
+      // Fallback derivasi Datum Time worksheet ASW (satu sumber dengan kotak
+      // Date/time L-1/L-4/L-7 — identityHeader): "HHMM Z" → "HH:MM".
+      const dtg = deriveIamsarDatumTimeDtg((k) => store.values[k] ?? '').trim();
+      const m = dtg.match(/^(\d{2})(\d{2})\s*Z$/);
+      return m ? `${m[1]}:${m[2]}` : null;
+    })();
+    const depSeed = datumTimeSeedM
+      ? `${datumTimeSeedM[1].slice(0, 2)}:${datumTimeSeedM[1].slice(2, 4)}`
+      : datumTimeDerivedM ?? '';
+    if (datumSeedPt || depSeed) {
+      const isPosUnset = (p: { lat: number; lng: number }): boolean => p.lat === 0 && p.lng === 0;
+      for (const domain of ['udara', 'laut'] as const) {
+        const persist = readIamsarAssetAllocPersist(domain);
+        if (persist.assets.length === 0) continue;
+        const persistNext = { ...persist };
+        let changed = false;
+        if (datumSeedPt && isPosUnset(persist.csp)) {
+          persistNext.csp = datumSeedPt;
+          changed = true;
+          autoFillSummary.push(`${domain}: CSP global = titik datum engine (seed awal transit Tr Go — rencana pola lengkap selalu menimpa)`);
+        }
+        if (datumSeedPt && isPosUnset(persist.exitPoint)) {
+          persistNext.exitPoint = datumSeedPt;
+          changed = true;
+          autoFillSummary.push(`${domain}: Exit Point global = titik datum engine (seed awal transit Tr Back)`);
+        }
+        if (depSeed) {
+          const depNext = { ...(persist.depTimeByAsset ?? {}) };
+          let added = 0;
+          persist.assets.forEach((asset) => {
+            if ((depNext[asset.id] ?? '').trim() !== '') return;
+            depNext[asset.id] = depSeed;
+            added += 1;
+            autoFillSummary.push(`${asset.name}: waktu berangkat ${depSeed} (Datum Time kasus — planner dapat menimpa di Alokasi Aset)`);
+          });
+          if (added > 0) {
+            persistNext.depTimeByAsset = depNext;
+            changed = true;
+          }
+        }
+        if (changed) writeIamsarAssetAllocPersist(domain, persistNext);
+      }
     }
     emitIamsarAiFieldUpdate({ formId: 'iamsar-ea', values });
     const nextStore: IamsarFormStore = { ...store, values: { ...store.values, ...values } };
