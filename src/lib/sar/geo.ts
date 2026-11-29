@@ -53,7 +53,7 @@ export function vectorToUV(v: Vector): { u: number; v: number } {
 /** Convert (u, v) components back to a direction/magnitude vector. */
 export function uvToVector(u: number, v: number): Vector {
   const mag = Math.sqrt(u * u + v * v);
-  let dirDeg = (Math.atan2(u, v) * 180) / Math.PI;
+  const dirDeg = (Math.atan2(u, v) * 180) / Math.PI;
   return { dir: normalizeAngle(dirDeg), mag };
 }
 

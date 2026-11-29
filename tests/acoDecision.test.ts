@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'bun:test';
 import { upsDirect } from '../src/lib/sar/upsGeodesic';
-import type { LatLng } from '../src/lib/sar/geo';
+
 import {
   assessAcoRequirement, buildInitialAcoDecision, evaluateAcoDecisionCompleteness,
   IAMSAR_ACO_DECISION_LABELS, makeAcoAuditEntry,

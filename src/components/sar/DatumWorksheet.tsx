@@ -113,7 +113,6 @@ interface DatumWorksheetProps {
 export default function DatumWorksheet({
   aswDirFrom,
   aswSpeed,
-  aswErr,
   aswdve,
   aswTotalHours,
   startLat,

@@ -481,7 +481,7 @@ function docTitles(docType: DocType, bank: DataBankField[]): { title: string; su
 // BUILDER — RENOPS (Format I & II)
 // ============================================================================
 
-function bankOrPending(bank: DataBankField[], key: string, question?: string): SourcePick {
+function bankOrPending(bank: DataBankField[], key: string, _question?: string): SourcePick {
   const v = bankValue(bank, key);
   if (v) return { value: v, sourceType: bankBy(bank, key)!.sourceType, sourceRef: 'Soal Kasus / Bank Data' };
   return { value: null, sourceType: 'unknown' };
@@ -578,7 +578,6 @@ function buildPlanningSection(
   snap: DocumentSnapshot | null,
   bank: DataBankField[],
 ): DocSection[] {
-  const lkpPick = resolveLkp(snap, bank);
   const datumPick = resolveDatumText(snap);
   const cornersPick = resolveAreaCorners(snap);
   const tsRes = resolveTrackSpacing(snap, bank);
@@ -642,7 +641,7 @@ function buildRenops(docType: DocType, snap: DocumentSnapshot | null, bank: Data
   if (isFormatI) {
     const rows: string[][] = [];
     const prov: string[] = [];
-    const addRow = (label: string, pick: SourcePick, question?: string) => {
+    const addRow = (label: string, pick: SourcePick, _question?: string) => {
       rows.push([label, pick.value ?? PENDING_TEXT]);
       if (pick.sourceRef) prov.push(`${label}: ${pick.sourceRef}`);
     };

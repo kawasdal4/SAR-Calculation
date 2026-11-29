@@ -37,7 +37,6 @@ function nearAdjacentPair(): IamsarMultiUnit[] {
   ];
 }
 
-const okAltitude = (u: IamsarMultiUnit, m: number) => ({ ...u.plan, searchAltitudeM: m });
 
 describe('TEST C — Decision Engine (koreksi §5)', () => {
   it('C1: Visual Methods dengan visibilitas baik + separation OK → Recommended', () => {

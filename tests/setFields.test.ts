@@ -221,7 +221,7 @@ describe('Deklarasi tool (registry-driven)', () => {
   });
 
   it('registry: setiap worksheet punya minimal satu field & tipe valid', () => {
-    for (const [sheet, fields] of Object.entries(SET_FIELDS_REGISTRY)) {
+    for (const [, fields] of Object.entries(SET_FIELDS_REGISTRY)) {
       expect(Object.keys(fields).length).toBeGreaterThan(0);
       for (const [name, def] of Object.entries(fields)) {
         expect(['number', 'string', 'boolean', 'json'].includes(def.type)).toBe(true);

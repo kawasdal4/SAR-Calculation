@@ -265,22 +265,6 @@ export default function ASWWorksheet({
     setObservations(observations.filter((_, i) => i !== index));
   };
 
-  const loadPreset = (
-    _preset: ASWObservation[],
-    title: string,
-    planner: string,
-    dt: string,
-    dm: string,
-    mode: '6h' | '3h'
-  ) => {
-    setCaseTitle(title);
-    setPlannerName(planner);
-    setDistressTime(dt);
-    setDatumTime(dm);
-    setObsIntervalMode(mode);
-    // observations will auto-regenerate from distress/datum/mode
-  };
-
   const handlePrint = () => {
     if (typeof window !== 'undefined') printActiveWorksheetFit();
   };

@@ -68,9 +68,6 @@ import {
   resultsWithDatum,
 } from '../../src/lib/sar/iamsarFormState';
 
-const close = (a: number | null | undefined, b: number, eps = 1e-9): boolean =>
-  a !== null && a !== undefined && Number.isFinite(a) && Math.abs(a - b) <= eps;
-
 // ============================================================================
 // 1. Registry & kalibrasi
 // ============================================================================

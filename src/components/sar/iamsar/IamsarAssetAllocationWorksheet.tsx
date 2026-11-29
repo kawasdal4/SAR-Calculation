@@ -50,7 +50,7 @@ import {
 import { toast } from 'sonner';
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import CoordinateFieldPopup from '../CoordinateFieldPopup';
-import { formatDMS } from '@/lib/sar/coordFormat';
+
 import {
   type SruAssetInput,
   type SruType,

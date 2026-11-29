@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Grid, Clock, Plane, Ship } from 'lucide-react';
+import { Grid } from 'lucide-react';
 import { WsTip } from '@/components/sar/WsTip';
 
 interface Worksheet6Props {
@@ -14,20 +14,18 @@ interface Worksheet6Props {
 export default function Worksheet6({
   initialSweepWidth = 2.0,
   initialCoverage = 1.0,
-  readOnly = false,
 }: Worksheet6Props) {
-  const [pattern, setPattern] = useState<string>('PS'); // Parallel Track
-  const [assetType, setAssetType] = useState<'air' | 'marine'>('air');
-  const [W, setW] = useState<number>(initialSweepWidth);
-  const [C, setC] = useState<number>(initialCoverage);
+  const [pattern] = useState<string>('PS'); // Parallel Track
+  const [W] = useState<number>(initialSweepWidth);
+  const [C] = useState<number>(initialCoverage);
 
   // OSE & EST Inputs (sesuai format EST Formula_s.xlsx Basarnas)
-  const [enduranceMins, setEnduranceMins] = useState<number>(240); // 4 jam
-  const [tasKts, setTasKts] = useState<number>(150);
-  const [searchSpeedKts, setSearchSpeedKts] = useState<number>(120);
-  const [distGoNm, setDistGoNm] = useState<number>(45);
-  const [distBackNm, setDistBackNm] = useState<number>(45);
-  const [reserveMins, setReserveMins] = useState<number>(45);
+  const [enduranceMins] = useState<number>(240); // 4 jam
+  const [tasKts] = useState<number>(150);
+  const [searchSpeedKts] = useState<number>(120);
+  const [distGoNm] = useState<number>(45);
+  const [distBackNm] = useState<number>(45);
+  const [reserveMins] = useState<number>(45);
 
   // Calculations
   const S_opt = W / Math.max(0.1, C);

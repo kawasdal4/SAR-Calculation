@@ -31,8 +31,6 @@ import { listScenarioBank, type BankEntry } from './scenarioBank';
 import {
   SAR_OFFICES,
   TRANSPORT_FACILITIES,
-  type SarOfficeEntry,
-  type TransportFacilityEntry,
 } from './transportFacilities';
 import type { SruType } from './assetAllocation';
 import type { LatLng } from './sarCalculations';

@@ -551,7 +551,7 @@ export function validatePolygonCategories(
       }
     }
   }
-  let hasHole = false;
+  const hasHole = false;
   void hasHole;
   // Convexity: semua cross product sama tanda.
   let sign = 0;

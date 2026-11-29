@@ -14,7 +14,7 @@ import {
   ReferenceLine,
   ReferenceDot,
 } from 'recharts';
-import { LEEWAY_OBJECT_TYPES, type LeewayObjectType } from '@/lib/sar/sarCalculations';
+import { LEEWAY_OBJECT_TYPES } from '@/lib/sar/sarCalculations';
 
 interface LeewayChartProps {
   /** Current wind speed (kts) — used to draw the operating point. */

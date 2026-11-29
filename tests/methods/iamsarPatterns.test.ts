@@ -199,7 +199,7 @@ describe('Graf cumulative POS N-11/N-12 (APPROX, pencarian optimal)', () => {
   });
 
   test('ideal selalu ≥ normal pada seluruh anchor bersama', () => {
-    for (const [fig, lookup, max] of [
+    for (const [, lookup, max] of [
       ['N-11', lookupCumulativePosPoint, 100],
       ['N-12', lookupCumulativePosLine, 25],
     ] as const) {

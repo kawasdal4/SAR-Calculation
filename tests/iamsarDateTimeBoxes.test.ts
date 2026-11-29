@@ -11,7 +11,7 @@
  * Jalankan: bun test tests/iamsarDateTimeBoxes.test.ts
  */
 import { describe, expect, test } from 'bun:test';
-import { IAMSAR_ADW_FORM, resolveAdwFieldValue } from '../src/methods/iamsar/forms/adw';
+import { IAMSAR_ADW_FORM } from '../src/methods/iamsar/forms/adw';
 import { IAMSAR_K13_FORM } from '../src/methods/iamsar/forms/k13';
 import { computeOverlayItems, formatCoordDisplay } from '../src/methods/iamsar/forms/overlay';
 import { formatBasarnasDateMmdd } from '../src/methods/aussar/aswTime';

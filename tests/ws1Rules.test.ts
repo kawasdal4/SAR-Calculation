@@ -17,7 +17,6 @@ import {
   computeLW,
   computeWs1SearchArea,
   LEEWAY_OBJECT_TYPES,
-  TABLE_J1_NAV_ERRORS,
   WS1_FS_OPTIONS,
   WS1_DEFAULT_DRIFT_ERROR_PERCENT,
   getLeewayObjectById,

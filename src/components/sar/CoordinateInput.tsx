@@ -267,7 +267,7 @@ export default function CoordinateInput({
     }
   };
 
-  const boxProps = (key: keyof BoxDrafts & ('dms' | 'dm' | 'decimal')) => ({
+  const boxProps = (_key: keyof BoxDrafts & ('dms' | 'dm' | 'decimal')) => ({
     disabled,
     onFocus: beginFocus,
     onBlur: endFocus,

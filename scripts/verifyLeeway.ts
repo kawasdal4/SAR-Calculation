@@ -20,7 +20,7 @@ import {
   type LeewayCategory,
 } from '../src/montecarlo/leeway';
 import {
-  IAMSAR_LEEWAY_ENTRIES,
+  
   IAMSAR_LEEWAY_LINES,
   getIamsarLeewayEntry,
 } from '../src/methods/iamsar/leewayN';

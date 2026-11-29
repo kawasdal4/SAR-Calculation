@@ -39,7 +39,7 @@ import {
 } from '@/lib/sar/iamsarAssetAllocStore';
 import { buildIamsarMapOverlay, type IamsarMapLine, type IamsarMapMarker, type IamsarMapPolygon } from '@/lib/sar/iamsarMapOverlay';
 import type { LatLng } from '@/lib/sar/geo';
-import { distanceNm } from '@/lib/sar/geo';
+
 import {
   EMPTY_IAMSAR_OPERATION_GROUP, assetSearchAreaPolygon, evaluateIamsarOperationReadiness, IAMSAR_OPERATION_GROUP_CHANGED_EVENT,
   IAMSAR_OPERATION_GROUP_KEY, IAMSAR_OPERATION_STATUS_LABELS, IAMSAR_SRU_ROLE_LABELS,
@@ -61,7 +61,7 @@ import {
   type IamsarAcoDecisionStatus,
 } from '@/methods/iamsar/acoDecision';
 import {
-  IAMSAR_BOUNDARY_RELATION_LABELS, classifySharedBoundary,
+  IAMSAR_BOUNDARY_RELATION_LABELS,
 } from '@/methods/iamsar/sharedBoundary';
 import {
   IAMSAR_ROUTE_KIND_LABELS, IAMSAR_ROUTE_STATUS_LABELS, validateIamsarRoute,
@@ -504,7 +504,7 @@ function buildPlannerOverlay(planner: PlannerState): { markers: IamsarMapMarker[
     }
   }
   // KOREKSI TERARAH §4.4: segmen rute yang keluar area digambar merah tebal.
-  for (const [unitId, route] of Object.entries(group.evacuationRoutes)) {
+  for (const [, route] of Object.entries(group.evacuationRoutes)) {
     const kind: IamsarRouteKind = route.kind ?? 'evacuation';
     const validation = validateIamsarRoute(route.points, kind, [{ id: 'overall', label: 'Overall Search Area', polygon: overallPolygon }]);
     for (const portion of validation.outsidePortions) {
@@ -780,7 +780,7 @@ function IamsarMultiUnitPlannerDialog(planner: PlannerState) {
                 <table className="w-full min-w-[980px] text-left text-[10px]"><thead><tr className="bg-slate-100">
                   <th className="p-2">SRU (Registry)</th><th className="p-2">Call Sign</th><th className="p-2">Facility Type</th><th className="p-2">Assigned Role (planner)</th><th className="p-2">Assigned Search Sub-area</th><th className="p-2">Search Pattern</th><th className="p-2">CSP</th><th className="p-2">Direction of Creep</th><th className="p-2">Altitude</th><th className="p-2">ETA</th><th className="p-2">Search Availability</th>
                 </tr></thead><tbody>
-                  {units.map((u, index) => {
+                  {units.map((u, _index) => {
                     const isAircraft = u.type === 'fixed-wing-aircraft' || u.type === 'helicopter';
                     const spacing = resolveEffectiveTrackSpacing(u.plan, u.finalSnm ?? null);
                     const geometry = u.plan.center && u.plan.code ? computeAssetPatternGeometry(u.plan, spacing.sNm) : null;

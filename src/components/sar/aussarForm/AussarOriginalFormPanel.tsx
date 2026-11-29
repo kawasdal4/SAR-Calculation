@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, FileText, ListCollapse } from 'lucide-react';
 import IamsarOriginalFormSheet from '@/components/sar/iamsarForm/IamsarOriginalFormSheet';
-import type { OverlayItem } from '@/methods/aussar/forms/overlay';
+
 import { computeOverlayItems, sanitizeWinAnsiText } from '@/methods/aussar/forms/overlay';
 import type { AusSarFormDef, AusSarFormResolver, AusSarStoreView } from '@/methods/aussar/forms/types';
 import { overlayAusSarWorksheet } from '@/methods/aussar/forms/exportFilledWorksheet';

@@ -270,10 +270,6 @@ function bearingOf(v: Vec): number {
   return norm360((Math.atan2(v.e, v.n) * 180) / Math.PI);
 }
 
-/** Vektor kecepatan dari GS/track (kt). */
-function velOf(trackDeg: number, gsKts: number): Vec {
-  return scaleVec(unitOf(trackDeg), gsKts);
-}
 
 /**
  * Titik potong dua garis tak-hingga (koordinat datar NM, East/North).
@@ -396,7 +392,7 @@ export function computeOffset(input: OffsetInput): OffsetResult {
   const vbVec = scaleVec(uT, vb);
   const r = subVec(A0, B0); // vektor SRU→target (definisi panduan §6)
 
-  let vaEff = tas;
+  const vaEff = tas;
   let wVec: Vec = { e: 0, n: 0 };
   if (hasWind) {
     // Angin TO = FROM + 180° (aturan panduan §3 — WAJIB dibedakan)

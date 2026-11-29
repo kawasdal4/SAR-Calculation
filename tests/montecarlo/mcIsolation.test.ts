@@ -21,7 +21,6 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const FORBIDDEN = ['methods/aussar', 'methods/iamsar', "@/methods/aussar", "@/methods/iamsar"];
 
 describe('Isolasi modul Monte Carlo', () => {
   test('tidak ada impor ke modul AusSAR/IAMSAR dari folder Monte Carlo', () => {

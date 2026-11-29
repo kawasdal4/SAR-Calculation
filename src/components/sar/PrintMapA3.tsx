@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+
 import { Printer, CheckSquare, Square, Layers, X } from 'lucide-react';
 import { type LatLng, project, rectangleCorners, bearingDeg, distanceNm } from '@/lib/sar/sarCalculations';
 import { formatDMS } from '@/lib/sar/coordFormat';

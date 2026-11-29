@@ -4,11 +4,11 @@ import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { type LatLng } from '@/lib/sar/sarCalculations';
-import { formatDMS } from '@/lib/sar/coordFormat';
+
 import type { DatumData, DatumResults } from '@/components/sar/DatumWorksheet';
 import { Printer, Wind, Eye } from 'lucide-react';
 import { toast } from 'sonner';
-import { sarTimeToIsoUtc } from '@/methods/aussar/aswTime';
+
 import { computeW2Row, readFigureI12, W2_TARGET_OPTIONS, W2_VISIBILITY_LABELS, type W2Target, type SearchNumber } from '@/lib/sar/wscPodTables';
 import TableValue from '@/components/sar/TableValue';
 import TableRefText from '@/components/sar/TableRefText';
@@ -78,7 +78,6 @@ interface Worksheet2Props {
 export default function Worksheet2({
   lkp,
   datumData,
-  datumResults,
   aswDirFrom,
   aswSpeedKts,
   ws1Ao = 0,

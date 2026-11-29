@@ -696,7 +696,7 @@ export default function Worksheet4MapLibre({
       const feature = map.queryRenderedFeatures(event.point, { layers: [AIRPORT_LAYER_ID] })[0];
       if (!feature) return;
       const coordinates = event.lngLat;
-      const popup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px' })
+      new maplibregl.Popup({ closeButton: true, maxWidth: '320px' })
         .setLngLat(coordinates)
         .setDOMContent(airportDescription((feature.properties ?? {}) as Record<string, unknown>, coordinates))
         .addTo(map);

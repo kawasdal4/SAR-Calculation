@@ -74,7 +74,6 @@ export async function POST(req: NextRequest) {
     }
     const source = body.source === 'undo' ? 'undo' : 'ai-apply';
     const caseId = typeof body.caseId === 'string' && body.caseId.length > 0 && body.caseId.length <= 64 ? body.caseId : null;
-    const sessionId = typeof body.sessionId === 'string' && body.sessionId.length > 0 && body.sessionId.length <= 64 ? body.sessionId : null;
     const { rows, errors } = sanitizeRows(body.rows);
     if (rows.length === 0) {
       return NextResponse.json({ ok: true, batchId, count: 0, errors });

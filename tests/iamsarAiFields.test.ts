@@ -283,7 +283,7 @@ describe('splitIamsarFieldsCall (pemecah panggilan gabungan — bug PK-TAL 283 k
     const byForm = allInputKeysByForm();
     const merged: Record<string, string> = {};
     let totalKeys = 0;
-    for (const [formId, keys] of byForm) {
+    for (const [, keys] of byForm) {
       for (const key of keys) {
         merged[key] = '1';
         totalKeys += 1;

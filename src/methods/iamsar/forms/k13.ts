@@ -48,7 +48,7 @@
  * LKP) yang kosong diisi hasil ADW point B.14 (posisi akhir glide, pass
  * aktif; fallback posisi insiden A.2 ADW). Isian operator/AI selalu menang.
  */
-import type { IamsarFormField, IamsarFormDef, IamsarFormLine, IamsarResolveContext } from './types';
+import type { IamsarFormField, IamsarFormDef, IamsarResolveContext } from './types';
 import { formatDmsDisplay } from './overlay';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
 import { deriveAswDistressFromAdwB13 } from './aswDistress';

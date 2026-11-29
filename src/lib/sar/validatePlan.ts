@@ -90,7 +90,7 @@ export function validatePlanSnapshot(snapshot: Record<string, unknown> | undefin
 
   const asw = asRecord(snapshot.asw);
   const datum = asRecord(snapshot.datum);
-  const lkp = checkCoord(issues, 'lkp', snapshot.lkp);
+  checkCoord(issues, 'lkp', snapshot.lkp);
 
   // ── LKP/arus: konvensi & rentang ──────────────────────────────────────────
   const currentDir = num(datum?.seaCurrentDir);

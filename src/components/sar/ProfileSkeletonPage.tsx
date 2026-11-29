@@ -15,21 +15,12 @@
  */
 
 import {
-  Anchor,
-  Calculator,
-  ClipboardList,
-  FileCheck,
-  FileText,
+  
+  
   Flag,
-  Layers,
   Mountain,
-  Navigation,
   Plane,
   Ship,
-  Sparkles,
-  Split,
-  Target,
-  Wind,
 } from 'lucide-react';
 import { TabsContent } from '@/components/ui/tabs';
 import type { SarProfile } from '@/methods/profile';

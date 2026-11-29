@@ -19,7 +19,7 @@ import type {
   IamsarFormField,
   IamsarFormResolver,
 } from './types';
-import { formStoreFromValues, lookupValue, type IamsarFormStore } from '@/lib/sar/iamsarFormState';
+import {  lookupValue, type IamsarFormStore } from '@/lib/sar/iamsarFormState';
 
 const OVR_SENTINEL = '##IAMSAR-OVR##';
 

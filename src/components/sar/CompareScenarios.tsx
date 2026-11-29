@@ -23,7 +23,6 @@ import {
   computeEffortAllocation,
   LEEWAY_OBJECT_TYPES,
   type LeewayObjectType,
-  dirToCompass,
 } from '@/lib/sar/sarCalculations';
 import { computePOD } from '@/lib/sar/wscPodTables';
 import { cn } from '@/lib/utils';
@@ -73,7 +72,6 @@ interface CompareScenariosProps {
   baseAswSpeed: number;
 }
 
-const DEFAULT_SCENARIOS: Omit<ComputedScenario, never>[] = [];
 
 let nextScenarioId = 1;
 

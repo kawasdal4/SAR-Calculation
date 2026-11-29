@@ -1188,7 +1188,7 @@ function parseSruTableAt(text: string, headerIndex: number, headerLine: string):
     if (rows.size >= SRU_ROW_LABELS.length) break;
   }
 
-  const numbersOf = (raw: string | undefined, max: number): number[] => {
+  const numbersOf = (raw: string | undefined, _max: number): number[] => {
     if (!raw) return [];
     const values = [...raw.matchAll(/\d{1,3}(?:[.,]\d{1,3})?/g)].map((m) => toNumber(m[0]));
     return values.length === count ? values : [];
@@ -1402,7 +1402,7 @@ function parseSruTableVertical(text: string, headerIndex: number): CaseTextFact<
   let cursor = kindEnd;
   const count = kinds.length;
 
-  const sru: Array<Record<string, unknown>> = kinds.map((kind, index) => ({ callsign: '', kind }));
+  const sru: Array<Record<string, unknown>> = kinds.map((kind) => ({ callsign: '', kind }));
 
   // 2) Model: baris antara jenis terakhir dan nilai berbentuk/label pertama
   //    (lanjutan "(Turbin)" digabung ke model sebelumnya).
@@ -1438,7 +1438,6 @@ function parseSruTableVertical(text: string, headerIndex: number): CaseTextFact<
     if (!mode) continue;
     const bucket = labeledSequences[mode]!;
     if (bucket.length >= count) { mode = null; continue; }
-    let value: unknown = null;
     switch (mode) {
       case 'coord': {
         const pairs = VERTICAL_VALUE_SHAPES.coord(line);

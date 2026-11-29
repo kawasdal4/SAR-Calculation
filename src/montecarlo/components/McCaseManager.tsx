@@ -41,7 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Save, FolderOpen, Trash2, Download, Loader2, Search } from 'lucide-react';
+import { Save, Trash2, Download, Loader2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { filterSarCases } from '@/lib/sar/stateSync';
 

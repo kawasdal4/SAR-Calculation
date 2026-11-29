@@ -152,7 +152,7 @@ async function handle(request, env, ctx) {
   if (!inBox(env, url)) {
     return json(env, { error: 'Titik di luar kotak area yang diizinkan (env ALLOW_BOX).' }, 403);
   }
-  const { query, isModelRun, ttl } = built;
+  const { query, ttl } = built;
 
   // ---- cache edge (Cache API) ---------------------------------------------
   const cache = caches.default;

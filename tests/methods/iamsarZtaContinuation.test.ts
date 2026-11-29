@@ -24,7 +24,6 @@ import {
   formStoreFromValues,
   iamsarZtaSheetCount,
   IAMSAR_ZTA_MAX_COLS,
-  type IamsarAssetAllocSnapshot,
 } from '../../src/lib/sar/iamsarFormState';
 import { computeIamsarZta, type IamsarZtaInput } from '../../src/methods/iamsar/engine/ztaL1';
 import { resolveL1FieldValue } from '../../src/methods/iamsar/forms/lResolvers';
@@ -166,7 +165,7 @@ describe('Addendum §1.1 — Zta global lintas lembar', () => {
   });
 
   test('Contoh addendum — L-1 Page 1: fasilitas 1-5, Page 2: fasilitas 6-8 → Zta = Z1+…+Z8', () => {
-    const cols = Array.from({ length: 8 }, (_, i) =>
+    const cols = Array.from({ length: 8 }, () =>
       col({ v: '200', endurance: '4', daylight: '8', wu: '5.1', fw: '0.9', fv: '1.0', ff: '1.0' }));
     const r = computeIamsarZta({ unit: '', columns: cols }, null);
     // W = 5.1 × 0.9 = 4.59 → 4.6 (App. Q); Z per fasilitas = 200 × 0.85×4 × 4.6.
@@ -231,7 +230,6 @@ describe('Addendum §2 — satu sumber data ETA/sunset', () => {
 
 describe('Addendum §3 — sunset tanggal kedatangan', () => {
   test('ETA 02:00 hari berikutnya (dep 10:00 + transit 16 jam) → daylight dari sunset tanggal kedatangan', () => {
-    const sunsetD1 = 18.05; // sunset 18:03 tanggal operasi
     const sunsetD2 = 18.06; // sunset tanggal kedatangan (±1 menit — §3.2)
     const r = computeIamsarZta({ unit: '', columns: [
       col({ v: '180', endurance: '3.0', wu: '5.0', fw: '0.9', fv: '1.0', ff: '1.0', depTime: '10:00', transitGoHours: '16', sunsetH: String(sunsetD2) }),

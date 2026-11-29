@@ -125,7 +125,6 @@ describe('E2E wiring IAMSAR — persistensi, identifier, isolation, audit', () =
     // === (1-2) Case + datum (worksheet values melalui store persist form) ===
     caseState.values['iamsar.datum.lat'] = '-0.05';
     caseState.values['iamsar.datum.lng'] = '0';
-    const datum = datumPos(-0.05, 0);
 
     // === (3) SRU via merge tool alokasi aset (mekanisme aktual lembar SRU) ===
     const merged1 = mergeIamsarAssetAllocCase(
@@ -157,8 +156,6 @@ describe('E2E wiring IAMSAR — persistensi, identifier, isolation, audit', () =
     expect(canonical.sharedBoundaries).toHaveLength(1);
 
     // === (5-6) Pattern + CSP/Exit per SRU (S preliminary dulu) ===
-    const subA1 = canonical.subAreas[0].polygon;
-    const subA2 = canonical.subAreas[1].polygon;
     const plan01 = makePlan(id01, 'CS', 'A-1', { lat: 0, lng: nmLng(-25) }, 20, 12, 90, 2, 1);
     const plan02 = makePlan(id02, 'PS', 'A-2', { lat: 0, lng: nmLng(25) }, 40, 20, 90, 2, 2);
     const plan03 = makePlan(id03, 'PS', 'A-1', { lat: 0, lng: nmLng(-25) }, 40, 20, 90, 2, 1);

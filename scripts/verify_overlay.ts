@@ -22,8 +22,8 @@ values['ea.areaShape'] = 'rectangle';
 values['ea.areaShapeConfirmed'] = 'ya';
 
 const store = formStoreFromValues(values);
-import { buildDatumEngineInput } from '../SAR-Calculation/src/lib/sar/iamsarFormState';
-import { IAMSAR_WS1_DEFAULTS, parseDegText } from '../SAR-Calculation/src/lib/sar/iamsarWs1State';
+
+
 const results = buildIamsarResults(store);
 console.log('--- plan keys ---');
 console.log(Object.keys(values).sort().join(', '));

@@ -13,7 +13,6 @@ import {
   FORMS_EDITION,
   IAMSAR_FORMS_DEFAULTS,
   parseSitrepNumbers,
-  type IamsarFormsInputs,
 } from '../../src/lib/sar/iamsarFormsState';
 
 describe('W4 — fieldsForMode (App. D/E/F)', () => {

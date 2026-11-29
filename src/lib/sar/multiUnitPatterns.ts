@@ -362,7 +362,6 @@ export function generateMultiUnitPattern(input: MultiUnitPatternInput): MultiUni
     };
   }
 
-  const dirMajor = orientation;
   const dirCross = (orientation + 90) % 360;
 
   const searchSrus = input.srus.filter((sru) => sru.role === 'search');

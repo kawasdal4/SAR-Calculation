@@ -77,8 +77,6 @@ function shiftColumnField(field: IamsarFormField, sheet: number): IamsarFormFiel
 export function buildIamsarZtaSheetDef(sheet: number): IamsarFormDef {
   if (sheet <= 1) return IAMSAR_L1_FORM;
   const s = Math.min(sheet, IAMSAR_L1_MAX_SHEETS);
-  const first = (s - 1) * IAMSAR_L1_FACILITIES_PER_SHEET + 1;
-  const last = s * IAMSAR_L1_FACILITIES_PER_SHEET;
   const fields = IAMSAR_L1_FORM.fields.map((f) => shiftColumnField(f as IamsarFormField, s)).map((f) => {
     // Baris 14/15 — Zta/SR GLOBAL semua lembar (addendum §1.1).
     if (f.id === '14-zta') {

@@ -22,8 +22,6 @@ import {
   fillMaxWidth,
   fillTextPlacement,
   fitFillText,
-  FILL_COLOR,
-  FILL_COLOR_DERIVED,
 } from '@/methods/iamsar/forms/styleGuide';
 
 export type OverlayColorKey = 'fill' | 'derived';

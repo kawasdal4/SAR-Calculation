@@ -18,7 +18,7 @@ import {
   type SurfaceWindEntry,
   type WindLayer,
 } from './caseSchema';
-import { buildAswObservationsFromCase, toBasarnasTimeFormat, type AswCaseWindEntry } from './aswTime';
+import {  toBasarnasTimeFormat, type AswCaseWindEntry } from './aswTime';
 import { normalizeTafCondition, type SruAssetInput, type SruType } from './assetAllocation';
 import {
   type W2Target,

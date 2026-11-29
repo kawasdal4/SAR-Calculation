@@ -165,7 +165,6 @@ export default function WeatherPanel({ lkp, driftIntervalHours, onApplyAsw, onAp
         const ocDirNorm = (ocDir + 360) % 360;
         const avgSst = sstCount > 0 ? sstSum / sstCount : 0;
         // Convert m/s to knots (1 m/s ≈ 1.94384 kts)
-        const ocMagKts = ocMag * 1.94384;
 
         // Build hourly summary (next 12 hours)
         const hourly: MarineData['hourly'] = [];

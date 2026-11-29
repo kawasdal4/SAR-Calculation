@@ -32,8 +32,6 @@ import {
   fillTextPlacement,
   fitFillText,
   helveticaBoldTextWidth,
-  FILL_COLOR,
-  FILL_COLOR_DERIVED,
 } from './styleGuide';
 import { activeAdwPassOf, buildAdwB7NoteSeed, fitNoteParts, type AdwNotePart } from './adwNotes';
 import { deriveDatumStartPos } from './datumAutoFill';

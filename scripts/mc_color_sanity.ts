@@ -19,7 +19,6 @@ const check = (name, ok, detail) => {
 // Case 1 — pemetaan pita: monoton, selalu dalam [0, BAND_COUNT-1], d=0 → pita 0
 {
   let ok = true;
-  let detail = '';
   let prev = -1;
   for (let k = 0; k <= 20; k++) {
     const d = (k / 20) * 42; // dMax=42 NM

@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Route, Calculator } from 'lucide-react';
-import type { SearchPlanResults } from '@/components/sar/SearchPlanWorksheet';
+import { Route } from 'lucide-react';
+
 import { WsTip } from '@/components/sar/WsTip';
 
 interface Worksheet5Props {
@@ -17,7 +17,6 @@ export default function Worksheet5({
   trackLengthNm = 60,
   E = 8.0,
   availableEffortZta = 320,
-  readOnly = false,
 }: Worksheet5Props) {
   const L = trackLengthNm;
   const fZ = 2 * E * L;

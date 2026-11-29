@@ -69,8 +69,6 @@ interface Worksheet8Props {
 
 export default function Worksheet8({
   ws1Ao = 0,
-  initialC = 0,
-  initialPod = 0,
   readOnly = false,
   windKts = 0,
   windDirFrom,

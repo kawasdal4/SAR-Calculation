@@ -23,7 +23,7 @@
  * terpisah; posisi awal pass 2 = hasil B.14 pass 1 (glide position).
  * Geodesi: Vincenty WGS-84 (upsDirect) — sama dengan engine datum.
  */
-import { addVectors, normalizeAngle, type Vector } from '@/lib/sar/geo';
+import { addVectors, normalizeAngle } from '@/lib/sar/geo';
 import { upsDirect } from '@/lib/sar/upsGeodesic';
 import type { LatLng } from '@/lib/sar/geo';
 

@@ -29,7 +29,6 @@ import {
   allFacilityPoints,
   FACILITY_LAYER_COLORS,
   facilityTooltip,
-  type TransportFacilityEntry,
 } from '@/lib/sar/transportFacilities';
 import { SRU_BASES, SRU_BASE_COLOR, sruBaseTooltip } from '@/lib/sar/sruBases';
 import { iamsarAssetBankMapPoints } from '@/lib/sar/iamsarAssetBank';
@@ -544,7 +543,6 @@ export default function SeaMap({
     const TICK_MINOR_FRAC = 0.55;  // panjang tick 1' = fraksi lebar pita
     const LABEL_PROJ = 6;          // tonjolan garis dari bingkai ke label (px)
     const LABEL_FONT = '12px Georgia, "Times New Roman", serif'; // serif tipis ala cetak
-    const LABEL_COLOR = '#1a1a1a';
     const FRAME_COLOR = '#1a1a1a';
     const GRAT_COLOR = 'rgba(26, 26, 26, 0.6)'; // garis kisi lebih redup
     const GRAT_W = 0.6;            // tebal garis kisi (px)
@@ -1878,7 +1876,7 @@ export default function SeaMap({
 
       pxSegs.forEach((s, idx) => {
         const l = s.line;
-        const polyline = L.polyline(
+        L.polyline(
           [
             [l.from.lat, l.from.lng],
             [l.to.lat, l.to.lng],
@@ -1954,7 +1952,7 @@ export default function SeaMap({
       const latlngs = p.points.map((pt) => [pt.lat, pt.lng] as [number, number]);
       // Garis kotak search area digambar SOLID — putus-putus tidak sesuai
       // penggambaran peta SAR (permintaan pengguna).
-      const poly = L.polygon(latlngs, {
+      L.polygon(latlngs, {
         color: p.color,
         weight: 2,
         fillColor: p.fillColor ?? p.color,
@@ -1979,7 +1977,7 @@ export default function SeaMap({
     circles.forEach((c) => {
       if (!Number.isFinite(c.center?.lat) || !Number.isFinite(c.center?.lng) || !Number.isFinite(c.radiusNm)) return;
       const radiusMeters = c.radiusNm * 1852;
-      const circle = L.circle([c.center.lat, c.center.lng], {
+      L.circle([c.center.lat, c.center.lng], {
         radius: radiusMeters,
         color: c.color,
         weight: c.weight ?? 1.5,

@@ -54,7 +54,6 @@ export function buildAdwSnapshot(input: AdwFormInput): Record<string, string> {
   const glideDist = pass === 'aircraft' ? r?.aircraftGlideDistanceNm : r?.parachuteGlideDistanceNm;
   const dispVector = pass === 'aircraft' ? r?.aircraftGlideDisplacementVector : r?.parachuteDisplacementVector;
   const windDispNm = pass === 'aircraft' ? r?.aircraftWindDisplacementNm : r?.parachuteWindDisplacementNm;
-  const windDispDir = pass === 'aircraft' ? r?.aircraftWindDisplacementDir : r?.parachuteWindDisplacementDir;
   const endPos = pass === 'aircraft' ? r?.aircraftEndGlidePos : r?.landingPos;
 
   out['B.1'] = numFmt(altMax);

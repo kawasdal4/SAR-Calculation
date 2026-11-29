@@ -9,7 +9,7 @@
  * Urutan IAMSAR_DATUM_CHAIN = urutan halaman ekspor paket gabungan
  * (355, 356, 361, 364, 368, 370, 373, 374).
  */
-import type { IamsarFormField, IamsarFormDef, IamsarFormResolver } from './types';
+import type {  IamsarFormDef, IamsarFormResolver } from './types';
 import { IAMSAR_K13_FORM, resolveK13FieldValue } from './k13';
 import { IAMSAR_ASW_FORM, resolveAswFieldValue } from './asw';
 import { IAMSAR_TWC_FORM, resolveTwcFieldValue } from './twc';

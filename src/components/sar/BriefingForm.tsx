@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Printer, Save, RefreshCw } from 'lucide-react';
+import { FileText, Printer } from 'lucide-react';
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import type { DatumResults } from '@/components/sar/DatumWorksheet';
@@ -22,11 +22,8 @@ interface BriefingFormProps {
 }
 
 export default function BriefingForm({
-  lkp = { lat: 0, lng: 0 },
   datumResults,
   searchResults,
-  aswDirFrom = 0,
-  aswSpeed = 0,
   initialState,
   onStateChange,
   className = '',

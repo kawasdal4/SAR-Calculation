@@ -27,7 +27,7 @@
  *     disembunyikan; tile <img> tercetak warna persis (print-color-adjust).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { Printer, X, Maximize2 } from 'lucide-react';

@@ -235,7 +235,6 @@ export function simulateIamsarCscMidpoints(input: CscSimInput): CscSimulationRes
         : 'turn-arc-trajectory';
 
   const trackBearing = bearingDeg(input.vesselTrackStart, input.vesselTrackEnd);
-  const phaseMinutes = input.aircraftStartMinute - input.vesselStartMinute;
 
   // Audit fase awal.
   let cumulative = 0;
@@ -243,7 +242,7 @@ export function simulateIamsarCscMidpoints(input: CscSimInput): CscSimulationRes
   let routeToFirstMidpoint = 0;
   const midpoints: Array<{ leg: number; midpoint: LatLng; bearing: number; legIndex: number; timeAtMid: number; cumulativeToLegStart: number; legLen: number }> = [];
   let legPieceCount = 0;
-  let priorLegMidpointsDistance: number[] = [];
+  const priorLegMidpointsDistance: number[] = [];
   for (const piece of pieces) {
     if (piece.kind === 'search-leg' && piece.bearingDegT !== null && piece.legIndex !== null) {
       legPieceCount += 1;

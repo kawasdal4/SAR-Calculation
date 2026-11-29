@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BookOpen, ClipboardCheck, Download, Layers, MapPin, RotateCcw, Sparkles } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Download, Layers, RotateCcw, Sparkles } from 'lucide-react';
 import type { BoardVector } from '@/lib/sar/maneuveringBoard';
 import IamsarWorksheetMedia from '../iamsar/IamsarWorksheetMedia';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from '../ProvenanceBadges';
@@ -50,7 +50,7 @@ import { iamsarAutoDivergenceDeg, iamsarHemisphereFromLatitude } from '@/methods
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from '@/lib/sar/iamsarAiBridge';
 import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
-import { adwActivePass } from '@/methods/iamsar/forms/adw';
+
 import {
   buildIamsarAswVectors,
   buildIamsarAwaVectors,
@@ -69,7 +69,7 @@ import IamsarAswCalcPanel from './IamsarAswCalcPanel';
 import IamsarAdwCalcPanel from './IamsarAdwCalcPanel';
 import { iamsarLkpDatumBearing } from '@/lib/sar/iamsarPatternState';
 import { Compass } from 'lucide-react';
-import IamsarTabLink from '../iamsar/IamsarTabLink';
+
 
 export type IamsarMoboKind = 'asw' | 'awa' | 'twc' | 'datumF';
 

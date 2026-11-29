@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
-import { Check, Radio, Target, Award, Zap, Shield, X } from 'lucide-react'
+import { Check, Radio, Target, Zap, Shield, X } from 'lucide-react'
 
 interface CopyrightPopupProps {
   show: boolean

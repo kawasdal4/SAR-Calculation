@@ -237,7 +237,6 @@ export default function AWAWorksheet({
       // masih kosong, buat baris standar Surface sampai level pada/di atas
       // ketinggian bail out (atau 12.000 ft bila bail out belum diisi).
       let rows = observations;
-      let createdRows = false;
       let requestedLevels = Array.from(
         new Set(rows.map(rowAltitudeFt).filter((alt) => Number.isFinite(alt))),
       ).sort((a, b) => a - b);
@@ -249,7 +248,6 @@ export default function AWAWorksheet({
         rows = AWA_OBSERVATION_LEVELS_FT.filter((level) => level <= cap).map(
           (level) => ({ altObs: String(level), windDirFrom: Number.NaN, windSpeed: Number.NaN }) as AWAObservation,
         );
-        createdRows = true;
         requestedLevels = rows.map(rowAltitudeFt);
       }
 

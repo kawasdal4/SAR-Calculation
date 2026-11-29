@@ -85,8 +85,6 @@ function validationFeedback(detail: string[]): string {
 
 /** Model chain — identik dengan /api/ai/parse-case (config Fase 2). */
 function modelChain(primary: string): string[] {
-  const sanitize = (value: string | undefined, fallback: string) =>
-    typeof value === 'string' && /^[\w.\-]+$/.test(value.trim()) && value.trim().length <= 64 ? value.trim() : fallback;
   const envFallbacks = (process.env.GEMINI_MODEL_FALLBACKS ?? '')
     .split(',').map((s) => s.trim())
     .filter((s) => /^[\w.\-]+$/.test(s) && s.length <= 64 && s !== primary);

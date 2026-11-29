@@ -57,13 +57,6 @@ const cases = {
   ],
 };
 
-function roundUpScale(scale: number): number {
-  if (scale >= 100) return Math.ceil(scale / 2.5) * 2.5;
-  if (scale >= 20) return Math.ceil(scale * 2) / 2;
-  if (scale >= 1) return Math.ceil(scale * 10) / 10;
-  return Math.max(0.05, Math.ceil(scale * 20) / 20);
-}
-
 for (const [name, vectors] of Object.entries(cases)) {
   const g = chainGeometry(vectors, true, true);
   const scale = autoScaleBoard([g.boardRadius]);

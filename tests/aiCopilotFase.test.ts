@@ -20,9 +20,8 @@ import {
   normalizeCaseJson,
   parseGlideRatio,
   buildCaseExtractionResult,
-  deriveExtractionFieldRows,
 } from '../src/lib/ai/parseCase';
-import { classifyFieldStatus, classifyCaseFields, type ReferenceSelection } from '../src/lib/sar/fieldStatus';
+import { classifyFieldStatus, type ReferenceSelection } from '../src/lib/sar/fieldStatus';
 import { dependencyRespectingOrder, producerWorksheetOfField, describeDependencyGraph } from '../src/lib/sar/worksheetDependency';
 import { buildReferenceChoice, REFERENCE_CHOICE_FIELDS } from '../src/lib/ai/tools/referenceChoice';
 import { executeServerTool } from '../src/lib/ai/tools/serverTools';

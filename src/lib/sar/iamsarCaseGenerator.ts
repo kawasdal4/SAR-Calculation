@@ -403,7 +403,7 @@ export function generateIamsarCase(params: GenerateIamsarCaseParams): {
 
   // SRU dari BANK ASET AusSAR yang di-copy (alut udara/laut + pangkalan
   // bandara/pelabuhan/dermaga); fallback ke bank kecil bila bank kosong.
-  let sru: IamsarSruData[] = pickSruFromBank(params.scenarioType, knob.sruCount, rand);
+  const sru: IamsarSruData[] = pickSruFromBank(params.scenarioType, knob.sruCount, rand);
   if (sru.length < knob.sruCount) {
     const bank = params.scenarioType === 'aeronautical' ? SRU_AERO : SRU_MARINE;
     const usedIdx = new Set<number>();

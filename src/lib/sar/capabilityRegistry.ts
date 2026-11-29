@@ -44,7 +44,6 @@ import {
 import { calculateIntercept, type InterceptInput } from './interceptCalculations';
 import {
   calculateAssetAllocationSummary,
-  calculateSruAsset,
   type SruAssetInput,
 } from './assetAllocation';
 import {
@@ -56,7 +55,6 @@ import {
   solveSvt,
   solveArea,
   calcSearchers,
-  sweptPercentage,
   formatDuration,
   type DistanceUnit,
   type SpeedUnit,
@@ -70,7 +68,6 @@ import {
   chartDistanceFromMinutes,
   chartDistanceFromPoints,
   chartMeasureGuide,
-  CHART_DISTANCE_RULE,
   type ChartKind,
 } from './chartDistance';
 import {
@@ -91,7 +88,7 @@ import {
   type LandVegetation,
   type LandSearchPlatform,
 } from './landSearchTables';
-import { buildDocument, type DocType, type DocumentSnapshot, type DataBankField, type GeneratedDocument } from './dataBank';
+import { buildDocument, type DocType, type DocumentSnapshot, type DataBankField } from './dataBank';
 
 // ============================================================================
 // Tipe registry

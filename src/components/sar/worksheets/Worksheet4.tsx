@@ -120,8 +120,8 @@ export default function Worksheet4({
   const [callsign, setCallsign] = useState(initialState?.callsign ?? '-');
   const [searchNo, setSearchNo] = useState(initialState?.searchNo ?? '0');
   const [commenceUtc, setCommenceUtc] = useState(initialState?.commenceUtc ?? '-');
-  const [prevSearchNo, setPrevSearchNo] = useState('-');
-  const [prevCommenceUtc, setPrevCommenceUtc] = useState('-');
+  const [prevSearchNo] = useState('-');
+  const [prevCommenceUtc] = useState('-');
 
   // Layar penuh Peta ONC (Worksheet 4 · OpenAIP): pembungkus peta memenuhi viewport.
   const { ref: oncFsRef, isFullscreen: oncFullscreen, toggle: toggleOncFullscreen } = useFullscreen<HTMLDivElement>();

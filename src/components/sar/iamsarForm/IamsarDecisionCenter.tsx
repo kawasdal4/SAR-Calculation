@@ -32,14 +32,13 @@ import {
 import { iamsarHemisphereFromLatitude } from '@/methods/iamsar/engine/wcK26';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import { toast } from 'sonner';
-import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarCoordinatedPatternMethod, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
+import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
 import { readIamsarAssetAllocPersist, writeIamsarAssetAllocPersist } from '@/lib/sar/iamsarAssetAllocStore';
 import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import {
   buildIamsarAutoFillSuggestions,
   iamsarTrackSpacingFacilityResults,
-  pickIamsarAltitudeForLookup,
   recommendCoordinatedMethod,
   type IamsarAutoFillAssetEntry,
 } from '@/methods/iamsar/decisionAutoFill';

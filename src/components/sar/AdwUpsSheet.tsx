@@ -67,16 +67,6 @@ const COLORS: Record<string, string> = {
   pp: '#0f766e',
 };
 
-// Label vektor memakai ISTILAH ASLI worksheet ADW K-6/K-7 (tidak diterjemahkan).
-const SEG_LABEL: Record<string, string> = {
-  dg: 'd_g — glide distance (B.8/B.9)',
-  dd: 'd_d — downwind drift (B.11)',
-  da: 'd_a — resultant of dg ⊕ dd (B.12)',
-  pg: 'd_pg — parachute glide distance',
-  pw: 'd_pw — parachute wind drift',
-  pp: 'd_pp — parachute resultant',
-};
-
 /** Desimal gaya Indonesia: 25.74 → "25,74". */
 function fmtNm(value: number, digits = 2): string {
   return value.toFixed(digits).replace('.', ',');

@@ -93,7 +93,6 @@ export const TABLE_I8_ROWS: Record<string, Record<string, number[]>> = {
   'Ship -> 27m (>90ft)': { 'fixed-wing':[1,1,1], helicopter:[1.1,1,0.9] },
 };
 
-const visibility6 = [2,5,10,15,20,26] as const; // final value represents >25 km
 export const W8_TARGET_OPTIONS: Array<{ id: W8Target; label: string }> = [
   {id:'person',label:'Person in water'},{id:'raft1',label:'Raft 1 Person'},{id:'raft4',label:'Raft 4 Person'},{id:'raft6',label:'Raft 6 Person'},{id:'raft8',label:'Raft 8 Person'},{id:'raft10',label:'Raft 10 Person'},{id:'raft15',label:'Raft 15 Person'},{id:'raft20',label:'Raft 20 Person'},{id:'raft25',label:'Raft 25 Person'},
   {id:'boatUnder5',label:'Power Boat <5m (15 ft)'},{id:'boat5to8',label:'Power Boat 5–8m (15–25 ft)'},{id:'boat8to12',label:'Power Boat 8–12m (25–40 ft)'},{id:'boat12to20',label:'Power Boat 12–20m (40–65 ft)'},{id:'boat20to27',label:'Power Boat 20–27m (65–90 ft)'},

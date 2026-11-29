@@ -1019,12 +1019,12 @@ function UpsSheetView({
   displayPoints,
   vectorSegs,
   searchArea,
-  spanNm,
   variant,
   showLabels,
   selectedPointId = null,
   fit,
   explicitSizeMm,
+  spanNm,
 }: UpsSheetViewProps) {
   const isPrint = variant === 'print';
   // Cetak selalu memakai skala asli lembar agar sesuai tick cetak VP-OS.
@@ -1422,7 +1422,6 @@ function UpsSheetView({
 
 function UpsPrintHeader({
   title,
-  spanNm,
   centerLat,
   centerLon,
 }: {

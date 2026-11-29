@@ -12,7 +12,7 @@
  */
 
 import { runCasePipeline, type CasePipelineOutput } from '../../sar/casePipeline';
-import { parseSarCase, type SarCaseSchema } from '../../sar/caseSchema';
+import { parseSarCase } from '../../sar/caseSchema';
 import { checkCaseCompleteness } from '../../sar/caseAdapter';
 import { stateToCase } from '../../sar/stateToCase';
 import { validatePlanSnapshot } from '../../sar/validatePlan';

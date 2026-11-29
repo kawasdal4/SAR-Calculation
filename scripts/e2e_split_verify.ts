@@ -44,7 +44,7 @@ for (const part of parts) {
 console.log(`[sim] Split → ${splitPerForm.size} panggilan per form: ${[...splitPerForm.entries()].map(([id, v]) => `${id}:${Object.keys(v).length}`).join(', ')}`);
 
 // ── 3. Sintesis deterministik merge (logika route.ts)
-let functionCalls: Array<{ name: string; arguments: Record<string, unknown> }> = [
+const functionCalls: Array<{ name: string; arguments: Record<string, unknown> }> = [
   ...[...splitPerForm.entries()].map(([formId, values]) => ({ name: 'set_iamsar_fields', arguments: { formId, values } })),
 ];
 for (const entry of plan.entries) {

@@ -27,7 +27,7 @@ import { toBasarnasTimeFormat } from '@/lib/sar/aswTime';
 import { basarnasClockZ, isBasarnasTimePhrase } from '@/methods/iamsar/forms/datumAutoFill';
 import { buildChatPreviewContract, buildChatPreviewContracts, CHAT_NON_MUTATING_TOOLS, TARGET_LABELS } from '@/lib/sar/chatPreview';
 import { parseSetFieldsArgs, type SetFieldsApplied } from '@/lib/ai/tools/setFields';import { type AiBatchInfo } from '@/lib/ai/changeLog';
-import { nextWorkflowSteps, selectiveWorkspaceContext, workflowPlanText, type ContextEntry } from '@/lib/sar/workspaceContext';
+import { nextWorkflowSteps, type ContextEntry } from '@/lib/sar/workspaceContext';
 import type { InterceptInput } from '@/lib/sar/interceptCalculations';
 import { normalizeTafCondition, type AssetAllocationCaseInput } from '@/lib/sar/assetAllocation';
 import type { Worksheet2InitialState } from '@/components/sar/worksheets/Worksheet2';

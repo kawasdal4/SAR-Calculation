@@ -73,7 +73,7 @@ for (let i = 0; i < Math.min(MAX, recs.length); i++) {
       headers: { 'User-Agent': 'sar-workbench/1.0 (debug)' },
       signal: AbortSignal.timeout(15_000),
     });
-  } catch (e) {
+  } catch {
     console.log(`  neterr ${adm4} ${v.desa} (${km} km)`);
     continue;
   }

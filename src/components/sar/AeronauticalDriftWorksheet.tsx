@@ -2,7 +2,7 @@
 
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useState, useMemo, useEffect } from 'react';
-import { Printer, Plane, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Printer, CheckCircle2, ArrowRight } from 'lucide-react';
 import {
   type HeadingReference,
   type EastWest,
@@ -19,7 +19,6 @@ import {
   parseSarTimeToHours,
   roundHalfUpToMinute,
   toBasarnasTimeFormat,
-  type SarDateParts,
 } from '@/lib/sar/aswTime';
 import {
   N13_PARACHUTES,

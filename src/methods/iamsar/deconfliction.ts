@@ -55,7 +55,6 @@ import {
   assetSearchAreaPolygon,
   convexOverlapAreaNm2,
   pointInIamsarPolygon,
-  sharedBoundaryLengthNm,
   validateIamsarPolygon,
   type IamsarMultiUnit,
 } from './multiUnit';
@@ -550,7 +549,6 @@ function buildFlowConfig(aircraft: ReadonlyArray<IamsarDeconflictionAircraft>, p
     orientationDeg: a.directionOfCreepDeg,
     cspText: a.csp ? `${a.csp.lat.toFixed(5)}, ${a.csp.lng.toFixed(5)}` : 'Belum tersedia',
   }));
-  const orientations = aircraft.map((a) => a.directionOfCreepDeg).filter((v): v is number => v !== null);
   const adjacentSruIds = new Set(adjacentPairs.flatMap((p) => [p.sruAId, p.sruBId]));
   const adjacentAircraft = aircraft.filter((a) => adjacentSruIds.has(a.sruId));
   const adjacentOrientations = adjacentAircraft.map((a) => a.directionOfCreepDeg).filter((v): v is number => v !== null);

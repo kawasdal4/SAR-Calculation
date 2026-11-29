@@ -13,7 +13,7 @@
  * halaman sama (tanpa byte dokumen berhak cipta di repo).
  */
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
-import { sanitizeWinAnsiText, type OverlayItem } from './overlay';
+import {  type OverlayItem } from './overlay';
 import { CIRCLE_STROKE, FILL_COLOR, FILL_COLOR_DERIVED, hexToRgb } from '@/methods/iamsar/forms/styleGuide';
 import type { AusSarFormDef } from './types';
 

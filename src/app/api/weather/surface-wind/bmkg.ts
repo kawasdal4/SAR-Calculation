@@ -33,7 +33,6 @@ const DATASET_BASE =
 const BMKG_ENDPOINT = 'https://api.bmkg.go.id/publik/prakiraan-cuaca';
 
 const DATASET_TTL_MS = 24 * 60 * 60 * 1000; // indeks wilayah: sehari
-const FORECAST_TTL_MS = 30 * 60 * 1000; // prakiraan BMKG: 30 menit
 const WALK_CACHE_TTL_MS = 60 * 60 * 1000; // hasil walk per sel koordinat: 1 jam
 const NEG_TTL_MS = 6 * 60 * 60 * 1000; // adm4 yang pernah 404: skip 6 jam
 const FETCH_TIMEOUT_MS = 15_000;
@@ -287,11 +286,9 @@ async function probeAdm4(v: VillageRec): Promise<BmkgForecast | null> {
     lon: v.lon,
     distanceKm: 0,
   };
-  let lastNotFound = false;
   for (const adm4 of codes) {
     const neg = negativeAdm4.get(adm4);
     if (neg && Date.now() - neg < NEG_TTL_MS) {
-      lastNotFound = true;
       continue;
     }
     try {
@@ -301,7 +298,6 @@ async function probeAdm4(v: VillageRec): Promise<BmkgForecast | null> {
       if (/upstream 429/.test(msg)) throw new BmkgRateLimited();
       if (/upstream 404|tidak ditemukan/.test(msg)) {
         negativeAdm4.set(adm4, Date.now());
-        lastNotFound = true;
         continue;
       }
       throw err;

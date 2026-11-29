@@ -16,7 +16,7 @@
 import type { SarCaseSchema } from './caseSchema';
 import { runCasePipeline, type CasePipelineOptions } from './casePipeline';
 import type { CasePlannerInputs } from './caseAdapter';
-import { fmtId, fmtHeading3, formatDmsDecimalMinutes, splitCaseTime } from './caseNaskah';
+import { fmtId, fmtHeading3, splitCaseTime } from './caseNaskah';
 import { computePointRadius, computeLegTrapezoid, LAND_FS_OPTIONS, LAND_X0_NM, LAND_SRU_NAV_OPTIONS } from './landSearchRadius.mjs';
 import {
   lookupLandWu,

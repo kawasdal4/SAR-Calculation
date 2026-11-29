@@ -168,7 +168,6 @@ export function computeIamsarEa(input: IamsarEaInput): IamsarEaResult {
   const soByColumn: (number | null)[] = [];
   const columns: IamsarEaColumnResult[] = [];
   const areas: number[] = [];
-  let incomplete = false;
   for (let i = 0; i < 5; i++) {
     const w = input.wByColumn[i] ?? null;
     const sRaw = num(input.columns[i]?.s ?? '');
@@ -184,8 +183,6 @@ export function computeIamsarEa(input: IamsarEaInput): IamsarEaResult {
       } catch {
         a = null;
       }
-    } else if (sRaw !== null) {
-      incomplete = true;
     }
     columns.push({ sNm: sRaw, aNm2: a, valid: a !== null });
   }

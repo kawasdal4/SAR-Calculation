@@ -20,7 +20,7 @@ import { createRunner } from '../client';
 import { exportSchemaPng, buildCsv, buildGeoJson, buildReport } from '../exports';
 import { fmtBasarnas, fmtBasarnasZ, fmtDms, fmtTw } from '../geo';
 import { LEEWAY_DATA, listLeewayCategories } from '../leeway';
-import { clearBmkgCache, fetchBmkgSeries, isProxyConfigured, mergeSeries } from '../providers/bmkg';
+import {  fetchBmkgSeries, isProxyConfigured, mergeSeries } from '../providers/bmkg';
 import { fetchOpenEnvSeries } from '../providers/openenv';
 import { fetchWindAloft, manualWindAloft } from '../providers/aloft';
 import { listParachutes } from '../aviation';

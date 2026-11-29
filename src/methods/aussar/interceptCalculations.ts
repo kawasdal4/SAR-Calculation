@@ -214,7 +214,7 @@ export function calculateBeamOnIntercept(input: InterceptInput): InterceptResult
 
   // Sudut antara lintasan target (courseA) dan garis pandang ke SRU (brgAB)
   // alpha adalah sudut di titik A dalam segitiga ABI
-  let alphaDeg = angleDiff(courseA, brgAB);
+  const alphaDeg = angleDiff(courseA, brgAB);
   const alphaRad = (alphaDeg * Math.PI) / 180;
 
   // Persamaan hukum cosinus dalam segitiga ABI:

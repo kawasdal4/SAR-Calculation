@@ -21,7 +21,7 @@
 
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import { type SruAssetInput } from '@/lib/sar/assetAllocation';
-import { computeEstWorksheet, type EstRoutePoints } from './estWorksheet';
+import { computeEstWorksheet } from './estWorksheet';
 
 /**
  * Rute transit SATU lembar SRU (master prompt §7/§8): Transit Go =

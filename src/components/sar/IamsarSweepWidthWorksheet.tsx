@@ -40,7 +40,7 @@ import {
   readIamsarAssetAllocPersist,
   writeIamsarAssetAllocPersist,
 } from '@/lib/sar/iamsarAssetAllocStore';
-import type { SruAssetInput } from '@/lib/sar/assetAllocation';
+
 import type { Worksheet2InitialState } from './worksheets/Worksheet2';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import IamsarTabLink from './iamsar/IamsarTabLink';

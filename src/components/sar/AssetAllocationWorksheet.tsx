@@ -9,7 +9,6 @@ import {
   Ship,
   Plane,
   Plus,
-  Trash2,
   CheckCircle2,
   AlertTriangle,
   Compass,

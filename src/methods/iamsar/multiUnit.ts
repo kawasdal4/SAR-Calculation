@@ -418,7 +418,7 @@ export function validateIamsarCsc(input:{aircraft:IamsarMultiUnit|undefined;vess
   if(!input.vesselTrackStart||!input.vesselTrackEnd||!(distanceNm(input.vesselTrackStart,input.vesselTrackEnd)>0))missing.push('titik awal dan akhir track vessel yang berbeda');
   if(!Number.isFinite(input.turnTimeMinutes)||input.turnTimeMinutes<0)missing.push('waktu maneuver/turn antar-leg tidak valid');
   else if(input.turnTimeMinutes===0)warnings.push('Turn time 0 menit hanya baseline teoritis; bukan representasi manuver aktual.');
-  let requiredSpeedKts:number|null=null;let planned=input.plannedVesselSpeedKts;
+  let requiredSpeedKts:number|null=null;const planned=input.plannedVesselSpeedKts;
   let geometry=undefined as ReturnType<typeof computeAssetPatternGeometry>|undefined;
   if(aircraft&&input.finalSnm&&aircraft.plan.widthNm>0){const eff=resolveEffectiveTrackSpacing(aircraft.plan,input.finalSnm);geometry=computeAssetPatternGeometry(aircraft.plan,eff.sNm);const leg=geometry.result?.segments.find((s)=>s.legIndex===1)?.distanceNm;if(leg&&input.aircraftTasKts){requiredSpeedKts=cscSurfaceSpeedKts(input.finalSnm,input.aircraftTasKts,leg);}else if(!leg)missing.push('panjang leg CS yang dihasilkan engine');}
   const vesselBearing=input.vesselTrackStart&&input.vesselTrackEnd?bearingDeg(input.vesselTrackStart,input.vesselTrackEnd):null;

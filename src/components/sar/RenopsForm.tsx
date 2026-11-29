@@ -20,7 +20,6 @@ interface RenopsFormProps {
 }
 
 export default function RenopsForm({
-  lkp = { lat: 0, lng: 0 },
   datumResults,
   searchResults,
   initialState,

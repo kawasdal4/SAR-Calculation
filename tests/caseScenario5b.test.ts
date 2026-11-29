@@ -32,7 +32,7 @@ import {
   pointInKansarPolygon,
 } from '../src/lib/sar/kansarBoundaries';
 import {
-  SCENARIO_BANK_SEED,
+  
   auditScenarioBank,
   listScenarioBank,
 } from '../src/lib/sar/scenarioBank';

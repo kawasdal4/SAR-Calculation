@@ -39,7 +39,6 @@ import {
   type AssetPatternGeometry,
   type EffectivePlanPoints,
   type EffectiveTrackSpacing,
-  type IamsarAssetChainIteration,
   type IamsarAssetChainStatus,
   type IamsarAssetPatternCode,
   type IamsarAssetPatternPlan,

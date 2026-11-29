@@ -736,7 +736,6 @@ export function checkGeneratedCaseCompleteness(
     issues.push({ status: 'MISSING', field, worksheet, reason });
 
   const isLand = type === 'aircraft-land-crash' || type === 'missing-person-land';
-  const isMob = type === 'person-overboard';
 
   if (!sarCase.incident.lastContactTime) push('incident.lastContactTime', 'ASW', 'Waktu kontak terakhir tidak ada.');
   if (!sarCase.search?.datumTime) push('search.datumTime', 'ASW/Datum', 'Datum Time tidak ada.');

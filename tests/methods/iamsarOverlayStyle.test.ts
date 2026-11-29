@@ -28,7 +28,6 @@ import { IAMSAR_K13_FORM, resolveK13FieldValue } from '../../src/methods/iamsar/
 import {
   computeOverlayItems,
   formatCoordDisplay,
-  isCoordinateField,
   type OverlayItem,
 } from '../../src/methods/iamsar/forms/overlay';
 import {

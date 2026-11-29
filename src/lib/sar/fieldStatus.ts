@@ -17,7 +17,7 @@
  */
 
 import { type SarCaseSchema } from './caseSchema';
-import { type CasePlannerInputs, type CaseAssumptionNote } from './caseAdapter';
+import {  type CaseAssumptionNote } from './caseAdapter';
 
 /** Delapan status resmi field (spesifikasi Fase B). */
 export type FieldStatus =

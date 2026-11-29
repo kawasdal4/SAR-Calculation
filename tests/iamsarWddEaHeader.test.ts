@@ -23,7 +23,7 @@ import { IAMSAR_L4_FORM } from '../src/methods/iamsar/forms/l4';
 import { IAMSAR_L7_FORM } from '../src/methods/iamsar/forms/l7';
 import { resolveL1FieldValue, resolveL4FieldValue, resolveL7FieldValue } from '../src/methods/iamsar/forms/lResolvers';
 import {
-  IAMSAR_DATUM_DATE_TIME_KEY,
+  
   basarnasTodayMmdd,
 } from '../src/methods/iamsar/forms/identityHeader';
 import { computeOverlayItems, formatDmsDisplay } from '../src/methods/iamsar/forms/overlay';

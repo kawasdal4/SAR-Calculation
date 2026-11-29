@@ -23,7 +23,7 @@ export async function PUT(
     if (parsed.data.id !== id) {
       return NextResponse.json({ error: 'id pada URL dan body tidak cocok.' }, { status: 400 });
     }
-    const updated = await db.caseBankItem.update({
+    await db.caseBankItem.update({
       where: { id },
       data: {
         kind: parsed.data.kind,

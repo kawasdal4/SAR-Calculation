@@ -23,9 +23,7 @@ import {
   Route,
   ClipboardList,
   Navigation,
-  ArrowRight,
   Anchor,
-  Clock,
   Sparkles,
   LogOut,
   Users,
@@ -91,7 +89,6 @@ import { toast } from 'sonner';
 import { buildSearchActionPlanData } from '@/lib/sar/searchActionPlan';
 import {
   type LatLng,
-  type Vector,
   computeAWA,
   computeASW,
   normalizeAwaWindRows,
@@ -203,11 +200,9 @@ import { matchIamsarBaseLocation as matchIamsarBankLocation } from '@/lib/sar/ia
 import { IAMSAR_WS2_CASE_EVENT, iamsarLandWStoreKey, iamsarWs2MetaStoreKey, iamsarWs2WStoreKey } from '@/lib/sar/iamsarWs2State';
 import {
   SAR_DOMAINS,
-  SAR_DOMAIN_LABELS,
   type SarDomain,
   domainFromTabValue,
   emptyDomainRecord,
-  isSarDomain,
 } from '@/lib/sar/sarDomains';
 import WorksheetMindMap, { type WorksheetDataFlow } from '@/components/sar/WorksheetMindMap';
 
@@ -399,7 +394,7 @@ export default function Home() {
   /** Hasil internal DatumWorksheet untuk tampilan kartu Datum di luar worksheet. */
   const [datumDisplay, setDatumDisplay] = useState<DatumResults | null>(null);
   const [searchResults, setSearchResults] = useState<SearchPlanResults | null>(null);
-  const [worksheet1Ao, setWorksheet1Ao] = useState(0);
+  const [, setWorksheet1Ao] = useState(0);
   const [worksheet1Fs, setWorksheet1Fs] = useState(1.1);
   // Search plan (A/B/C) bersama satu kasus — sinkron antar worksheet AWA/ADW/ASW.
   // Default 'A' (pencarian pertama) sesuai konvensi worksheet Basarnas.

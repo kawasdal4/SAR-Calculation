@@ -29,13 +29,12 @@ import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import {
   type DataBankField,
   type DocumentSnapshot,
-  type DocType,
   type GeneratedDocument,
   type FieldStatus,
   type SourceType,
   PENDING_TEXT,
 } from '@/lib/sar/dataBank';
-import { buildDocumentSnapshot, type DocumentSnapshotInput } from '@/lib/sar/fillForm';
+import { buildDocumentSnapshot } from '@/lib/sar/fillForm';
 
 interface DocumentWorkbenchProps {
   lkp: LatLng;

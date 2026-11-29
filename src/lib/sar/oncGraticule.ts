@@ -83,7 +83,6 @@ export function buildOncGraticule(
   const features: Array<Feature<Geometry, OncGridProperties>> = [];
   const worldPixels = 512 * 2 ** zoom;
   const pixelsPerLongitudeDegree = worldPixels / 360;
-  const minuteInterval = 1 / 60;
   const halfLabelGapPx = 20;
   const minuteLabelMinSpacingPx = 40;
   const isDegreeIntersectionMinute = (minute: number) => minute === 0;

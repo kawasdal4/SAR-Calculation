@@ -214,7 +214,6 @@ const check = (name, ok, detail) => {
   // partikel stranded: pada fIdx=2.5 posisinya tetap di snapshot 2 (15,3),
   // bukan diinterpolasi menuju snapshot 3 — kotak memuat posisi itulah.
   const b25 = computeParticleBox(res, 2.5, N);
-  const i0b = 2;
   const f25 = 0.5;
   const thB = (b25.bearingDeg * Math.PI) / 180;
   const sux = (x, y) => x * Math.sin(thB) + y * Math.cos(thB);

@@ -105,7 +105,6 @@ export default function SearchPlanWorksheet({
   datumRight,
   divergenceDistance,
   driftLeftDir,
-  aswDirFrom,
   onResults,
   onStateChange,
   visibilityOverride,

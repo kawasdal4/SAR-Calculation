@@ -308,7 +308,6 @@ export function sanitizeIamsarAswRows(
     }
   }
   for (let r = 1; r <= 8; r += 1) {
-    const timeKey = `asw.A.1-r${r}-time`;
     const fromKey = `asw.A.1-r${r}-intFrom`;
     const toKey = `asw.A.1-r${r}-intTo`;
     // (1) Ujung interval yang dikirim model → HHMM empat digit.

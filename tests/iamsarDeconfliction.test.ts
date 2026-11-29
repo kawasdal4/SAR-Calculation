@@ -24,8 +24,7 @@ import {
   sanitizeIamsarOperationGroup, validateIamsarMultiUnit, type IamsarOperationGroup, type IamsarMultiUnit,
 } from '../src/methods/iamsar/multiUnit';
 import {
-  buildZonePolygonFromBoundary, computeDeconflictionOptions, computeDeconflictionSourceFingerprint,
-  detectAdjacentAircraftPairs, IAMSAR_COORDINATION_ZONE_GUIDE_WIDTH_NM, IAMSAR_VERTICAL_SEPARATION_MIN_M,
+  buildZonePolygonFromBoundary, computeDeconflictionOptions, computeDeconflictionSourceFingerprint, IAMSAR_COORDINATION_ZONE_GUIDE_WIDTH_NM, IAMSAR_VERTICAL_SEPARATION_MIN_M,
   isDeconflictionConfigurationStale, proposeSurfaceSupportCenterlineRoute, zoneCrossingPoints,
 } from '../src/methods/iamsar/deconfliction';
 import { emptyAssetPatternPlan } from '../src/methods/iamsar/assetPattern';

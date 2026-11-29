@@ -5,7 +5,7 @@
  * LLM TIDAK terlibat — semua angka dari fungsi deterministik aplikasi.
  */
 import { buildCaseExtractionResult, buildApplyPlan } from '../src/lib/ai/parseCase';
-import { buildCaseWorksheetSeeds } from '../src/lib/sar/caseAdapter';
+
 import { runCasePipeline } from '../src/lib/sar/casePipeline';
 import { PKTAL_GOLDEN } from './golden-pktal';
 import { parseSetFieldsArgs } from '../src/lib/ai/tools/setFields';

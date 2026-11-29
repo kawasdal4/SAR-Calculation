@@ -253,7 +253,7 @@ export function buildSlotEntry(
   const ts = nowIso();
   const sufficient = slot.isSufficient(clean);
   let version = 1;
-  let id = mkId(caseId, slot.entryKey);
+  const id = mkId(caseId, slot.entryKey);
   if (prev) {
     if (prev.inputsHash === hash && prev.status !== 'STALE' && prev.status !== 'ARCHIVED') {
       // Input tidak berubah — pakai entry existing (tanpa versi baru).

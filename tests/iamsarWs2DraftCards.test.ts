@@ -17,11 +17,11 @@
 import { describe, expect, it } from 'bun:test';
 import {
   assignmentSubAreaOf, readWs2SruSheets, ws2AssignmentStorageKey, ws2AssignmentKeyOf,
-  ws2CardStatus, ws2DraftStorageKey, ws2LinkDraftCard, ws2SourceSignature,
+  ws2CardStatus, ws2DraftStorageKey, ws2SourceSignature,
   WS2_CARD_STATUS_LABELS,
 } from '../src/lib/sar/iamsarWs2Cards';
-import { IAMSAR_WS2_STORAGE_KEY, IAMSAR_WS2_ROSTER_KEY } from '../src/lib/sar/iamsarWs2State';
-import { writeIamsarAssetAllocPersist, readIamsarAssetAllocPersist, iamsarAssetAllocStorageKey } from '../src/lib/sar/iamsarAssetAllocStore';
+import { IAMSAR_WS2_STORAGE_KEY } from '../src/lib/sar/iamsarWs2State';
+import { writeIamsarAssetAllocPersist, readIamsarAssetAllocPersist } from '../src/lib/sar/iamsarAssetAllocStore';
 import type { SruAssetInput } from '../src/lib/sar/assetAllocation';
 
 /** Shim browser persist (localStorage + event) — pola tests/e2eIamsarWiring.test.ts. */
@@ -46,7 +46,6 @@ function vessel(patch: Partial<SruAssetInput> = {}): SruAssetInput {
   };
 }
 
-const draftCardState = JSON.stringify({ inputs: { fatigueAssessment: 'not-significant' }, calculated: undefined });
 const DRAFT_MARKER = 'DRAFT-CARD-STATE-V1';
 
 function resetStorage() {

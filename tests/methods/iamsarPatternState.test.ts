@@ -12,7 +12,6 @@ import {
   computeIamsarPattern,
   IAMSAR_PATTERN_DEFAULTS,
   PATTERN_EDITION,
-  type IamsarPatternInputs,
 } from '../../src/lib/sar/iamsarPatternState';
 
 describe('W3 — buildSceneInput (validasi tanpa nilai karangan)', () => {

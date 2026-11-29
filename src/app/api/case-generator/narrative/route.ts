@@ -78,7 +78,6 @@ export async function POST(req: NextRequest) {
   // Baseline deterministik sebagai acuan LLM + fallback.
   const variantSeed = body.seed ?? sarCase.meta?.seed ?? 'naskah';
   const deterministic = buildCaseNarrative(sarCase, styleInput, { explicitSearchNumber: opts.explicitSearchNumber, variantSeed });
-  const deterministicNaskah = renderCaseNaskah(sarCase, { ...opts, narrativeText: deterministic.text });
   const allowedNumbers = allowedNarrativeNumberTokens(sarCase, { explicitSearchNumber: opts.explicitSearchNumber, variantSeed });
 
   // ── Panggil LLM (dengan fallback model) ──

@@ -214,7 +214,7 @@ export function generateAswObservationWindows(
   const datum = parseSarTimeToHours(datumStr);
   if (!distress || !datum) return [];
 
-  let distressTotal = distress.hours;
+  const distressTotal = distress.hours;
   let datumTotal = datum.hours;
   if (!distress.hasDay && !datum.hasDay && datumTotal < distressTotal) {
     datumTotal += 24;
@@ -798,7 +798,7 @@ export function addMinutesBasarnas(input: string, minutes: number, fallbackDate?
   const minutesOfDay = Math.round((parsed.hours % 24) * 60) + Math.round(minutes);
   let nextDay = day + Math.floor(minutesOfDay / 1440);
   let nextMonth = month;
-  let remaining = minutesOfDay % 1440;
+  const remaining = minutesOfDay % 1440;
   // Penggulungan tanggal/bulan (tanpa tahun → Februari 28 hari, batasan terdokumentasi).
   let guard = 0;
   while (nextDay > (MONTH_LENGTHS[nextMonth] ?? 30) && guard < 24) {
