@@ -3809,11 +3809,14 @@ export default function Home() {
                   <TabsTrigger value="ws1" className={NAV_TAB_BASE} data-tab-value="ws1">
                     <Ship className="h-3.5 w-3.5 mr-1" /> 3. Datum (K-13/K-14){aiBadgeDot('ws1')}
                   </TabsTrigger>
-                  {/* Alokasi Aset — COPY FITUR dari AusSAR (transit/OSE/luas
-                      sapuan per alut) TANPA penghitungan EST; instansi
-                      mandiri IAMSAR via IamsarTabPanel. */}
+                  {/* Datum lanjutan — rantai App. K: TWC (K-22), WC (K-26),
+                      LW (K-28), E (K-31/K-32) — tab tersendiri (permintaan
+                      operator), satu store bersama dengan tab Datum. */}
+                  <TabsTrigger value="datum-chain" className={NAV_TAB_BASE} data-tab-value="datum-chain">
+                    <Ship className="h-3.5 w-3.5 mr-1" /> 4. Datum Lanjutan (TWC/WC/LW/E){aiBadgeDot('datum-chain')}
+                  </TabsTrigger>
                   <TabsTrigger value="asset-allocation-laut" className={NAV_TAB_BASE} data-tab-value="asset-allocation-laut">
-                    <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> 4. Alokasi Aset
+                    <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> 5. Alokasi Aset
                   </TabsTrigger>
                   </div>
                 </div>

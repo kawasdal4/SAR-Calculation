@@ -17,6 +17,7 @@ import {
 } from '@/lib/sar/iamsarWs2State';
 import {
   assignmentSubAreaOf,
+  isAutoSubArea,
   readWs2SruSheets,
   ws2AssignmentKeyOf,
   ws2CardStatus,
@@ -26,6 +27,8 @@ import {
   type Ws2CardStatus,
   type Ws2SruSheet,
 } from '@/lib/sar/iamsarWs2Cards';
+import { detectLkpEnvironment } from '@/lib/sar/iamsarLandDetect';
+import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import type { MarineObjectN4, WeatherBandN7 } from '@/methods/iamsar/sweepWidthN';
 import { IamsarEditionLine, ProvenanceBadge } from './ProvenanceBadges';
 import { cn } from '@/lib/utils';
@@ -201,6 +204,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const assignmentEnvironment = assignmentColumnIndex >= 0 ? linkedValues[`zta.c${assignmentColumnIndex + 1}.searchEnvironment`] : '';
   const rawEnvironment = assignmentEnvironment || linkedValues['zta.searchEnvironment'];
   const searchEnvironment = rawEnvironment === 'maritime' ? 'maritime' : rawEnvironment === 'land' ? 'land' : '';
+  const environmentIsAuto = !assignmentEnvironment && !!linkedValues['zta.searchEnvironment.source']?.startsWith('AUTO_DETECTED');
   const visibilityNm = linkedValues['zta.visNm'] ?? '';
   const windKtsNumber = Number(linkedValues['zta.windSpeedKts']);
   const seaMNumber = Number(linkedValues['zta.seaStateM']);
@@ -209,12 +213,14 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const n7Candidate = n7BandFromWindSea(windKts, seaM);
   const weatherSignature = `${linkedValues['zta.windSpeedKts'] ?? ''}|${linkedValues['zta.seaStateM'] ?? ''}`;
   const altitudeFt = assignmentColumnIndex >= 0 ? linkedValues[`zta.c${assignmentColumnIndex + 1}.r7`] ?? '' : '';
-  // DATA LINEAGE search speed: kolom Zta assignment (sumber utama) → untuk kartu
-  // DRAFT fallback ke searchSpeedKts SRU di Asset Allocation (sudah tersedia —
-  // tidak diminta ulang). Kartu linked mempertahankan perilaku sumber lama.
+  // DATA LINEAGE search speed: kolom Zta assignment (sumber utama) → fallback
+  // searchSpeedKts SRU di Asset Allocation (sudah tersedia — tidak diminta
+  // ulang). Fallback berlaku bila kolom Zta assignment BELUM ADA (kartu draft
+  // maupun kartu ter-link sebelum baris L-1 diisi) — tanpa ini kartu ter-link
+  // kehilangan kecepatan cari dan lookup N-8 gagal fail-closed.
   const linkedSpeedBase = sruZta?.allocation?.vKts
     ?? (assignmentColumnIndex >= 0 ? Number(linkedValues[`zta.c${assignmentColumnIndex + 1}.r3`]) : NaN);
-  const draftSpeedKts = !hasAssignment && Number(sheet.asset?.searchSpeedKts ?? 0) > 0
+  const draftSpeedKts = assignmentColumnIndex < 0 && Number(sheet.asset?.searchSpeedKts ?? 0) > 0
     ? Number(sheet.asset?.searchSpeedKts) : NaN;
   const linkedSpeed = Number.isFinite(linkedSpeedBase) && linkedSpeedBase > 0
     ? linkedSpeedBase
@@ -234,6 +240,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
             : old.fatigue === true ? 'significant' : 'not-assessed';
           inputs = {
             ...IAMSAR_WS2_CLEAN_INPUTS,
+            altitudeFt: (['500', '1000', '2000'] as const).includes(old.altitudeFt as '500') ? old.altitudeFt as IamsarWs2Inputs['altitudeFt'] : '',
             surfaceN4ClassificationConfirmed: classificationConfirmed,
             surfaceN4ClassificationRationale: classificationConfirmed ? old.surfaceN4ClassificationRationale! : '',
             fatigueAssessment,
@@ -259,8 +266,18 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const linkedWeatherPolicy = inputs.weatherPolicyApprovedForSignature === weatherSignature
     && !!inputs.weatherPolicyRationale.trim() && inputs.weatherPolicyBand !== 'not-selected'
     ? inputs.weatherPolicyBand : '';
-  const weather = n7Candidate.conflict ? linkedWeatherPolicy : n7Candidate.band;
+  // Pilihan altitude planner untuk kartu DRAFT (belum punya kolom Zta):
+  // linked → zta.c{n}.r7 (sistem/Pusat Keputusan/planner), draft → inputs.altitudeFt.
+  const effectiveAltitudeFt = altitudeFt || (platform !== 'marine' ? inputs.altitudeFt : '');
+  // Fallback band N-7 dari kunci keputusan zta.weather (ekstraksi kasus/AI/
+  // Pusat Keputusan) bila angin/sea state angka belum tersedia — tanpa ini
+  // WS2 selalu "WEATHER REQUIRED" padahal hasil ekstraksi sudah ada.
+  const ztaWeatherRaw = (linkedValues['zta.weather'] ?? '').trim().toLowerCase();
+  const ztaWeatherBand = (['calm', 'moderate', 'severe'] as const).includes(ztaWeatherRaw as 'calm')
+    ? ztaWeatherRaw as WeatherBandN7 : '';
+  const weather = n7Candidate.conflict ? linkedWeatherPolicy : (n7Candidate.band || ztaWeatherBand);
   const weatherBand = weather;
+  const weatherIsFromDecision = !n7Candidate.band && !!ztaWeatherBand;
 
   useEffect(() => {
     try { window.localStorage.setItem(storageKey, JSON.stringify({ inputs, calculated })); }
@@ -271,7 +288,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     platform,
     searchEnvironment,
     object: linkedObject ?? '',
-    altitudeFt,
+    altitudeFt: effectiveAltitudeFt,
     visibilityNm,
     weather: weatherBand as WeatherBandN7 | '',
     speedKts: Number.isFinite(linkedSpeed) ? String(linkedSpeed) : '',
@@ -281,7 +298,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     visibilityPolicy: inputs.visibilityPolicy,
     visibilityPolicyApprovedForNm: inputs.visibilityPolicyApprovedForNm,
     visibilityPolicyRationale: inputs.visibilityPolicyRationale,
-  }), [platform, linkedObject, searchEnvironment, altitudeFt, visibilityNm, weatherBand, linkedSpeed, inputs.fatigueAssessment, inputs.surfaceN4ClassificationConfirmed, inputs.surfaceN4ClassificationRationale, inputs.visibilityPolicy, inputs.visibilityPolicyApprovedForNm, inputs.visibilityPolicyRationale]);
+  }), [platform, linkedObject, searchEnvironment, effectiveAltitudeFt, visibilityNm, weatherBand, linkedSpeed, inputs.fatigueAssessment, inputs.surfaceN4ClassificationConfirmed, inputs.surfaceN4ClassificationRationale, inputs.visibilityPolicy, inputs.visibilityPolicyApprovedForNm, inputs.visibilityPolicyRationale]);
 
   // Konteks operasi (Case + Search Plan) — masuk ke signature sehingga perubahan
   // Case/Search Plan membatalkan validitas kalkulasi lama (bug fix butir 7).
@@ -296,7 +313,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     platform,
     searchEnvironment,
     object: linkedObject ?? '',
-    altitudeFt: altitudeFt || '',
+    altitudeFt: effectiveAltitudeFt || '',
     visibilityNm,
     weather: weatherBand || '',
     speedKts: Number.isFinite(linkedSpeed) && linkedSpeed > 0 ? String(linkedSpeed) : '',
@@ -405,8 +422,8 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     'search-object-unavailable': 'SEARCH OBJECT CATEGORY NOT AVAILABLE pada tabel untuk facility ini.',
     'visibility-required': 'SOURCE NOT AVAILABLE — visibility belum tersedia pada Search Conditions.',
     'visibility-review-required': `VISIBILITY_LOOKUP_REVIEW_REQUIRED — ${resolution.status === 'visibility-review-required' ? resolution.detail ?? '' : ''}`,
-    'altitude-required': 'SEARCH ALTITUDE REQUIRED — tetapkan di sumber assignment / Zta.',
-    'weather-required': 'SOURCE NOT AVAILABLE — kondisi cuaca pencarian belum dipilih pada sumber bersama.',
+    'altitude-required': 'SEARCH ALTITUDE REQUIRED — pilih baris altitude Tabel N-5/N-6 (500/1000/2000 ft) pada kartu ini, atau biarkan Pusat Keputusan mengisi otomatis (baris dengan W terbesar).',
+    'weather-required': 'SOURCE NOT AVAILABLE — kondisi cuaca pencarian belum tersedia: isi zta.weather (ekstraksi kasus / Pusat Keputusan) atau angin & sea state pada Search Conditions.',
     'weather-review-required': `WEATHER_LOOKUP_REVIEW_REQUIRED — angin ${windKts ?? '—'} kt dan sea state ${seaM ?? '—'} m jatuh pada baris N-7 berbeda.`,
     'fatigue-required': 'FATIGUE_ASSESSMENT_REQUIRED — tetapkan penilaian planner untuk SRU ini.',
     'classification-required': 'PLANNER REVIEW REQUIRED — klasifikasi N-4 dan alasan belum dikonfirmasi.',
@@ -423,6 +440,17 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     if (environment) values[key] = environment; else delete values[key];
     delete values[iamsarLandWStoreKey(column)];
     delete values[`land.meta.zta.c${column}`];
+    saveIamsarFormStore(withIamsarStoreEdited({ ...current, values }));
+  };
+
+  /** Pilihan altitude planner → kolom Zta assignment (baris sah Tabel N-5/N-6). */
+  const setLinkedAltitude = (ft: string) => {
+    if (assignmentColumnIndex < 0) return;
+    const column = assignmentColumnIndex + 1;
+    const current = loadIamsarFormStore();
+    const values = { ...current.values };
+    const key = `zta.c${column}.r7`;
+    if (!ft) delete values[key]; else values[key] = ft;
     saveIamsarFormStore(withIamsarStoreEdited({ ...current, values }));
   };
 
@@ -447,7 +475,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
             <dt className="text-slate-500">Call sign / SRU</dt><dd className="font-semibold text-slate-800">{sheet.asset?.name ?? sheet.label}</dd>
             <dt className="text-slate-500">Asset ID</dt><dd className="font-mono text-slate-800">{sheet.asset?.id ?? '—'}</dd>
             <dt className="text-slate-500">Facility type</dt><dd className="text-slate-800">{platform === 'marine' ? sheet.asset?.type ?? 'Surface facility' : platform}</dd>
-            <dt className="text-slate-500">Search sub-area</dt><dd className="text-slate-800">{assignmentArea || '— (belum ditetapkan)'}</dd>
+            <dt className="text-slate-500">Search sub-area</dt><dd className="text-slate-800">{assignmentArea || '— (belum ditetapkan)'}{assignmentArea && isAutoSubArea(assignmentArea) && <span className="ml-1 rounded bg-slate-200 px-1 text-[10px] font-semibold text-slate-600" title="Designation dibuat otomatis oleh sistem karena SRU belum ditugaskan sub-area — keputusan planner (Pusat Keputusan App. L-23) menimpa nilai ini.">otomatis sistem</span>}</dd>
             <dt className="text-slate-500">Assignment ID</dt><dd className="font-mono text-slate-800">{assignmentId || '— (Draft — belum tertaut ke SRU Assignment)'}</dd>
             <dt className="text-slate-500">Konteks operasi</dt><dd className="text-slate-800">{linkedValues['id.caseNumber'] || 'Case belum terisi'} · {linkedValues['id.searchPlan'] || 'Search Plan belum terisi'}</dd>
             <dt className="text-slate-500">Search environment</dt><dd>
@@ -455,6 +483,7 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
                 onChange={(event) => setSearchEnvironment(event.target.value as 'maritime' | 'land' | '')}>
                 <option value="">Select environment</option><option value="maritime">Maritime</option><option value="land">Land</option>
               </select>
+              {environmentIsAuto && <span className="ml-1 text-[10px] text-emerald-700" title="Ditentukan otomatis oleh sistem dari koordinat datum (deteksi laut/darat garis pantai Natural Earth 1:50m) — koreksi planner menimpa.">otomatis dari koordinat datum</span>}
             </dd>
           </dl>
           <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-200 pt-2 text-[10px]">
@@ -468,9 +497,29 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
         <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
           <h3 className="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">Linked Search Conditions (read only)</h3>
           <dl className="grid grid-cols-[minmax(9rem,auto)_1fr] gap-x-3 gap-y-1 text-xs">
-            <dt className="text-slate-500">Search object</dt><dd className="font-semibold text-slate-800">{linkedObject ? (OBJECT_LABELS[linkedObject as MarineObjectN4] ?? AIR_OBJECT_LABELS[linkedObject]) : rawObject ? `${rawObject} — category unavailable` : 'Not available'}</dd>
-            <dt className="text-slate-500">Visibility (actual)</dt><dd className="text-slate-800">{visibilityNm ? `${visibilityNm} NM` : 'Not available'}</dd>
-            {platform !== 'marine' && <><dt className="text-slate-500">Search altitude</dt><dd className="text-slate-800">{altitudeFt ? `${altitudeFt} ft` : 'SEARCH ALTITUDE REQUIRED'}</dd></>}
+            <dt className="text-slate-500">Search object</dt><dd className="font-semibold text-slate-800">{linkedObject ? (OBJECT_LABELS[linkedObject as MarineObjectN4] ?? AIR_OBJECT_LABELS[linkedObject]) : rawObject ? `${rawObject} — category unavailable` : 'Not available'}{linkedObject && formStore.aiFilled?.['id.searchObject'] && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-bold text-sky-800" title={`Hasil ekstraksi AI Asisten (${formStore.aiFilled['id.searchObject']})`}>AI</span>}</dd>
+            <dt className="text-slate-500">Visibility (actual)</dt><dd className="text-slate-800">{visibilityNm ? `${visibilityNm} NM` : 'Not available'}{visibilityNm && formStore.aiFilled?.['zta.visNm'] && <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-bold text-sky-800" title={`Hasil ekstraksi AI Asisten dari soal kasus (${formStore.aiFilled['zta.visNm']})`}>AI</span>}</dd>
+            {platform !== 'marine' && <><dt className="text-slate-500">Search altitude</dt><dd>
+              {assignmentColumnIndex >= 0 ? (
+                <select aria-label="Search altitude for this assignment" className="h-7 rounded border border-slate-300 bg-white px-2 text-xs" value={altitudeFt}
+                  onChange={(event) => setLinkedAltitude(event.target.value)}>
+                  <option value="">Select altitude (N-5/N-6)</option>
+                  <option value="500">500 ft</option>
+                  <option value="1000">1000 ft</option>
+                  <option value="2000">2000 ft</option>
+                </select>
+              ) : (
+                <select aria-label="Search altitude (draft card)" className="h-7 rounded border border-slate-300 bg-white px-2 text-xs" value={inputs.altitudeFt}
+                  onChange={(event) => setInput('altitudeFt', event.target.value as IamsarWs2Inputs['altitudeFt'])}>
+                  <option value="">Select altitude (N-5/N-6)</option>
+                  <option value="500">500 ft</option>
+                  <option value="1000">1000 ft</option>
+                  <option value="2000">2000 ft</option>
+                </select>
+              )}
+              <span className="ml-1 text-[10px] text-slate-500">baris Tabel N-5/N-6 — Pusat Keputusan juga mengisi otomatis (baris dengan W terbesar)</span>
+            </dd></>}
+            {platform !== 'marine' && searchEnvironment === 'maritime' && <><dt className="text-slate-500">Weather (Table N-7)</dt><dd className="text-slate-800">{weatherBand ? `${weatherBand}${weatherIsFromDecision ? ' — dari keputusan zta.weather (ekstraksi kasus/Pusat Keputusan)' : ' — dari angin/sea state'}` : 'Not available'}</dd></>}
             {searchEnvironment === 'maritime' && <><dt className="text-slate-500">Search wind / sea state</dt><dd className="text-slate-800">{windKts === null ? '—' : `${windKts} kt`} / {seaM === null ? '—' : `${seaM} m`} · {linkedValues['zta.weatherSourceTime'] || 'time/source unavailable'} · {linkedValues['zta.weatherLocation'] || 'location unavailable'}</dd></>}
             {platform !== 'marine' && searchEnvironment === 'maritime' && <><dt className="text-slate-500">Planned search speed</dt><dd className="text-slate-800">{Number.isFinite(linkedSpeed) && linkedSpeed > 0 ? `${linkedSpeed} kt` : 'Not available'}</dd></>}
           </dl>
@@ -540,6 +589,32 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
 export default function IamsarSweepWidthWorksheet() {
   const [sheets, setSheets] = useState<Ws2SruSheet[]>([]);
   const [activeKey, setActiveKey] = useState('');
+  const { store: envStore } = useIamsarFormStoreLive();
+
+  // SEARCH ENVIRONMENT OTOMATIS DARI KOORDINAT DATUM (permintaan operator:
+  // "user masih harus memilih — harusnya otomatis ditentukan dari koordinat
+  // datum pada peta, laut atau darat"): bila `zta.searchEnvironment` masih
+  // kosong dan koordinat datum (lat/lng store) valid, sistem mendeteksi
+  // laut/darat dari garis pantai Natural Earth 1:50m (point-in-polygon) dan
+  // mengisi environment. Provenance dicatat pada `zta.searchEnvironment.source`.
+  // Keputusan planner/ekstraksi (nilai sudah ada) TIDAK pernah ditimpa.
+  useEffect(() => {
+    const existing = (envStore.values['zta.searchEnvironment'] ?? '').trim();
+    if (existing) return;
+    const lat = parseDegText(envStore.values['lat'] ?? '');
+    const lng = parseDegText(envStore.values['lng'] ?? '');
+    if (lat === null || lng === null) return;
+    const detected = detectLkpEnvironment(lat, lng);
+    if (!detected) return;
+    const environment = detected === 'laut' ? 'maritime' : 'land';
+    const current = loadIamsarFormStore();
+    const values = {
+      ...current.values,
+      'zta.searchEnvironment': environment,
+      'zta.searchEnvironment.source': `AUTO_DETECTED: koordinat datum terdeteksi di ${detected === 'laut' ? 'LAUT' : 'DARAT'} (garis pantai Natural Earth 1:50m)`,
+    };
+    saveIamsarFormStore(withIamsarStoreEdited({ ...current, values }));
+  }, [envStore]);
 
   useEffect(() => {
     const refresh = () => {

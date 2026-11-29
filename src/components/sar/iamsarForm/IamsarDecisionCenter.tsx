@@ -789,6 +789,25 @@ export default function IamsarDecisionCenter() {
       values['ea.areaShapeConfirmed'] = 'ya';
     }
 
+    // SEARCH ALTITUDE (alut udara) → kolom Zta baris 7 (zta.c{n}.r7) — wiring
+    // WS2: lookup Tabel N-5/N-6 membaca altitude HANYA dari kunci itu, jadi
+    // pilihan sistem (baris dengan W terbesar) diteruskan ke kolom assignment.
+    // HANYA kolom kosong yang diisi (planner menang). Sumber: rencana SRU yang
+    // baru ditulis di atas (patch manual chip + auto-fill baris W terbesar).
+    const altitudeColumnFallback = new Map(coordinatedAssetEntries.map((entry, idx) => [entry.asset.id, entry.plan?.eaColumn || idx + 1] as const));
+    const airPersist = readIamsarAssetAllocPersist('udara');
+    airPersist.assets.forEach((asset, idx) => {
+      const plan = airPersist.plansByAsset?.[asset.id];
+      const altitudeM = plan?.searchAltitudeM ?? 0;
+      if (!(altitudeM > 0)) return;
+      const column = plan && plan.eaColumn >= 1 ? plan.eaColumn : (altitudeColumnFallback.get(asset.id) ?? idx + 1);
+      const key = `zta.c${column}.r7`;
+      if ((values[key] ?? '').trim() !== '' || (store.values[key] ?? '').trim() !== '') return;
+      const altitudeFt = Math.round(altitudeM / 0.3048);
+      values[key] = String(altitudeFt);
+      autoFillSummary.push(`${asset.name}: search altitude ${altitudeFt} ft → Zta kolom ${column} baris 7 (baris Tabel N-5/N-6 dengan W terbesar — dipakai lookup Wu WS2)`);
+    });
+
     emitIamsarAiFieldUpdate({ formId: 'iamsar-ea', values });
     const nextStore: IamsarFormStore = { ...store, values: { ...store.values, ...values } };
     const nextResults = buildIamsarResults(nextStore, assetAlloc);

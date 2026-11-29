@@ -21,7 +21,7 @@ import {
   WS2_CARD_STATUS_LABELS,
 } from '../src/lib/sar/iamsarWs2Cards';
 import { IAMSAR_WS2_STORAGE_KEY, IAMSAR_WS2_ROSTER_KEY } from '../src/lib/sar/iamsarWs2State';
-import { writeIamsarAssetAllocPersist, iamsarAssetAllocStorageKey } from '../src/lib/sar/iamsarAssetAllocStore';
+import { writeIamsarAssetAllocPersist, readIamsarAssetAllocPersist, iamsarAssetAllocStorageKey } from '../src/lib/sar/iamsarAssetAllocStore';
 import type { SruAssetInput } from '../src/lib/sar/assetAllocation';
 
 /** Shim browser persist (localStorage + event) — pola tests/e2eIamsarWiring.test.ts. */
@@ -53,20 +53,22 @@ function resetStorage() {
   storage.clear();
 }
 
-describe('Bug fix WS2 — draft card tanpa menunggu SRU Assignment', () => {
-  it('Skenario 1: SRU tanpa Search Sub-area → Draft card dibuat otomatis (key = asset id)', () => {
+describe('WS2 — Assignment ID otomatis dari sistem (draft langsung ter-link)', () => {
+  it('Skenario 1: SRU tanpa Search Sub-area → sistem memberi designation AUTO-L<n> dan kartu ter-link', () => {
     resetStorage();
     writeIamsarAssetAllocPersist('laut', { assets: [vessel({ assignedSubArea: undefined })], csp: { lat: 0, lng: 0 }, exitPoint: { lat: 0, lng: 0 }, ao: 0 });
     const sheets = readWs2SruSheets();
     expect(sheets.length).toBe(1);
-    expect(sheets[0].isDraft).toBe(true);
-    expect(sheets[0].key).toBe(sheets[0].asset.id);
-    expect(sheets[0].label).toContain('belum ditetapkan Search Sub-area');
-    // Kartu draft punya slot state sendiri yang berbeda dari slot assignment.
-    expect(sheets[0].key).not.toContain('@');
+    // Assignment ID diisi otomatis oleh sistem — kartu TIDAK lagi draft.
+    expect(sheets[0].isDraft).toBe(false);
+    expect(sheets[0].key).toBe(ws2AssignmentKeyOf(sheets[0].asset.id, 'AUTO-L1'));
+    expect(sheets[0].label).toContain('AUTO-L1');
+    // Designation ter-persist di Alokasi Aset (idempoten — baca ulang tetap sama).
+    expect(readIamsarAssetAllocPersist('laut').assets[0].assignedSubArea).toBe('AUTO-L1');
+    expect(readWs2SruSheets()[0].key).toBe(sheets[0].key);
   });
 
-  it('Skenario 1b: penanda "-" / "unassigned" tetap dianggap draft', () => {
+  it('Skenario 1b: penanda "-" / "unassigned" juga diisi otomatis (udara → AUTO-A<n>)', () => {
     resetStorage();
     writeIamsarAssetAllocPersist('udara', {
       assets: [vessel({ type: 'fixed-wing-aircraft', assignedSubArea: '-' }), vessel({ type: 'helicopter', assignedSubArea: 'unassigned' })],
@@ -74,37 +76,35 @@ describe('Bug fix WS2 — draft card tanpa menunggu SRU Assignment', () => {
     });
     const sheets = readWs2SruSheets();
     expect(sheets.length).toBe(2);
-    expect(sheets.every((sheet) => sheet.isDraft)).toBe(true);
+    expect(sheets.every((sheet) => !sheet.isDraft)).toBe(true);
+    expect(sheets.map((sheet) => sheet.asset.assignedSubArea)).toEqual(['AUTO-A1', 'AUTO-A2']);
   });
 
-  it('Skenario 2: assignment dibuat setelah draft tersedia → kartu DITAUTKAN (state pindah, tanpa duplikat)', () => {
+  it('Skenario 2: assignment planner dibuat setelah designation otomatis → planner MENANG, tanpa duplikat', () => {
     resetStorage();
     const asset = vessel({ id: 'vessel-link', name: 'KN SAR Link' });
     writeIamsarAssetAllocPersist('laut', { assets: [asset], csp: { lat: 0, lng: 0 }, exitPoint: { lat: 0, lng: 0 }, ao: 0 });
-    // Planner mengisi kartu draft sebelum assignment ada.
+    // Planner mengisi kartu sebelum assignment planner ada.
     storage.setItem(ws2DraftStorageKey(asset.id), JSON.stringify({ inputs: { fatigueAssessment: 'significant' }, note: DRAFT_MARKER }));
-    // Pertama kali dibaca: draft card.
+    // Pertama kali dibaca: sistem memberi designation AUTO-L1 → state draft pindah ke slot itu.
     const before = readWs2SruSheets();
     expect(before.length).toBe(1);
-    expect(before[0].isDraft).toBe(true);
-    // SRU Assignment dibuat: Search Sub-area ditetapkan pada Asset Allocation.
+    expect(before[0].isDraft).toBe(false);
+    expect(before[0].key).toBe(ws2AssignmentKeyOf(asset.id, 'AUTO-L1'));
+    expect(before[0].linkOutcome).toBe('moved');
+    expect(JSON.parse(storage.getItem(ws2AssignmentStorageKey(asset.id, 'AUTO-L1')) ?? '{}').note).toBe(DRAFT_MARKER);
+    expect(storage.getItem(ws2DraftStorageKey(asset.id))).toBeNull();
+    // SRU Assignment planner ditetapkan: designation otomatis DIGANTI 'Sub-Area 1'.
     writeIamsarAssetAllocPersist('laut', { assets: [{ ...asset, assignedSubArea: 'Sub-Area 1' }], csp: { lat: 0, lng: 0 }, exitPoint: { lat: 0, lng: 0 }, ao: 0 });
     const after = readWs2SruSheets();
     expect(after.length).toBe(1); // TIDAK ada kartu kedua — tidak duplikat
     expect(after[0].isDraft).toBe(false);
     expect(after[0].key).toBe(ws2AssignmentKeyOf(asset.id, 'Sub-Area 1'));
-    expect(after[0].linkOutcome).toBe('moved');
-    // State draft pindah utuh ke slot assignment; slot draft dihapus (upsert).
-    const assignmentKey = ws2AssignmentStorageKey(asset.id, 'Sub-Area 1');
-    const moved = JSON.parse(storage.getItem(assignmentKey) ?? '{}');
-    expect(moved.note).toBe(DRAFT_MARKER);
-    expect(moved.inputs.fatigueAssessment).toBe('significant');
-    expect(storage.getItem(ws2DraftStorageKey(asset.id))).toBeNull();
+    expect(after[0].linkOutcome).toBe('no-draft'); // draft sudah pindah saat baca pertama
     // Idempoten: baca ulang tidak menciptakan record baru / mengubah state.
     const again = readWs2SruSheets();
     expect(again.length).toBe(1);
     expect(again[0].linkOutcome).toBe('no-draft');
-    expect(JSON.parse(storage.getItem(assignmentKey) ?? '{}').note).toBe(DRAFT_MARKER);
   });
 
   it('Skenario 3: slot assignment sudah terisi → draft TIDAK menimpa (state assignment menang)', () => {
@@ -143,7 +143,7 @@ describe('Bug fix WS2 — draft card tanpa menunggu SRU Assignment', () => {
       .toBe(storage.getItem(ws2AssignmentStorageKey('vessel-multi', 'Datum Kanan')));
   });
 
-  it('Skenario 5: reload → roster kartu tetap (draft dan assignment tetap tampil)', () => {
+  it('Skenario 5: reload → roster kartu tetap (designation planner & otomatis tetap tampil)', () => {
     resetStorage();
     writeIamsarAssetAllocPersist('udara', {
       assets: [vessel({ type: 'helicopter', assignedSubArea: undefined }), vessel({ type: 'fixed-wing-aircraft', assignedSubArea: 'A-1' })],
@@ -152,12 +152,15 @@ describe('Bug fix WS2 — draft card tanpa menunggu SRU Assignment', () => {
     const first = readWs2SruSheets();
     const second = readWs2SruSheets();
     expect(second.map((s) => s.key)).toEqual(first.map((s) => s.key));
-    expect(second.filter((s) => s.isDraft).length).toBe(1);
-    expect(second.filter((s) => !s.isDraft).length).toBe(1);
+    // Semua kartu ter-link (yang kosong diisi AUTO-A1; planner 'A-1' menang).
+    expect(second.filter((s) => s.isDraft).length).toBe(0);
+    expect(second.find((s) => s.asset.assignedSubArea === 'A-1')).toBeTruthy();
+    expect(second.find((s) => s.asset.assignedSubArea === 'AUTO-A1')).toBeTruthy();
     // State kartu tetap terbaca setelah "reload" (localStorage sama).
-    storage.setItem(ws2DraftStorageKey(second[0].asset.id), JSON.stringify({ inputs: {}, persisted: true }));
+    const autoSheet = second.find((s) => s.asset.assignedSubArea === 'AUTO-A1')!;
+    storage.setItem(ws2AssignmentStorageKey(autoSheet.asset.id, 'AUTO-A1'), JSON.stringify({ inputs: {}, persisted: true }));
     const third = readWs2SruSheets();
-    expect(JSON.parse(storage.getItem(ws2StorageKeyOf(third.find((s) => s.isDraft)!) ?? '') ?? '{}').persisted).toBe(true);
+    expect(JSON.parse(storage.getItem(ws2StorageKeyOf(third.find((s) => s.asset.assignedSubArea === 'AUTO-A1')!) ?? '') ?? '{}').persisted).toBe(true);
   });
 
   function ws2StorageKeyOf(sheet: { key: string }): string {
@@ -184,9 +187,10 @@ describe('Bug fix WS2 — draft card tanpa menunggu SRU Assignment', () => {
     const sheets = readWs2SruSheets();
     expect(sheets.length).toBe(1);
     expect(sheets[0].asset.id).toBe('vessel-new-case');
-    // Kartu konteks lama tidak tertaut ke konteks baru (tetap di storage lama, tidak tampil).
-    expect(storage.getItem(ws2DraftStorageKey('vessel-old-case'))).toBe(JSON.stringify({ note: 'OLD-CASE-CARD' }));
-    expect(sheets[0].linkOutcome).toBeUndefined();
+    // Kartu konteks lama tetap di slot assignment lamanya (AUTO-L1 aset lama), tidak tampil.
+    expect(storage.getItem(ws2AssignmentStorageKey('vessel-old-case', 'AUTO-L1'))).toBe(JSON.stringify({ note: 'OLD-CASE-CARD' }));
+    // Kartu konteks baru tanpa draft lama → tidak ada migrasi (no-draft).
+    expect(sheets[0].linkOutcome).toBe('no-draft');
   });
 });
 

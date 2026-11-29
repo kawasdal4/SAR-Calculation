@@ -42,6 +42,7 @@ import {
 } from './iamsarWs2State';
 import {
   readIamsarAssetAllocPersist,
+  writeIamsarAssetAllocPersist,
   type IamsarAssetAllocDomain,
 } from './iamsarAssetAllocStore';
 import type { SruAssetInput } from './assetAllocation';
@@ -200,6 +201,44 @@ export function ws2CardStatus(args: Ws2CardStatusArgs): Ws2CardStatus {
 // Roster kartu: semua SRU Asset Allocation (draft + assignment)
 // ---------------------------------------------------------------------------
 
+/** Prefix designation sub-area yang dibuat otomatis oleh sistem (bukan planner). */
+export const WS2_AUTO_SUBAREA_PREFIX = 'AUTO-';
+
+/**
+ * ASSIGNMENT ID OTOMATIS (permintaan operator: "Assignment ID masih kosong,
+ * belum diisi oleh sistem — user harus mengisi manual"): setiap SRU Alokasi
+ * Aset yang belum mempunyai Search Sub-area langsung diberi designation
+ * `AUTO-A<n>` (udara) / `AUTO-L<n>` (laut) oleh sistem dan DIPERSIST ke store
+ * Alokasi Aset, sehingga kartu WS2 ter-link sejak awal dan Corrected Sweep
+ * Width W diteruskan ke Worksheet Zta/Pusat Keputusan tanpa isian manual.
+ * Keputusan planner MENANG: designation yang sudah ada (hasil pembagian
+ * sub-area App. L-23 di Pusat Keputusan) tidak pernah ditimpa — hanya field
+ * kosong/"-"/"unassigned" yang diisi. Idempoten: tanpa perubahan, tanpa tulis.
+ */
+export function ensureIamsarAutoAssignmentIds(): boolean {
+  if (typeof window === 'undefined') return false;
+  let changed = false;
+  for (const domain of ['udara', 'laut'] as const) {
+    const persist = readIamsarAssetAllocPersist(domain);
+    if (!persist.assets.length) continue;
+    let counter = 0;
+    const assets = persist.assets.map((asset) => {
+      const existing = assignmentSubAreaOf(asset);
+      if (existing) return asset;
+      counter += 1;
+      changed = true;
+      return { ...asset, assignedSubArea: `${WS2_AUTO_SUBAREA_PREFIX}${domain === 'udara' ? 'A' : 'L'}${counter}` };
+    });
+    if (changed && counter > 0) writeIamsarAssetAllocPersist(domain, { ...persist, assets });
+  }
+  return changed;
+}
+
+/** true bila designation sub-area dibuat otomatis oleh sistem (bukan planner). */
+export function isAutoSubArea(subArea: string): boolean {
+  return subArea.trim().toUpperCase().startsWith(WS2_AUTO_SUBAREA_PREFIX);
+}
+
 export interface Ws2SruSheet {
   /** Draft = assetId saja; assignment = assetId@sub-area (Assignment ID). */
   key: string;
@@ -222,6 +261,10 @@ export interface Ws2SruSheet {
  */
 export function readWs2SruSheets(): Ws2SruSheet[] {
   if (typeof window === 'undefined') return [];
+  // ASSIGNMENT ID otomatis: isi designation sub-area sistem untuk SRU yang
+  // belum punya (idempoten — planner menang). Setelah ini SEMUA kartu ber-status
+  // linked sehingga W langsung diteruskan ke Zta/Pusat Keputusan.
+  ensureIamsarAutoAssignmentIds();
   const cases = readWs2CaseRoster();
   const rows: Array<{ asset: SruAssetInput; domain: IamsarAssetAllocDomain }> = [
     ...readIamsarAssetAllocPersist('udara').assets.map((asset) => ({ asset, domain: 'udara' as const })),

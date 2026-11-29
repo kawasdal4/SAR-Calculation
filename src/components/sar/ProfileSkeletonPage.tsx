@@ -71,6 +71,7 @@ const SKELETON_GROUPS: SkeletonGroup[] = [
     tabs: [
       { value: 'asw', label: '3. ASW + MoBo' },
       { value: 'ws1', label: '4. WS 1 (Datum)' },
+      { value: 'datum-chain', label: 'Datum Lanjutan (TWC/WC/LW/E)' },
       { value: 'ws2', label: '5. WS 2 (Maritime)' },
       { value: 'ws8', label: '6. WS 8 (Kapal)' },
       { value: 'zta', label: '7. Zta (L-1)' },

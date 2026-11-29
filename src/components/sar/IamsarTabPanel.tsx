@@ -14,6 +14,7 @@ import type { JSX } from 'react';
 import { useEffect, useMemo } from 'react';
 import ProfileSkeletonPage from './ProfileSkeletonPage';
 import IamsarWs1FormTab from './iamsarForm/IamsarWs1FormTab';
+import IamsarDatumChainTab from './iamsarForm/IamsarDatumChainTab';
 import IamsarAwaFormTab from './iamsarForm/IamsarAwaFormTab';
 import IamsarAdwFormTab from './iamsarForm/IamsarAdwFormTab';
 import IamsarAswFormTab from './iamsarForm/IamsarAswFormTab';
@@ -252,6 +253,10 @@ const PANELS: Record<string, () => JSX.Element> = {
     />
   ),
   ws2: IamsarSweepWidthWorksheet,
+  // Datum lanjutan — rantai TWC (K-22) / WC (K-26) / LW (K-28) / E (K-31/32)
+  // sebagai tab tersendiri (permintaan operator; satu store bersama dengan
+  // tab Datum K-13 — tidak ada duplikasi state).
+  'datum-chain': IamsarDatumChainTab,
   'search-pattern': () => (
     <>
       <IamsarPatternWorksheet />

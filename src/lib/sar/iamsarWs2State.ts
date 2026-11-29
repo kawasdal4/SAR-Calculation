@@ -75,6 +75,12 @@ export type Ws2VisibilityPolicy = 'not-selected' | 'lower' | 'upper';
 /** Persistent WS2 planner decisions only. All case and assignment inputs are linked. */
 export interface IamsarWs2Inputs {
   platform: Ws2Platform;
+  /**
+   * Pilihan altitude planner (kartu DRAFT tanpa kolom Zta — assignment sudah
+   * memakai zta.c{n}.r7 dari Pusat Keputusan/sistem). Hanya baris sah
+   * Tabel N-5/N-6: 500/1000/2000 ft ('' = belum dipilih).
+   */
+  altitudeFt: '' | '500' | '1000' | '2000';
   surfaceN4ClassificationConfirmed: boolean;
   surfaceN4ClassificationRationale: string;
   fatigueAssessment: Ws2FatigueAssessment;
@@ -89,6 +95,7 @@ export interface IamsarWs2Inputs {
 /** Test fixture only; the live profile uses clean, unassessed state. */
 export const IAMSAR_WS2_DEFAULTS: IamsarWs2Inputs = {
   platform: 'marine',
+  altitudeFt: '',
   surfaceN4ClassificationConfirmed: true,
   surfaceN4ClassificationRationale: 'N-4 classification asserted for calculation fixture',
   fatigueAssessment: 'not-significant',
@@ -102,6 +109,7 @@ export const IAMSAR_WS2_DEFAULTS: IamsarWs2Inputs = {
 
 export const IAMSAR_WS2_CLEAN_INPUTS: IamsarWs2Inputs = {
   platform: 'marine',
+  altitudeFt: '',
   surfaceN4ClassificationConfirmed: false,
   surfaceN4ClassificationRationale: '',
   fatigueAssessment: 'not-assessed',
