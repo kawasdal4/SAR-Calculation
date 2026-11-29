@@ -223,7 +223,6 @@ export default function IamsarAssetAllocationWorksheet({
   useEffect(() => {
     if (!hydrated) return;
     applyPatternAuto(csp, exitPoint, manualPoints);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, domain]);
   // Ikuti perubahan pattern LIVE — operator menggambar/mengubah pola di tab
   // Pola & Plotting lalu kembali ke tab ini (juga saat event input dari

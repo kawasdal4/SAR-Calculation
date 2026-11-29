@@ -29,6 +29,5 @@ export function useIamsarAssetAllocSnapshot(): IamsarAssetAllocSnapshot {
       window.removeEventListener('storage', refresh);
     };
   }, []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => readIamsarAssetAllocSnapshot(), [version]);
 }

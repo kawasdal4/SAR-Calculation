@@ -7,6 +7,7 @@
  * IAMSAR. Tidak ada toleransi yang diperlebar agar test lulus.
  */
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { emptyAssetPatternPlan, computeAssetPatternGeometry, resolveEffectiveTrackSpacing } from '../../src/methods/iamsar/assetPattern';
 import { GEOSPATIAL_MODEL, evaluateLocalGeometryModel, geodesicDirect, geodesicInverse, geodesicRectangleCorners, localMetricFrame } from '../../src/lib/sar/geodesic';
 import { bearingDeg, distanceNm } from '../../src/lib/sar/geo';
@@ -44,9 +45,8 @@ describe('A1 — Deklarasi model geospasial (§3)', () => {
   });
 
   test('tidak ada penggunaan radius bola di geometri operasional geodesic.ts / geo.ts', () => {
-    const fs = require('node:fs');
     for (const f of ['src/lib/sar/geodesic.ts', 'src/lib/sar/geo.ts']) {
-      const text = fs.readFileSync(f, 'utf8');
+      const text = readFileSync(f, 'utf8');
       // Radius bola tidak boleh dipakai menghasilkan geometri: tidak boleh ada
       // konstanta bola yang dipakai perhitungan (documented deviation string
       // tentang modul lain diperbolehkan sebagai deklarasi knownDeviations).

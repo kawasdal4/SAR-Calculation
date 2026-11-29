@@ -282,6 +282,10 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
     const vSource: 'manual' | 'allocation' | null =
       vManual !== null ? 'manual' : alloc?.vKts != null ? 'allocation' : null;
     const daylightManual = num(col.daylight);
+    // Nilai manual PRE-lookup (wu/fw ketikan operator baris 8/9 L-1) — dasar
+    // keputusan blok faktor stale (blockLegacy di bawah).
+    const wuManual = num(col.wu);
+    const fwManual = num(col.fw);
     let wu = num(col.wu);
     let fw = num(col.fw);
     let fv = num(col.fv);
@@ -322,8 +326,20 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
     }
     const daylightUsedH = daylightManual ?? daylightDerivedH;
 
-    const hasExternalWSource = col.authoritativeSweepWidthNm !== undefined;
-    const externalW = num(col.authoritativeSweepWidthNm ?? '');
+    // W eksternal HANYA bila benar-benar ada nilainya (ws2.w/land.w ter-
+    // publish). String kosong ('') TIDAK dianggap sumber. Aturan dua arah:
+    // - kolom TANPA faktor manual r8/r9 → jalur lookup Appendix N jalan
+    //   otomatis (permintaan operator: user tidak mencari nilai tabel;
+    //   test wiring iamsarZtaLookupWiring);
+    // - kolom slot authoritative TERDEFINISI (konteks environment maritime/
+    //   land + alokasi) tetapi W belum ter-publish DAN faktor manual r8/r9
+    //   masih ada → faktor itu STALE (bisa bawaan environment lama) dan
+    //   DIBLOK fail-closed (test lineage iamsarSweepWidthLineage).
+    const authRaw = col.authoritativeSweepWidthNm;
+    const hasExternalWSource = authRaw !== undefined && (authRaw ?? '').trim() !== '';
+    const authSlotPresent = authRaw !== undefined;
+    const blockLegacy = authSlotPresent && !hasExternalWSource && (wuManual !== null || fwManual !== null);
+    const externalW = num(authRaw ?? '');
     const hasAny = [v, endurance, daylightManual, wu, fw, etaH, sunsetH, externalW].some((x) => x !== null) || hasExternalWSource;
     let t: number | null = null;
     let w: number | null = null;
@@ -333,14 +349,12 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
     if (endurance !== null && daylightUsedH !== null) {
       t = computeSearchEnduranceH(endurance, daylightUsedH);
     }
-    if (hasExternalWSource) {
+    if (hasExternalWSource && externalW !== null) {
       // A maritime/Land sweep-width worksheet owns all W factors. L-1 only
       // consumes that W and applies the established one-decimal convention.
-      if (externalW !== null && externalW > 0) {
-        wRaw = externalW;
-        w = roundTo(externalW, ZTA_W_ROUND_DECIMALS);
-      }
-    } else if (wu !== null && fw !== null) {
+      wRaw = externalW;
+      w = roundTo(externalW, ZTA_W_ROUND_DECIMALS);
+    } else if (!blockLegacy && wu !== null && fw !== null) {
       try {
         wRaw = computeCorrectedSweepWidthZta(wu, { fw, fv: fv ?? undefined, ff: ff ?? undefined });
         w = roundTo(wRaw, ZTA_W_ROUND_DECIMALS);
@@ -372,6 +386,7 @@ export function computeIamsarZta(input: IamsarZtaInput, srFromDatum: number | nu
       if (v === null && (endurance !== null || wu !== null)) warnings.push('Search facility speed (V) belum tersedia.');
       if (!hasExternalWSource && wu === null && (v !== null || endurance !== null)) warnings.push('Corrected Sweep Width source belum dipilih untuk assignment ini.');
       if (hasExternalWSource && w === null) warnings.push('Corrected Sweep Width W belum diterima dari worksheet pemilik environment assignment ini.');
+      if (blockLegacy) warnings.push('Faktor W lama (baris 8-11) diblok — environment assignment berubah dan worksheet pemilik W belum mem-publish hasil baru; lengkapi worksheet itu atau hapus faktor manual.');
       if (!hasExternalWSource && fw === null && wu !== null) warnings.push('Correction factor belum dapat ditentukan pada worksheet sweep width yang berwenang.');
     }
     for (const err of lookupErrors) warnings.push(err);

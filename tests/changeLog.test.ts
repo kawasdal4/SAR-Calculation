@@ -17,6 +17,7 @@ import {
   stableStringify,
   CHANGE_LOG_WORKSHEETS,
 } from '../src/lib/ai/changeLog';
+import { SET_FIELDS_WORKSHEETS } from '../src/lib/ai/tools/setFields';
 
 const BEFORE = {
   asw: { observations: [{ timeObs: '1117.1800', hours: 5.1, windDirFrom: 80, windSpeed: 10 }], aswErr: 15, distressTime: 'A', datumTime: 'B', obsIntervalMode: '6h' },
@@ -176,7 +177,10 @@ describe('invertRows & util kecil', () => {
   it('CHANGE_LOG_WORKSHEETS = registry set_fields + ws1', () => {
     expect(CHANGE_LOG_WORKSHEETS).toContain('asw');
     expect(CHANGE_LOG_WORKSHEETS).toContain('ws1');
-    expect(CHANGE_LOG_WORKSHEETS.length).toBe(15);
+    // Registry set_fields (SUMBER KEBENARAN) bertambah saat worksheet baru
+    // dapat tool set_fields (lkp/briefing/renops pada 80983e8) → 15 + ws1.
+    expect(CHANGE_LOG_WORKSHEETS.length).toBe(SET_FIELDS_WORKSHEETS.length + 1);
+    expect(CHANGE_LOG_WORKSHEETS.length).toBe(16);
   });
 
   it('stableStringify: kunci terurut + undefined → null', () => {

@@ -1043,11 +1043,15 @@ function ztaColumnInputs(
       fv: lookupValue(store, `zta.c${c}.r10`),
       ff: lookupValue(store, `zta.c${c}.r11`),
       // Environment selection is assignment-scoped when explicitly set.
-      // Empty external source deliberately suppresses legacy duplicate W
-      // calculations until an authoritative worksheet publishes a result.
-      // No environment/source selection means no authoritative W: fail closed
-      // instead of letting the legacy Zta factor path create a competing W.
-      authoritativeSweepWidthNm: correctedW ?? '',
+      // '' = konteks environment/maritime+alokasi ada tetapi W otoritatif
+      // belum ter-publish; undefined = tanpa konteks (faktor manual baris
+      // 8-11 tetap dipakai engine). Semantik lengkap di blockLegacy ztaL1.
+      // UNDEFINED (bukan '') saat kolom TIDAK punya konteks environment —
+      // pembeda penting bagi engine ztaL1: slot terdefinisi ('' = konteks
+      // maritime/land ada tapi W belum ter-publish → faktor manual r8/r9
+      // dianggap stale dan diblok) vs tanpa konteks (faktor manual golden/
+      // planner pada baris 8-11 tetap dipakai). Lihat blockLegacy ztaL1.
+      authoritativeSweepWidthNm: correctedW,
       sweepWidthCalculationId,
       depTime: normalizeHmInput(lookupValue(store, `zta.c${c}.dep`)),
       transitGoHours: lookupValue(store, `zta.c${c}.transitGo`),

@@ -15,6 +15,10 @@ import {
   formatCoordStr,
 } from '../../src/lib/sar/iamsarCaseGenerator';
 import { IAMSAR_FORM_REGISTRY } from '../../src/methods/iamsar/forms/registry';
+import {
+  IAMSAR_DECISION_KEYS,
+  parseIamsarFieldsArgs,
+} from '../../src/lib/ai/tools/iamsarFields';
 
 const VALID_KEYS = new Set(
   Object.values(IAMSAR_FORM_REGISTRY).flatMap((e) =>
@@ -47,8 +51,16 @@ describe('Generator soal IAMSAR', () => {
     }
     for (const p of plan) {
       expect(Object.keys(IAMSAR_FORM_REGISTRY)).toContain(p.formId);
+      // Validasi tool yang sama dengan jalur apply nyata (panel generator
+      // memanggil parseIamsarFieldsArgs per entry sebelum emit ke bridge).
+      const parsed = parseIamsarFieldsArgs({ formId: p.formId, values: p.values });
+      expect(parsed.ok, `${p.formId}: ${parsed.ok ? '' : parsed.errors[0]}`).toBe(true);
       for (const key of Object.keys(p.values)) {
-        expect(VALID_KEYS.has(key)).toBe(true);
+        // Kontrak plan = registry input + kunci keputusan + identitas id.*
+        expect(
+          VALID_KEYS.has(key) || IAMSAR_DECISION_KEYS[p.formId]?.includes(key) || key.startsWith('id.'),
+          `${p.formId}: ${key}`,
+        ).toBe(true);
         expect(p.values[key]).not.toBe('');
       }
     }

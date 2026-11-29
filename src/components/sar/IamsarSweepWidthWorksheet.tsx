@@ -549,7 +549,6 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     if (st === 'altitude-required' && platform !== 'marine' && assignmentColumnIndex >= 0 && !altitudeFt && altitudeRecommendation) {
       setLinkedAltitude(altitudeRecommendation.ft);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolution.status, searchEnvironment, platform, visibilityNm, weatherSignature, windKts, seaM, assignmentColumnIndex, altitudeFt, altitudeRecommendation]);
 
   return (

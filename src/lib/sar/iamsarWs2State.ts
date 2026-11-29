@@ -136,7 +136,8 @@ export function iamsarWs2MetaStoreKey(assetId: string, subArea: string): string 
 /** Result land per kolom facility Zta; worksheet Land owns N-9/N-10 lookup. */
 export const iamsarLandWStoreKey = (ztaColumn: number) => `land.w.zta.c${ztaColumn}`;
 
-function objectClassN7(object: Ws2SearchObject): 'piw-raft-small-boat' | 'other' {
+/** Kelompok N-7 (koreksi cuaca) — diekspor untuk parity test & dokumentasi. */
+export function objectClassN7(object: Ws2SearchObject): 'piw-raft-small-boat' | 'other' {
   return ['piw', 'liferaft-1', 'liferaft-4', 'liferaft-6', 'liferaft-8', 'liferaft-10', 'liferaft-15', 'liferaft-20', 'liferaft-25', 'boat-lt5m', 'boat-7m', 'power-boat-lt5m', 'power-boat-6m', 'sail-boat-5m', 'sail-boat-8m'].includes(object)
     ? 'piw-raft-small-boat' : 'other';
 }
