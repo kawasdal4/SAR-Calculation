@@ -13,7 +13,7 @@ import {
   type CscSimulationResult,
 } from './cscSimulation';
 import type { CanonicalSearchAreaGeometry } from './searchAreaTopology';
-import { measureSubAreaTopology } from './searchAreaTopology';
+import { IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM, measureSubAreaTopology } from './searchAreaTopology';
 import type { IamsarAcoAuditEntry, IamsarAcoDecision } from './acoDecision';
 import { evaluateAcoDecisionCompleteness, sanitizeAcoAudit, sanitizeAcoDecision } from './acoDecision';
 import { IAMSAR_ROUTE_KIND_LABELS, validateIamsarRoute, type IamsarRouteKind } from './routeValidation';
@@ -312,14 +312,18 @@ export function alignPlanToSubAreaPolygon(plan: IamsarAssetPatternPlan, polygon:
     lng: corners.reduce((s, p) => s + p.lng, 0) / corners.length,
   };
   // Sisi polygon (edge berurutan) → panjang & orientasi rectangle.
+  // PANJANG = sisi terpanjang; LEBAR = sisi TERPENDEK (bukan "terpanjang
+  // kedua" — pada rectangle kedua sisi terpanjang JUGA sisi panjang, sehingga
+  // lebar yang salah menghasilkan rectangle ~persegi dan seluruh leg pola
+  // keluar assigned area — bug laporan operator pattern-fit).
   const edges = corners.map((p, i) => {
     const q = corners[(i + 1) % corners.length];
     return { lengthNm: distanceNm(p, q), bearing: bearingDeg(p, q) };
   });
   const longest = edges.reduce((a, b) => (b.lengthNm > a.lengthNm ? b : a));
-  const second = edges.filter((e) => e !== longest).reduce((a, b) => (b.lengthNm > a.lengthNm ? b : a));
-  if (!(longest.lengthNm > 0) || !(second.lengthNm > 0)) return plan;
-  return { ...plan, center, lengthNm: longest.lengthNm, widthNm: second.lengthNm, orientationDeg: longest.bearing };
+  const shortest = edges.reduce((a, b) => (b.lengthNm < a.lengthNm ? b : a));
+  if (!(longest.lengthNm > 0) || !(shortest.lengthNm > 0)) return plan;
+  return { ...plan, center, lengthNm: longest.lengthNm, widthNm: shortest.lengthNm, orientationDeg: longest.bearing };
 }
 
 export function sharedBoundaryLengthNm(a: ReadonlyArray<LatLng>, b: ReadonlyArray<LatLng>): number {
@@ -346,6 +350,23 @@ export function proposeCoordinationZone(a: IamsarAssetPatternPlan, b: IamsarAsse
     return [upsDirect(start,brg+90,half),upsDirect(end,brg+90,half),upsDirect(end,brg-90,half),upsDirect(start,brg-90,half)];
   }
   return null;
+}
+
+/** Containment dengan toleransi batas (IAMSAR Vol III App. — leg terluar pola
+ *  PS/S terletak TEPAT di tepi rectangle assigned area, jadi titik pada batas
+ *  adalah cakupan sah, bukan pelanggaran). Titik dihitung di dalam bila
+ *  pointInIamsarPolygon true ATAU jaraknya ke sisi polygon mana pun <=
+ *  toleransi pembulatan koordinat (0.0002 NM ≈ 0.4 m). */
+export function pointInOrOnIamsarPolygon(point:LatLng, polygon:ReadonlyArray<LatLng>, toleranceNm:number = IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM):boolean{
+  if(pointInIamsarPolygon(point,polygon))return true;
+  const origin={lat:polygon.reduce((s,p)=>s+p.lat,0)/polygon.length,lng:polygon.reduce((s,p)=>s+p.lng,0)/polygon.length};const p=projectLocal(point,origin);
+  for(let i=0;i<polygon.length;i++){const a=projectLocal(polygon[i],origin),b=projectLocal(polygon[(i+1)%polygon.length],origin);
+    const abx=b[0]-a[0],aby=b[1]-a[1];const len2=abx*abx+aby*aby;if(len2<=1e-12)continue;
+    let t=((p[0]-a[0])*abx+(p[1]-a[1])*aby)/len2;t=Math.max(0,Math.min(1,t));
+    const dx=p[0]-(a[0]+t*abx),dy=p[1]-(a[1]+t*aby);
+    if(Math.sqrt(dx*dx+dy*dy)<=toleranceNm)return true;
+  }
+  return false;
 }
 
 export function pointInIamsarPolygon(point:LatLng, polygon:ReadonlyArray<LatLng>):boolean{
@@ -447,7 +468,7 @@ export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, ov
     const a=polygons[i],b=polygons[j]; const overlap=convexOverlapAreaNm2(a.polygon,b.polygon);
     if(overlap>AREA_SLIVER_TOLERANCE_NM2) checks.push({id:`overlap-${a.unit.id}-${b.unit.id}`,status:'WARNING',message:`Overlap terdeteksi antara ${a.unit.plan.subAreaId} (${a.unit.name}) dan ${b.unit.plan.subAreaId} (${b.unit.name}); tentukan apakah direncanakan dan apakah waktunya bersamaan.`,areaNm2:overlap,units:[a.unit.id,b.unit.id]});
   }
-  for(const unit of units){const polygon=unitSubAreaPolygon(unit);if(!polygon||!['PS','CS','CSC'].includes(unit.plan.code))continue;const s=unit.finalSnm??(unit.plan.prelimSnm>0?unit.plan.prelimSnm:null);const geometry=computeAssetPatternGeometry(unit.plan,s);if(geometry.result){const escapes=geometry.result.segments.some((segment)=>[segment.from,segment.to,upsDirect(segment.from,bearingDeg(segment.from,segment.to),distanceNm(segment.from,segment.to)/2)].some((point)=>!pointInIamsarPolygon(point,polygon)));if(escapes)checks.push({id:`pattern-fit-${unit.id}`,status:'WARNING',message:`Search Pattern ${unit.plan.code} SRU ${unit.id} memiliki leg/titik tengah yang keluar dari rectangle assigned area.`,units:[unit.id]});}}
+  for(const unit of units){const polygon=unitSubAreaPolygon(unit);if(!polygon||!['PS','CS','CSC'].includes(unit.plan.code))continue;const s=unit.finalSnm??(unit.plan.prelimSnm>0?unit.plan.prelimSnm:null);const geometry=computeAssetPatternGeometry(unit.plan,s);if(geometry.result){const escapes=geometry.result.segments.some((segment)=>[segment.from,segment.to,upsDirect(segment.from,bearingDeg(segment.from,segment.to),distanceNm(segment.from,segment.to)/2)].some((point)=>!pointInOrOnIamsarPolygon(point,polygon)));if(escapes)checks.push({id:`pattern-fit-${unit.id}`,status:'WARNING',message:`Search Pattern ${unit.plan.code} SRU ${unit.id} memiliki leg/titik tengah yang keluar dari rectangle assigned area.`,units:[unit.id]});}}
   for(const zone of zones.filter((item)=>item.type==='no-fly')){const restricted=polygons.reduce((sum,item)=>sum+convexOverlapAreaNm2(item.polygon,zone.polygon),0);if(restricted>0)checks.push({id:`restricted-${zone.id}`,status:'WARNING',message:`No Fly Zone ${zone.id} menutupi sekitar ${restricted.toFixed(2)} NM² pada assigned area. Tandai Restricted/Unsearched dan tentukan Search Disposition dengan SMC/OSC; area ini tidak dihitung sebagai searched.`,areaNm2:restricted,units:polygons.filter((item)=>convexOverlapAreaNm2(item.polygon,zone.polygon)>0).map((item)=>item.unit.id)});}
   if(polygons.length>1&&checks.every((c)=>c.status==='PASS')) checks.push({id:'subarea-pairs',status:'PASS',message:'Tidak ditemukan overlap rectangle antar-SRU di atas toleransi sliver 0.05 NM²; gap/coverage overall tetap perlu diperiksa terhadap Overall Search Area.'});
   return checks;
