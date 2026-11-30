@@ -628,6 +628,61 @@ export function seedIamsarWddSplitValues(
 }
 
 /**
+ * SEED FATIGUE CORRECTION FACTOR L-1 baris 11 (laporan operator "worksheet
+ * Zta masih ada yang kosong, padahal kondisi observer ada di soal kasus" +
+ * "buat angka default untuk fatigue nilainya 1.0 (editable oleh user)"):
+ * sel `zta.c{c}.r11` yang KOSONG pada kolom ber-alokasi diisi default 1.0 —
+ * observer fresh (kondisi di soal kasus) → ff = 1.0 persis panduan IAMSAR
+ * (fatigue tidak signifikan → faktor 1.0; engine podEffort juga memakai
+ * ff = 1.0 implisit sehingga W/Z TIDAK berubah). Ketikan planner SELALU
+ * menang (aturan b.2 — hanya sel kosong yang diisi); nilai ter-seed tetap
+ * EDITABLE di worksheet. Kolom tanpa alokasi dibiarkan kosong (fail-closed).
+ */
+export function seedIamsarZtaFatigueValues(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): Record<string, string> | null {
+  const updates: Record<string, string> = {};
+  (results.zta?.columns ?? []).forEach((col, idx) => {
+    const c = idx + 1;
+    const hasAllocation = col.allocation != null;
+    const hasIdentity =
+      (store.values[`zta.c${c}.r1`] ?? '').trim() !== '' ||
+      (store.values[`zta.c${c}.r2`] ?? '').trim() !== '';
+    if (!hasAllocation && !hasIdentity) return;
+    const key = `zta.c${c}.r11`;
+    if ((store.values[key] ?? '').trim() !== '' || updates[key] !== undefined) return;
+    updates[key] = '1.0';
+  });
+  if (Object.keys(updates).length === 0) return null;
+  return { ...store.values, ...updates };
+}
+
+/**
+ * SEED KURVA POD TRIAL L-18 (lingkaran I/P baris 7/12/17): keputusan
+ * `eg.t{n}.mode` yang KOSONG di-seed default 'P' (Normal — 1−e^(−C), rumus
+ * tercetak pada form; kondisi kasus latihan umumnya bukan ideal) supaya
+ * rantai POS → best trial → Ao/Co/So mengalir tanpa ketikan ulang. Seed hanya
+ * bila Zta sudah tersedia (rantai trial hidup); lingkaran operator TIDAK
+ * pernah ditimpa (hanya kunci kosong).
+ */
+export function seedIamsarEgTrialModeValues(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): Record<string, string> | null {
+  const zta = results.eg?.ztaNm2 ?? null;
+  if (zta === null || zta <= 0) return null;
+  const updates: Record<string, string> = {};
+  ([1, 2, 3] as const).forEach((n) => {
+    const key = `eg.t${n}.mode`;
+    if ((store.values[key] ?? '').trim() !== '') return;
+    updates[key] = 'P';
+  });
+  if (Object.keys(updates).length === 0) return null;
+  return { ...store.values, ...updates };
+}
+
+/**
  * Rekomendasi S FINAL satu fasilitas — satu sumber untuk chip Pusat Keputusan,
  * patch aset, DAN auto-adopt lembar Alokasi Aset (laporan operator "nilai S
  * belum muncul"): W authoritative/lookup utama menang; alut udara TANPA

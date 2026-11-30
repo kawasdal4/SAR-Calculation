@@ -32,6 +32,9 @@ import {
   fillTextPlacement,
   fitFillText,
   helveticaBoldTextWidth,
+  FILL_BASELINE_OFFSET,
+  FILL_FONT_MIN,
+  FILL_PAD_LEFT,
 } from './styleGuide';
 import { activeAdwPassOf, buildAdwB7NoteSeed, fitNoteParts, type AdwNotePart } from './adwNotes';
 import { deriveDatumStartPos } from './datumAutoFill';
@@ -297,7 +300,20 @@ export function computeOverlayItems(
     text: string;
     derivedOnInput: boolean;
     size: number;
+    /** Kotak efektif (kotak asli + spill ke sel tetangga kosong sebaris). */
+    line: { x0: number; x1: number; y: number };
+    /** true bila kotak efektif lebih lebar dari kotak asli (teks rata kiri). */
+    spilled: boolean;
   }> = [];
+  // PASS 1 — teks efektif SEMUA field (juga yang kosong): dasar keputusan
+  // spill PASS 2 (kalibrasi B5-rev — laporan operator "warning perlu
+  // kalibrasi" pada nama sub-area/fasilitas L-1 yang lebih panjang dari
+  // kolom tercetak): isian input TANPA satuan boleh melebar ke kotak
+  // tetangga SEBARIS yang KOSONG (gap cetak ≤ 4 pt — hanya kolom tabel
+  // L-1; teks rata kiri agar tetap berangkat dari kotaknya). Teks tetangga
+  // yang terisi TIDAK pernah ditimpa; kotak ber-satuan tidak spill.
+  type PreCandidate = { field: IamsarFormField; text: string; derivedOnInput: boolean } | null;
+  const pres: PreCandidate[] = [];
   const fieldById = new Map(form.fields.map((f) => [f.id, f]));
   // KONDISI BERSIH (permintaan operator — setelah login / "Bersihkan Semua"):
   // store yang belum disentuh siapa pun → TANPA derivasi resolver, TANPA
@@ -307,11 +323,17 @@ export function computeOverlayItems(
   const pristine = store.pristine === true;
 
   for (const field of form.fields) {
-    if (field.kind === 'unbound') continue;
+    if (field.kind === 'unbound') {
+      pres.push(null);
+      continue;
+    }
     let text = '';
     let derivedOnInput = false;
     if (field.kind === 'input') {
-      if (!field.storeKey) continue;
+      if (!field.storeKey) {
+        pres.push(null);
+        continue;
+      }
       const raw = lookupValue(store, field.storeKey);
       // Nilai efektif = RESOLVER form (manual > fallback engine kolom tertentu)
       // — layar = template asli = ekspor satu sumber dengan resolver. Kasus
@@ -327,17 +349,59 @@ export function computeOverlayItems(
       const resolved = pristine ? '' : resolve(field, { store, results }).trim();
       const effective = resolved || raw.trim();
       derivedOnInput = raw.trim() === '' && resolved !== '';
-      if (!effective) continue; // aturan B.8 — kosong tidak menggambar
+      if (!effective) {
+        // aturan B.8 — kosong tidak menggambar (tetap tercatat kosong untuk spill)
+        pres.push(null);
+        continue;
+      }
       text = isCoordinateField(field)
         ? formatCoordDisplay(raw, coordinateAxis(field)).text || effective
         : effective;
     } else {
       text = pristine ? '' : resolve(field, { store, results });
-      if (!text) continue;
+      if (!text) {
+        pres.push(null);
+        continue;
+      }
     }
     text = sanitizeWinAnsiText(text);
+    pres.push({ field, text, derivedOnInput });
+  }
 
-    const boxW = field.line.x1 - field.line.x0;
+  // PASS 2 — kotak efektif (spill B5-rev) + fit + kandidat gambar.
+  const spillLineOf = (field: IamsarFormField, own: PreCandidate): { x0: number; x1: number; y: number } => {
+    if (!own || field.kind !== 'input' || field.noUnit !== true || !field.line) return field.line;
+    const row = form.fields.filter(
+      (f) => f.id !== field.id && f.page === field.page && f.line && Math.abs(f.line.y - field.line.y) < 0.5,
+    );
+    const filled = (f: IamsarFormField): boolean => pres.some((p) => p !== null && p.field === f);
+    let { x0, x1 } = field.line;
+    const right = row
+      .filter((f) => f.line.x0 >= field.line.x1 - 0.5 && f.line.x0 - field.line.x1 <= 4)
+      .sort((a, b) => a.line.x0 - b.line.x0);
+    let edge = x1;
+    for (const f of right) {
+      if (f.line.x0 - edge > 4 || filled(f)) break;
+      edge = Math.max(edge, f.line.x1);
+    }
+    x1 = Math.max(x1, edge);
+    const left = row
+      .filter((f) => f.line.x1 <= field.line.x0 + 0.5 && field.line.x0 - f.line.x1 <= 4)
+      .sort((a, b) => b.line.x1 - a.line.x1);
+    let edgeL = x0;
+    for (const f of left) {
+      if (edgeL - f.line.x1 > 4 || filled(f)) break;
+      edgeL = Math.min(edgeL, f.line.x1);
+    }
+    x0 = Math.min(x0, edgeL);
+    return x0 === field.line.x0 && x1 === field.line.x1 ? field.line : { x0, x1, y: field.line.y };
+  };
+
+  for (const own of pres) {
+    if (!own) continue;
+    const { field, text, derivedOnInput } = own;
+    const effLine = spillLineOf(field, own);
+    const boxW = effLine.x1 - effLine.x0;
     const fit = fitFillText(text, fillMaxWidth(boxW, field.noUnit === true));
     if (!fit.fits) {
       // aturan B.5 — jangan potong: tandai & lewati (peringatan di panel bawah)
@@ -350,20 +414,44 @@ export function computeOverlayItems(
       });
       continue;
     }
-    fillCandidates.push({ field, text, derivedOnInput, size: fit.size });
+    fillCandidates.push({
+      field,
+      text,
+      derivedOnInput,
+      size: fit.size,
+      line: effLine,
+      spilled: effLine !== field.line,
+    });
   }
 
   // Seragamkan besar semua huruf/angka di worksheet aktif mengikuti nilai
   // terkecil yang diperlukan salah satu isian. Ukur ulang lebar pada ukuran
   // bersama agar pemusatan layar dan ekspor tetap memakai geometri yang sama.
-  const worksheetFontSize = fillCandidates.length
-    ? Math.min(...fillCandidates.map((candidate) => candidate.size))
-    : null;
+  // Kalibrasi B5-rev: field yang mengecil DI BAWAH floor normal
+  // (FILL_FONT_MIN — teks lebih panjang dari kolom tercetak) TIDAK diseret
+  // ke ukuran bersama dan TIDAK menyeret field lain — dirender pada ukuran
+  // floor-nya sendiri (teks panjang tetap tampil tanpa memperkecil seluruh
+  // worksheet).
+  const normalCandidates = fillCandidates.filter((c) => c.size >= FILL_FONT_MIN);
+  const worksheetFontSize = normalCandidates.length
+    ? Math.min(...normalCandidates.map((candidate) => candidate.size))
+    : fillCandidates.length
+      ? Math.min(...fillCandidates.map((candidate) => candidate.size))
+      : null;
   if (worksheetFontSize !== null) {
     for (const candidate of fillCandidates) {
       const { field, text, derivedOnInput } = candidate;
-      const width = helveticaBoldTextWidth(text, worksheetFontSize);
-      const place = fillTextPlacement(field.line, width);
+      const size = candidate.size < FILL_FONT_MIN ? candidate.size : worksheetFontSize;
+      const width = helveticaBoldTextWidth(text, size);
+      // Kalibrasi B5-rev: teks yang SPILL ke sel tetangga kosong rata KIRI
+      // (berangkat dari kotak aslinnya — tidak melayang di kotak tetangga);
+      // teks lain tetap rata tengah kotak (aturan B.3/B.4).
+      const place = candidate.spilled
+        ? {
+            cx: candidate.line.x0 + FILL_PAD_LEFT + width / 2,
+            baselineY: candidate.line.y + FILL_BASELINE_OFFSET,
+          }
+        : fillTextPlacement(candidate.line, width);
       items.push({
         kind: 'text',
         role: field.kind === 'input' && !derivedOnInput ? 'input' : 'derived',
@@ -373,7 +461,7 @@ export function computeOverlayItems(
         cx: place.cx,
         baselineY: place.baselineY,
         text,
-        size: worksheetFontSize,
+        size,
         width,
         color: field.kind === 'input' && !derivedOnInput ? 'fill' : 'derived',
       });

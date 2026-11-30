@@ -335,8 +335,11 @@ describe('B5 — keputusan kalibrasi terkunci (gap cetak kosong terverifikasi)',
     const fit = fitFillText('12345', fillMaxWidth(227.0 - 187.18, true));
     expect(fit.fits).toBe(true);
     expect(fit.size).toBeGreaterThanOrEqual(FILL_FONT_MIN);
-    // Lebar lama 20,32 pt (B1) memang tidak muat — dokumentasi keputusan.
-    expect(fitFillText('12345', fillMaxWidth(20.32, true)).fits).toBe(false);
+    // Lebar lama 20,32 pt (B1) tidak muat pada floor normal 8,5 pt —
+    // kalibrasi B5-rev: tetap digambar tanpa dipotong pada floor absolut.
+    const oldFit = fitFillText('12345', fillMaxWidth(20.32, true));
+    expect(oldFit.fits).toBe(true);
+    expect(oldFit.size).toBeLessThanOrEqual(FILL_FONT_MIN);
   });
 
   test('Zta facility (r2-c2) diperlebar 450.10..483.10 — 6 karakter muat', () => {

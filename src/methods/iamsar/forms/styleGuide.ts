@@ -12,6 +12,16 @@
 export const FILL_FONT_SIZE = 11.5;
 /** Ukuran minimum (pt) sebelum field ditandai "perlu kalibrasi". */
 export const FILL_FONT_MIN = 8.5;
+/**
+ * Floor ABSOLUT pengecilan (pt) — keputusan kalibrasi B5-rev (laporan operator
+ * "warning perlu kalibrasi" pada nama sub-area/fasilitas L-1 yang lebih panjang
+ * dari kolom tercetak 23 pt, mis. "Sub-Area A", "HR-3604", "KN SAR Drupada"):
+ * aturan B.5 melarang pemotongan teks — sebelum menandai "perlu kalibrasi",
+ * teks tetap dikecilkan bertahap sampai FILL_FONT_ABS_MIN (masih terbaca di
+ * layar pada zoom wajar; ekspor PDF identik). Warning hanya bila bahkan pada
+ * ukuran ini teks masih tidak muat (kolom benar-benar tak cukup).
+ */
+export const FILL_FONT_ABS_MIN = 4.5;
 /** Langkah pengecilan bertahap (pt). */
 export const FILL_FONT_STEP = 0.25;
 /** Baseline isian di atas garis isian (pt). */
@@ -143,8 +153,11 @@ export interface FitFillResult {
 
 /**
  * Muat dalam kotak (aturan B.5): kecilkan bertahap FILL_FONT_STEP sampai
- * lebar teks ≤ maxW, minimum FILL_FONT_MIN. Bila tetap tidak muat →
- * fits=false (pemanggil menandai "perlu kalibrasi" — teks TIDAK dipotong).
+ * lebar teks ≤ maxW. Fase 1 turun sampai FILL_FONT_MIN (ukuran normal);
+ * fase 2 (kalibrasi B5-rev) terus turun sampai FILL_FONT_ABS_MIN agar teks
+ * PANJANG (nama sub-area/fasilitas) tetap tergambar tanpa dipotong —
+ * fits=false hanya bila bahkan pada floor absolut masih tidak muat
+ * (pemanggil menandai "perlu kalibrasi").
  */
 export function fitFillText(text: string, maxW: number): FitFillResult {
   let size = FILL_FONT_SIZE;
@@ -153,10 +166,10 @@ export function fitFillText(text: string, maxW: number): FitFillResult {
     if (width <= maxW) {
       return { size, width, fits: true, shrunk: size < FILL_FONT_SIZE };
     }
-    if (size - FILL_FONT_STEP < FILL_FONT_MIN) {
+    if (size - FILL_FONT_STEP < FILL_FONT_ABS_MIN) {
       return {
-        size: FILL_FONT_MIN,
-        width: helveticaBoldTextWidth(text, FILL_FONT_MIN),
+        size: FILL_FONT_ABS_MIN,
+        width: helveticaBoldTextWidth(text, FILL_FONT_ABS_MIN),
         fits: false,
         shrunk: true,
       };

@@ -89,7 +89,15 @@ function ztaColumnFields(): IamsarFormField[] {
     // +6 pt kanan (454.10..477.10 → 450.10..483.10) — gap cetak x 444..487
     // kosong untuk seluruh 13 baris (skrip batch5_calib.py); margin 4 pt ke
     // kolom c1 (444.10) & c3 (487.10). Entri ≤ 6 karakter muat ≥ 8,5 pt floor.
-    [421.10, 444.10], [450.10, 483.10], [487.10, 510.10], [520.10, 543.10], [553.10, 576.10],
+    // Keputusan kalibrasi B5-rev (laporan operator "warning perlu kalibrasi"
+    // pada isian teks L-1: "Sub-Area A", "HR-3604", "KN SAR Drupada"): kolom
+    // c1/c3/c4/c5 diperlebar ke gap cetak kosong di kanan/kirinya (x 444..450,
+    // 510..520, 543..553 kosong untuk seluruh 13 baris; margin ≥ 1 pt ke garis
+    // kolom tetangga; c5 memakai margin kanan halaman kosong s.d. 592) — c2
+    // TETAP pada keputusan B5 terkunci (450.10..483.10). Teks lebih panjang
+    // dari kolom kini muat dengan floor B5-rev (FILL_FONT_ABS_MIN) + spill ke
+    // sel tetangga kosong sebaris TANPA dipotong.
+    [421.10, 449.10], [450.10, 483.10], [487.10, 519.10], [520.10, 552.10], [553.10, 592.10],
   ];
   const labels: Record<string, string> = {
     r1: 'Search sub-area designation (teks)',

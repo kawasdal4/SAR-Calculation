@@ -17,10 +17,10 @@
  *    ujung dd; ujung da/d d diberi label koordinat akhir glide (B14).
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Compass, AlertTriangle, CheckCircle2, Ruler } from 'lucide-react';
+import { Compass, AlertTriangle, CheckCircle2, Ruler, PanelRightOpen, X } from 'lucide-react';
 import { type LatLng, type Vector } from '@/lib/sar/sarCalculations';
 import {
   buildAdwUpsPlot,
@@ -103,6 +103,9 @@ export default function AdwUpsSheet({
   variant = 'card',
   paper = 'a4',
 }: AdwUpsSheetProps) {
+  // PANEL nilai/legenda mengambang (permintaan operator "UPS full container,
+  // tanpa tulisan di sampingnya") — overlay di atas lembar, default tertutup.
+  const [panelOpen, setPanelOpen] = useState(false);
   const plot = useMemo(
     () =>
       datum
@@ -779,20 +782,43 @@ export default function AdwUpsSheet({
               <CheckCircle2 className="h-3.5 w-3.5" />
               Vektor aman di lembar
             </span>
+            <button
+              type="button"
+              onClick={() => setPanelOpen((open) => !open)}
+              title="Panel nilai, skala & legenda (overlay di atas lembar)"
+              aria-label="Buka/tutup panel nilai & legenda"
+              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-semibold ${panelOpen ? 'border-sky-700 bg-sky-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}
+            >
+              <PanelRightOpen className="h-3.5 w-3.5" />
+              Panel
+            </button>
             <SheetPrintMenu targetId="adw-ups" docTitle="UPS Digital ADW" />
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 flex flex-col xl:flex-row items-center gap-6 justify-center">
-        {/* Lembar UPS digital */}
+      <CardContent className="p-4 flex flex-col items-center gap-0 justify-center">
+        {/* Lembar UPS digital — FULL CONTAINER (permintaan operator "tanpa
+            tulisan/text lain di sampingnya"): panel nilai/legenda jadi overlay
+            mengambang DI ATAS lembar, dibuka lewat tombol di header. */}
+        <div className="relative w-full screen-only">
         {renderSheet(
-          'relative w-full max-w-[720px] overflow-hidden rounded-xl border border-slate-400 shadow-inner bg-white',
+          'relative w-full overflow-hidden rounded-xl border border-slate-400 shadow-inner bg-white',
           { width: '100%', height: 'auto' },
         )}
-
+        {panelOpen && (
+        <div className="absolute inset-y-2 right-2 z-20 w-[330px] max-w-[88%] overflow-y-auto bg-white/97 rounded-lg border border-slate-300 shadow-xl p-2.5 pr-8 space-y-3">
+          <button
+            type="button"
+            onClick={() => setPanelOpen(false)}
+            title="Tutup panel nilai & legenda"
+            aria-label="Tutup panel nilai & legenda"
+            className="absolute right-1.5 top-1.5 z-10 p-1.5 rounded bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 shadow-2xs"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         {/* Panel nilai dan legenda */}
-        <div className="w-full xl:w-80 space-y-4">
+        <div className="space-y-4">
           <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-2">
             <h4 className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">Nilai yang digambar (panduan bagian 3)</h4>
             <dl className="space-y-1.5 text-[10px]">
@@ -894,6 +920,9 @@ export default function AdwUpsSheet({
               <div className="flex items-center gap-1.5"><span className="text-emerald-700 font-bold">✕</span> Datum X (A2)</div>
             </div>
           </div>
+        </div>
+        </div>
+        )}
         </div>
 
         {variant === 'card' && (

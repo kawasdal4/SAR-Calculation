@@ -23,6 +23,8 @@ import {
   seedIamsarSearchAltitudeValues,
   seedIamsarZtaIdentityValues,
   seedIamsarWddSplitValues,
+  seedIamsarZtaFatigueValues,
+  seedIamsarEgTrialModeValues,
 } from '@/methods/iamsar/decisionAutoFill';
 
 export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: IamsarEngineResults } {
@@ -75,15 +77,22 @@ export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: Iam
     // SEED IDENTITAS L-1 (r1 designation / r2 facility dari alokasi yang sudah
     // dipasangkan engine — laporan operator "worksheet Zta ada yang masih
     // kosong") + SEED PEMECAHAN L-4 (5.a/5.b = Zta/2 — laporan operator
-    // "worksheet Datum Diverging ada yang masih kosong"). Ketiganya MURNI
-    // hanya-mengisi-kolom-kosong; ketikan planner tidak pernah ditimpa.
-    // Seed dirantai: hasil seed sebelumnya jadi dasar seed berikutnya.
+    // "worksheet Datum Diverging ada yang masih kosong") + SEED FATIGUE L-1
+    // (r11 = 1.0 default editable — laporan operator "worksheet Zta masih ada
+    // yang kosong; kalau fresh berarti nilainya 1.0") + SEED KURVA POD TRIAL
+    // L-18 (eg.tN.mode default 'P' — rantai POS/best/Ao/Co/So mengalir).
+    // Semuanya MURNI hanya-mengisi-kolom-kosong; ketikan planner tidak pernah
+    // ditimpa. Seed dirantai: hasil seed sebelumnya jadi dasar seed berikutnya.
     let values: Record<string, string> | null = seeded;
     const storeFor = () => ({ ...store, values: values ?? store.values });
     const identitySeeded = seedIamsarZtaIdentityValues(storeFor(), results);
     if (identitySeeded) values = identitySeeded;
     const wddSeeded = seedIamsarWddSplitValues(storeFor(), results);
     if (wddSeeded) values = wddSeeded;
+    const fatigueSeeded = seedIamsarZtaFatigueValues(storeFor(), results);
+    if (fatigueSeeded) values = fatigueSeeded;
+    const egModeSeeded = seedIamsarEgTrialModeValues(storeFor(), results);
+    if (egModeSeeded) values = egModeSeeded;
     if (values) saveIamsarFormStore({ ...store, values });
   }, [store, results, assetAlloc]);
 

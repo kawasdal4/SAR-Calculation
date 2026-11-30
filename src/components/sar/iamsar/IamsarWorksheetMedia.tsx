@@ -810,9 +810,6 @@ export default function IamsarWorksheetMedia({
                         pw={overlay.aero.parachuteWindVector ?? undefined}
                         pp={overlay.aero.parachuteResultVector ?? undefined}
                       />
-                      <p className="text-[8px] text-slate-500">
-                        Di bawah: lembar UPS scan template asli — alat bantu plotting manual.
-                      </p>
                     </div>
                   ) : (
                     <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[8px] text-amber-900">

@@ -22,6 +22,8 @@ import {
   ZoomOut,
   Layers,
   Info,
+  PanelRightOpen,
+  X,
 } from 'lucide-react';
 import { type LatLng, type Vector } from '@/lib/sar/sarCalculations';
 import { latLonToUPS } from '@/lib/sar/upsGrid';
@@ -336,6 +338,10 @@ export default function IamsarUpsSheet({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [showCoordsBadge, setShowCoordsBadge] = useState(true);
+  // PANEL PLOT mengambang (permintaan operator "UPS full container, tanpa
+  // tulisan di sampingnya"): kontrol plot manual & daftar posisi menjadi
+  // overlay di atas lembar — tertutup secara default.
+  const [panelOpen, setPanelOpen] = useState(false);
 
   // Layar penuh: seluruh kartu UPS (header + lembar + panel titik) memenuhi viewport.
   const { ref: fsRef, isFullscreen, toggle: toggleFullscreen } = useFullscreen<HTMLDivElement>();
@@ -687,7 +693,7 @@ export default function IamsarUpsSheet({
           </div>
         </CardHeader>
 
-        <CardContent className={`flex flex-col xl:flex-row items-center gap-6 justify-center ${isFullscreen ? 'flex-1 min-h-0 w-full p-0' : 'p-4'}`}>
+        <CardContent className={`flex flex-col items-center gap-0 justify-center ${isFullscreen ? 'flex-1 min-h-0 w-full p-0' : 'p-4'}`}>
           {/* Lembar UPS interaktif (screen) — saat layar penuh memenuhi viewport
               tanpa rasio terkunci; SVG viewBox (xMidYMid meet) menjaga proporsi
               lembar sehingga selalu maksimal dan tidak gepeng. */}
@@ -703,7 +709,7 @@ export default function IamsarUpsSheet({
                 // FIT TO PAPER (laporan operator "belum auto scale fit"): kartu
                 // preview diperbesar mengikuti lebar kolom yang tersedia —
                 // lembar mengisi area pandang, bukan terkunci 620px.
-                : 'rounded-xl border border-slate-400 shadow-inner w-full max-w-[900px]'
+                : 'rounded-xl border border-slate-400 shadow-inner w-full'
             }`}
             style={isFullscreen ? undefined : { aspectRatio: `${VB_WIDTH} / ${VB_HEIGHT}` }}
           >
@@ -763,6 +769,15 @@ export default function IamsarUpsSheet({
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
+              <button
+                type="button"
+                onClick={() => setPanelOpen((open) => !open)}
+                title="Panel plot & posisi terplot (overlay di atas lembar)"
+                aria-label="Buka/tutup panel plot"
+                className={`p-1.5 border-l border-slate-200 ${panelOpen ? 'bg-sky-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+              >
+                <PanelRightOpen className="h-3.5 w-3.5" />
+              </button>
               {isFullscreen && (
                 <>
                   <button
@@ -786,11 +801,25 @@ export default function IamsarUpsSheet({
                 </>
               )}
             </div>
-          </div>
-
-          {/* Positions List & Coordinates — disembunyikan saat layar penuh:
-              hanya lembar UPS beserta vektornya yang tampil. */}
-          <div className={`screen-only w-full xl:w-80 space-y-4 ${isFullscreen ? 'hidden' : ''}`}>
+          {/* PANEL PLOT mengambang (permintaan operator "semua tampilan UPS
+              full container, jangan sampai ada tulisan/text lain di sampingnya"):
+              seluruh kontrol plot manual, daftar posisi terplot, dan petunjuk
+              pindah ke overlay DI ATAS lembar — bisa dibuka/tutup; tertutup
+              secara default sehingga lembar UPS tampil penuh bersih. */}
+          {panelOpen && (
+          <div
+            className="screen-only print:hidden absolute inset-y-2 right-2 z-20 w-[330px] max-w-[88%] overflow-y-auto bg-white/97 rounded-lg border border-slate-300 shadow-xl p-2.5 pr-8 space-y-3"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPanelOpen(false)}
+              title="Tutup panel plot (lembar UPS penuh)"
+              aria-label="Tutup panel plot"
+              className="absolute right-1.5 top-1.5 z-10 p-1.5 rounded bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 shadow-2xs"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
             <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-3">
               <h4 className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">Plot titik dan rute UPS</h4>
               <div className="rounded border border-slate-200 bg-slate-50 p-2">
@@ -951,22 +980,20 @@ export default function IamsarUpsSheet({
               </ul>
             </div>
           </div>
+          )}
+          </div>
 
-          {/* Blok cetak fluid (Ctrl+P bawaan): lembar + header ringkas */}
+          {/* Blok cetak fluid (Ctrl+P bawaan): HANYA lembar UPS penuh —
+              tanpa header/tulisan lain (permintaan operator "full container,
+              tanpa tulisan di sampingnya"); skala = span aktif (auto fit). */}
           <div className="print-only print-companion-page w-full">
-            <UpsPrintHeader
-              title={title}
-              spanNm={UPS_ROSE_SPAN_MIN}
-              centerLat={centerLat}
-              centerLon={centerLon}
-            />
             <UpsSheetView
               centerLat={centerLat}
               centerLon={centerLon}
               displayPoints={displayPoints}
               vectorSegs={vectorSegs}
               searchArea={searchArea}
-              spanNm={UPS_ROSE_SPAN_MIN}
+              spanNm={spanNm}
               variant="print"
               showLabels
               fit="auto"
@@ -987,6 +1014,7 @@ export default function IamsarUpsSheet({
           vectorSegs={vectorSegs}
           searchArea={searchArea}
           maxDistanceNm={maxDistanceNm}
+          spanNm={spanNm}
         />,
         document.body,
       )}
@@ -1030,8 +1058,14 @@ function UpsSheetView({
   spanNm,
 }: UpsSheetViewProps) {
   const isPrint = variant === 'print';
-  // Cetak selalu memakai skala asli lembar agar sesuai tick cetak VP-OS.
-  const effectiveSpan = isPrint ? UPS_ROSE_SPAN_MIN : spanNm;
+  // AUTO SCALE FIT-TO-PAPER (laporan operator "template Asli, vektor harus
+  // auto scale, fit to paper size — sekarang terlalu kecil"): SEMUA variant
+  // memakai skala span aktif hasil auto skala (analisis jarak terjauh soal
+  // kasus) — vektor mengisi radius rose di layar DAN di kertas. Tick skala
+  // adaptif magenta ikut menyesuaikan, jadi lembar tetap terbaca pada skala
+  // aktif (tick cetak abu-abu scan VP-OS 60' tetap tersedia sebagai fan
+  // pembanding — instruksi lembar).
+  const effectiveSpan = spanNm;
   const pxPerNm = UPS_ROSE_R / effectiveSpan; // 1 NM = 1 menit busur
   const k = isPrint ? 2 : 1; // pengali ketebalan/ukuran untuk cetak
 
@@ -1514,31 +1548,6 @@ function UpsSheetView({
    Header & blok cetak UPS
    ========================================================================== */
 
-function UpsPrintHeader({
-  title,
-  centerLat,
-  centerLon,
-}: {
-  title: string;
-  spanNm: number;
-  centerLat: number;
-  centerLon: number;
-}) {
-  return (
-    <div className="mb-2 border-b-2 border-slate-800 pb-1.5 flex items-end justify-between gap-4">
-      <div>
-        <p className="text-[13pt] font-bold text-slate-900 leading-tight">{title}</p>
-        <p className="text-[8pt] text-slate-600 font-mono">
-          Mid-Latitude {formatDmsFull(centerLat, 'lat')} · Central Meridian {formatDmsFull(centerLon, 'lng')}
-        </p>
-      </div>
-      <p className="text-[8pt] font-mono text-slate-700 text-right">
-        Skala asli lembar: 1 tick = 1′ = 1 NM<br />Radius rose 60 NM · VP-OS Celestaire (scan asli)
-      </p>
-    </div>
-  );
-}
-
 interface UpsPrintPortalProps {
   paper: 'a3' | 'a4';
   title: string;
@@ -1548,6 +1557,8 @@ interface UpsPrintPortalProps {
   vectorSegs: UpsVectorSeg[];
   searchArea: UpsSearchArea | null;
   maxDistanceNm: number;
+  /** Skala aktif (auto skala kasus) — vektor fit-to-paper. */
+  spanNm: number;
 }
 
 function UpsPrintPortalBlock({
@@ -1557,6 +1568,7 @@ function UpsPrintPortalBlock({
   displayPoints,
   vectorSegs,
   searchArea,
+  spanNm,
 }: UpsPrintPortalProps) {
   const [wmm, hmm] = paperContentMm(paper);
   // Cetak HANYA satu lembar UPS penuh (permintaan pengguna): tanpa header,
@@ -1584,7 +1596,7 @@ function UpsPrintPortalBlock({
         displayPoints={displayPoints}
         vectorSegs={vectorSegs}
         searchArea={searchArea}
-        spanNm={UPS_ROSE_SPAN_MIN}
+        spanNm={spanNm}
         variant="print"
         showLabels
         fit="explicit"

@@ -21,6 +21,9 @@ import {
   iamsarChainFeed,
   iamsarZtaFilledColumnMax,
   iamsarZtaSheetCount,
+  iamsarEgCellAreaEffective,
+  iamsarEgTrialAreaEffective,
+  iamsarEgTrialPocEffective,
   lookupComputed,
   lookupValue,
 } from '@/lib/sar/iamsarFormState';
@@ -321,6 +324,24 @@ export function resolveL18FieldValue(field: IamsarFormField, ctx: IamsarResolveC
       const sNm = results.eg.sByColumn[parseInt(sColM[1], 10) - 1];
       if (sNm != null && sNm > 0) return fmt(sNm, 2);
     }
+    // BARIS 4/5/10/15 & 8/13/18 L-18 — DERIVASI trial (laporan operator
+    // "worksheet Ea masih ada nilai yang kosong"): nilai efektif DENGAN
+    // HELPER YANG SAMA dengan input engine (iamsarFormState — aturan B.10,
+    // tampilan = engine): baris 4 area sel = W×H; baris 5/10/15 area trial =
+    // target tercetak (Zt, 2×Zt, 0.67×Zt); baris 8/13/18 POC dari peta
+    // standar App. M aktif. Ketikan operator/AI selalu menang (b.2 —
+    // precedensi sudah ditangani di dalam helper).
+    const egZtaVal = results.eg?.ztaNm2 ?? null;
+    if (field.id === '5-a1' || field.id === '10-a2' || field.id === '15-a3') {
+      const trial: 1 | 2 | 3 = field.id === '5-a1' ? 1 : field.id === '10-a2' ? 2 : 3;
+      const derived = iamsarEgTrialAreaEffective(store, egZtaVal, trial);
+      if (derived !== '') return derived;
+    }
+    if (field.id === '8-poc1' || field.id === '13-poc2' || field.id === '18-poc3') {
+      const trial: 1 | 2 | 3 = field.id === '8-poc1' ? 1 : field.id === '13-poc2' ? 2 : 3;
+      const derived = iamsarEgTrialPocEffective(store, egZtaVal, trial);
+      if (derived !== '') return derived;
+    }
     // Trial/kolom L-18 lain tak punya derivasi → tetap kosong tanpa rekaan.
     return '';
   }
@@ -354,7 +375,9 @@ export function resolveL18FieldValue(field: IamsarFormField, ctx: IamsarResolveC
     case '1-zta':
       return lookupComputed(store, 'eg.1', fmt(eg.ztaNm2));
     case '4-cell':
-      return lookupComputed(store, 'eg.4', '');
+      // Baris 4 — area satu sel = lebar × tinggi (baris 3); helper sama dengan
+      // input engine (aturan B.10). Manual eg.cellArea menang.
+      return lookupComputed(store, 'eg.4', iamsarEgCellAreaEffective(store));
     case '21-ao':
       return lookupComputed(store, 'eg.21', fmt(eg.aoNm2));
     case '22-co':

@@ -41,6 +41,7 @@ import {
   contrastOnWhite,
   FILL_COLOR,
   FILL_COLOR_DERIVED,
+  FILL_FONT_ABS_MIN,
   FILL_FONT_SIZE,
   FILL_FONT_MIN,
 } from '../../src/methods/iamsar/forms/styleGuide';
@@ -145,13 +146,20 @@ describe('R2-2 — aturan B.3/B.4/E.6(iii)-(v): penempatan & jarak', () => {
   test('(iv) ukuran font dalam [8.5, 11.5] pt; tidak ada item tak muat tanpa peringatan', () => {
     for (const it of items) {
       if (it.kind !== 'text') continue;
-      expect(it.size).toBeGreaterThanOrEqual(FILL_FONT_MIN);
+      // Kalibrasi B5-rev: teks yang lebih panjang dari kolom tercetak boleh
+      // turun sampai floor absolut FILL_FONT_ABS_MIN (tetap tergambar tanpa
+      // dipotong); di atas itu tetap dalam [FILL_FONT_MIN, FILL_FONT_SIZE].
+      expect(it.size).toBeGreaterThanOrEqual(FILL_FONT_ABS_MIN);
       expect(it.size).toBeLessThanOrEqual(FILL_FONT_SIZE);
     }
-    // fitFillText: tidak muat pada minimum → fits=false (pemanggil mewajibkan peringatan)
-    const tooLong = fitFillText('9'.repeat(24), fillMaxWidth(70));
+    // fitFillText: tidak muat pada floor absolut → fits=false (pemanggil
+    // mewajibkan peringatan). '9'.repeat(24) muat pada 4,5 pt; 30 digit tidak.
+    const longButFits = fitFillText('9'.repeat(24), fillMaxWidth(70));
+    expect(longButFits.fits).toBe(true);
+    expect(longButFits.size).toBe(FILL_FONT_ABS_MIN);
+    const tooLong = fitFillText('9'.repeat(30), fillMaxWidth(70));
     expect(tooLong.fits).toBe(false);
-    expect(tooLong.size).toBe(FILL_FONT_MIN);
+    expect(tooLong.size).toBe(FILL_FONT_ABS_MIN);
   });
 });
 

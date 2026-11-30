@@ -188,7 +188,10 @@ describe('Overlay K-2', () => {
 
   test('teks yang tidak muat → warning perlu kalibrasi, tidak dipotong', () => {
     const s = buildWs1Snapshot(sampleInput());
-    s.lkp = 'S'.repeat(80);
+    // Kalibrasi B5-rev: teks panjang dikecilkan sampai floor absolut
+    // (FILL_FONT_ABS_MIN) sebelum dilaporkan — 400 karakter pasti melebihi
+    // kotak pada floor absolut mana pun.
+    s.lkp = 'S'.repeat(400);
     const { items, warnings } = computeOverlayItems(AUSSAR_WS1_FORM, s, AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.ws1].resolve);
     expect(items.some((it) => it.kind === 'text' && it.fieldId === 'lkp')).toBe(false);
     expect(warnings.length).toBe(1);
@@ -273,11 +276,11 @@ describe('Registry K-3 (WS2) & K-9 (WS8) + adapter', () => {
     expect(items.some((it) => it.fieldId === 'wu500')).toBe(true);
     expect(items.some((it) => it.fieldId === 'optD4.a')).toBe(true);
     // UI klasik menampilkan P opsi (A/B/C/D) sebagai float mentah readFigureI12
-    // (mis. "56.148891326482506%") — overlay setia mencerminkan; string panjang
-    // itu melebihi slot → dilaporkan "perlu kalibrasi" (aturan B.5, tidak
-    // dipotong). Temuan ini dilaporkan ke pemilik (usulan: toFixed(2) di klasik).
-    expect(items.some((it) => it.fieldId === 'optD4.p')).toBe(false);
-    expect(warnings.some((w) => w.fieldId === 'optD4.p')).toBe(true);
+    // (mis. "56.148891326482506%") — overlay setia mencerminkan. Kalibrasi
+    // B5-rev: string panjang itu dikecilkan sampai floor absolut dan TETAP
+    // digambar tanpa dipotong (tidak lagi dilaporkan "perlu kalibrasi").
+    expect(items.some((it) => it.fieldId === 'optD4.p')).toBe(true);
+    expect(warnings.some((w) => w.fieldId === 'optD4.p')).toBe(false);
   });
 
   test('WS2: lembar kosong → snapshot terisi nol, tanpa crash', () => {

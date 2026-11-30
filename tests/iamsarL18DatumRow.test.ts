@@ -18,7 +18,7 @@ import { IAMSAR_L18_FORM } from '../src/methods/iamsar/forms/l18';
 import { resolveL18FieldValue } from '../src/methods/iamsar/forms/lResolvers';
 import { deriveIamsarDatumTimeDtg } from '../src/methods/iamsar/forms/identityHeader';
 import { computeOverlayItems, formatDmsDisplay } from '../src/methods/iamsar/forms/overlay';
-import { fitFillText, fillMaxWidth } from '../src/methods/iamsar/forms/styleGuide';
+import { fitFillText, fillMaxWidth, FILL_FONT_MIN } from '../src/methods/iamsar/forms/styleGuide';
 import { computeMarineDatum } from '../src/methods/iamsar/datum';
 import { IAMSAR_WS1_DEFAULTS, buildMarineDatumInput } from '../src/lib/sar/iamsarWs1State';
 import {
@@ -154,9 +154,12 @@ describe('Time baris Datum L-18 — waktu saja "HHMM Z" (permintaan operator)', 
     const boxW = field.line.x1 - field.line.x0;
     const fit = fitFillText('190700 Z', fillMaxWidth(boxW, field.noUnit === true));
     expect(fit.fits).toBe(true);
-    // Format panjang "MMDD.HHMM Z" memang tidak muat — kini DTG dipakai.
+    // Format panjang "MMDD.HHMM Z" tidak muat pada floor normal 8,5 pt —
+    // kalibrasi B5-rev: tetap digambar tanpa dipotong pada floor absolut
+    // FILL_FONT_ABS_MIN (4,5 pt).
     const longFit = fitFillText('1119.0700 Z', fillMaxWidth(boxW, field.noUnit === true));
-    expect(longFit.fits).toBe(false);
+    expect(longFit.fits).toBe(true);
+    expect(longFit.size).toBeLessThanOrEqual(FILL_FONT_MIN);
   });
 });
 

@@ -946,6 +946,94 @@ export function iamsarEgWReadback(store: IamsarFormStore, zta: IamsarZtaResult):
   return w != null ? String(w) : '';
 }
 
+/* ============================================================================
+ * DERIVASI OTOMATIS L-18/L-19 (laporan operator "worksheet Ea masih ada
+ * nilai yang kosong") — nilai efektif trial 1/2/3 dengan precedensi b.2:
+ * ketikan operator/AI SELALU menang; derivasi hanya mengisi kotak kosong.
+ * Sumber rumus = instruksi TERCETAK form (hlm 404):
+ *  - baris 4 — area satu sel ac = lebar × tinggi (baris 3);
+ *  - baris 5 — A1t ≈ Zt × jumlah sel (target C1 = Zt/A1t ≈ 1.0 → A1t ≈ Zt);
+ *  - baris 10 — A2t = 2 × Zt (target C2 ≈ 0.5);
+ *  - baris 15 — A3t = 0.67 × Zt (target C3 ≈ 1.5);
+ *  - baris 8/13/18 — POC trial: dari PETA PROBABILITAS standar App. M yang
+ *    AKTIF (keputusan operator `ev.chain.map.grid`) — trial mencakup k =
+ *    A_t/ac sel; POC = Σ POC awal k sel ber-POC TERtinggi (praktik standar
+ *    SAR: pencarian berangkat dari sel probabilitas tertinggi). Tanpa peta
+ *    aktif → '' (fail-closed, tanpa angka rekaan — POC adalah data peta).
+ * Nilai efektif DIPAKAI SAMA oleh engine (buildIamsarResults) dan resolver
+ * tampilan (lResolvers) — aturan B.10 (tampilan = engine).
+ * ========================================================================== */
+
+/** Faktor target coverage tercetak L-18 per trial (1/2/3): Zt, 2×Zt, 0.67×Zt. */
+const IAMSAR_EG_TRIAL_AREA_FACTOR: Record<1 | 2 | 3, number> = { 1: 1, 2: 2, 3: 0.67 };
+
+/** Nilai efektif baris 4 L-18 — area satu sel (ac, NM²): manual `eg.cellArea` > lebar × tinggi. */
+export function iamsarEgCellAreaEffective(store: IamsarFormStore): string {
+  const manual = lookupValue(store, 'eg.cellArea').trim();
+  if (manual !== '') return manual;
+  const w = parseFloat(lookupValue(store, 'eg.cellW').trim());
+  const h = parseFloat(lookupValue(store, 'eg.cellH').trim());
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return '';
+  return (Math.round(w * h * 100) / 100).toFixed(2);
+}
+
+/**
+ * Nilai efektif area trial ke-n L-18 (NM²): manual `eg.t{n}.area` > target
+ * tercetak (Zt × {1, 2, 0.67}; 2 desimal). ztaVal null/≤ 0 → ''.
+ */
+export function iamsarEgTrialAreaEffective(
+  store: IamsarFormStore,
+  ztaVal: number | null,
+  trial: 1 | 2 | 3,
+): string {
+  const manual = lookupValue(store, `eg.t${trial}.area`).trim();
+  if (manual !== '') return manual;
+  if (ztaVal === null || !Number.isFinite(ztaVal) || ztaVal <= 0) return '';
+  const area = ztaVal * IAMSAR_EG_TRIAL_AREA_FACTOR[trial];
+  return (Math.round(area * 100) / 100).toFixed(2);
+}
+
+/**
+ * Nilai efektif POC trial ke-n L-18: manual `eg.t{n}.poc` > peta standar
+ * App. M aktif (Σ POC awal k sel teratas, k = round(A_t/ac), clamp 1..n_sel).
+ * Tanpa peta/area sel → '' (fail-closed).
+ */
+export function iamsarEgTrialPocEffective(
+  store: IamsarFormStore,
+  ztaVal: number | null,
+  trial: 1 | 2 | 3,
+): string {
+  const manual = lookupValue(store, `eg.t${trial}.poc`).trim();
+  if (manual !== '') return manual;
+  const letter = lookupValue(store, 'ev.chain.map.grid').trim().toUpperCase();
+  if (!letter || ztaVal === null || !Number.isFinite(ztaVal) || ztaVal <= 0) return '';
+  const areaStr = iamsarEgTrialAreaEffective(store, ztaVal, trial);
+  const cellStr = iamsarEgCellAreaEffective(store);
+  const area = parseFloat(areaStr);
+  const ac = parseFloat(cellStr);
+  if (!Number.isFinite(area) || !Number.isFinite(ac) || ac <= 0) return '';
+  const grid = iamsarProbMapGrid(letter);
+  if (!grid || grid.cells.length === 0) return '';
+  const k = Math.min(grid.cells.length, Math.max(1, Math.round(area / ac)));
+  const topPct = grid.cells
+    .map((c) => c.pct)
+    .sort((a, b) => b - a)
+    .slice(0, k)
+    .reduce((s, p) => s + p, 0);
+  const poc = topPct / 100;
+  return (Math.round(poc * 1000) / 1000).toFixed(3);
+}
+
+/**
+ * Keputusan kurva POD trial ke-n L-18 (lingkaran I/P): manual `eg.t{n}.mode`
+ * > default 'P' (Normal — 1−e^(−C), rumus tercetak pada form; kondisi kasus
+ * latihan umumnya bukan ideal). Ketikan/lingkaran operator tetap menang.
+ */
+export function iamsarEgTrialModeEffective(store: IamsarFormStore, trial: 1 | 2 | 3): 'I' | 'P' {
+  const manual = lookupValue(store, `eg.t${trial}.mode`).trim().toUpperCase();
+  return manual === 'I' ? 'I' : 'P';
+}
+
 function ztaColumnInputs(
   store: IamsarFormStore,
   ctx: {
@@ -1424,16 +1512,26 @@ export function buildIamsarResults(
   });
 
   // 11) EA generalized (L-18/L-19)
+  // DERIVASI trial 1/2/3 (laporan operator "worksheet Ea masih ada nilai yang
+  // kosong") — nilai efektif b.2 (manual menang) dari helper di atas: baris 4
+  // area sel = W×H; baris 5/10/15 area trial = target tercetak (Zt, 2×Zt,
+  // 0.67×Zt); baris 8/13/18 POC dari peta standar App. M aktif; kurva POD
+  // default 'P' bila operator belum melingkari. Tampilan resolver memakai
+  // helper YANG SAMA (aturan B.10 — tampilan = engine).
+  const egZtaVal = zta.ztaNm2 ?? (() => {
+    const v = parseFloat(lookupValue(store, 'eg.zta').trim());
+    return Number.isFinite(v) && v > 0 ? v : null;
+  })();
   const eg = computeIamsarEaGeneralized({
     ztaNm2: zta.ztaNm2 !== null ? String(zta.ztaNm2) : lookupValue(store, 'eg.zta'),
     cellW: lookupValue(store, 'eg.cellW'),
     cellH: lookupValue(store, 'eg.cellH'),
-    cellArea: lookupValue(store, 'eg.cellArea'),
-    trials: [
-      { area: lookupValue(store, 'eg.t1.area'), poc: lookupValue(store, 'eg.t1.poc'), mode: (lookupValue(store, 'eg.t1.mode') as 'I' | 'P' | '') || '' },
-      { area: lookupValue(store, 'eg.t2.area'), poc: lookupValue(store, 'eg.t2.poc'), mode: (lookupValue(store, 'eg.t2.mode') as 'I' | 'P' | '') || '' },
-      { area: lookupValue(store, 'eg.t3.area'), poc: lookupValue(store, 'eg.t3.poc'), mode: (lookupValue(store, 'eg.t3.mode') as 'I' | 'P' | '') || '' },
-    ],
+    cellArea: iamsarEgCellAreaEffective(store),
+    trials: ([1, 2, 3] as const).map((n) => ({
+      area: iamsarEgTrialAreaEffective(store, egZtaVal, n),
+      poc: iamsarEgTrialPocEffective(store, egZtaVal, n),
+      mode: iamsarEgTrialModeEffective(store, n),
+    })),
     bestChosen: lookupValue(store, 'eg.best'),
     // Baris 23 — W baca-balik baris 12 worksheet Zta (wiring antar worksheet,
     // permintaan operator "user tidak perlu cari-cari nilai di table"):
