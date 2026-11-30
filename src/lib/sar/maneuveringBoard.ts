@@ -36,7 +36,12 @@ export function polarToCartesian(
   ringPixelSpacing: number
 ): { x: number; y: number } {
   const rad = (dirDeg * Math.PI) / 180;
-  const radiusPixels = (magnitude / Math.max(0.1, scaleUnitsPerRing)) * ringPixelSpacing;
+  // TANPA clamp 0.1 (bug laporan operator "plot MOBO terlalu kecil, tidak
+  // auto scale fit"): clamp lama memaksa skala minimal 0.1/ring sehingga
+  // rantai kecil dengan skala auto sub-1 (mis. 0.05) digambar pada fraksi
+  // panjang seharusnya (auto 0.05 → 50%, auto 0.01 → 10% radius). Guard
+  // hanya mencegah pembagian nol — skala efektif = skala pilihan penuh.
+  const radiusPixels = (magnitude / Math.max(1e-6, scaleUnitsPerRing)) * ringPixelSpacing;
   const x = radiusPixels * Math.sin(rad);
   const y = -radiusPixels * Math.cos(rad);
   return { x, y };

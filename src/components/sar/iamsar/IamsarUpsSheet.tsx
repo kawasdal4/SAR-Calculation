@@ -700,7 +700,10 @@ export default function IamsarUpsSheet({
             className={`screen-only relative bg-white overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center ${
               isFullscreen
                 ? 'w-full h-full flex-1 min-h-0 max-w-none rounded-none'
-                : 'rounded-xl border border-slate-400 shadow-inner w-full max-w-[620px]'
+                // FIT TO PAPER (laporan operator "belum auto scale fit"): kartu
+                // preview diperbesar mengikuti lebar kolom yang tersedia —
+                // lembar mengisi area pandang, bukan terkunci 620px.
+                : 'rounded-xl border border-slate-400 shadow-inner w-full max-w-[900px]'
             }`}
             style={isFullscreen ? undefined : { aspectRatio: `${VB_WIDTH} / ${VB_HEIGHT}` }}
           >
@@ -1039,6 +1042,38 @@ function UpsSheetView({
 
   const pointPixels = displayPoints.map((p) => ({ ...p, ...toPx(p.pos) }));
 
+  // ---- Penempatan badge titik anti-tumpuk (laporan operator "label masih
+  // berantakan" — beberapa titik berdekatan di tengah lembar membuat badge
+  // Incident/LKP/Datum bertumpuk): badge disusun vertikal — offset 0 lalu
+  // bergantian ±1 langkah, ±2 langkah … diambil kandidat pertama yang kotaknya
+  // bebas tabrakan terhadap badge yang sudah ditempatkan. Hasil dipakai juga
+  // sebagai obstacle statis untuk label vektor agar tidak saling menutup.
+  const badgeText = (p: { short?: string; label: string }) => p.short ?? p.label;
+  const BADGE_H = isPrint ? 44 * 1.3 : 64;
+  const badgeW = (text: string) => (isPrint ? text.length * 44 * 0.62 + 16 : Math.max(140, text.length * 30 + 44));
+  const badgeStepY = isPrint ? 60 : 72;
+  const badgeCenterY = (p: { x: number; y: number }, dy: number) =>
+    isPrint ? p.y - 26 - BADGE_H * 0.35 + dy : p.y - 18 - 74 + BADGE_H / 2 + dy;
+  const placedBadgeBoxes: { x: number; y: number; w: number; h: number }[] = [];
+  const badgeDy = new Map<string, number>();
+  [...pointPixels]
+    .sort((a, b) => a.x - b.x || a.y - b.y)
+    .forEach((p) => {
+      const w = badgeW(badgeText(p));
+      let chosen = 0;
+      outer: for (let i = 0; i < 6; i++) {
+        for (const s of (i === 0 ? [0] : [i, -i])) {
+          const dy = s * badgeStepY;
+          const box = { x: p.x, y: badgeCenterY(p, dy), w, h: BADGE_H };
+          const collides = placedBadgeBoxes.some((b) =>
+            Math.abs(b.x - box.x) < (b.w + box.w) / 2 && Math.abs(b.y - box.y) < (b.h + box.h) / 2);
+          if (!collides) { chosen = dy; break outer; }
+        }
+      }
+      badgeDy.set(p.id, chosen);
+      placedBadgeBoxes.push({ x: p.x, y: badgeCenterY(p, chosen), w, h: BADGE_H });
+    });
+
   // ---- Label vektor: rotasi mengikuti arah segmen, hindari tabrakan ----
   // Format: "Nama - arah/jarak" (contoh "Datum L - 50°/12.3 NM"), font proporsional
   // agar tidak tumpang tindih; segmen pendek digeser ke samping garisnya.
@@ -1071,17 +1106,19 @@ function UpsSheetView({
       x2: b.x,
       y2: b.y,
     }));
-    // Kotak tetap: label titik (LKP, datum, dsb.) tidak boleh tertutup label vektor.
+    // Kotak tetap: badge titik SUDAH ditempatkan anti-tumpuk (badgeDy) —
+    // label vektor wajib menghindari kotak hasil penempatan final.
     const staticObstacles: BoxObstacle[] = pointPixels.map((p) => {
       const shortLabel = p.short ?? p.label;
+      const dy = badgeDy.get(p.id) ?? 0;
       if (isPrint) {
         // Cetak: teks halo horizontal, baseline di (p.x, p.y - 26)
         const w = shortLabel.length * 44 * 0.62 + 16;
-        return { id: `pt-${p.id}`, x: p.x, y: p.y - 26 - 44 * 0.35, w, h: 44 * 1.3 };
+        return { id: `pt-${p.id}`, x: p.x, y: p.y - 26 + dy - 44 * 0.35, w, h: 44 * 1.3 };
       }
-      // Layar: badge di atas pin — translate(p.x, p.y-18), rect y=-74..-10
+      // Layar: badge di atas pin — translate(p.x, p.y-18+dy), rect y=-74..-10
       const w = Math.max(140, shortLabel.length * 30 + 44);
-      return { id: `pt-${p.id}`, x: p.x, y: p.y - 58, w, h: 64 };
+      return { id: `pt-${p.id}`, x: p.x, y: p.y - 58 + dy, w, h: 64 };
     });
     for (const pl of placeAlongLineLabels(items, {
       fontSize: segLabelFont,
@@ -1279,6 +1316,63 @@ function UpsSheetView({
             {`${Math.abs(t.min)}′`}
           </text>
         ))}
+        {/* GARIS BUJUR (meridian) + ANGKA SKALA ABSOLUT (laporan operator:
+            "garis bujurnya belum tergambarkan beserta angka skalanya"): garis
+            vertikal pada setiap tick bujur MAJOR, membentang antara paralel
+            atas dan bawah lembar — konvensi lembar VP-OS (equirectangular
+            mid-latitude, sama dengan latLonToUPS). Label = nilai bujur
+            absolut (derajat–menit E/W) di tepi atas & bawah lembar. */}
+        {lonTicks.filter((t) => t.major && !inFanBox(t.x, UPS_CY)).map((t) => {
+          const lon = centerLon + t.min / 60;
+          const hemi = lon >= 0 ? 'E' : 'W';
+          const absDeg = Math.abs(lon);
+          const deg = Math.floor(absDeg + 1e-9);
+          const min = Math.round((absDeg - deg) * 60);
+          const lonLabel = `${min === 60 ? deg + 1 : deg}°${min > 0 && min !== 60 ? ` ${min}′` : ''} ${hemi}`;
+          return (
+            <g key={`mer-${t.min}`}>
+              <line
+                x1={t.x}
+                y1={PARALLEL_YS[0]}
+                x2={t.x}
+                y2={PARALLEL_YS[4]}
+                stroke={SCALE_TICK}
+                strokeWidth={2.4 * k}
+                opacity={0.5}
+              />
+              <text
+                x={t.x}
+                y={PARALLEL_YS[0] - 26}
+                textAnchor="middle"
+                fontSize={SCALE_LABEL_FONT}
+                fontWeight="bold"
+                fill={SCALE_LABEL}
+                stroke="#ffffff"
+                strokeWidth={7}
+                paintOrder="stroke"
+                style={{ paintOrder: 'stroke' }}
+              >
+                {lonLabel}
+              </text>
+              {!inBarcodeBox(PARALLEL_YS[4] + 58) && (
+                <text
+                  x={t.x}
+                  y={PARALLEL_YS[4] + 58}
+                  textAnchor="middle"
+                  fontSize={SCALE_LABEL_FONT}
+                  fontWeight="bold"
+                  fill={SCALE_LABEL}
+                  stroke="#ffffff"
+                  strokeWidth={7}
+                  paintOrder="stroke"
+                  style={{ paintOrder: 'stroke' }}
+                >
+                  {lonLabel}
+                </text>
+              )}
+            </g>
+          );
+        })}
       </g>
 
       {/* Segmen vektor — tanpa filter saat cetak agar tetap murni vektor di PDF */}
@@ -1375,7 +1469,7 @@ function UpsSheetView({
             // Cetak: label pendek horizontal di atas pin (terbaca normal pada lembar landscape)
             <text
               x={p.x}
-              y={p.y - 26}
+              y={p.y - 26 + (badgeDy.get(p.id) ?? 0)}
               textAnchor="middle"
               fontSize={44}
               fontWeight="bold"
@@ -1388,7 +1482,7 @@ function UpsSheetView({
               {p.short ?? p.label}
             </text>
           ) : (
-            <g transform={`translate(${p.x}, ${p.y - 18})`}>
+            <g transform={`translate(${p.x}, ${p.y - 18 + (badgeDy.get(p.id) ?? 0)})`}>
               <rect
                 x={-Math.max(140, (p.short ?? p.label).length * 30 + 44) / 2}
                 y={-74}
