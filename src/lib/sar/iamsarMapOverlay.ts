@@ -120,6 +120,10 @@ export interface IamsarMapOverlay {
   aero: IamsarAeroPlot;
   /** Pesan data yang belum lengkap (bukan error). */
   warnings: string[];
+  /** Catatan informasi/provenance (BUKAN kekurangan data) — otomatisasi &
+   *  acuan keputusan yang sudah sah; dirender panel terpisah agar panel
+   *  "Data media belum lengkap" hanya berisi kekurangan data nyata. */
+  notes: string[];
   /** Catatan keputusan bentuk area leeway (Fig L-2/L-3) bila relevan. */
   areaNote: string | null;
   /** Pemilihan bentuk area leeway (null bila belum dipilih/dikonfirmasi). */
@@ -378,6 +382,7 @@ export function buildIamsarMapOverlay(
   results: IamsarEngineResults,
 ): IamsarMapOverlay {
   const warnings: string[] = [];
+  const notes: string[] = [];
   const lkp =
     readCoord(store, [
       ['lat', 'lng'],
@@ -603,12 +608,26 @@ export function buildIamsarMapOverlay(
       source: 'Effort Allocation worksheet L-7 baris 13 (R) — lingkaran konstruksi pembentuk kotak',
     });
   }
-  if (areaShapes.note) warnings.push(areaShapes.note);
-  warnings.push(...areaShapes.warnings);
+  // Catatan Fig L-2/L-3 hanya KURANGAN DATA bila bentuk belum dipilih/dikonfirmasi;
+  // setelah keputusan sah & geometri final tergambar, catatan ini jadi
+  // PROVENANCE (bukan "belum lengkap") — pindah ke notes.
+  if (areaShapes.note) {
+    if (areaShapes.shape === null) warnings.push(areaShapes.note);
+    else notes.push(areaShapes.note);
+  }
+  if (areaShapes.shape === null) {
+    warnings.push(...areaShapes.warnings);
+  } else {
+    // postDrawNotes (SR = DD/E, override beralasan) — informasi acuan.
+    notes.push(...areaShapes.warnings);
+  }
 
   // Sub-area per fasilitas (prompt §6.1) — hanya pada geometri area FINAL
   // (shape sudah sah) + S nearest assignable yang disahkan per fasilitas.
   const saEnabled = (store.values['sa.enabled'] ?? '') === 'ya';
+  // Split diangkat keluar scope agar polygon kanonik strip dapat dipakai
+  // validasi multi-unit (menghapus sliver re-derivasi dari plan).
+  let subAreaSplit: ReturnType<typeof splitIamsarSubAreas> | null = null;
   if (saEnabled && areaShapes.shape !== null && searchArea !== null && Number.isFinite(orientation)) {
     const facilities: IamsarSubAreaFacility[] = [];
     for (let i = 1; i <= 4; i += 1) {
@@ -631,7 +650,12 @@ export function buildIamsarMapOverlay(
       widthNm: searchArea.widthNm,
       orientationDegT: orientation,
       facilities,
+      // Rail batas = ring pojok overall YANG DIGAMBAR (bukan re-derivasi
+      // dari pusat diagonal) — strip tepi identitas bitwise dengan poligon
+      // overall yang divalidasi (sliver nol).
+      overallCorners: searchArea.corners,
     });
+    subAreaSplit = split;
     for (const sa of split.subAreas) {
       polygons.push({
         points: sa.corners,
@@ -656,6 +680,7 @@ export function buildIamsarMapOverlay(
       }
     }
     warnings.push(...split.warnings);
+    notes.push(...split.notes);
   } else if (saEnabled && areaShapes.shape === null) {
     warnings.push('Sub-area ditahan — geometri adjusted area final belum sah (bentuk/konfirmasi/dimensi belum lengkap).');
   }
@@ -817,12 +842,17 @@ export function buildIamsarMapOverlay(
         const centerPoint = { lat: zone.polygon.reduce((sum,p)=>sum+p.lat,0)/zone.polygon.length, lng: zone.polygon.reduce((sum,p)=>sum+p.lng,0)/zone.polygon.length };
         markers.push({ position: centerPoint, label: zone.id, showLabel: true, color, source: `${zone.type === 'no-fly' ? 'No Fly Zone — tidak dihitung searched' : 'Coordination Zone — tidak dihitung searched'}` });
       });
-      const multiUnits = units.map(({ asset, plan }) => ({ id: asset.id, name: asset.name, type: asset.type, searchSpeedKts: asset.searchSpeedKts, finalSnm: plan?.eaColumn ? (() => { try { const form=JSON.parse(window.localStorage.getItem('sar.iamsar.forms.v2')??'null') as {values?:Record<string,string>}|null;const n=Number.parseFloat(form?.values?.[`ea.c${plan.eaColumn}.s`]??'');return Number.isFinite(n)&&n>0?n:null;}catch{return null;} })() : null, plan: plan ?? emptyAssetPatternPlan(asset.id) }));
+      // Polygon sub-area kanonik dari pembagian sub-area worksheet: cocokkan
+      // designation plan (A-1/A-2/… — diisi decisionAutoFill dari split)
+      // dengan strip; validasi memakai koordinat yang SAMA dengan poligon
+      // yang digambar (bukan re-derivasi → sliver nol by construction).
+      const canonicalByDesignation = new Map((subAreaSplit?.subAreas ?? []).map((sa) => [sa.designation, sa.corners]));
+      const multiUnits = units.map(({ asset, plan }) => ({ id: asset.id, name: asset.name, type: asset.type, searchSpeedKts: asset.searchSpeedKts, finalSnm: plan?.eaColumn ? (() => { try { const form=JSON.parse(window.localStorage.getItem('sar.iamsar.forms.v2')??'null') as {values?:Record<string,string>}|null;const n=Number.parseFloat(form?.values?.[`ea.c${plan.eaColumn}.s`]??'');return Number.isFinite(n)&&n>0?n:null;}catch{return null;} })() : null, plan: plan ?? emptyAssetPatternPlan(asset.id), subAreaPolygon: canonicalByDesignation.get(plan?.subAreaId ?? '') ?? null }));
       const issues = validateIamsarMultiUnit(group, multiUnits);
       warnings.push(...issues.map((warning) => `Multi-unit: ${warning}`));
       warnings.push(...validateZoneIntersections(group, multiUnits).map((warning) => `Zona: ${warning}`));
       warnings.push(...validateIamsarSubAreas(multiUnits, searchArea?.corners, group.zones).filter((check) => check.status !== 'PASS').map((check) => `Geometri: ${check.message}`));
-      warnings.push('Garis pola adalah geometri rencana. Catat actual track dan area yang belum dicari secara terpisah setelah pelaksanaan.');
+      notes.push('Garis pola adalah geometri rencana. Catat actual track dan area yang belum dicari secara terpisah setelah pelaksanaan.');
     }
   }
   return {
@@ -837,6 +867,7 @@ export function buildIamsarMapOverlay(
     circles,
     aero,
     warnings,
+    notes,
     areaNote: areaShapes.note,
     areaShape: areaShapes.shape,
   };

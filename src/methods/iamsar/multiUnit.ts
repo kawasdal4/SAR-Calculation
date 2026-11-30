@@ -83,6 +83,13 @@ export interface IamsarDeconflictionSelection {
 export { IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM } from './searchAreaTopology';
 import { IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM } from './searchAreaTopology';
 const AREA_NUMERIC_EPSILON_NM2 = 1e-8;
+/** Toleransi sliver konstruksi geodesi (NM²) — overlap/gap di bawah nilai ini
+ *  adalah artefak re-derivasi koordinat (bukan overlap perencanaan nyata). */
+const AREA_SLIVER_TOLERANCE_NM2 = 0.05;
+/** Toleransi relatif artefak proyeksi planar clip luas (0.2% luas poligon):
+ *  poligon "lurus" di frame planar memotong geodesik lengkung — selisih luas
+ *  sekecil ini BUKAN pelanggaran kontainment nyata. */
+const containmentSliverToleranceNm2 = (areaNm2: number): number => Math.max(0.25, areaNm2 * 0.002);
 
 export interface IamsarOperationGroup {
   operationId: string;
@@ -368,14 +375,24 @@ export interface IamsarGeometryCheck { id: string; status: 'PASS'|'WARNING'|'MIS
  * — bila disediakan, gap/overlap/outside diukur pada frame canonical (shared
  * edge koordinat identik), memberi hasil tanpa sliver konstruksi independen.
  */
+/** Polygon sub-area untuk validasi: override kanonik bila ada (pembagian
+ *  sub-area worksheet), jika tidak re-derivasi center/dimensi planner. */
+export function unitSubAreaPolygon(unit: IamsarMultiUnit): LatLng[] | null {
+  if (unit.subAreaPolygon && unit.subAreaPolygon.length >= 3) return [...unit.subAreaPolygon];
+  return assetSearchAreaPolygon(unit.plan);
+}
+
 export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, overallPolygon?: ReadonlyArray<LatLng>, zones: ReadonlyArray<IamsarOperationalZone> = [], canonical?: CanonicalSearchAreaGeometry): IamsarGeometryCheck[] {
   const checks: IamsarGeometryCheck[]=[];
-  const polygons=units.map((u)=>({unit:u,polygon:assetSearchAreaPolygon(u.plan)})).filter((v):v is {unit:IamsarMultiUnit;polygon:LatLng[]}=>Boolean(v.polygon));
+  const polygons=units.map((u)=>({unit:u,polygon:unitSubAreaPolygon(u)})).filter((v):v is {unit:IamsarMultiUnit;polygon:LatLng[]}=>Boolean(v.polygon));
   for(const {unit,polygon} of polygons){const check=validateIamsarPolygon(polygon);if(!check.valid)checks.push({id:`invalid-${unit.id}`,status:'WARNING',message:`Polygon ${unit.plan.subAreaId} (${unit.name}) tidak valid: ${check.errors.join('; ')}`,units:[unit.id]});}
   if(polygons.length!==units.filter((u)=>['PS','CS','CSC'].includes(u.plan.code)).length) checks.push({id:'area-input',status:'MISSING',message:'Sebagian sub-area rectangle belum memiliki pusat dan dimensi; geometri tersebut belum dapat dibandingkan.'});
   let assignedWithinOverall=0;
-  if(overallPolygon){const overallArea=validateIamsarPolygon(overallPolygon).areaNm2;for(const {unit,polygon} of polygons){const contained=polygon.every((point)=>pointInIamsarPolygon(point,overallPolygon));const areaWithin=convexOverlapAreaNm2(polygon,overallPolygon);assignedWithinOverall+=areaWithin;if(!contained)checks.push({id:`containment-${unit.id}`,status:'WARNING',message:`Sub-area ${unit.plan.subAreaId} (${unit.name}) sebagian berada di luar Overall Search Area; planner review diperlukan.`,areaNm2:Math.max(0,validateIamsarPolygon(polygon).areaNm2-areaWithin),units:[unit.id]});}
-    if(polygons.length){const pairOverlap=polygons.reduce((sum,a,i)=>sum+polygons.slice(i+1).reduce((s,b)=>s+convexOverlapAreaNm2(a.polygon,b.polygon),0),0);const gapEstimate=Math.max(0,overallArea-assignedWithinOverall+pairOverlap);if(gapEstimate>AREA_NUMERIC_EPSILON_NM2)checks.push({id:'unassigned-area',status:'WARNING',message:`Perkiraan area Overall Search Area yang belum dialokasikan: ${gapEstimate.toFixed(2)} NM². Tidak ada polygon yang dipindah otomatis.`,areaNm2:gapEstimate});}
+  if(overallPolygon){const overallArea=validateIamsarPolygon(overallPolygon).areaNm2;for(const {unit,polygon} of polygons){const contained=polygon.every((point)=>pointInIamsarPolygon(point,overallPolygon));const areaWithin=convexOverlapAreaNm2(polygon,overallPolygon);assignedWithinOverall+=areaWithin;const ownArea=validateIamsarPolygon(polygon).areaNm2;
+    // Luas di luar overall di bawah toleransi sliver = artefak batas geodesi
+    // (pojok tepat pada sisi) — BUKAN pelanggaran kontainment nyata.
+    if(!contained&&ownArea-areaWithin>containmentSliverToleranceNm2(ownArea))checks.push({id:`containment-${unit.id}`,status:'WARNING',message:`Sub-area ${unit.plan.subAreaId} (${unit.name}) sebagian berada di luar Overall Search Area (${(ownArea-areaWithin).toFixed(2)} NM²); planner review diperlukan.`,areaNm2:Math.max(0,ownArea-areaWithin),units:[unit.id]});}
+    if(polygons.length){const pairOverlap=polygons.reduce((sum,a,i)=>sum+polygons.slice(i+1).reduce((s,b)=>s+convexOverlapAreaNm2(a.polygon,b.polygon),0),0);const gapEstimate=Math.max(0,overallArea-assignedWithinOverall+pairOverlap);if(gapEstimate>Math.max(AREA_NUMERIC_EPSILON_NM2,Math.max(AREA_SLIVER_TOLERANCE_NM2,overallArea*0.001)))checks.push({id:'unassigned-area',status:'WARNING',message:`Perkiraan area Overall Search Area yang belum dialokasikan: ${gapEstimate.toFixed(2)} NM². Tidak ada polygon yang dipindah otomatis.`,areaNm2:gapEstimate});}
   }else checks.push({id:'overall-area',status:'MISSING',message:'Overall Search Area polygon belum tersedia; containment dan luas unassigned belum dapat dihitung.'});
   if(canonical&&overallPolygon){
     const measurement=measureSubAreaTopology(
@@ -399,11 +416,11 @@ export function validateIamsarSubAreas(units: ReadonlyArray<IamsarMultiUnit>, ov
   }
   for(let i=0;i<polygons.length;i++)for(let j=i+1;j<polygons.length;j++){
     const a=polygons[i],b=polygons[j]; const overlap=convexOverlapAreaNm2(a.polygon,b.polygon);
-    if(overlap>AREA_NUMERIC_EPSILON_NM2) checks.push({id:`overlap-${a.unit.id}-${b.unit.id}`,status:'WARNING',message:`Overlap terdeteksi antara ${a.unit.plan.subAreaId} (${a.unit.name}) dan ${b.unit.plan.subAreaId} (${b.unit.name}); tentukan apakah direncanakan dan apakah waktunya bersamaan.`,areaNm2:overlap,units:[a.unit.id,b.unit.id]});
+    if(overlap>AREA_SLIVER_TOLERANCE_NM2) checks.push({id:`overlap-${a.unit.id}-${b.unit.id}`,status:'WARNING',message:`Overlap terdeteksi antara ${a.unit.plan.subAreaId} (${a.unit.name}) dan ${b.unit.plan.subAreaId} (${b.unit.name}); tentukan apakah direncanakan dan apakah waktunya bersamaan.`,areaNm2:overlap,units:[a.unit.id,b.unit.id]});
   }
-  for(const unit of units){const polygon=assetSearchAreaPolygon(unit.plan);if(!polygon||!['PS','CS','CSC'].includes(unit.plan.code))continue;const s=unit.finalSnm??(unit.plan.prelimSnm>0?unit.plan.prelimSnm:null);const geometry=computeAssetPatternGeometry(unit.plan,s);if(geometry.result){const escapes=geometry.result.segments.some((segment)=>[segment.from,segment.to,upsDirect(segment.from,bearingDeg(segment.from,segment.to),distanceNm(segment.from,segment.to)/2)].some((point)=>!pointInIamsarPolygon(point,polygon)));if(escapes)checks.push({id:`pattern-fit-${unit.id}`,status:'WARNING',message:`Search Pattern ${unit.plan.code} SRU ${unit.id} memiliki leg/titik tengah yang keluar dari rectangle assigned area.`,units:[unit.id]});}}
+  for(const unit of units){const polygon=unitSubAreaPolygon(unit);if(!polygon||!['PS','CS','CSC'].includes(unit.plan.code))continue;const s=unit.finalSnm??(unit.plan.prelimSnm>0?unit.plan.prelimSnm:null);const geometry=computeAssetPatternGeometry(unit.plan,s);if(geometry.result){const escapes=geometry.result.segments.some((segment)=>[segment.from,segment.to,upsDirect(segment.from,bearingDeg(segment.from,segment.to),distanceNm(segment.from,segment.to)/2)].some((point)=>!pointInIamsarPolygon(point,polygon)));if(escapes)checks.push({id:`pattern-fit-${unit.id}`,status:'WARNING',message:`Search Pattern ${unit.plan.code} SRU ${unit.id} memiliki leg/titik tengah yang keluar dari rectangle assigned area.`,units:[unit.id]});}}
   for(const zone of zones.filter((item)=>item.type==='no-fly')){const restricted=polygons.reduce((sum,item)=>sum+convexOverlapAreaNm2(item.polygon,zone.polygon),0);if(restricted>0)checks.push({id:`restricted-${zone.id}`,status:'WARNING',message:`No Fly Zone ${zone.id} menutupi sekitar ${restricted.toFixed(2)} NM² pada assigned area. Tandai Restricted/Unsearched dan tentukan Search Disposition dengan SMC/OSC; area ini tidak dihitung sebagai searched.`,areaNm2:restricted,units:polygons.filter((item)=>convexOverlapAreaNm2(item.polygon,zone.polygon)>0).map((item)=>item.unit.id)});}
-  if(polygons.length>1&&checks.every((c)=>c.status==='PASS')) checks.push({id:'subarea-pairs',status:'PASS',message:'Tidak ditemukan overlap rectangle antar-SRU di atas toleransi komputasi 0.01 NM²; gap/coverage overall tetap perlu diperiksa terhadap Overall Search Area.'});
+  if(polygons.length>1&&checks.every((c)=>c.status==='PASS')) checks.push({id:'subarea-pairs',status:'PASS',message:'Tidak ditemukan overlap rectangle antar-SRU di atas toleransi sliver 0.05 NM²; gap/coverage overall tetap perlu diperiksa terhadap Overall Search Area.'});
   return checks;
 }
 
@@ -458,7 +475,12 @@ export function validateIamsarCsc(input:{aircraft:IamsarMultiUnit|undefined;vess
   return{status:missing.length?'MISSING':warnings.length?'WARNING':'PASS',requiredSpeedKts,plannedSpeedKts:planned,speedDifferenceKts,missing,warnings,midpointCrossings,rows,initialPhase,baseline,validationLevel,baselineStatus};
 }
 
-export interface IamsarMultiUnit { id: string; name: string; type: string; searchSpeedKts?: number; finalSnm?: number | null; plan: IamsarAssetPatternPlan }
+export interface IamsarMultiUnit { id: string; name: string; type: string; searchSpeedKts?: number; finalSnm?: number | null; plan: IamsarAssetPatternPlan;
+  /** Polygon sub-area kanonik (dari pembagian sub-area worksheet — strip berbagi
+   *  koordinat batas dengan overall). Bila disertakan, validasi geometri
+   *  memakai polygon ini alih-alih re-derivasi dari center/dimensi (menghapus
+   *  sliver geodesi konstruksi mandiri). Dihitung runtime — tidak dipersist. */
+  subAreaPolygon?: ReadonlyArray<LatLng> | null }
 
 /** Warnings are actionable planner prompts; no configuration is silently corrected. */
 export function validateIamsarMultiUnit(group: IamsarOperationGroup, units: ReadonlyArray<IamsarMultiUnit>): string[] {

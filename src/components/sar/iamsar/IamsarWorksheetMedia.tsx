@@ -553,6 +553,21 @@ export default function IamsarWorksheetMedia({
                   </div>
                 </div>
               )}
+              {/* Catatan informasi/provenance — TERPISAH dari panel "belum
+                  lengkap": acuan keputusan yang sudah sah (SR = DD/E, Fig
+                  L-2/L-3 pasca konfirmasi, otomatisasi penyerapan sisa lebar,
+                  garis rencana) BUKAN kekurangan data. */}
+              {overlay.notes.length > 0 && (
+                <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[8px] text-slate-700">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <div className="space-y-1">
+                    <b>Catatan media (informasi &amp; otomatisasi — data lengkap):</b>
+                    {overlay.notes.map((n, i) => (
+                      <div key={i}>{n}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* MoBo — vektor dari IamsarFormChainTab (MB = form = store = ekspor).
                   Mode embedded: TANPA Card sendiri → SATU KONTAINER dengan media. */}
