@@ -196,7 +196,13 @@ function nearest<T extends number>(v: number, list: readonly T[]): T {
 
 /** Kapasitas rakit dari teks ("life raft kapasitas 6 orang") → null bila nihil. */
 function raftCapacity(text: string): number | null {
-  const m = /(?:raft|rakit|kolam)[^\d]{0,24}(\d{1,2})\s*(?:orang|person|pax|manusia)?/i.exec(text);
+  const m = /(?:raft|rakit|kolam)[^\d]{0,24}(\d{1,2})\s*(?:orang|person|pax|manusia)?/i.exec(text)
+    // Bentuk label kategori ("6-person liferaft", "8 person life raft") — BUG
+    // laporan operator "search altitude tidak auto-select": regex lama hanya
+    // mencocokkan angka SETELAH kata raft, sehingga label AI "6-person
+    // liferaft" (angka sebelum kata) → null → lookup App. N gagal fail-closed
+    // → seed/auto-adopt altitude tidak pernah berjalan.
+    ?? /(\d{1,2})\s*[- ]?\s*person\s*(?:life\s?raft|raft|rakit|kolam)/i.exec(text);
   if (!m) return null;
   const n = Number(m[1]);
   return Number.isFinite(n) && n >= 1 && n <= 50 ? n : null;

@@ -464,6 +464,19 @@ export function recommendIamsarSubAreaFill(
  * Rantai S per fasilitas dari kondisi worksheet + Alokasi Aset — hasil penuh
  * (pilihan + alasan) untuk chip Pusat Keputusan dan saran auto-fill. MURNI.
  */
+/** Band N-7 dari pengamatan angin/sea state — paritas kartu WS2
+ *  (IamsarSweepWidthWorksheet.n7BandFromWindSea): angin & sea saling
+ *  mengapit → band; konflik (beda band) → null (planner memutuskan). MURNI. */
+function n7BandFromWindSeaObservation(
+  windKts: number | null,
+  seaM: number | null,
+): 'calm' | 'moderate' | 'severe' | null {
+  const wind = windKts === null ? null : windKts > 25 ? 'severe' : windKts > 15 ? 'moderate' : 'calm';
+  const sea = seaM === null ? null : seaM > 1.524 ? 'severe' : seaM > 0.9144 ? 'moderate' : 'calm';
+  if (wind && sea && wind !== sea) return null;
+  return (wind ?? sea ?? null) ?? null;
+}
+
 export function iamsarTrackSpacingFacilityResults(
   store: IamsarFormStore,
   results: IamsarEngineResults,
@@ -472,7 +485,18 @@ export function iamsarTrackSpacingFacilityResults(
   const env = {
     objectText: `${store.values['id.searchObject'] ?? ''} ${store.values['lw.entry'] ?? ''}`.trim(),
     visibilityNm: numberOrNull(store.values['zta.visNm']),
-    weatherBand: parseWeatherBandN7(store.values['zta.weather']),
+    // Band N-7: keputusan zta.weather → fallback angin/sea state (laporan
+    // operator "search altitude belum auto-select"): kartu WS2 memakai band
+    // dari angin/sea state (n7BandFromWindSea: >25 kt severe, >15 kt moderate,
+    // sea >1.524 m severe, >0.9144 m moderate), tetapi rantai S/altitude di
+    // sini dulu HANYA membaca zta.weather — kasus dengan angin 20 kt tanpa
+    // keputusan zta.weather gagal fail-closed → seed r7 dan auto-adopt
+    // altitude Alokasi Aset tidak pernah berjalan. Paritas kartu: band
+    // berkonflik (angin ≠ sea) tetap null → planner memutuskan.
+    weatherBand: parseWeatherBandN7(store.values['zta.weather']) ?? n7BandFromWindSeaObservation(
+      numberOrNull(store.values['zta.windSpeedKts']),
+      numberOrNull(store.values['zta.seaStateM']),
+    ),
   };
   const facilities = entries.slice(0, 5).map(({ asset, plan, domain }, idx) => {
     // Kolom EA fasilitas (plan.eaColumn menang; fallback urutan daftar).

@@ -2247,9 +2247,19 @@ ${describeDependencyGraph()}`;
             const a = fc.arguments as Record<string, unknown>;
             const payload = factPayloads.get(String(a['sruName'] ?? '').trim().toLowerCase());
             if (!payload) continue;
+            // Pangkalan (nama + koordinat) dari tabel SRU soal MENIMPA nilai
+            // model (laporan operator: "homebase/bandara/dermaga/pelabuhan
+            // masing-2 SRU masih belum sesuai koordinat di soal kasus"):
+            // tebakan pangkalan model tidak boleh menang atas koordinat
+            // eksplisit soal — jangkar deterministik = sumber kebenaran.
+            // Field lain tetap fill-if-empty.
+            const HOME_BASE_OVERRIDE_KEYS = new Set(['homeBaseName', 'homeBaseLat', 'homeBaseLng']);
             let filled = 0;
             for (const [key, value] of Object.entries(payload)) {
-              if (a[key] === undefined || a[key] === null || a[key] === '') {
+              if (HOME_BASE_OVERRIDE_KEYS.has(key)) {
+                a[key] = value as never;
+                filled += 1;
+              } else if (a[key] === undefined || a[key] === null || a[key] === '') {
                 a[key] = value as never;
                 filled += 1;
               }

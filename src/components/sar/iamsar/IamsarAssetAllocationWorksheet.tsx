@@ -478,7 +478,12 @@ export default function IamsarAssetAllocationWorksheet({
       const next = { ...prev };
       let changed = false;
       for (const facility of spacingFacilities) {
-        if (!assets.some((a) => a.id === facility.facilityId && !(a.sweepWidthNm > 0))) continue;
+        // Altitude diadopsi untuk SEMUA aset yang punya facility (bug laporan
+        // operator "kolom Altitude (m) panel Multi-Unit masih kosong"): guard
+        // lama `sweepWidthNm === 0` mengunci altitude bersama S — begitu S
+        // terisi, altitude tidak pernah diadopsi lagi. Guard altitude sendiri
+        // sudah ada di adoptPlanAltitude (plan.searchAltitudeM > 0 menang).
+        if (!assets.some((a) => a.id === facility.facilityId)) continue;
         const rec = iamsarFacilityRecommendedSNm(facility);
         const altitudeM = rec?.altitudePick?.altitudeM ?? 0;
         const patched = adoptPlanAltitude(facility.facilityId, next[facility.facilityId], altitudeM);
@@ -513,7 +518,9 @@ export default function IamsarAssetAllocationWorksheet({
       let plansChanged = false;
       for (const facility of otherFacilities) {
         const asset = otherAssets.find((a) => a.id === facility.facilityId);
-        if (!asset || asset.sweepWidthNm <= 0) continue;
+        // Paritas domain pasangan: altitude diadopsi terlepas dari S (guard di
+        // adoptPlanAltitude — plan.searchAltitudeM > 0 menang).
+        if (!asset) continue;
         const rec = iamsarFacilityRecommendedSNm(facility);
         const altitudeM = rec?.altitudePick?.altitudeM ?? 0;
         const patched = adoptPlanAltitude(facility.facilityId, plans[facility.facilityId], altitudeM);

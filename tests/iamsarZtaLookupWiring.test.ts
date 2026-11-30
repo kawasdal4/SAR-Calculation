@@ -139,6 +139,17 @@ describe('classifyZtaLookupRequest — platform/objek dari data worksheet', () =
     expect(r?.objectClassN7).toBe('piw-raft-small-boat');
   });
 
+  test('regresi "6-person liferaft" (angka sebelum kata raft) → liferaft-6 — bug search altitude tidak auto-select', () => {
+    const r = classifyZtaLookupRequest({
+      facilityText: 'HR-3604', designationText: '', assetType: 'helicopter',
+      objectText: '6-person liferaft', visibilityNm: 5.4,
+      altitudeFt: null, weatherBand: null, searchSpeedKts: 90,
+    });
+    expect(r?.platform).toBe('helicopter');
+    expect(r?.object).toBe('liferaft-6');
+    expect(r?.objectClassN8).toBe('raft-6-25');
+  });
+
   test('pesawat + PIW → fixed_wing + piw + band N-8 snap 150 kts', () => {
     const r = classifyZtaLookupRequest({
       facilityText: 'CN-235 MPA', designationText: '', assetType: 'fixed-wing-aircraft',
