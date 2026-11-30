@@ -460,7 +460,10 @@ export default function IamsarUpsSheet({
     return Math.hypot(c.xNm, c.yNm) + Math.hypot(searchArea.lengthNm, searchArea.widthNm) / 2;
   }, [searchArea, centerLat, centerLon]);
 
-  // Radius konten kasus: titik worksheet + area pencarian (titik manual tidak memicu auto).
+  // Radius konten kasus: titik worksheet + UJUNG SEMUA VEKTOR (laporan
+  // operator "vektor & kotak search area belum auto scale fit to paper" —
+  // ujung vektor antara seperti tip angin/glide B.11 tidak boleh keluar
+  // rose) + area pencarian. Titik manual tidak memicu auto.
   const worksheetRadiusNm = useMemo(() => {
     let maxD = 6;
     points.forEach((p) => {
@@ -468,8 +471,15 @@ export default function IamsarUpsSheet({
       const d = Math.hypot(xNm, yNm);
       if (d > maxD) maxD = d;
     });
+    vectorSegs.forEach((seg) => {
+      for (const pos of [seg.from, seg.to]) {
+        const { xNm, yNm } = latLonToUPS(pos, centerLat, centerLon);
+        const d = Math.hypot(xNm, yNm);
+        if (d > maxD) maxD = d;
+      }
+    });
     return Math.max(maxD, searchRadiusNm);
-  }, [points, searchRadiusNm, centerLat, centerLon]);
+  }, [points, vectorSegs, searchRadiusNm, centerLat, centerLon]);
 
   // Radius seluruh konten (termasuk titik manual) — dipakai tombol Auto & analisis tampilan.
   const contentRadiusNm = useMemo(
@@ -480,14 +490,17 @@ export default function IamsarUpsSheet({
   // Skala awal: preset terkecil yang memuat seluruh konten ≤ 90% radius rose (pas di lembar).
   const [spanNm, setSpanNm] = useState<number>(() => autoSpanNm(worksheetRadiusNm));
 
-  // Skala selalu dianalisis ulang dari soal kasus saat data worksheet berubah.
+  // Skala selalu dianalisis ulang dari soal kasus saat data worksheet atau
+  // ujung vektor berubah (fit penuh — titik + vektor + area pencarian).
   const worksheetFitSig = useMemo(
     () => `${points.map((p) => `${p.id}:${p.pos.lat.toFixed(5)},${p.pos.lng.toFixed(5)}`).join('|')}#${
       searchArea
         ? `${searchArea.center.lat.toFixed(5)},${searchArea.center.lng.toFixed(5)},${searchArea.lengthNm},${searchArea.widthNm},${searchArea.orientationDeg}`
         : '-'
-    }`,
-    [points, searchArea],
+    }#${vectorSegs
+      .map((s) => `${s.key}:${s.from.lat.toFixed(5)},${s.from.lng.toFixed(5)}>${s.to.lat.toFixed(5)},${s.to.lng.toFixed(5)}`)
+      .join('|')}`,
+    [points, searchArea, vectorSegs],
   );
   useEffect(() => {
     setSpanNm(autoSpanNm(worksheetRadiusNm));
@@ -1407,6 +1420,26 @@ function UpsSheetView({
             </g>
           );
         })}
+        {/* Garis LATITUDE horizontal tiap tick (laporan operator "garis
+            lintangnya masih kurang, supaya membentuk grid/karvak persegi" —
+            konvensi UPS IAMSAR: paralel digambar tiap interval menit yang
+            SAMA dengan skala bujur sehingga grid persegi). Minor = tipis
+            tiap latMinor, major = tebal; label tetap di kolom tepi
+            kiri/kanan (LAT_COLS) — tidak digambar di atas fan/barcode. */}
+        {latTicks
+          .filter((t) => t.y > PARALLEL_YS[0] && t.y < PARALLEL_YS[4] && !inBarcodeBox(t.y))
+          .map((t) => (
+            <line
+              key={`par-${t.min}`}
+              x1={90}
+              y1={t.y}
+              x2={VB_WIDTH - 90}
+              y2={t.y}
+              stroke={SCALE_TICK}
+              strokeWidth={(t.major ? 2.4 : 1.2) * k}
+              opacity={t.major ? 0.5 : 0.28}
+            />
+          ))}
       </g>
 
       {/* Segmen vektor — tanpa filter saat cetak agar tetap murni vektor di PDF */}
@@ -1436,8 +1469,15 @@ function UpsSheetView({
         {segPixels.map(({ seg }) => {
           const pl = segPlacements.get(seg.key);
           if (!pl) return null;
+          // Label rapih (laporan operator "label vektornya masih belum
+          // rapih"): rotasi mengikuti segmen dinormalisasi ke [-90°, 90°]
+          // — teks tidak pernah terbalik/menunduk; arah baca tetap konsisten
+          // kiri→kanan. Penempatan anti-tumpuk tetap dari placeAlongLineLabels.
+          let lblAngle = pl.angleDeg;
+          if (lblAngle > 90) lblAngle -= 180;
+          if (lblAngle < -90) lblAngle += 180;
           return (
-            <g key={`seglbl-${seg.key}`} transform={`translate(${pl.x}, ${pl.y}) rotate(${pl.angleDeg})`}>
+            <g key={`seglbl-${seg.key}`} transform={`translate(${pl.x}, ${pl.y}) rotate(${lblAngle})`}>
               <rect
                 x={-pl.widthPx / 2}
                 y={-pl.heightPx / 2}

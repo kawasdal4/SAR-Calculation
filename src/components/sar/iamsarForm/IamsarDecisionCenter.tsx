@@ -1066,7 +1066,18 @@ export default function IamsarDecisionCenter() {
       const assetsNext = persist.assets.map((asset) => {
         const decision = unitEdits[asset.id];
         const manualPatch = planPatches[asset.id];
-        let plan: IamsarAssetPatternPlan = { ...(persist.plansByAsset?.[asset.id] ?? emptyAssetPatternPlan(asset.id)), ...(decision ?? {}) };
+        // ALTITUDE (laporan operator "nilai altitude belum terisi walaupun di
+        // notifikasi center sudah dikonfirmasi"): `decision` hanya snapshot
+        // saat dialog DIBUKA — bila ikut di-spread, nilai basi/0 MENIMPA
+        // altitude yang sudah diadopsi worksheet setelah itu. Perubahan
+        // altitude dari dialog SELALU masuk `planPatches` (applyAltitudeChoice
+        // / chip altitude & altitude-separation) yang di-merge SETELAH
+        // decision → cukup strip searchAltitudeM dari decision (aturan b.2:
+        // pilihan planner via planPatches tetap menang; worksheet menang atas
+        // snapshot basi).
+        const { searchAltitudeM: _dropAlt, ...decisionRest } = decision ?? {};
+        void _dropAlt;
+        let plan: IamsarAssetPatternPlan = { ...(persist.plansByAsset?.[asset.id] ?? emptyAssetPatternPlan(asset.id)), ...(decisionRest ?? {}) };
         if (manualPatch) plan = { ...plan, ...manualPatch };
         const fill = autoSuggestions.planFills.find((item) => item.assetId === asset.id);
         if (fill) {
