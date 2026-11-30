@@ -510,6 +510,35 @@ export function pickIamsarAltitudeForLookup(
 }
 
 /**
+ * SEED SEARCH ALTITUDE LEVEL STORE (bug laporan operator "search altitude
+ * masih belum di otomatisasi oleh sistem" — efek auto-fill di kartu WS2 tidak
+ * selalu berjalan): untuk setiap fasilitas UDARA yang memerlukan altitude
+ * (Tabel N-5/N-6) dengan kolom Zta baris 7 KOSONG, tulis pilihan sistem =
+ * baris altitude dengan Corrected Sweep Width (W) TERBESAR — sumber sama
+ * dengan badge rekomendasi WS2. MURNI: hanya kolom kosong yang diisi,
+ * keputusan planner TIDAK pernah ditimpa; tanpa baris sah → tanpa seed
+ * (fail-closed). Return values BARU bila ada seed, null bila tidak ada.
+ */
+export function seedIamsarSearchAltitudeValues(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+  entries: IamsarAutoFillAssetEntry[],
+): Record<string, string> | null {
+  const facilities = iamsarTrackSpacingFacilityResults(store, results, entries);
+  const updates: Record<string, string> = {};
+  facilities.forEach((facility) => {
+    if (facility.domain !== 'udara' || !facility.needsAltitude) return;
+    const key = `zta.c${facility.eaColumn}.r7`;
+    if ((store.values[key] ?? '').trim() !== '' || updates[key]) return;
+    const pick = pickIamsarAltitudeForLookup(facility);
+    if (!pick) return;
+    updates[key] = String(pick.altitudeFt);
+  });
+  if (Object.keys(updates).length === 0) return null;
+  return { ...store.values, ...updates };
+}
+
+/**
  * Rekomendasi S FINAL satu fasilitas — satu sumber untuk chip Pusat Keputusan,
  * patch aset, DAN auto-adopt lembar Alokasi Aset (laporan operator "nilai S
  * belum muncul"): W authoritative/lookup utama menang; alut udara TANPA

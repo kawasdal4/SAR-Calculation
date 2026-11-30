@@ -388,6 +388,27 @@ export default function IamsarOriginalFormSheet({
                       return null;
                     })}
 
+                    {/* GARIS BAWAH PENGHUBUNG (bug laporan operator "angka
+                        kolom kedua tidak pas di tengah garis"): kotak yang
+                        diperlebar ke gap cetak kosong (underlineExtend — mis.
+                        kolom interval bawah AWA) tidak diakhiri garis cetak,
+                        sehingga angka rata tengah kotak melewati ujung garis.
+                        Gambar garis pada baseline y selebar kotak — angka
+                        kini tepat di tengah garis kontinu. */}
+                    {form.fields
+                      .filter((f) => f.page === p && f.kind === 'input' && f.underlineExtend)
+                      .map((field) => (
+                        <line
+                          key={`underline-${field.id}`}
+                          x1={field.line.x0}
+                          x2={field.line.x1}
+                          y1={pageSizeDef.h - field.line.y}
+                          y2={pageSizeDef.h - field.line.y}
+                          stroke="#475569"
+                          strokeWidth={0.7}
+                        />
+                      ))}
+
                     {/* Area hover untuk field computed yang BELUM terisi/belum dapat dihitung */}
                     {form.fields
                       .filter((f) => f.page === p && f.kind === 'computed')

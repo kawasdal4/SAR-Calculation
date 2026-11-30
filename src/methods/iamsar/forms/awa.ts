@@ -85,7 +85,7 @@ function awaRowFields(): IamsarFormField[] {
     fields.push(
       { id: `A.1-r${r}-alt`, page: 352, kind: 'input', storeKey: `awa.A.1-r${r}-alt`, line: { x0: cols.alt[0], x1: cols.alt[1], y }, noUnit: true, note: `A.1 baris ${r} — Altitude of observation (input)` },
       { id: `A.1-r${r}-intFrom`, page: 352, kind: 'input', storeKey: `awa.A.1-r${r}-intFrom`, line: { x0: cols.intFrom[0], x1: cols.intFrom[1], y }, noUnit: true, note: `A.1 baris ${r} — Altitude interval atas (ft, input)` },
-      { id: `A.1-r${r}-intTo`, page: 352, kind: 'input', storeKey: `awa.A.1-r${r}-intTo`, line: { x0: cols.intTo[0], x1: cols.intTo[1], y }, noUnit: true, note: `A.1 baris ${r} — Altitude interval bawah (ft, input)` },
+      { id: `A.1-r${r}-intTo`, page: 352, kind: 'input', storeKey: `awa.A.1-r${r}-intTo`, line: { x0: cols.intTo[0], x1: cols.intTo[1], y }, noUnit: true, underlineExtend: true, note: `A.1 baris ${r} — Altitude interval bawah (ft, input)` },
       { id: `A.1-r${r}-kft`, page: 352, kind: 'input', storeKey: `awa.A.1-r${r}-kft`, line: { x0: cols.kft[0], x1: cols.kft[1], y }, noUnit: true, note: `A.1 baris ${r} — Thousands of feet (A); dihitung engine dari interval, isian manual dipakai bila interval kosong` },
       { id: `A.1-r${r}-dir`, page: 352, kind: 'input', storeKey: `awa.A.1-r${r}-dir`, line: { x0: cols.dir[0], x1: cols.dir[1], y }, note: `A.1 baris ${r} — Wind direction (B, °T, input)` },
       { id: `A.1-r${r}-spd`, page: 352, kind: 'input', storeKey: `awa.A.1-r${r}-spd`, line: { x0: cols.spd[0], x1: cols.spd[1], y }, note: `A.1 baris ${r} — Wind speed (C, kts, input)` },

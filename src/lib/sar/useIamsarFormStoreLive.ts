@@ -13,11 +13,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   buildIamsarResults,
+  saveIamsarFormStore,
   type IamsarFormStore,
 } from './iamsarFormState';
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from './iamsarAiBridge';
 import { useIamsarAssetAllocSnapshot } from './useIamsarAssetAllocSnapshot';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
+import { seedIamsarSearchAltitudeValues } from '@/methods/iamsar/decisionAutoFill';
 
 export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: IamsarEngineResults } {
   const [store, setStore] = useState<IamsarFormStore>(loadSanitizedIamsarFormStore);
@@ -48,5 +50,26 @@ export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: Iam
   }, []);
 
   const results = useMemo(() => buildIamsarResults(store, assetAlloc), [store, assetAlloc]);
+
+  // SEED SEARCH ALTITUDE (zta.c{n}.r7) level store — laporan operator "search
+  // altitude masih belum di otomatisasi": kolom udara yang KOSONG diisi baris
+  // Tabel N-5/N-6 ber-W TERBESAR oleh sistem di SATU tempat (hook ini dipakai
+  // semua worksheet/media/Pusat Keputusan), bukan per-kartu. Ketikan planner
+  // TIDAK PERNAH ditimpa (hanya kolom kosong); tanpa baris sah → tanpa seed
+  // (fail-closed).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const entries = [
+      ...(assetAlloc.udara?.assets ?? []).map((asset) => ({
+        asset, plan: assetAlloc.udara?.plansByAsset?.[asset.id] ?? null, domain: 'udara' as const, depTime: assetAlloc.udara?.depTimeByAsset?.[asset.id] ?? '',
+      })),
+      ...(assetAlloc.laut?.assets ?? []).map((asset) => ({
+        asset, plan: assetAlloc.laut?.plansByAsset?.[asset.id] ?? null, domain: 'laut' as const, depTime: assetAlloc.laut?.depTimeByAsset?.[asset.id] ?? '',
+      })),
+    ];
+    const seeded = seedIamsarSearchAltitudeValues(store, results, entries);
+    if (seeded) saveIamsarFormStore({ ...store, values: seeded });
+  }, [store, results, assetAlloc]);
+
   return { store, results };
 }

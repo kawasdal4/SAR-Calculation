@@ -47,6 +47,13 @@ export interface IamsarFormField {
    * lebar muat = lebar kotak − 1 pt. Isian tetap rata tengah (aturan B.3).
    */
   noUnit?: boolean;
+  /**
+   * true = kotak input diperlebar ke gap cetak kosong (kalibrasi B5) sehingga
+   * garis cetak asli TIDAK mencapai ujung kotak — angka rata tengah kotak
+   * jadi melewati ujung garis. Sheet menggambar garis bawah penghubung
+   * selebar kotak pada baseline y agar angka tepat di tengah garis.
+   */
+  underlineExtend?: boolean;
   /** Asal nilai (dokumentasi registry). */
   note: string;
 }

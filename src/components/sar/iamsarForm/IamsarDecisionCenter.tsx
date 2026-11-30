@@ -18,7 +18,7 @@ import {
   type IamsarFormStore,
 } from '@/lib/sar/iamsarFormState';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
-import { bearingDeg, project } from '@/lib/sar/geo';
+import { bearingDeg, project, type LatLng } from '@/lib/sar/geo';
 import { getIamsarPatternInfo, recommendIamsarSearchPatterns, type IamsarPatternFit } from '@/methods/iamsar/patternsN';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
@@ -35,6 +35,7 @@ import { assessAcoRequirement } from '@/methods/iamsar/acoDecision';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import { toast } from 'sonner';
 import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
+import { computeDeconflictionOptions, IAMSAR_COORDINATION_ZONE_GUIDE_WIDTH_NM, IAMSAR_DECONFLICTION_METHOD_LABELS, IAMSAR_VERTICAL_SEPARATION_MIN_FT } from '@/methods/iamsar/deconfliction';
 import { readIamsarAssetAllocPersist, writeIamsarAssetAllocPersist } from '@/lib/sar/iamsarAssetAllocStore';
 import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
 import type { IamsarAssetPatternPlan } from '@/methods/iamsar/assetPattern';
@@ -557,6 +558,104 @@ export default function IamsarDecisionCenter() {
         },
       };
     }
+    // METODE DECONFLICTION — terapkan rekomendasi engine (satu sumber dengan
+    // planner; status not-suitable tidak diterapkan — fail-closed).
+    if (id === 'deconfliction-method:unresolved' && deconflictionRecommended) {
+      const option = deconflictionRecommended;
+      return {
+        label: `Terapkan rekomendasi: ${IAMSAR_DECONFLICTION_METHOD_LABELS[option.method]}`,
+        run: () => {
+          setMultiGroup((prev) => ({
+            ...prev,
+            deconfliction: {
+              method: option.method,
+              selectedAt: new Date().toISOString(),
+              selectedBy: 'sistem (Pusat Keputusan — rekomendasi engine, planner dapat mengubah)',
+              statusAtSelection: option.status,
+              reasonsAtSelection: [...option.recommendationReasons, ...option.reasons],
+              configSnapshot: option.config,
+              alternatives: deconflictionComputed.options
+                .filter((o) => o.method !== option.method)
+                .map((o) => ({ method: o.method, status: o.status, reasons: o.reasons })),
+              sourceFingerprint: deconflictionComputed.sourceFingerprint,
+              computedAt: deconflictionComputed.computedAt,
+            },
+          }));
+          setAutoFilledLog((prev) => [...prev, `Metode Aircraft Deconfliction = ${IAMSAR_DECONFLICTION_METHOD_LABELS[option.method]} — rekomendasi engine (IAMSAR §7.5.3); planner review di Multi-Unit Planner Bagian D.`]);
+        },
+      };
+    }
+    // VERTICAL SEPARATION §5.10.11 — chip menaikkan altitude aircraft yang
+    // LEBIH RENDAH sebesar selisih minimum 500 ft dari yang lebih tinggi
+    // (keputusan diterapkan planner via tombol — audit tercatat).
+    if (id.startsWith('altitude-separation:')) {
+      const issue = altitudeSeparationIssues.find((c) => id === `altitude-separation:${c.sruAId}|${c.sruBId}`);
+      if (!issue || issue.altitudeAM === null || issue.altitudeBM === null) return null;
+      const lowerId = (issue.altitudeAM ?? 0) < (issue.altitudeBM ?? 0) ? issue.sruAId : issue.sruBId;
+      const higherM = Math.max(issue.altitudeAM ?? 0, issue.altitudeBM ?? 0);
+      const targetM = higherM + Math.ceil(IAMSAR_VERTICAL_SEPARATION_MIN_FT * 0.3048);
+      const lowerName = multiUnits.find((u) => u.id === lowerId)?.name ?? lowerId;
+      return {
+        label: `Naikkan ${lowerName} → ${targetM} m (+500 ft)`,
+        run: () => {
+          setUnitEdits((prev) => ({ ...prev, [lowerId]: { ...(prev[lowerId] ?? { callSign: '', searchAltitudeM: 0, arrivalTime: '', commenceTime: '', searchSequence: 0, searchRole: '' }), searchAltitudeM: targetM } }));
+          setPlanPatches((prev) => ({ ...prev, [lowerId]: { ...prev[lowerId], searchAltitudeM: targetM } }));
+          setAutoFilledLog((prev) => [...prev, `Altitude ${lowerName} = ${targetM} m — vertical separation ≥ 150 m (500 ft) terhadap pasangan adjacent (IAMSAR §5.10.11)`]);
+        },
+      };
+    }
+    // ASSIGNED ROLE — usulan komposisi worksheet: alut udara / ber-pola =
+    // Search Unit; alut laut tanpa pola = Surface Support & Evacuation.
+    if (id === 'sru-roles:unassigned') {
+      const roleUpdates: Record<string, 'search-unit' | 'surface-support-evacuation' | 'rescue-recovery-support'> = {};
+      coordinatedAssetEntries.forEach(({ asset, plan, domain }) => {
+        if (multiGroup.sruRoles[asset.id]) return;
+        roleUpdates[asset.id] = domain === 'udara' || Boolean(plan?.code) ? 'search-unit' : 'surface-support-evacuation';
+      });
+      if (Object.keys(roleUpdates).length === 0) return null;
+      return {
+        label: 'Terapkan usulan role sistem',
+        run: () => {
+          setMultiGroup((prev) => ({ ...prev, sruRoles: { ...prev.sruRoles, ...roleUpdates } }));
+          setAutoFilledLog((prev) => [...prev, `Assigned role diterapkan (komposisi worksheet — IAMSAR Vol II §5.4): ${Object.entries(roleUpdates).map(([id, role]) => `${id} → ${role === 'search-unit' ? 'Search Unit' : 'Surface Support/Evacuation'}`).join(', ')}`]);
+        },
+      };
+    }
+    // NO FLY ZONES §7.5.9 — simpan kandidat zona dari True Shared Boundary ke
+    // Operation Group (confirmed=false — planner konfirmasi jendela waktu,
+    // Search Disposition, dan aturan masuk pada Multi-Unit Planner Bagian E;
+    // zona tidak dihitung searched sebelum dikonfirmasi).
+    if (id === 'no-fly-zones:pending') {
+      if (zoneCandidatesFromOptions.length === 0) return null;
+      return {
+        label: `Terapkan ${zoneCandidatesFromOptions.length} kandidat zona`,
+        run: () => {
+          setMultiGroup((prev) => {
+            const existing = new Set(prev.zones.map((z) => z.id));
+            const added = zoneCandidatesFromOptions
+              .filter((c) => !existing.has(c.id))
+              .map((c) => ({
+                id: c.id,
+                type: 'no-fly' as const,
+                polygon: c.polygon,
+                widthNm: c.widthNm,
+                adjacentSubAreas: [c.subAreaAId, c.subAreaBId],
+                participatingSruIds: [c.sruAId, c.sruBId],
+                activeFrom: '',
+                activeUntil: '',
+                reason: `Kandidat zona dari True Shared Boundary ${c.subAreaAId}/${c.subAreaBId} (lebar ${c.widthNm} NM) — dibuat otomatis Pusat Keputusan; konfirmasi planner wajib (IAMSAR §7.5.9).`,
+                entryConditions: '',
+                communicationProcedure: '',
+                exitReporting: '',
+                disposition: '' as const,
+                confirmed: false,
+              }));
+            return { ...prev, zones: [...prev.zones, ...added] };
+          });
+          setAutoFilledLog((prev) => [...prev, `${zoneCandidatesFromOptions.length} kandidat No Fly Zone ditambahkan dari shared boundary (IAMSAR §7.5.9) — lengkapi jendela waktu, Search Disposition, dan konfirmasi pada Multi-Unit Planner Bagian E.`]);
+        },
+      };
+    }
     return null;
   };
 
@@ -608,6 +707,32 @@ export default function IamsarDecisionCenter() {
       plan: { ...(saved.plansByAsset?.[asset.id] ?? emptyAssetPatternPlan(asset.id)), ...(unitEdits[asset.id] ?? {}) },
     })));
   }, [assetAlloc, open, unitEdits, store.values]);
+  // === ENGINE DECONFLICTION (satu sumber dengan Multi-Unit Planner) — dasar
+  // rekomendasi notification centre: metode utama, pemisahan altitude §5.10.11,
+  // dan kandidat zona (coordination/no-fly §7.5.8/§7.5.9). Simpan menerapkan
+  // pilihan yang masih kosong; keputusan planner TIDAK ditimpa.
+  const deconflictionComputed = useMemo(() => computeDeconflictionOptions(multiUnits, {
+    altitudeReference: multiGroup.altitudeReference,
+    visibility: null,
+    acoAssigned: multiGroup.acoDecision?.status === 'appointed' || Boolean(multiGroup.aco.trim()),
+  }, IAMSAR_COORDINATION_ZONE_GUIDE_WIDTH_NM), [multiUnits, multiGroup.altitudeReference, multiGroup.aco, multiGroup.acoDecision]);
+  const deconflictionRecommended = useMemo(
+    () => deconflictionComputed.options.find((o) => o.recommendation === 'recommended' && o.status !== 'not-suitable') ?? null,
+    [deconflictionComputed],
+  );
+  // Kandidat zona dari opsi coordination-zones/no-fly-zones (True Shared
+  // Boundary — fail-closed; tanpa boundary tidak ada kandidat).
+  const zoneCandidatesFromOptions = useMemo(
+    () => deconflictionComputed.options.flatMap((o) => {
+      const config = o.config as { coordinationZones?: { candidates?: { id: string; polygon: LatLng[]; widthNm: number; subAreaAId: string; subAreaBId: string; sruAId: string; sruBId: string }[] }; noFlyZones?: { candidates?: { id: string; polygon: LatLng[]; widthNm: number; subAreaAId: string; subAreaBId: string; sruAId: string; sruBId: string }[] } };
+      return [...(config.coordinationZones?.candidates ?? []), ...(config.noFlyZones?.candidates ?? [])];
+    }),
+    [deconflictionComputed],
+  );
+  const altitudeSeparationIssues = useMemo(
+    () => deconflictionComputed.altitudeChecks.filter((c) => c.status === 'insufficient-separation'),
+    [deconflictionComputed],
+  );
   const actionNotifications = useMemo<UserActionNotification[]>(() => {
     const items: UserActionNotification[] = [];
     if (!store.values['id.searchObject']?.trim()) items.push({
@@ -649,9 +774,43 @@ export default function IamsarDecisionCenter() {
       if (configuredMode !== 'single' && configuredMode !== 'multi') items.push({
         id: 'operation-mode:unresolved', question: 'Pilih mode operasi: satu SRU atau beberapa SRU terkoordinasi.',
       });
+      // MULTI-UNIT OTOMATIS (laporan operator "belum di otomatisasi sesuai
+      // rekomendasi" + "No Fly Zone ga ada rekomendasi"): rekomendasi engine
+      // deconfliction tampil sebagai notifikasi dengan tombol terapkan —
+      // Simpan menerapkan pilihan kosong; keputusan planner tidak ditimpa.
+      if (multiGroup.mode === 'multi') {
+        if (!multiGroup.deconfliction?.method) {
+          items.push({
+            id: 'deconfliction-method:unresolved',
+            question: deconflictionRecommended
+              ? `Pilih metode Aircraft Deconfliction — rekomendasi sistem: ${IAMSAR_DECONFLICTION_METHOD_LABELS[deconflictionRecommended.method]} (IAMSAR §7.5.3).`
+              : 'Pilih metode Aircraft Deconfliction — lengkapi data (altitude/visibilitas/geometri) agar sistem dapat merekomendasikan (IAMSAR §7.5.3).',
+          });
+        }
+        const separationIssue = altitudeSeparationIssues[0];
+        if (separationIssue) {
+          items.push({
+            id: `altitude-separation:${separationIssue.sruAId}|${separationIssue.sruBId}`,
+            question: `Pisahkan altitude aircraft adjacent: ${separationIssue.message}`,
+          });
+        }
+        const roleMissing = multiUnits.filter((unit) => !multiGroup.sruRoles[unit.id]);
+        if (roleMissing.length > 0) {
+          items.push({
+            id: 'sru-roles:unassigned',
+            question: `Assigned role belum lengkap untuk ${roleMissing.length} SRU (usulan sistem: komposisi worksheet — IAMSAR Vol II §5.4).`,
+          });
+        }
+        if (multiGroup.deconfliction?.method === 'no-fly-zones' && multiGroup.zones.length === 0 && zoneCandidatesFromOptions.length > 0) {
+          items.push({
+            id: 'no-fly-zones:pending',
+            question: `Metode No Fly Zones dipilih — simpan ${zoneCandidatesFromOptions.length} kandidat zona dari True Shared Boundary (IAMSAR §7.5.9), lalu konfirmasi pada Multi-Unit Planner Bagian E.`,
+          });
+        }
+      }
     }
     return items;
-  }, [store.values, assetAlloc]);
+  }, [store.values, assetAlloc, multiGroup, multiUnits, deconflictionRecommended, altitudeSeparationIssues, zoneCandidatesFromOptions]);
   const multiUnitWarnings = useMemo(() => validateIamsarMultiUnit(multiGroup, multiUnits), [multiGroup, multiUnits]);
   const operationOverlay = useMemo(() => buildIamsarMapOverlay(store, results), [store, results]);
   const geometryChecks = useMemo(() => validateIamsarSubAreas(multiUnits, operationOverlay.searchArea?.corners, multiGroup.zones), [multiUnits, operationOverlay.searchArea, multiGroup.zones]);
@@ -832,6 +991,46 @@ export default function IamsarDecisionCenter() {
           groupNext = { ...groupNext, aco: proposedName };
           systemAutoFill.push(`Usulan ACO = ${proposedName} (PIC ${airWithPic.asset.name}, lembar Alokasi Aset — §5.4.3); SMC dapat mengubah pada Multi-Unit Planner.`);
         }
+      }
+      // ASSIGNED ROLE OTOMATIS (laporan operator "assign role belum di
+      // otomatisasi lewat notifikasi centre rekomendasi"): SRU TANPA role
+      // diisi usulan komposisi worksheet — alut udara / ber-pola = Search
+      // Unit; alut laut tanpa pola = Surface Support & Evacuation (IAMSAR
+      // Vol II §5.4). Role yang sudah ditetapkan planner TIDAK ditimpa.
+      {
+        const roleUpdates: Record<string, 'search-unit' | 'surface-support-evacuation'> = {};
+        coordinatedAssetEntries.forEach(({ asset, plan, domain }) => {
+          if (groupNext.sruRoles[asset.id]) return;
+          roleUpdates[asset.id] = domain === 'udara' || Boolean(plan?.code) ? 'search-unit' : 'surface-support-evacuation';
+        });
+        if (Object.keys(roleUpdates).length > 0) {
+          groupNext = { ...groupNext, sruRoles: { ...groupNext.sruRoles, ...roleUpdates } };
+          systemAutoFill.push(`Assigned role otomatis: ${Object.entries(roleUpdates).map(([unitId, role]) => `${unitId} → ${role === 'search-unit' ? 'Search Unit' : 'Surface Support/Evacuation'}`).join(', ')} (komposisi worksheet — IAMSAR Vol II §5.4).`);
+        }
+      }
+      // METODE DECONFLICTION OTOMATIS (laporan operator "masih banyak yang
+      // error pada pengaturan multi unit"): bila belum dipilih dan engine
+      // merekomendasikan satu metode (kondisi on-scene — IAMSAR §7.5.3),
+      // terapkan dengan alasan tercatat; planner dapat mengganti di Bagian D.
+      if (!groupNext.deconfliction?.method && deconflictionRecommended) {
+        const option = deconflictionRecommended;
+        groupNext = {
+          ...groupNext,
+          deconfliction: {
+            method: option.method,
+            selectedAt: new Date().toISOString(),
+            selectedBy: 'sistem (Pusat Keputusan — rekomendasi engine, planner dapat mengubah)',
+            statusAtSelection: option.status,
+            reasonsAtSelection: [...option.recommendationReasons, ...option.reasons],
+            configSnapshot: option.config,
+            alternatives: deconflictionComputed.options
+              .filter((o) => o.method !== option.method)
+              .map((o) => ({ method: o.method, status: o.status, reasons: o.reasons })),
+            sourceFingerprint: deconflictionComputed.sourceFingerprint,
+            computedAt: deconflictionComputed.computedAt,
+          },
+        };
+        systemAutoFill.push(`Metode Aircraft Deconfliction = ${IAMSAR_DECONFLICTION_METHOD_LABELS[option.method]} (rekomendasi engine — kondisi on-scene IAMSAR §7.5.3); planner review di Multi-Unit Planner Bagian D.`);
       }
     }
     if (systemAutoFill.length > 0) {
