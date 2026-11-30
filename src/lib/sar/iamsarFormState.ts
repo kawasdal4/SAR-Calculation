@@ -933,6 +933,19 @@ export function ztaDatumPairOf(
   return { g1: datumLeft, g2: datumRight };
 }
 
+/**
+ * W baca-balik baris 12 worksheet Zta untuk baris 23 L-18/L-19 (EA
+ * generalized) — SATU W global: ketikan manual `eg.w` menang (aturan b.2);
+ * kosong → W kolom Zta pertama yang terhitung (deterministik). Tanpa keduanya
+ * → '' (fail-closed, tanpa angka rekaan).
+ */
+export function iamsarEgWReadback(store: IamsarFormStore, zta: IamsarZtaResult): string {
+  const manual = lookupValue(store, 'eg.w').trim();
+  if (manual !== '') return manual;
+  const w = zta.columns.find((c) => c.wNm != null && c.wNm > 0)?.wNm;
+  return w != null ? String(w) : '';
+}
+
 function ztaColumnInputs(
   store: IamsarFormStore,
   ctx: {
@@ -1422,7 +1435,13 @@ export function buildIamsarResults(
       { area: lookupValue(store, 'eg.t3.area'), poc: lookupValue(store, 'eg.t3.poc'), mode: (lookupValue(store, 'eg.t3.mode') as 'I' | 'P' | '') || '' },
     ],
     bestChosen: lookupValue(store, 'eg.best'),
-    wNm: lookupValue(store, 'eg.w'),
+    // Baris 23 — W baca-balik baris 12 worksheet Zta (wiring antar worksheet,
+    // permintaan operator "user tidak perlu cari-cari nilai di table"):
+    // ketikan manual eg.w menang (aturan b.2); kotak kosong → W kolom Zta
+    // pertama yang terhitung (L-18/L-19 memakai SATU W global — L-1
+    // multi-kolom → kolom pertama yang sah, deterministik). Tanpa W di Zta
+    // maupun eg.w → fail-closed (baris 23 So tetap kosong, tanpa angka rekaan).
+    wNm: iamsarEgWReadback(store, zta),
     // Baris 24 — S per kolom: ketikan manual eg.cN.s menang (aturan b.2);
     // kotak kosong = S EFEKTIF kolom Zta/EA itu (manual ea.cN.s ?? S rencana
     // lembar Alokasi Aset yang cocok — wiring antar worksheet, permintaan
