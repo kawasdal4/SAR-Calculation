@@ -213,6 +213,16 @@ export function resolveL7FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
         return results.datum ? formatDmsDisplay(results.datum.datumRight.lat, 'lat').text : '';
       case 'datum-right-lng':
         return results.datum ? formatDmsDisplay(results.datum.datumRight.lng, 'lng').text : '';
+      // 14.a.iii — Length of the Base Line (L_b): HANYA berlaku untuk line
+      // datum (IAMSAR Vol II App. L-7/L-13 — Length = L_b ± ekstensi R).
+      // Bila jenis datum point / leeway divergence (keputusan ea.datumKind)
+      // dan kotak kosong → tampil "N/A" (bukan angka rekaan) karena baris
+      // itu tidak dipakai; untuk line datum tetap isian operator.
+      case '14-lb': {
+        const kind = lookupValue(store, 'ea.datumKind').trim().toLowerCase();
+        if ((kind === 'point' || kind === 'leeway') && results.ea) return 'N/A';
+        return '';
+      }
     }
     // BARIS 10 — S (laporan operator "worksheet Zta belum ada nilai S"): kotak
     // kosong menampilkan S EFEKTIF kolom itu dari engine (manual ea.cN.s ?? S

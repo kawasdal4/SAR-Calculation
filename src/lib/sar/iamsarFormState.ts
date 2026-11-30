@@ -1085,7 +1085,11 @@ function ztaColumnInputs(
       visibilityNm: num(lookupValue(store, 'zta.visNm')),
       altitudeFt: num(altitude),
       weatherBand: weatherBandOf(lookupValue(store, 'zta.weather')),
-      searchSpeedKts: num(vCol),
+      // Kecepatan search kolom: ketikan manual baris 3; bila kosong pakai
+      // kecepatan fasilitas dari lembar Alokasi Aset (wiring vKts) — tanpa
+      // ini band kecepatan N-8 untuk pesawat tidak terbentuk dan baris 10
+      // (f_v, "aircraft only") fail-closed kosong (laporan operator).
+      searchSpeedKts: num(vCol) ?? allocation?.vKts ?? null,
     });
     // ETA per kolom dengan FUNGSI RESOLUSI YANG SAMA dengan engine (addendum
     // §2.2) — tanggal kedatangan = opDate + floor(eta/24) (addendum §3.1:
