@@ -563,6 +563,71 @@ export function seedIamsarSearchAltitudeValues(
 }
 
 /**
+ * SEED IDENTITAS KOLOM L-1 (baris 1 "Search sub-area designation" & baris 2
+ * "Search facility assigned" — laporan operator "worksheet Zta ada yang masih
+ * kosong nilainya"): fallback POSISI engine (iamsarAllocColumnOrder →
+ * ztaColumnInputs) sudah memasangkan aset Alokasi Aset ke kolom tanpa
+ * identitas, tetapi hasilnya hanya hidup di `results.zta` — field store r1/r2
+ * yang dirender worksheet tetap kosong. Seed ini MENULIS balik identitas
+ * kolom yang sudah terpasang engine: r2 = nama/call sign alut (assetName),
+ * r1 = designation sub-area yang ditugaskan (assignedSubArea). MURNI: hanya
+ * kolom kosong yang diisi (aturan b.2 — ketikan operator/AI tidak pernah
+ * ditimpa); kolom tanpa alokasi dibiarkan kosong (fail-closed).
+ */
+export function seedIamsarZtaIdentityValues(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): Record<string, string> | null {
+  const updates: Record<string, string> = {};
+  (results.zta?.columns ?? []).forEach((col, idx) => {
+    const c = idx + 1;
+    if (!col.allocation) return;
+    const name = (col.allocation.assetName ?? '').trim();
+    const desig = (col.allocation.assignedSubArea ?? '').trim();
+    const r2Key = `zta.c${c}.r2`;
+    const r1Key = `zta.c${c}.r1`;
+    if (name !== '' && (store.values[r2Key] ?? '').trim() === '' && updates[r2Key] === undefined) {
+      updates[r2Key] = name;
+    }
+    if (desig !== '' && (store.values[r1Key] ?? '').trim() === '' && updates[r1Key] === undefined) {
+      updates[r1Key] = desig;
+    }
+  });
+  if (Object.keys(updates).length === 0) return null;
+  return { ...store.values, ...updates };
+}
+
+/**
+ * SEED PEMECAHAN USAHA L-4 Widely diverging datums (laporan operator "worksheet
+ * Datum Diverging ada yang masih kosong nilainya"): baris 5.a/5.b adalah
+ * input operator tanpa nilai awal, padahal Zta (baris 1) sudah tersedia.
+ * Seed ini mengisi baris 5.a/5.b yang KOSONG DUA-DUANYA dengan pemecahan
+ * ekuilibrum Zta/2 (dibulatkan 2 desimal; 5.b = Zta − 5.a agar jumlah 5.c
+ * PERSIS baris 1 — tanpa mismatch validasi). Pemecahan proporsional lain
+ * tetap bisa diketik planner — ketikan SELALU menang; salah satu 5.a/5.b
+ * sudah terisi → tanpa seed (fail-closed, tidak menebak sisanya).
+ */
+export function seedIamsarWddSplitValues(
+  store: IamsarFormStore,
+  results: IamsarEngineResults,
+): Record<string, string> | null {
+  const zta = results.wdd?.ztaReadback ?? null;
+  if (zta === null || zta <= 0) return null;
+  const leftKey = 'wdd.5a';
+  const rightKey = 'wdd.5b';
+  if ((store.values[leftKey] ?? '').trim() !== '' || (store.values[rightKey] ?? '').trim() !== '') {
+    return null;
+  }
+  const half = Math.round((zta / 2) * 100) / 100;
+  const right = Math.round((zta - half) * 100) / 100;
+  return {
+    ...store.values,
+    [leftKey]: String(half),
+    [rightKey]: String(right),
+  };
+}
+
+/**
  * Rekomendasi S FINAL satu fasilitas — satu sumber untuk chip Pusat Keputusan,
  * patch aset, DAN auto-adopt lembar Alokasi Aset (laporan operator "nilai S
  * belum muncul"): W authoritative/lookup utama menang; alut udara TANPA

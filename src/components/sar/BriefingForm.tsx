@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileText, Printer, Wand2 } from 'lucide-react';
 import { type LatLng } from '@/lib/sar/sarCalculations';
@@ -8,6 +8,7 @@ import { formatDMS } from '@/lib/sar/coordFormat';
 import type { DatumResults } from '@/components/sar/DatumWorksheet';
 import type { SearchPlanResults } from '@/components/sar/SearchPlanWorksheet';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import { useIamsarAssetAllocSnapshot } from '@/lib/sar/useIamsarAssetAllocSnapshot';
 import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 
 interface BriefingFormProps {
@@ -66,8 +67,8 @@ export default function BriefingForm({
   // yang MASIH placeholder ('-', '', '0') yang diisi — ketikan planner dan
   // catatan de-briefing hasil sortie TIDAK PERNAH ditimpa.
   const { store: iamsarStore, results: iamsarResults } = useIamsarFormStoreLive();
+  const assetAlloc = useIamsarAssetAllocSnapshot();
   const iamsarOverlay = useMemo(() => buildIamsarMapOverlay(iamsarStore, iamsarResults), [iamsarStore, iamsarResults]);
-  const autoFilledRef = useRef(false);
   const buildIamsarBriefingDraft = (): Record<string, string> => {
     const v = iamsarStore.values;
     const str = (key: string): string => (v[key] ?? '').trim();
@@ -75,6 +76,29 @@ export default function BriefingForm({
     const datum = iamsarOverlay.datumLeft ?? iamsarOverlay.datumRight ?? area?.center ?? null;
     const srus = iamsarOverlay.srus;
     const sruNames = [...new Set(srus.map((s) => s.name).filter(Boolean))].join(', ');
+    // Kapten/PIC per SRU dari lembar Alokasi Aset (field pic header EST) —
+    // laporan operator "form briefing belum auto-fill": field 4 kosong padahal
+    // data captain tersedia di alokasi.
+    const pics = (['udara', 'laut'] as const).flatMap((domain) =>
+      (assetAlloc[domain]?.assets ?? [])
+        .filter((a) => (a.pic ?? '').trim() !== '')
+        .map((a) => `${a.pic!.trim()} (${a.name || a.id})`),
+    );
+    const picJoined = [...new Set(pics)].join(', ');
+    // Titik keberangkatan & waktu dep (de-briefing, kolom kiri) — home base +
+    // depTimeByAsset lembar Alokasi Aset; fakta sortie lain (pendaratan,
+    // waktu tiba, temuan) TIDAK diarang.
+    const homeBases = (['udara', 'laut'] as const).flatMap((domain) =>
+      (assetAlloc[domain]?.assets ?? [])
+        .map((a) => (a.homeBaseName ?? '').trim())
+        .filter(Boolean),
+    );
+    const depTimes = (['udara', 'laut'] as const).flatMap((domain) => {
+      const persist = assetAlloc[domain];
+      return (persist?.assets ?? [])
+        .map((a) => (persist?.depTimeByAsset?.[a.id] ?? '').trim())
+        .filter(Boolean);
+    });
     const patterns = [...new Set(srus.map((s) => s.code).filter((c): c is string => !!c))]
       .map((code) => `${code}${srus.find((s) => s.code === code)?.subAreaId ? ` (${srus.find((s) => s.code === code)!.subAreaId})` : ''}`)
       .join(', ');
@@ -92,6 +116,7 @@ export default function BriefingForm({
     set('opTitle', str('id.caseTitle'));
     set('date', str('id.date') || new Date().toISOString().slice(0, 10));
     set('sruName', sruNames);
+    set('captainPilot', picJoined);
     set('accidentDetails', [
       str('id.caseTitle') && `Kasus ${str('id.caseTitle')}`,
       str('id.searchObject') && `objek ${str('id.searchObject')}`,
@@ -113,6 +138,12 @@ export default function BriefingForm({
     if (csps.length) set('cspCoords', csps.join('\n'));
     // Rencana komunikasi standar on-scene IAMSAR (bukan nilai rekaan).
     set('commsFreqs', 'VHF ch 16 (on-scene primary) / 2182 kHz — watch terus-menerus');
+    // DE-BRIEFING (kolom yang bisa disimpulkan dari data rencana): titik
+    // keberangkatan = home base SRU, waktu berangkat = depTimeByAsset
+    // Alokasi Aset. Titik pendaratan/waktu tiba/temuan korban = fakta sortie —
+    // TIDAK diarang, tetap kosong untuk diisi crew.
+    set('pointOfDeparture', [...new Set(homeBases)].join(', '));
+    set('depTime', [...new Set(depTimes)].join(', '));
     return draft;
   };
   const applyIamsarAutoFill = () => {
@@ -127,12 +158,15 @@ export default function BriefingForm({
       return next;
     });
   };
-  // Terapkan sekali otomatis saat form masih placeholder penuh (bukan load kasus).
+  // Terapkan otomatis saat form masih placeholder (bukan load kasus). Karena
+  // store IAMSAR & snapshot Alokasi Aset dihidupkan ASINKRON dari localStorage
+  // (laporan operator "briefing belum auto-fill": effect sekali-jalan di mount
+  // berjalan SEBELUM data siap → draft kosong), auto-fill dipicu ulang tiap
+  // data berubah — aman karena hanya field placeholder yang diisi.
   React.useEffect(() => {
-    if (autoFilledRef.current || initialState) return;
-    autoFilledRef.current = true;
+    if (initialState) return;
     applyIamsarAutoFill();
-  }, []);
+  }, [initialState, iamsarOverlay, assetAlloc]);
 
   // Mirror isian form ke induk tiap perubahan (formData object tunggal).
   React.useEffect(() => {

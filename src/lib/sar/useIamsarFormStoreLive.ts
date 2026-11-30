@@ -19,7 +19,11 @@ import {
 import { loadSanitizedIamsarFormStore, onIamsarAiFieldUpdate } from './iamsarAiBridge';
 import { useIamsarAssetAllocSnapshot } from './useIamsarAssetAllocSnapshot';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
-import { seedIamsarSearchAltitudeValues } from '@/methods/iamsar/decisionAutoFill';
+import {
+  seedIamsarSearchAltitudeValues,
+  seedIamsarZtaIdentityValues,
+  seedIamsarWddSplitValues,
+} from '@/methods/iamsar/decisionAutoFill';
 
 export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: IamsarEngineResults } {
   const [store, setStore] = useState<IamsarFormStore>(loadSanitizedIamsarFormStore);
@@ -68,7 +72,19 @@ export function useIamsarFormStoreLive(): { store: IamsarFormStore; results: Iam
       })),
     ];
     const seeded = seedIamsarSearchAltitudeValues(store, results, entries);
-    if (seeded) saveIamsarFormStore({ ...store, values: seeded });
+    // SEED IDENTITAS L-1 (r1 designation / r2 facility dari alokasi yang sudah
+    // dipasangkan engine — laporan operator "worksheet Zta ada yang masih
+    // kosong") + SEED PEMECAHAN L-4 (5.a/5.b = Zta/2 — laporan operator
+    // "worksheet Datum Diverging ada yang masih kosong"). Ketiganya MURNI
+    // hanya-mengisi-kolom-kosong; ketikan planner tidak pernah ditimpa.
+    // Seed dirantai: hasil seed sebelumnya jadi dasar seed berikutnya.
+    let values: Record<string, string> | null = seeded;
+    const storeFor = () => ({ ...store, values: values ?? store.values });
+    const identitySeeded = seedIamsarZtaIdentityValues(storeFor(), results);
+    if (identitySeeded) values = identitySeeded;
+    const wddSeeded = seedIamsarWddSplitValues(storeFor(), results);
+    if (wddSeeded) values = wddSeeded;
+    if (values) saveIamsarFormStore({ ...store, values });
   }, [store, results, assetAlloc]);
 
   return { store, results };
