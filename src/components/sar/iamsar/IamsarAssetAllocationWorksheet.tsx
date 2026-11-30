@@ -83,7 +83,10 @@ import {
   type ExcelGlobalRefFacility,
 } from '@/methods/iamsar/assetPattern';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
-import { iamsarTrackSpacingFacilityResults } from '@/methods/iamsar/decisionAutoFill';
+import {
+  iamsarTrackSpacingFacilityResults,
+  iamsarFacilityRecommendedSNm,
+} from '@/methods/iamsar/decisionAutoFill';
 import type { IamsarTrackSpacingFacility } from '@/methods/iamsar/iamsarTrackSpacing';
 import IamsarAssetPatternPanel from './IamsarAssetPatternPanel';
 import IamsarMultiUnitPanel from './IamsarMultiUnitPanel';
@@ -405,6 +408,108 @@ export default function IamsarAssetAllocationWorksheet({
     }));
     return iamsarTrackSpacingFacilityResults(formStore, formResults, entries);
   }, [assets, plansByAsset, formStore, formResults, domain, depTimeByAsset]);
+
+  // ===== AUTO-ADOPT S (laporan operator: "worksheet Alokasi Aset nilai S
+  // belum muncul, sehingga worksheet Zta belum ada nilai S") =====
+  // Sebelumnya S (sweepWidthNm) hanya terisi setelah tombol "Simpan keputusan"
+  // Pusat Keputusan ditekan — padahal rantai tabel IAMSAR sudah bisa
+  // menghasilkan nilai itu. Sekarang lembar Alokasi Aset MENGADOPSI rekomendasi
+  // sistem OTOMATIS begitu tersedia (prinsip "user tidak perlu cari-cari nilai
+  // di table/kurva, semua harus berjalan otomatis"):
+  //  - hanya lembar yang masih KOSONG (sweepWidthNm = 0) — ketikan planner/
+  //    keputusan tersimpan SELALU menang (aturan b.2);
+  //  - alut udara tanpa altitude memakai pilihan per-baris Tabel N-5/N-6
+  //    (baris dengan W terbesar) dan baris altitude itu dicatat ke rencana
+  //    (searchAltitudeM) bila masih kosong — S dan altitude tetap satu keputusan
+  //    yang konsisten dengan lookup WS2;
+  //  - domain pasangan (udara ↔ laut) ikut diisi lewat persist langsung —
+  //    paritas lintas domain yang sama dengan CSP/Exit Point (§ konteks operasi).
+  // Tanpa loop: nilai sama → setState mengembalikan referensi lama; lembar yang
+  // sudah terisi tidak disentuh lagi.
+  useEffect(() => {
+    if (!hydrated || spacingFacilities.length === 0) return;
+    const adoptPlanAltitude = (
+      assetId: string,
+      plan: IamsarAssetPatternPlan | undefined,
+      altitudeM: number,
+    ): IamsarAssetPatternPlan | null => {
+      if (altitudeM <= 0) return null;
+      if ((plan?.searchAltitudeM ?? 0) > 0) return null;
+      return { ...emptyAssetPatternPlan(assetId), ...(plan ?? {}), searchAltitudeM: altitudeM };
+    };
+    // Domain tab ini: patch state lokal — efek save di atas yang menulis persist.
+    let adoptedAny = false;
+    setAssets((prev) => prev.map((asset) => {
+      if (asset.sweepWidthNm > 0) return asset;
+      const facility = spacingFacilities.find((f) => f.facilityId === asset.id);
+      if (!facility) return asset;
+      const rec = iamsarFacilityRecommendedSNm(facility);
+      if (!rec) return asset;
+      adoptedAny = true;
+      return { ...asset, sweepWidthNm: rec.sNm };
+    }));
+    setPlansByAsset((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const facility of spacingFacilities) {
+        if (!assets.some((a) => a.id === facility.facilityId && !(a.sweepWidthNm > 0))) continue;
+        const rec = iamsarFacilityRecommendedSNm(facility);
+        const altitudeM = rec?.altitudePick?.altitudeM ?? 0;
+        const patched = adoptPlanAltitude(facility.facilityId, next[facility.facilityId], altitudeM);
+        if (patched) {
+          next[facility.facilityId] = patched;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    // Domain pasangan: baca persist → hitung rantai S yang sama → tulis.
+    const otherDomain = domain === 'udara' ? 'laut' : 'udara';
+    const otherPersist = readIamsarAssetAllocPersist(otherDomain);
+    if (otherPersist.assets.length > 0) {
+      const otherEntries = otherPersist.assets.map((asset) => ({
+        asset,
+        plan: otherPersist.plansByAsset?.[asset.id] ?? null,
+        domain: otherDomain,
+        depTime: otherPersist.depTimeByAsset?.[asset.id] ?? '',
+      } as const));
+      const otherFacilities = iamsarTrackSpacingFacilityResults(formStore, formResults, otherEntries);
+      const otherAssets = otherPersist.assets.map((asset) => {
+        if (asset.sweepWidthNm > 0) return asset;
+        const facility = otherFacilities.find((f) => f.facilityId === asset.id);
+        if (!facility) return asset;
+        const rec = iamsarFacilityRecommendedSNm(facility);
+        if (!rec) return asset;
+        adoptedAny = true;
+        return { ...asset, sweepWidthNm: rec.sNm };
+      });
+      const plans = { ...(otherPersist.plansByAsset ?? {}) };
+      let plansChanged = false;
+      for (const facility of otherFacilities) {
+        const asset = otherAssets.find((a) => a.id === facility.facilityId);
+        if (!asset || asset.sweepWidthNm <= 0) continue;
+        const rec = iamsarFacilityRecommendedSNm(facility);
+        const altitudeM = rec?.altitudePick?.altitudeM ?? 0;
+        const patched = adoptPlanAltitude(facility.facilityId, plans[facility.facilityId], altitudeM);
+        if (patched) {
+          plans[facility.facilityId] = patched;
+          plansChanged = true;
+        }
+      }
+      if (otherAssets.some((a, i) => a !== otherPersist.assets[i]) || plansChanged) {
+        writeIamsarAssetAllocPersist(otherDomain, {
+          ...otherPersist,
+          assets: otherAssets,
+          plansByAsset: plansChanged ? plans : otherPersist.plansByAsset,
+        });
+      }
+    }
+    if (adoptedAny) {
+      toast.info('Track spacing S (NM) diisi otomatis dari tabel/kurva IAMSAR', {
+        description: 'S nearest assignable (App. N → So = W/Co → baris 10 EA) diterapkan pada lembar yang masih kosong — nilai isian manual planner tidak ditimpa.',
+      });
+    }
+  }, [hydrated, spacingFacilities, domain, formStore, formResults]);
 
   /**
    * Titik rute efektif satu rencana pola (geometri/Planner Override):

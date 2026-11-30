@@ -491,6 +491,21 @@ export function pickIamsarAltitudeForLookup(
   return { altitudeFt: best.altitudeFt, altitudeM: best.altitudeM, wNm: best.wNm, recommendedNm: best.recommendedNm, sources: best.sources };
 }
 
+/**
+ * Rekomendasi S FINAL satu fasilitas — satu sumber untuk chip Pusat Keputusan,
+ * patch aset, DAN auto-adopt lembar Alokasi Aset (laporan operator "nilai S
+ * belum muncul"): W authoritative/lookup utama menang; alut udara TANPA
+ * altitude memakai pilihan per-altitude (baris N-5/N-6 dengan W terbesar).
+ * Return null = rantai tabel belum dapat menghasilkan S (fail-closed).
+ */
+export function iamsarFacilityRecommendedSNm(
+  facility: IamsarTrackSpacingFacility,
+): { sNm: number; altitudePick: ReturnType<typeof pickIamsarAltitudeForLookup> } | null {
+  const pick = pickIamsarAltitudeForLookup(facility);
+  const sNm = facility.recommendedNm ?? pick?.recommendedNm ?? null;
+  return sNm !== null && sNm > 0 ? { sNm, altitudePick: pick } : null;
+}
+
 /* ============================================================
  * AGREGATOR UTAMA — kumpulkan SEMUA saran (hanya-empty)
  * ========================================================== */
@@ -562,12 +577,22 @@ export function buildIamsarAutoFillSuggestions(ctx: IamsarAutoFillContext): Iams
     }
     // S aset (Alokasi Aset) otomatis dari rantai yang sama — worksheet EST
     // memakai S ini untuk A = (OSE/60) × V cari × S.
+    // PERBAIKAN "S aset belum muncul" (laporan operator): alut udara TANPA
+    // altitude tidak punya facility.recommendedNm (lookup utama gagal — butuh
+    // baris altitude N-5/N-6) walau pilihan per-altitude tersedia; patch aset
+    // sebelumnya mensyaratkan recommendedNm ≠ null → S aset tidak pernah
+    // diisi untuk lembar udara. Sekarang memakai fallback pilihan per-altitude
+    // yang SAMA dengan saran kolom EA di atas (konsisten — satu keputusan).
     const spacingAsset = entries.find((entry) => entry.asset.id === facility.facilityId)?.asset;
-    if (spacingAsset && !(spacingAsset.sweepWidthNm > 0) && facility.recommendedNm !== null) {
+    const altitudePickForAsset = pickIamsarAltitudeForLookup(facility);
+    const recommendedAssetS = facility.recommendedNm ?? altitudePickForAsset?.recommendedNm ?? null;
+    if (spacingAsset && !(spacingAsset.sweepWidthNm > 0) && recommendedAssetS !== null) {
       assetPatches.push({
         assetId: facility.facilityId,
-        patch: { sweepWidthNm: facility.recommendedNm },
-        reason: `Track spacing S ${facility.name} = ${facility.recommendedNm} NM dari tabel/kurva IAMSAR (${facility.sources.join(' ') || 'W = Zta baris 12'}; So = W/Co → nearest assignable) — dipakai lembar EST untuk A = (OSE/60) × V cari × S.`,
+        patch: { sweepWidthNm: recommendedAssetS },
+        reason: altitudePickForAsset
+          ? `Track spacing S ${facility.name} = ${recommendedAssetS} NM dari tabel/kurva IAMSAR — baris altitude ${altitudePickForAsset.altitudeM} m (${altitudePickForAsset.altitudeFt} ft, W terbesar) ${altitudePickForAsset.sources.join(' ')}; So = W/Co → nearest assignable — dipakai lembar EST untuk A = (OSE/60) × V cari × S.`
+          : `Track spacing S ${facility.name} = ${recommendedAssetS} NM dari tabel/kurva IAMSAR (${facility.sources.join(' ') || 'W = Zta baris 12'}; So = W/Co → nearest assignable) — dipakai lembar EST untuk A = (OSE/60) × V cari × S.`,
       });
     }
   }

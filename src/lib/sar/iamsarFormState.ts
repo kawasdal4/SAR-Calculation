@@ -1386,12 +1386,20 @@ export function buildIamsarResults(
       // Fallback kolom S worksheet EA (aturan b.2 — manual menang): S rencana
       // pencarian alut pada lembar Alokasi Aset (sweepWidthNm) yang cocok
       // dengan kolom Zta tersebut.
-      const colAlloc = matchAssetAllocation(
-        assetAlloc ?? null,
-        lookupValue(store, `zta.c${i + 1}.r2`),
-        lookupValue(store, `zta.c${i + 1}.r1`),
-        eaColumnSnmResolver(store),
-      );
+      // PERBAIKAN "Zta belum ada nilai S" (laporan operator): kolom Zta yang
+      // ter-alokasi lewat FALLBACK POSISI (r1/r2 kosong — iamsarAllocColumn-
+      // Order) tidak pernah ditemukan matchAssetAllocation (identitas saja) →
+      // S aset tidak pernah sampai kolom EA. Pakai alokasi yang SAMA dengan
+      // kolom Zta (satu sumber — ztaColumnInputs) dulu; pencocokan identitas
+      // tetap sebagai fallback kasus lama. Keduanya fail-closed §18.1 (route
+      // rencana aktif belum lengkap → tanpa derivasi).
+      const colAlloc = zta.columns[i]?.allocation
+        ?? matchAssetAllocation(
+          assetAlloc ?? null,
+          lookupValue(store, `zta.c${i + 1}.r2`),
+          lookupValue(store, `zta.c${i + 1}.r1`),
+          eaColumnSnmResolver(store),
+        );
       return { s: colAlloc?.sweepWidthNm != null ? String(colAlloc.sweepWidthNm) : '' };
     }),
     wByColumn: eaW,
@@ -1415,7 +1423,17 @@ export function buildIamsarResults(
     ],
     bestChosen: lookupValue(store, 'eg.best'),
     wNm: lookupValue(store, 'eg.w'),
-    sByColumn: Array.from({ length: ZTA_COLS }, (_, i) => lookupValue(store, `eg.c${i + 1}.s`)),
+    // Baris 24 — S per kolom: ketikan manual eg.cN.s menang (aturan b.2);
+    // kotak kosong = S EFEKTIF kolom Zta/EA itu (manual ea.cN.s ?? S rencana
+    // lembar Alokasi Aset yang cocok — wiring antar worksheet, permintaan
+    // operator "user tidak perlu cari-cari nilai di table": A = V×S×T baris 25
+    // mengalir tanpa ketikan ulang S di L-18/L-19).
+    sByColumn: Array.from({ length: ZTA_COLS }, (_, i) => {
+      const manual = lookupValue(store, `eg.c${i + 1}.s`).trim();
+      if (manual !== '') return manual;
+      const sNm = ea.columns[i]?.sNm ?? null;
+      return sNm != null && sNm > 0 ? String(sNm) : '';
+    }),
     vByColumn: eaVCol,
     tByColumn: eaTCol,
   } as IamsarEgInput);

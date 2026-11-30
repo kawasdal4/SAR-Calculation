@@ -211,6 +211,16 @@ export function resolveL7FieldValue(field: IamsarFormField, ctx: IamsarResolveCo
       case 'datum-right-lng':
         return results.datum ? formatDmsDisplay(results.datum.datumRight.lng, 'lng').text : '';
     }
+    // BARIS 10 — S (laporan operator "worksheet Zta belum ada nilai S"): kotak
+    // kosong menampilkan S EFEKTIF kolom itu dari engine (manual ea.cN.s ?? S
+    // rencana lembar Alokasi Aset yang cocok — wiring hilir otomatis, pola
+    // b.2 sama dengan baris 1-5 L-1). Ketikan operator/AI tetap menang
+    // (dicek manual di atas).
+    const sColM = field.id.match(/^10-s-c(\d)$/);
+    if (sColM && results.ea) {
+      const col = results.ea.columns[parseInt(sColM[1], 10) - 1];
+      if (col?.sNm != null && col.sNm > 0) return fmt(col.sNm, 2);
+    }
     return manual;
   }
   const ea = results.ea;
@@ -302,6 +312,14 @@ export function resolveL18FieldValue(field: IamsarFormField, ctx: IamsarResolveC
         return deriveIamsarDatumTimeDtg(getVal);
       case 'datum-e':
         return results.datum ? results.datum.e.E.toFixed(2) : '';
+    }
+    // BARIS 24 — S (paritas L-7 baris 10, wiring antar worksheet): kotak kosong
+    // menampilkan S efektif kolom Zta/EA itu (engine EG memakai nilai yang sama
+    // untuk A = V×S×T baris 25 — tampilan = engine, aturan B.10).
+    const sColM = field.id.match(/^24-s-c(\d)$/);
+    if (sColM && results.eg) {
+      const sNm = results.eg.sByColumn[parseInt(sColM[1], 10) - 1];
+      if (sNm != null && sNm > 0) return fmt(sNm, 2);
     }
     // Trial/kolom L-18 lain tak punya derivasi → tetap kosong tanpa rekaan.
     return '';

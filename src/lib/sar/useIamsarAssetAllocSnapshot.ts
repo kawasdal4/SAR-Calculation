@@ -16,16 +16,26 @@ import {
   readIamsarAssetAllocSnapshot,
   type IamsarAssetAllocSnapshot,
 } from '@/lib/sar/iamsarFormState';
-import { IAMSAR_ASSET_CASE_EVENT } from '@/lib/sar/iamsarAssetAllocStore';
+import {
+  IAMSAR_ASSET_CASE_EVENT,
+  IAMSAR_ASSET_ALLOC_CHANGED_EVENT,
+} from '@/lib/sar/iamsarAssetAllocStore';
 
 export function useIamsarAssetAllocSnapshot(): IamsarAssetAllocSnapshot {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setVersion((v) => v + 1);
     window.addEventListener(IAMSAR_ASSET_CASE_EVENT, refresh);
+    // AUTO-ADOPT S / patch Pusat Keputusan (laporan operator "S belum muncul
+    // sehingga Zta belum ada S"): worksheet menyimpan lembar via event
+    // alloc-changed — tanpa listener ini engine L-1/EA/EG (buildIamsarResults)
+    // tidak menghitung ulang derivasi alokasi setiap lembar berubah → nilai S
+    // baru tidak pernah sampai worksheet hilir sampai reload.
+    window.addEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh);
     window.addEventListener('storage', refresh);
     return () => {
       window.removeEventListener(IAMSAR_ASSET_CASE_EVENT, refresh);
+      window.removeEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh);
       window.removeEventListener('storage', refresh);
     };
   }, []);
