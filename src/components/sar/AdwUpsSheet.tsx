@@ -649,109 +649,35 @@ export default function AdwUpsSheet({
   );
 
   if (variant === 'print-block') {
+    // Cetak HANYA lembar UPS penuh (permintaan pengguna): tanpa header atau
+    // keterangan — vektor + label sudah ada di dalam SVG lembar.
     return (
       <div className="print-only print-companion-page w-full">
-        <div className="mb-2 border-b-2 border-slate-800 pb-1.5 flex items-end justify-between gap-4">
-          <div>
-            <p className="text-[13pt] font-bold text-slate-900 leading-tight">UPS Digital — Penggambaran Hasil Worksheet ADW</p>
-            <p className="text-[8pt] text-slate-600 font-mono">
-              Pusat rose: {formatDMS(latCenterDeg, false)} {formatDMS(lngCenterDeg, true)} · Datum X: {formatDMS(datum.lat, false)} {formatDMS(datum.lng, true)}
-            </p>
-          </div>
-          <p className="text-[8pt] font-mono text-slate-700 text-right">
-            Skala S = {S}′ · garis besar {fmtMajorTick(majorMin)} · garis kecil {scaleTickInfo(S).minorSec}″
-          </p>
-        </div>
         {renderSheet('w-full', { width: '100%', height: 'auto' })}
-        <p className="text-[7.5pt] text-slate-600 mt-1">
-          Vektor d_g / d_d / d_a (dan seri parasut bila ada) digambar otomatis dari hasil ADW dengan
-          skala terkecil (3′–60′) yang memuat seluruh vektor di dalam lembar — tidak ada vektor yang
-          keluar batas lembar.
-        </p>
       </div>
     );
   }
 
   if (variant === 'print-portal') {
+    // Portal Print Mode: satu lembar UPS penuh mengisi kertas — tanpa header
+    // dan tanpa panel samping (pola sama dengan UPS Datum worksheet).
     const [wmm, hmm] = paperContentMm(paper);
-    const PAD_TB = 8, PAD_LR = 10, GAP = 5, ASIDE_W = 58, HEADER_H = 16;
-    const cellW = wmm - PAD_LR - GAP - ASIDE_W;
-    const cellH = hmm - PAD_TB - HEADER_H;
+    const PAD_MM = 4;
+    const innerW = wmm - PAD_MM * 2;
+    const innerH = hmm - PAD_MM * 2;
     const aspect = SHEET_W / SHEET_H;
-    let sheetH = cellH;
+    let sheetH = innerH;
     let sheetW = sheetH * aspect;
-    if (sheetW > cellW) {
-      sheetW = cellW;
+    if (sheetW > innerW) {
+      sheetW = innerW;
       sheetH = sheetW / aspect;
     }
     return (
       <div
-        className="portal-print-sheet print-avoid-break bg-white text-slate-900"
-        style={{ width: `${wmm}mm`, height: `${hmm}mm`, padding: '4mm 5mm', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        className="portal-print-sheet print-avoid-break bg-white text-slate-900 flex items-center justify-center"
+        style={{ width: `${wmm}mm`, height: `${hmm}mm`, padding: `${PAD_MM}mm`, overflow: 'hidden' }}
       >
-        <div style={{ height: `${HEADER_H}mm`, overflow: 'hidden' }}>
-          <div className="mb-1 border-b-2 border-slate-800 pb-1.5 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[13pt] font-bold text-slate-900 leading-tight">UPS Digital — Penggambaran Hasil Worksheet ADW</p>
-              <p className="text-[8pt] text-slate-600 font-mono">
-                Pusat rose: {formatDMS(latCenterDeg, false)} {formatDMS(lngCenterDeg, true)} · Datum X: {formatDMS(datum.lat, false)} {formatDMS(datum.lng, true)}
-              </p>
-            </div>
-            <p className="text-[8pt] font-mono text-slate-700 text-right">
-              Skala S = {S}′ · garis besar {fmtMajorTick(majorMin)} · garis kecil {scaleTickInfo(S).minorSec}″
-            </p>
-          </div>
-        </div>
-        <div className="flex items-stretch" style={{ gap: `${GAP}mm`, height: `${cellH}mm`, minHeight: 0 }}>
-          <div className="flex items-center justify-center" style={{ width: `${sheetW}mm`, height: `${cellH}mm` }}>
-            {renderSheet('flex items-center justify-center w-full h-full', { width: `${sheetW}mm`, height: `${sheetH}mm` })}
-          </div>
-          <div className="border-l border-slate-300 pl-[3mm] overflow-hidden" style={{ width: `${ASIDE_W}mm`, minWidth: 0 }}>
-            <p className="font-bold text-[8.5pt] uppercase tracking-wide border-b border-slate-300 pb-1 mb-1.5">Nilai yang digambar (panduan bagian 3)</p>
-            <dl className="space-y-1 text-[8pt]">
-              {plot.segments.some((s) => s.id === 'dg') && (
-                <div className="flex justify-between gap-2">
-                  <dt className="font-semibold" style={{ color: COLORS.dg }}>d_g (B.8/B.9)</dt>
-                  <dd className="font-mono">{(() => { const s = plot.segments.find((x) => x.id === 'dg')!; return `${fmtDir(s.dir)}T / ${fmtNm(s.nm)} NM`; })()}</dd>
-                </div>
-              )}
-              {plot.segments.some((s) => s.id === 'dd') && (
-                <div className="flex justify-between gap-2">
-                  <dt className="font-semibold" style={{ color: COLORS.dd }}>d_d (B.11)</dt>
-                  <dd className="font-mono">{(() => { const s = plot.segments.find((x) => x.id === 'dd')!; return `${fmtDir(s.dir)}T / ${fmtNm(s.nm, 3)} NM`; })()}</dd>
-                </div>
-              )}
-              {plot.daInfo && (
-                <div className="flex justify-between gap-2">
-                  <dt className="font-semibold" style={{ color: COLORS.da }}>d_a (B.12)</dt>
-                  <dd className="font-mono">{fmtDir(plot.daInfo.dir)}T / {fmtNm(plot.daInfo.nm, 1)} NM</dd>
-                </div>
-              )}
-              {plot.daInfo && (
-                <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600 font-semibold font-sans">B14 — akhir glide</dt>
-                  <dd className="font-mono text-right">{formatDMS(plot.daInfo.endLat, false)}<br />{formatDMS(plot.daInfo.endLng, true)}</dd>
-                </div>
-              )}
-            </dl>
-            <p className="font-bold text-[8.5pt] uppercase tracking-wide border-b border-slate-300 pb-1 mb-1.5 mt-2">Skala lembar (panduan bagian 5)</p>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[7.5pt] font-mono">
-              <span>Skala S</span><span className="text-right font-bold">{S}′</span>
-              <span>Garis besar (S/6)</span><span className="text-right">{fmtMajorTick(majorMin)}</span>
-              <span>Garis kecil (S/60)</span><span className="text-right">{scaleTickInfo(S).minorSec}″</span>
-              <span>Pusat rose φC</span><span className="text-right">{formatDMS(latCenterDeg, false)}</span>
-              <span>Pusat rose λC</span><span className="text-right">{formatDMS(lngCenterDeg, true)}</span>
-              <span>Jarak antar garis bujur</span><span className="text-right">{fmtNm(S * cosM, 2)} NM</span>
-              <span>Simpang maks x / batas</span><span className="text-right">{fmtNm(scale.maxDevXNm, 1)} / {fmtNm(scale.xLimitNm, 1)} NM</span>
-              <span>Simpang maks y / batas</span><span className="text-right">{fmtNm(scale.maxDevYNm, 1)} / {fmtNm(scale.yLimitNm, 1)} NM</span>
-            </div>
-            <p className="mt-2 text-[6.5pt] text-slate-500 leading-snug">
-              Seluruh elemen lembar berupa SVG vektor. Skala terkecil yang memuat semua titik dipilih
-              otomatis (lebar 4,7 R · tinggi 3,4 R · margin 0,2 R) sehingga vektor ADW tidak keluar
-              batas lembar.
-            </p>
-          </div>
-        </div>
+        {renderSheet('flex items-center justify-center', { width: `${sheetW}mm`, height: `${sheetH}mm` })}
       </div>
     );
   }

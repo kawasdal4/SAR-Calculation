@@ -3,10 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   UpsSheetView,
   autoSpanNm,
-  autoPaperSpanNm,
+  contentBBoxNm,
+  selectSheetScale,
+  snappedCenterNm,
   UPS_ROSE_RADIUS_PX,
-  UPS_PAPER_FIT_R,
-  UPS_PAPER_FIT_TARGET,
+  UPS_SCALE_OPTIONS,
+  UPS_X_LIMIT_FACTOR,
+  UPS_Y_LIMIT_FACTOR,
   UPS_FIT_TARGET_RATIO,
 } from '@/components/sar/iamsar/IamsarUpsSheet';
 import { latLonToUPS } from '@/lib/sar/upsGrid';
@@ -192,17 +195,28 @@ test('label vektor tidak mengulang nama badge titik (anti berantakan)', () => {
   expect(svg).toMatch(/\d+°\/\d+\.\d NM/);
 });
 
-test('autoPaperSpanNm: fit to paper UPS full — konten mengisi kertas, boleh melewati rose', () => {
-  const radius = contentRadiusNm();
-  const span = autoPaperSpanNm(radius);
-  const contentPx = (radius * UPS_ROSE_RADIUS_PX) / span;
-  // melewati rose 900px (permintaan operator: bukan dalam rose tapi kertas penuh)
-  expect(contentPx).toBeGreaterThan(UPS_ROSE_RADIUS_PX * UPS_FIT_TARGET_RATIO);
-  // dan tidak melebihi kertas berguna (±92% radius kertas)
-  expect(contentPx).toBeLessThanOrEqual(UPS_PAPER_FIT_R * UPS_PAPER_FIT_TARGET + 1e-6);
-  // render dengan span paper-fit: konten terjauh tetap di dalam kertas
-  const farPx = contentRadiusNm() * (UPS_ROSE_RADIUS_PX / span);
-  expect(farPx).toBeLessThanOrEqual(UPS_PAPER_FIT_R);
+test('selectSheetScale (salinan sistem ADW): skala terkecil memuat bbox, pusat bebas snapped grid menit', () => {
+  const bbox = contentBBoxNm(displayPoints, vectorSegs, searchArea, centerLat, centerLon, latLonToUPS);
+  expect(bbox).not.toBeNull();
+  const pick = selectSheetScale(bbox, centerLat);
+  expect(pick.fits).toBe(true);
+  expect(UPS_SCALE_OPTIONS).toContain(pick.scaleMin);
+  // pusat rose bebas tapi snapped: kelipatan S (y) dan S·cosφm (x)
+  const cosM = Math.cos((centerLat * Math.PI) / 180);
+  expect(Math.abs(pick.centerNm.yNm / pick.scaleMin - Math.round(pick.centerNm.yNm / pick.scaleMin))).toBeLessThan(1e-9);
+  expect(Math.abs(pick.centerNm.xNm / (pick.scaleMin * cosM) - Math.round(pick.centerNm.xNm / (pick.scaleMin * cosM)))).toBeLessThan(1e-9);
+  // seluruh konten muat di batas kertas berguna
+  const maxDevX = Math.max(bbox!.maxX - pick.centerNm.xNm, pick.centerNm.xNm - bbox!.minX);
+  const maxDevY = Math.max(bbox!.maxY - pick.centerNm.yNm, pick.centerNm.yNm - bbox!.minY);
+  expect(maxDevX).toBeLessThanOrEqual(UPS_X_LIMIT_FACTOR * pick.scaleMin + 1e-9);
+  expect(maxDevY).toBeLessThanOrEqual(UPS_Y_LIMIT_FACTOR * pick.scaleMin + 1e-9);
+  // memang skala TERKECIL yang memuat — tak ada skala lebih kecil yang lolos
+  for (const s of UPS_SCALE_OPTIONS.filter((x) => x < pick.scaleMin)) {
+    const c = snappedCenterNm(bbox, s, cosM);
+    const dx = Math.max(bbox!.maxX - c.xNm, c.xNm - bbox!.minX);
+    const dy = Math.max(bbox!.maxY - c.yNm, c.yNm - bbox!.minY);
+    expect(dx > UPS_X_LIMIT_FACTOR * s || dy > UPS_Y_LIMIT_FACTOR * s).toBe(true);
+  }
 });
 
 test('upsInverse konsisten dengan upsDirect geodesik (label arah/jarak benar)', () => {

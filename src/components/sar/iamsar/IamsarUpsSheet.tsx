@@ -55,8 +55,9 @@ const UPS_ROSE_SPAN_MIN = 60;
 const TEMPLATE_SCREEN = '/templates/ups_vpos_original_web.jpg?v=2';
 const TEMPLATE_PRINT = '/templates/ups_vpos_original_print.jpg?v=2';
 
-/** Preset "rentang skala": menit busur yang dicakup radius rose. 60' = skala asli. */
-export const UPS_SPAN_PRESETS = [120, 90, 60, 45, 30, 20, 15, 10];
+/** Preset skala (menit busur) — termasuk opsi kecil ala ADW agar cluster
+ *  kecil mengisi kertas (fit-to-paper, salinan sistem selectUpsScale). */
+export const UPS_SPAN_PRESETS = [120, 90, 60, 45, 30, 20, 15, 10, 8, 6, 5, 4, 3, 2];
 /** Radius rose dalam px viewBox — dipakai test auto-fit. */
 export const UPS_ROSE_RADIUS_PX = 900;
 /** Target isi rose pada auto skala: konten terjauh menempati ≤ 90% radius rose. */
@@ -93,21 +94,106 @@ export function autoSpanNm(radiusNm: number): number {
   return ascending.find((preset) => preset >= need) ?? ascending[ascending.length - 1];
 }
 
-/** Radius kertas berguna dari pusat lembar (px viewBox) — batas fit-to-paper:
- *  jarak pusat → tepi atas lembar (±90 px) / kolom tick lintang (±120 px) /
- *  zona barcode bawah (y≈3140). Kertas 4252×3898, pusat (2133,1891). */
-export const UPS_PAPER_FIT_R = 1250;
-/** Target penuh kertas saat auto fit (fraksi radius kertas berguna). */
-export const UPS_PAPER_FIT_TARGET = 0.92;
+/** Salinan sistem skala UPS ADW (src/lib/sar/upsAdw.mjs — selectUpsScale):
+ *  pusat rose BEBAS (disnapping ke grid menit terdekat dari tengah bbox
+ *  konten), lalu pilih skala TERKECIL yang memuat seluruh konten di dalam
+ *  batas kertas berguna. Konten otomatis mengisi lembar penuh. */
+
+/** Batas horizontal kertas berguna, satuan radius rose R=900px:
+ *  (2133−140)/900 ≈ 2.21 R (menghindari kolom tick lintang kiri/kanan). */
+export const UPS_X_LIMIT_FACTOR = 1993 / UPS_ROSE_R;
+/** Batas vertikal: (3898−barcode bawah 3140)/900 ≈ 1.39 R (sisi sempit). */
+export const UPS_Y_LIMIT_FACTOR = 1249 / UPS_ROSE_R;
+
+export interface UpsBBoxNm { minX: number; maxX: number; minY: number; maxY: number }
+
+/** Pusat rose bebas yang disnapping ke grid menit: C = (i·S·cosφm, j·S) NM. */
+export function snappedCenterNm(
+  bbox: UpsBBoxNm | null,
+  scaleMin: number,
+  cosMidLat: number,
+): { xNm: number; yNm: number } {
+  if (!bbox) return { xNm: 0, yNm: 0 };
+  const xMid = (bbox.minX + bbox.maxX) / 2;
+  const yMid = (bbox.minY + bbox.maxY) / 2;
+  return {
+    xNm: Math.round(xMid / (scaleMin * cosMidLat)) * scaleMin * cosMidLat,
+    yNm: Math.round(yMid / scaleMin) * scaleMin,
+  };
+}
+
+export interface UpsScalePick {
+  scaleMin: number;
+  centerNm: { xNm: number; yNm: number };
+  fits: boolean;
+  cosMidLat: number;
+}
+
+/** Skala tersedia — sama dengan preset selector (opsi kecil ala ADW). */
+export const UPS_SCALE_OPTIONS = UPS_SPAN_PRESETS;
+
 /**
- * Auto skala FIT-TO-PAPER (permintaan operator: "gambarnya bukan dalam rose
- * tapi fit to paper UPS full — skala menyesuaikan"): span kontinu yang
- * memetakan radius konten ke ±92% kertas berguna — gambar BOLEH melewati
- * rose 900px asli dan mengisi lembar penuh; tick skala adaptif magenta ikut
- * skala aktif. autoSpanNm preset-rose dipertahankan untuk pemakaian manual.
+ * Pilih skala terkecil yang memuat bbox konten (deviasi terjauh tiap sumbu
+ * dari pusat snapped ≤ faktor kertas × S). Bila tak ada yang lolos (konten
+ * super besar), pakai skala terbesar dengan pusat snapped tengah bbox.
  */
-export function autoPaperSpanNm(radiusNm: number): number {
-  return Math.max(2, (radiusNm * UPS_ROSE_R) / (UPS_PAPER_FIT_R * UPS_PAPER_FIT_TARGET));
+export function selectSheetScale(bbox: UpsBBoxNm | null, centerLat: number): UpsScalePick {
+  const cosMidLat = Math.max(0.05, Math.cos((centerLat * Math.PI) / 180));
+  if (!bbox) return { scaleMin: 10, centerNm: { xNm: 0, yNm: 0 }, fits: false, cosMidLat };
+  let last: UpsScalePick | null = null;
+  // Iterasi dari skala TERKECIL (sistem ADW selectUpsScale) — array preset
+  // tersimpan menurun (120→2), jadi urutkan dahulu.
+  for (const scaleMin of [...UPS_SCALE_OPTIONS].sort((a, b) => a - b)) {
+    const centerNm = snappedCenterNm(bbox, scaleMin, cosMidLat);
+    const maxDevXNm = Math.max(bbox.maxX - centerNm.xNm, centerNm.xNm - bbox.minX);
+    const maxDevYNm = Math.max(bbox.maxY - centerNm.yNm, centerNm.yNm - bbox.minY);
+    last = { scaleMin, centerNm, fits: false, cosMidLat };
+    if (
+      maxDevXNm <= UPS_X_LIMIT_FACTOR * scaleMin + 1e-9 &&
+      maxDevYNm <= UPS_Y_LIMIT_FACTOR * scaleMin + 1e-9
+    ) {
+      return { ...last, fits: true };
+    }
+  }
+  // Tidak ada skala yang memuat (konten super besar) → skala terbesar,
+  // pusat snapped tengah bbox (setara fits=false pada sistem ADW).
+  const largest = Math.max(...UPS_SCALE_OPTIONS);
+  return { scaleMin: largest, centerNm: snappedCenterNm(bbox, largest, cosMidLat), fits: false, cosMidLat };
+}
+
+/**
+ * Kumpulkan bounding box (NM relatif pusat lembar) dari titik + ujung vektor
+ * + SEMUA sudut kotak search area (rect dirotasi — sudutnya yang menentukan).
+ */
+export function contentBBoxNm(
+  pts: Array<{ pos: { lat: number; lng: number } }>,
+  segs: Array<{ from: { lat: number; lng: number }; to: { lat: number; lng: number } }>,
+  searchArea: { center: { lat: number; lng: number }; lengthNm: number; widthNm: number; orientationDeg: number } | null,
+  centerLat: number,
+  centerLon: number,
+  toUps: (pos: { lat: number; lng: number }, lat: number, lon: number) => { xNm: number; yNm: number },
+): UpsBBoxNm | null {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const add = (pos: { lat: number; lng: number }) => {
+    const { xNm, yNm } = toUps(pos, centerLat, centerLon);
+    xs.push(xNm);
+    ys.push(yNm);
+  };
+  pts.forEach((p) => add(p.pos));
+  segs.forEach((s) => { add(s.from); add(s.to); });
+  if (searchArea) {
+    const c = toUps(searchArea.center, centerLat, centerLon);
+    const rad = (searchArea.orientationDeg * Math.PI) / 180;
+    const hl = searchArea.lengthNm / 2;
+    const hw = searchArea.widthNm / 2;
+    for (const [dx, dy] of [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]] as const) {
+      xs.push(c.xNm + dx * Math.cos(rad) - dy * Math.sin(rad));
+      ys.push(c.yNm + dx * Math.sin(rad) + dy * Math.cos(rad));
+    }
+  }
+  if (xs.length === 0) return null;
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
 type UserPlotPoint = {
@@ -482,36 +568,37 @@ export default function IamsarUpsSheet({
     return Math.hypot(c.xNm, c.yNm) + Math.hypot(searchArea.lengthNm, searchArea.widthNm) / 2;
   }, [searchArea, centerLat, centerLon]);
 
-  // Radius konten kasus: titik worksheet + UJUNG SEMUA VEKTOR (laporan
-  // operator "vektor & kotak search area belum auto scale fit to paper" —
-  // ujung vektor antara seperti tip angin/glide B.11 tidak boleh keluar
-  // rose) + area pencarian. Titik manual tidak memicu auto.
-  const worksheetRadiusNm = useMemo(() => {
-    let maxD = 6;
-    points.forEach((p) => {
-      const { xNm, yNm } = latLonToUPS(p.pos, centerLat, centerLon);
-      const d = Math.hypot(xNm, yNm);
-      if (d > maxD) maxD = d;
-    });
-    vectorSegs.forEach((seg) => {
-      for (const pos of [seg.from, seg.to]) {
-        const { xNm, yNm } = latLonToUPS(pos, centerLat, centerLon);
-        const d = Math.hypot(xNm, yNm);
-        if (d > maxD) maxD = d;
-      }
-    });
-    return Math.max(maxD, searchRadiusNm);
-  }, [points, vectorSegs, searchRadiusNm, centerLat, centerLon]);
-
-  // Radius seluruh konten (termasuk titik manual) — dipakai tombol Auto & analisis tampilan.
+  // Radius seluruh konten (termasuk titik manual) — dipakai panel info skala.
   const contentRadiusNm = useMemo(
     () => Math.max(maxDistanceNm, searchRadiusNm),
     [maxDistanceNm, searchRadiusNm],
   );
 
-  // Skala awal: FIT-TO-PAPER — seluruh konten dipetakan ke ±92% kertas berguna
-  // (bukan di dalam rose 900px; permintaan operator "fit to paper UPS full").
-  const [spanNm, setSpanNm] = useState<number>(() => autoPaperSpanNm(worksheetRadiusNm));
+  // SALINAN SISTEM SKALA UPS ADW (selectUpsScale, upsAdw.mjs): pusat rose
+  // BEBAS disnapping ke grid menit terdekat dari tengah bbox konten (bukan
+  // terkunci pusat lembar — permintaan operator "ga harus dari pusat, bebas
+  // dari mana saja, sesuaikan skalanya"), lalu skala TERKECIL yang memuat
+  // seluruh konten di batas kertas berguna → konten mengisi lembar penuh.
+  const worksheetBBox = useMemo(
+    () => contentBBoxNm(points, vectorSegs, searchArea, centerLat, centerLon, latLonToUPS),
+    [points, vectorSegs, searchArea, centerLat, centerLon],
+  );
+  // BBox penuh (termasuk titik manual) — dipakai tombol Auto & anchor aktif.
+  const fullBBox = useMemo(
+    () => contentBBoxNm(displayPoints, vectorSegs, searchArea, centerLat, centerLon, latLonToUPS),
+    [displayPoints, vectorSegs, searchArea, centerLat, centerLon],
+  );
+  const scaleWork = useMemo(
+    () => selectSheetScale(worksheetBBox, centerLat),
+    [worksheetBBox, centerLat],
+  );
+  const scaleFull = useMemo(
+    () => selectSheetScale(fullBBox, centerLat),
+    [fullBBox, centerLat],
+  );
+
+  // Skala awal: terkecil yang memuat konten worksheet (fit kertas penuh).
+  const [spanNm, setSpanNm] = useState<number>(() => scaleWork.scaleMin);
 
   // Skala selalu dianalisis ulang dari soal kasus saat data worksheet atau
   // ujung vektor berubah (fit penuh — titik + vektor + area pencarian).
@@ -530,13 +617,17 @@ export default function IamsarUpsSheet({
     [centerLat, centerLon, points, searchArea, vectorSegs],
   );
   useEffect(() => {
-    setSpanNm(autoPaperSpanNm(worksheetRadiusNm));
-  }, [worksheetFitSig, worksheetRadiusNm]);
+    setSpanNm(scaleWork.scaleMin);
+  }, [worksheetFitSig, scaleWork]);
 
-  const applyAutoSpan = () => setSpanNm(autoPaperSpanNm(contentRadiusNm));
-  const isAutoSpan =
-    Math.abs(spanNm - autoPaperSpanNm(contentRadiusNm)) < 0.05 ||
-    Math.abs(spanNm - autoPaperSpanNm(worksheetRadiusNm)) < 0.05;
+  const applyAutoSpan = () => setSpanNm(scaleFull.scaleMin);
+  const isAutoSpan = spanNm === scaleWork.scaleMin || spanNm === scaleFull.scaleMin;
+  // Pusat rose aktif: snapped ke grid menit utk bbox penuh pada skala aktif —
+  // konten selalu terpusat di lembar, apa pun sumber skala (auto/manual).
+  const activeCenterNm = useMemo(
+    () => snappedCenterNm(fullBBox ?? worksheetBBox, spanNm, scaleFull.cosMidLat),
+    [fullBBox, worksheetBBox, spanNm, scaleFull.cosMidLat],
+  );
 
   // Info skala aktif untuk panel samping (padanan perhitungan tick di UpsSheetView).
   const pxPerMinScreen = UPS_ROSE_R / spanNm;
@@ -649,7 +740,8 @@ export default function IamsarUpsSheet({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Skala selector + auto fit-to-paper dari analisis kasus */}
+              {/* Skala selector + auto fit-to-paper (sistem ADW: skala terkecil
+                  yang memuat konten, pusat rose bebas snapped grid menit) */}
               <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded border border-slate-300 text-[10px] shadow-2xs">
                 <span className="text-slate-600 font-medium">Skala =</span>
                 <select
@@ -657,13 +749,6 @@ export default function IamsarUpsSheet({
                   onChange={(e) => setSpanNm(Number(e.target.value))}
                   className="font-bold text-slate-900 bg-transparent focus:outline-none cursor-pointer"
                 >
-                  {/* Auto fit-to-paper: span kontinu (bukan preset) — konten
-                      mengisi kertas penuh; tampil sebagai opsi sendiri. */}
-                  {!UPS_SPAN_PRESETS.includes(Math.round(spanNm) as never) && (
-                    <option value={spanNm}>
-                      {spanNm.toFixed(0)}′ (auto fit kertas)
-                    </option>
-                  )}
                   {UPS_SPAN_PRESETS.map((preset) => (
                     <option key={preset} value={preset}>
                       {preset}′{preset === UPS_ROSE_SPAN_MIN ? ' (skala asli lembar)' : ''}
@@ -674,7 +759,7 @@ export default function IamsarUpsSheet({
               <button
                 type="button"
                 onClick={applyAutoSpan}
-                title="Skala otomatis fit-to-paper: gambar mengisi lembar penuh (boleh melewati rose), bukan hanya lingkaran rose"
+                title="Skala otomatis fit-to-paper (sistem UPS ADW): skala terkecil yang memuat seluruh konten, pusat rose bebas mengikuti tengah konten"
                 className={`p-1.5 rounded border text-[10px] flex items-center gap-1 transition-colors ${
                   isAutoSpan
                     ? 'bg-emerald-600 text-white border-emerald-700'
@@ -777,6 +862,7 @@ export default function IamsarUpsSheet({
                 vectorSegs={vectorSegs}
                 searchArea={searchArea}
                 spanNm={spanNm}
+                centerOffsetNm={activeCenterNm}
                 variant="screen"
                 showLabels={showCoordsBadge}
                 selectedPointId={selectedPointId}
@@ -789,7 +875,7 @@ export default function IamsarUpsSheet({
               <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
               <span className="font-semibold">Universal Plotting Sheet (VP-OS asli)</span>
               <span className="text-slate-400 font-mono">
-                {spanNm === UPS_ROSE_SPAN_MIN ? 'skala asli 1′ = 1 NM' : `skala 1′ = 1 NM · rose ${spanNm.toFixed(0)}′ (fit kertas)`}
+                {spanNm === UPS_ROSE_SPAN_MIN ? 'skala asli 1′ = 1 NM' : `skala ${spanNm}′ (fit kertas · pusat bebas)`}
               </span>
             </div>
 
@@ -879,8 +965,8 @@ export default function IamsarUpsSheet({
                   </span>
                 </div>
                 <p className="mt-0.5 text-[10px] leading-snug text-slate-500">
-                  Analisis soal kasus: konten terjauh <strong>{contentRadiusNm.toFixed(1)} NM</strong> → skala {spanNm.toFixed(0)}′
-                  (fit-to-paper {Math.min(999, Math.round((contentRadiusNm * UPS_ROSE_R / spanNm / UPS_PAPER_FIT_R) * 100))}% kertas berguna — boleh melewati rose). Tick kecil: lintang
+                  Analisis soal kasus: konten terjauh <strong>{contentRadiusNm.toFixed(1)} NM</strong> → skala {spanNm}′
+                  (fit-to-paper sistem ADW — skala terkecil yang memuat konten, pusat rose bebas snapped grid menit). Tick kecil: lintang
                   {' '}{rulerMinorLat}′ / bujur {rulerMinorLon}′ · label tiap {rulerMajorLat}′.
                 </p>
                 <svg
@@ -1023,7 +1109,7 @@ export default function IamsarUpsSheet({
               </div>
               <ul className="list-disc list-inside space-y-1 text-slate-700">
                 <li>Scan asli lembar <strong>VP-OS (Celestaire Universal Plotting Sheet)</strong> — landscape, 300 DPI.</li>
-                <li>Skala asli lembar: <strong>1 tick = 1′ = 1 NM</strong>; tombol <strong>Auto</strong> = fit-to-paper — skala kontinu membuat gambar mengisi lembar penuh (boleh melewati lingkaran rose), bukan berhenti di rose. Tick skala adaptif warna <strong>magenta</strong>: lintang di tepi kiri/kanan lembar, bujur di sepanjang paralel — spacing menyesuaikan skala aktif; fan <strong>Longitude Scale</strong> asli tetap tersedia untuk pembanding.</li>
+                <li>Skala asli lembar: <strong>1 tick = 1′ = 1 NM</strong>; tombol <strong>Auto</strong> = fit-to-paper sistem UPS ADW — skala terkecil yang memuat seluruh konten dengan pusat rose BEBAS (disnapping ke grid menit terdekat dari tengah konten), sehingga gambar mengisi lembar penuh. Tick skala adaptif warna <strong>magenta</strong>: lintang di tepi kiri/kanan lembar, bujur di sepanjang paralel — spacing menyesuaikan skala aktif; fan <strong>Longitude Scale</strong> asli tetap tersedia untuk pembanding.</li>
                 <li>Hasil Aeronautical Drift (Glide & Parachute) memplot lintasan ke <strong>LKP</strong>; dari LKP lanjut ke <strong>Datum Left & Right</strong>.</li>
                 <li><strong>Drag/geser</strong> untuk memindah lembar, <strong>zoom</strong> untuk detail kompas, <strong>Cetak lembar</strong> untuk PDF vektor A3/A4.</li>
               </ul>
@@ -1043,6 +1129,7 @@ export default function IamsarUpsSheet({
               vectorSegs={vectorSegs}
               searchArea={searchArea}
               spanNm={spanNm}
+              centerOffsetNm={activeCenterNm}
               variant="print"
               showLabels
               fit="auto"
@@ -1064,6 +1151,7 @@ export default function IamsarUpsSheet({
           searchArea={searchArea}
           maxDistanceNm={maxDistanceNm}
           spanNm={spanNm}
+          centerOffsetNm={activeCenterNm}
         />,
         document.body,
       )}
@@ -1091,6 +1179,9 @@ interface UpsSheetViewProps {
   fit: 'fill' | 'height' | 'auto' | 'explicit';
   /** Ukuran eksplisit (mm) saat fit='explicit' — anti-quirk sizing svg. */
   explicitSizeMm?: { width: number; height: number };
+  /** Pusat rose BEBAS (sistem ADW): offset pusat lembar dalam NM relatif
+   *  (centerLat, centerLon) — hasil snappedCenterNm. Kosong = pusat lembar. */
+  centerOffsetNm?: { xNm: number; yNm: number } | null;
 }
 
 /** View SVG murni (tanpa efek) — export untuk test rendering auto-fit/label. */
@@ -1106,23 +1197,28 @@ export function UpsSheetView({
   fit,
   explicitSizeMm,
   spanNm,
+  centerOffsetNm,
 }: UpsSheetViewProps) {
   const isPrint = variant === 'print';
-  // AUTO SCALE FIT-TO-PAPER (laporan operator "template Asli, vektor harus
-  // auto scale, fit to paper size — sekarang terlalu kecil" dan "gambarnya
-  // bukan dalam rose tapi fit to paper UPS full"): SEMUA variant memakai
-  // skala span aktif hasil autoPaperSpanNm (analisis jarak terjauh soal
-  // kasus) — vektor mengisi KERTAS PENUH di layar DAN di kertas, boleh
-  // melewati rose 900px asli. Tick skala adaptif magenta ikut menyesuaikan,
-  // jadi lembar tetap terbaca pada skala aktif (tick cetak abu-abu scan
-  // VP-OS 60' tetap tersedia sebagai fan pembanding — instruksi lembar).
+  // AUTO SCALE FIT-TO-PAPER (salinan sistem UPS ADW): skala terkecil yang
+  // memuat seluruh konten di batas kertas berguna, dengan pusat rose BEBAS
+  // (centerOffsetNm — snapped grid menit dari tengah bbox konten). Konten
+  // mengisi lembar penuh di layar DAN di kertas; tick skala adaptif magenta
+  // tetap terbaca pada skala aktif (fan Longitude Scale asli = pembanding).
   const effectiveSpan = spanNm;
   const pxPerNm = UPS_ROSE_R / effectiveSpan; // 1 NM = 1 menit busur
   const k = isPrint ? 2 : 1; // pengali ketebalan/ukuran untuk cetak
+  const offXNm = centerOffsetNm?.xNm ?? 0;
+  const offYNm = centerOffsetNm?.yNm ?? 0;
 
   const toPx = (pos: LatLng) => {
     const { xNm, yNm } = latLonToUPS(pos, centerLat, centerLon);
-    return { x: UPS_CX + xNm * pxPerNm, y: UPS_CY - yNm * pxPerNm, xNm, yNm };
+    return {
+      x: UPS_CX + (xNm - offXNm) * pxPerNm,
+      y: UPS_CY - (yNm - offYNm) * pxPerNm,
+      xNm,
+      yNm,
+    };
   };
 
   const pointPixels = displayPoints.map((p) => ({ ...p, ...toPx(p.pos) }));
@@ -1658,6 +1754,8 @@ interface UpsPrintPortalProps {
   maxDistanceNm: number;
   /** Skala aktif (auto skala kasus) — vektor fit-to-paper. */
   spanNm: number;
+  /** Pusat rose bebas (sistem ADW) — offset NM relatif pusat geodetik. */
+  centerOffsetNm?: { xNm: number; yNm: number } | null;
 }
 
 function UpsPrintPortalBlock({
@@ -1668,6 +1766,7 @@ function UpsPrintPortalBlock({
   vectorSegs,
   searchArea,
   spanNm,
+  centerOffsetNm,
 }: UpsPrintPortalProps) {
   const [wmm, hmm] = paperContentMm(paper);
   // Cetak HANYA satu lembar UPS penuh (permintaan pengguna): tanpa header,
@@ -1696,6 +1795,7 @@ function UpsPrintPortalBlock({
         vectorSegs={vectorSegs}
         searchArea={searchArea}
         spanNm={spanNm}
+        centerOffsetNm={centerOffsetNm}
         variant="print"
         showLabels
         fit="explicit"
