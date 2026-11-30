@@ -178,6 +178,17 @@ test('render: kotak label vektor tidak saling bertumpuk', () => {
   }
 });
 
+test('label vektor tidak mengulang nama badge titik (anti berantakan)', () => {
+  const svg = renderSvg(true);
+  // 'lkp-dl' bernama 'Datum L' dan ada badge titik 'Datum L' — label sepanjang
+  // vektor harus cukup "247°/3.9 NM" tanpa mengulang 'Datum L - '.
+  expect(svg).not.toContain('Datum L - ');
+  expect(svg).not.toContain('Datum R - ');
+  // label tetap memuat arah/jarak (segmen tanpa duplikasi nama, mis. B.8 di
+  // badge glide tip sama-sama didedup; B.12 Aircraft badge = landing → dedup)
+  expect(svg).toMatch(/\d+°\/\d+\.\d NM/);
+});
+
 test('upsInverse konsisten dengan upsDirect geodesik (label arah/jarak benar)', () => {
   const inv = upsInverse(incident, glideTip);
   expect(Math.abs(inv.distanceNm - glideVec.mag)).toBeLessThan(0.05);

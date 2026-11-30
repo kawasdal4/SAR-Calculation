@@ -1144,8 +1144,16 @@ export function UpsSheetView({
   const segPlacements: Map<string, LabelPlacement> = new Map();
   const segLabelText: Map<string, string> = new Map();
   if (segPixels.length > 0) {
+    // Nama vektor yang sama dengan badge titik TIDAK diulang di label vektor
+    // (laporan operator "label vektornya masih berantakan"): badge "Datum R"
+    // sudah ada di ujung vektor, label sepanjang garis cukup "299°/12.2 NM"
+    // — kotak label jadi ramping dan jarang bertabrakan dengan badge.
+    const badgeTexts = new Set(
+      pointPixels.map((p) => (p.short ?? p.label).trim().toLowerCase()),
+    );
     const items = segPixels.map(({ seg, a, b, inv }) => {
-      const text = `${seg.name ? `${seg.name} - ` : ''}${Math.round(inv.bearingDeg) % 360}°/${inv.distanceNm.toFixed(1)} NM`;
+      const dupName = seg.name ? badgeTexts.has(seg.name.trim().toLowerCase()) : false;
+      const text = `${seg.name && !dupName ? `${seg.name} - ` : ''}${Math.round(inv.bearingDeg) % 360}°/${inv.distanceNm.toFixed(1)} NM`;
       segLabelText.set(seg.key, splitLabelLines(text).join('\n'));
       // Dua baris bila panjang (mis. "B.11 Aircraft - 130°/5.0 NM") — kotak
       // label lebih ramping, tidak menutupi vektor lain (laporan operator
