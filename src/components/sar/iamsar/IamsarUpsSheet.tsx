@@ -93,6 +93,23 @@ export function autoSpanNm(radiusNm: number): number {
   return ascending.find((preset) => preset >= need) ?? ascending[ascending.length - 1];
 }
 
+/** Radius kertas berguna dari pusat lembar (px viewBox) — batas fit-to-paper:
+ *  jarak pusat → tepi atas lembar (±90 px) / kolom tick lintang (±120 px) /
+ *  zona barcode bawah (y≈3140). Kertas 4252×3898, pusat (2133,1891). */
+export const UPS_PAPER_FIT_R = 1250;
+/** Target penuh kertas saat auto fit (fraksi radius kertas berguna). */
+export const UPS_PAPER_FIT_TARGET = 0.92;
+/**
+ * Auto skala FIT-TO-PAPER (permintaan operator: "gambarnya bukan dalam rose
+ * tapi fit to paper UPS full — skala menyesuaikan"): span kontinu yang
+ * memetakan radius konten ke ±92% kertas berguna — gambar BOLEH melewati
+ * rose 900px asli dan mengisi lembar penuh; tick skala adaptif magenta ikut
+ * skala aktif. autoSpanNm preset-rose dipertahankan untuk pemakaian manual.
+ */
+export function autoPaperSpanNm(radiusNm: number): number {
+  return Math.max(2, (radiusNm * UPS_ROSE_R) / (UPS_PAPER_FIT_R * UPS_PAPER_FIT_TARGET));
+}
+
 type UserPlotPoint = {
   id: string;
   label: string;
@@ -492,8 +509,9 @@ export default function IamsarUpsSheet({
     [maxDistanceNm, searchRadiusNm],
   );
 
-  // Skala awal: preset terkecil yang memuat seluruh konten ≤ 90% radius rose (pas di lembar).
-  const [spanNm, setSpanNm] = useState<number>(() => autoSpanNm(worksheetRadiusNm));
+  // Skala awal: FIT-TO-PAPER — seluruh konten dipetakan ke ±92% kertas berguna
+  // (bukan di dalam rose 900px; permintaan operator "fit to paper UPS full").
+  const [spanNm, setSpanNm] = useState<number>(() => autoPaperSpanNm(worksheetRadiusNm));
 
   // Skala selalu dianalisis ulang dari soal kasus saat data worksheet atau
   // ujung vektor berubah (fit penuh — titik + vektor + area pencarian).
@@ -512,11 +530,13 @@ export default function IamsarUpsSheet({
     [centerLat, centerLon, points, searchArea, vectorSegs],
   );
   useEffect(() => {
-    setSpanNm(autoSpanNm(worksheetRadiusNm));
+    setSpanNm(autoPaperSpanNm(worksheetRadiusNm));
   }, [worksheetFitSig, worksheetRadiusNm]);
 
-  const applyAutoSpan = () => setSpanNm(autoSpanNm(contentRadiusNm));
-  const isAutoSpan = spanNm === autoSpanNm(contentRadiusNm) || spanNm === autoSpanNm(worksheetRadiusNm);
+  const applyAutoSpan = () => setSpanNm(autoPaperSpanNm(contentRadiusNm));
+  const isAutoSpan =
+    Math.abs(spanNm - autoPaperSpanNm(contentRadiusNm)) < 0.05 ||
+    Math.abs(spanNm - autoPaperSpanNm(worksheetRadiusNm)) < 0.05;
 
   // Info skala aktif untuk panel samping (padanan perhitungan tick di UpsSheetView).
   const pxPerMinScreen = UPS_ROSE_R / spanNm;
@@ -629,14 +649,21 @@ export default function IamsarUpsSheet({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Span NM selector + auto fit dari analisis kasus */}
+              {/* Skala selector + auto fit-to-paper dari analisis kasus */}
               <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded border border-slate-300 text-[10px] shadow-2xs">
-                <span className="text-slate-600 font-medium">Radius rose =</span>
+                <span className="text-slate-600 font-medium">Skala =</span>
                 <select
                   value={spanNm}
                   onChange={(e) => setSpanNm(Number(e.target.value))}
                   className="font-bold text-slate-900 bg-transparent focus:outline-none cursor-pointer"
                 >
+                  {/* Auto fit-to-paper: span kontinu (bukan preset) — konten
+                      mengisi kertas penuh; tampil sebagai opsi sendiri. */}
+                  {!UPS_SPAN_PRESETS.includes(Math.round(spanNm) as never) && (
+                    <option value={spanNm}>
+                      {spanNm.toFixed(0)}′ (auto fit kertas)
+                    </option>
+                  )}
                   {UPS_SPAN_PRESETS.map((preset) => (
                     <option key={preset} value={preset}>
                       {preset}′{preset === UPS_ROSE_SPAN_MIN ? ' (skala asli lembar)' : ''}
@@ -647,7 +674,7 @@ export default function IamsarUpsSheet({
               <button
                 type="button"
                 onClick={applyAutoSpan}
-                title="Skala otomatis: dianalisis dari jarak terjauh soal kasus agar pas di dalam lembar"
+                title="Skala otomatis fit-to-paper: gambar mengisi lembar penuh (boleh melewati rose), bukan hanya lingkaran rose"
                 className={`p-1.5 rounded border text-[10px] flex items-center gap-1 transition-colors ${
                   isAutoSpan
                     ? 'bg-emerald-600 text-white border-emerald-700'
@@ -762,7 +789,7 @@ export default function IamsarUpsSheet({
               <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
               <span className="font-semibold">Universal Plotting Sheet (VP-OS asli)</span>
               <span className="text-slate-400 font-mono">
-                {spanNm === UPS_ROSE_SPAN_MIN ? 'skala asli 1′ = 1 NM' : `radius rose ${spanNm}′`}
+                {spanNm === UPS_ROSE_SPAN_MIN ? 'skala asli 1′ = 1 NM' : `skala 1′ = 1 NM · rose ${spanNm.toFixed(0)}′ (fit kertas)`}
               </span>
             </div>
 
@@ -852,8 +879,8 @@ export default function IamsarUpsSheet({
                   </span>
                 </div>
                 <p className="mt-0.5 text-[10px] leading-snug text-slate-500">
-                  Analisis soal kasus: konten terjauh <strong>{contentRadiusNm.toFixed(1)} NM</strong> → rose {spanNm}′
-                  (terisi {Math.min(999, Math.round((contentRadiusNm / spanNm) * 100))}% radius). Tick kecil: lintang
+                  Analisis soal kasus: konten terjauh <strong>{contentRadiusNm.toFixed(1)} NM</strong> → skala {spanNm.toFixed(0)}′
+                  (fit-to-paper {Math.min(999, Math.round((contentRadiusNm * UPS_ROSE_R / spanNm / UPS_PAPER_FIT_R) * 100))}% kertas berguna — boleh melewati rose). Tick kecil: lintang
                   {' '}{rulerMinorLat}′ / bujur {rulerMinorLon}′ · label tiap {rulerMajorLat}′.
                 </p>
                 <svg
@@ -996,7 +1023,7 @@ export default function IamsarUpsSheet({
               </div>
               <ul className="list-disc list-inside space-y-1 text-slate-700">
                 <li>Scan asli lembar <strong>VP-OS (Celestaire Universal Plotting Sheet)</strong> — landscape, 300 DPI.</li>
-                <li>Skala asli lembar: <strong>1 tick = 1′ = 1 NM</strong>; radius rose mengikuti analisis soal kasus (tombol <strong>Auto</strong>). Tick skala adaptif warna <strong>magenta</strong>: lintang di tepi kiri/kanan lembar, bujur di sepanjang paralel — spacing menyesuaikan skala aktif; fan <strong>Longitude Scale</strong> asli tetap tersedia untuk pembanding.</li>
+                <li>Skala asli lembar: <strong>1 tick = 1′ = 1 NM</strong>; tombol <strong>Auto</strong> = fit-to-paper — skala kontinu membuat gambar mengisi lembar penuh (boleh melewati lingkaran rose), bukan berhenti di rose. Tick skala adaptif warna <strong>magenta</strong>: lintang di tepi kiri/kanan lembar, bujur di sepanjang paralel — spacing menyesuaikan skala aktif; fan <strong>Longitude Scale</strong> asli tetap tersedia untuk pembanding.</li>
                 <li>Hasil Aeronautical Drift (Glide & Parachute) memplot lintasan ke <strong>LKP</strong>; dari LKP lanjut ke <strong>Datum Left & Right</strong>.</li>
                 <li><strong>Drag/geser</strong> untuk memindah lembar, <strong>zoom</strong> untuk detail kompas, <strong>Cetak lembar</strong> untuk PDF vektor A3/A4.</li>
               </ul>
@@ -1082,12 +1109,13 @@ export function UpsSheetView({
 }: UpsSheetViewProps) {
   const isPrint = variant === 'print';
   // AUTO SCALE FIT-TO-PAPER (laporan operator "template Asli, vektor harus
-  // auto scale, fit to paper size — sekarang terlalu kecil"): SEMUA variant
-  // memakai skala span aktif hasil auto skala (analisis jarak terjauh soal
-  // kasus) — vektor mengisi radius rose di layar DAN di kertas. Tick skala
-  // adaptif magenta ikut menyesuaikan, jadi lembar tetap terbaca pada skala
-  // aktif (tick cetak abu-abu scan VP-OS 60' tetap tersedia sebagai fan
-  // pembanding — instruksi lembar).
+  // auto scale, fit to paper size — sekarang terlalu kecil" dan "gambarnya
+  // bukan dalam rose tapi fit to paper UPS full"): SEMUA variant memakai
+  // skala span aktif hasil autoPaperSpanNm (analisis jarak terjauh soal
+  // kasus) — vektor mengisi KERTAS PENUH di layar DAN di kertas, boleh
+  // melewati rose 900px asli. Tick skala adaptif magenta ikut menyesuaikan,
+  // jadi lembar tetap terbaca pada skala aktif (tick cetak abu-abu scan
+  // VP-OS 60' tetap tersedia sebagai fan pembanding — instruksi lembar).
   const effectiveSpan = spanNm;
   const pxPerNm = UPS_ROSE_R / effectiveSpan; // 1 NM = 1 menit busur
   const k = isPrint ? 2 : 1; // pengali ketebalan/ukuran untuk cetak
