@@ -249,7 +249,10 @@ describe('R2-1/B1 — ekspor paket rantai pada PDF sintetis (tanpa dokumen asli)
     //   AI/akun di 8 form … tetap 01/01/A/MMDD per form).
     //   Catatan: per form hanya 4 kotak terisi dari 6 kotak header —
     //   id.caseTitle/id.planner tetap kosong (jujur, menunggu AI/seed akun).
-    expect(drawn).toBe(72);
+    //   TWC K-22: 16 kotak input tanpa data kasus kini tampil "N/A"
+    //   (permintaan operator "apabila memang kosong beri keterangan N/A")
+    //   → 72 + 16 = 88.
+    expect(drawn).toBe(88);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe('%PDF-');
 
     const out = await PDFDocument.load(bytes);

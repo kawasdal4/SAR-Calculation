@@ -168,6 +168,11 @@ function storeValuesFromDefaults(): Record<string, string> {
   // ASWDVe bukan data kasus — kondisi bersih = '0' (permintaan operator:
   // angka kosong ditampilkan 0, bukan contoh instruksi 0.3).
   values.aswdVeKts = '0';
+  // Worksheet Datum A.1 — Type of position: default "LKP" TERLINGKARI
+  // (permintaan operator "lingkari point A.1 Last Known Position Estimated
+  // secara default (editable)"). Ketikan/keputusan operator (dt.a1 = EIP/PD)
+  // selalu menang — lingkaran pindah mengikuti nilai store; aturan b.2.
+  values['dt.a1'] = 'LKP';
   return values;
 }
 
@@ -1590,30 +1595,57 @@ export function buildIamsarResults(
         : String(zta.columns[ztaIdx].wNm);
     const so = ztaIdx >= 0 ? ea.soByColumn[ztaIdx] ?? null : null;
     const s = sManual !== '' || so === null ? sManual : String(so);
+    // Baris 1/2 — mirror identitas kolom Zta (laporan operator "baris 1/2
+    // Evaluation kosong"): designation/facility mengikuti kolom Zta yang
+    // cocok bila kotak evaluasi kosong (aturan b.2 — manual menang).
+    const desigEff =
+      desig !== '' || ztaIdx < 0 ? desig : lookupValue(store, `zta.c${ztaIdx + 1}.r1`).trim();
+    const facEff =
+      fac !== '' || ztaIdx < 0 ? fac : lookupValue(store, `zta.c${ztaIdx + 1}.r2`).trim();
     return {
-      designation: desig,
-      facility: fac,
+      designation: desigEff,
+      facility: facEff,
       w,
       s,
       podMode: (lookupValue(store, `ev.c${i + 1}.mode`) as 'I' | 'P' | '') || '',
     };
   });
-  const ev = computeIamsarEvaluation({
-    columns: evColumns,
-    mapId: lookupValue(store, 'ev.mapId'),
-    cellW: lookupValue(store, 'ev.cellW'),
-    cellH: lookupValue(store, 'ev.cellH'),
-    scaleFrom: lookupValue(store, 'ev.scaleFrom'),
-    scaleTo: lookupValue(store, 'ev.scaleTo'),
-    pocOld: feed.pocOld !== null
+  // Peta standar aktif (ev.chain.map.grid) — Σ POC awal tercetak (baris 6
+  // L-28 fallback); POCT-new hari-1 membutuhkan POD kolom (dari ev sendiri)
+  // → ev dihitung dua pass di bawah.
+  const evMapGrid = iamsarProbMapGrid(lookupValue(store, 'ev.chain.map.grid').trim().toUpperCase());
+  const evGridSumInitial =
+    evMapGrid && evMapGrid.cells.length > 0 ? evMapGrid.printedTotalPct / 100 : null;
+  const evPocOldEff =
+    feed.pocOld !== null
       ? lookupComputed(store, 'ev.pocOld', feed.pocOld)
-      : lookupValue(store, 'ev.pocOld'),
-    pocNew: lookupValue(store, 'ev.pocNew'),
-    previousPosc:
-      feed.prevPosc !== null
-        ? lookupComputed(store, 'ev.prevPosc', String(feed.prevPosc))
-        : lookupValue(store, 'ev.prevPosc'),
-  } as IamsarEvInput);
+      : lookupValue(store, 'ev.pocOld').trim() !== ''
+        ? lookupValue(store, 'ev.pocOld')
+        // Fallback peta standar aktif: POCt-old = Σ POC awal sel peta
+        // (Batch 5 — baris 6 L-28; feed/ketikan operator tetap menang).
+        : evGridSumInitial !== null
+          ? String(evGridSumInitial)
+          : '';
+  const evPocNewManual = lookupValue(store, 'ev.pocNew').trim();
+  const buildEvInput = (pocNewEff: string): IamsarEvInput =>
+    ({
+      columns: evColumns,
+      mapId: lookupValue(store, 'ev.mapId'),
+      cellW: lookupValue(store, 'ev.cellW'),
+      cellH: lookupValue(store, 'ev.cellH'),
+      scaleFrom: lookupValue(store, 'ev.scaleFrom'),
+      scaleTo: lookupValue(store, 'ev.scaleTo'),
+      pocOld: evPocOldEff,
+      // Baris 14 — POCt-new: manual > Σ POC sel hari-1 hasil pembaruan peta
+      // (wiring peta — permintaan operator).
+      pocNew: evPocNewManual !== '' ? evPocNewManual : pocNewEff,
+      previousPosc:
+        feed.prevPosc !== null
+          ? lookupComputed(store, 'ev.prevPosc', String(feed.prevPosc))
+          : lookupValue(store, 'ev.prevPosc'),
+    }) as IamsarEvInput;
+  // Pass 1 — POD kolom (baris 10/11/12) tanpa peta.
+  let ev = computeIamsarEvaluation(buildEvInput(''));
 
   // 13) POSc chain multi-pencarian (Batch 4) — pass 2 dengan POD hari aktif
   //     dari hasil L-28 (peta probabilitas per sub-area antar hari).
@@ -1627,6 +1659,13 @@ export function buildIamsarResults(
   //     Appendix M (registry probMap); penugasan sel → kolom & fraksi parsial
   //     = keputusan operator tercatat; POD per hari sama dengan chain B4.
   const evGrid = computeIamsarProbMapChain(buildIamsarProbMapInput(store, chainSearches));
+  // Pass 2 — POCt-new (baris 14) dari Σ POC sel hari-1 peta; POS/POSc
+  // (baris 15/16) terhitung penuh. Hanya bila operator belum mengetik
+  // manual dan peta menghasilkan total yang sah.
+  const evGridPocNew = evGrid.days?.[0]?.totalOut ?? null;
+  if (evPocNewManual === '' && evGridPocNew !== null) {
+    ev = computeIamsarEvaluation(buildEvInput(String(evGridPocNew)));
+  }
 
   // 15) Penyiapan peta awal App. M (Batch 6) — E dari Datum H.2, width/length
   //     dari EA 14.a/14.b (readback ea hasil), huruf alternatif & divisions &

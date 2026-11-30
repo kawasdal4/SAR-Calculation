@@ -211,8 +211,15 @@ describe('K-13 Datum — header worksheet terlampir (hlm 355)', () => {
       if (c.source.kind === 'decision') expect(c.source.storeKey).toBe('id.searchPlan');
       expect(c.page).toBe(355);
     }
+    // A.1 Type of position — decision dt.a1 dengan default "LKP" seed store
+    // (permintaan operator: LKP terlingkar secara default, editable).
+    for (const c of IAMSAR_K13_FORM.circles.filter((c) => c.id.startsWith('A.1-'))) {
+      expect(c.source.kind).toBe('decision');
+      if (c.source.kind === 'decision') expect(c.source.storeKey).toBe('dt.a1');
+    }
     // Kasus diekstraksi (pristine false): lingkaran mengikuti DERIVASI "A"
-    // walau store belum mengisi id.searchPlan (fallback lingkaran).
+    // walau store belum mengisi id.searchPlan (fallback lingkaran); A.1
+    // default seed "LKP" ikut tergambar.
     const store = { ...defaultIamsarFormStore(), pristine: false };
     const { items } = computeOverlayItems(
       IAMSAR_K13_FORM,
@@ -223,7 +230,7 @@ describe('K-13 Datum — header worksheet terlampir (hlm 355)', () => {
     const circles = items
       .filter((it) => it.kind === 'circle')
       .map((it) => (it as { fieldId: string }).fieldId);
-    expect(circles).toEqual(['header-plan-A']);
+    expect(circles).toEqual(['A.1-LKP', 'header-plan-A']);
   });
 
   test('Overlay: Search object dikonfirmasi → teks tergambar di hlm 355 (layar = ekspor)', () => {

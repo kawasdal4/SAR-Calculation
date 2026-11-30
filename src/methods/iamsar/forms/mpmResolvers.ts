@@ -14,7 +14,8 @@
  */
 import type { IamsarFormField, IamsarResolveContext } from './types';
 import { lookupComputed, lookupValue } from '@/lib/sar/iamsarFormState';
-import { deriveIamsarIdentityHeader } from './identityHeader';
+import { deriveIamsarIdentityHeader, deriveIamsarDatumTimeDtg } from './identityHeader';
+import { formatDmsDisplay } from './overlay';
 
 const fmt = (v: number | null | undefined, d = 2): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
@@ -48,6 +49,29 @@ export function resolveMpmFieldValue(field: IamsarFormField, ctx: IamsarResolveC
 
   const ns = field.page === 422 ? 'mpm.line' : 'mpm.point';
   switch (field.id) {
+    // HEADER DATUM (permintaan operator "worksheet Initial Prob Map, datum
+    // belum terisi — isikan datum dari worksheet datum point A.3"): titik
+    // datum G.1 hasil engine worksheet Datum K-13 (posisi awal baris A.3)
+    // dibaca-balik DMS tanpa huruf belahan (pola kotak datum-left L-7);
+    // Datum Time = derivasi Datum Time worksheet Datum (sama dengan L-18).
+    case 'h-lat':
+      return lookupComputed(
+        store,
+        `${ns}.h-lat`,
+        results.datum ? formatDmsDisplay(results.datum.datumLeft.lat, 'lat').text : '',
+      );
+    case 'h-lng':
+      return lookupComputed(
+        store,
+        `${ns}.h-lng`,
+        results.datum ? formatDmsDisplay(results.datum.datumLeft.lng, 'lng').text : '',
+      );
+    case 'h-time':
+      return lookupComputed(
+        store,
+        `${ns}.h-time`,
+        deriveIamsarDatumTimeDtg((k) => lookupValue(store, k)),
+      );
     case 'h-e':
     case '1-e':
       return lookupComputed(store, `${ns}.${field.id}`, fmt(mpm.eNm));

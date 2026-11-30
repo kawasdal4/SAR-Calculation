@@ -93,14 +93,16 @@ describe('B6 — registry form asli App. M', () => {
     expect(IAMSAR_MPM_POINT_FORM.pageSize).toEqual({ w: 651.968, h: 898.583 });
   });
 
-  test('M-1: 18 field (3 unbound header + 9 computed + 6 input: 4 header id.* + 2 check)', () => {
+  test('M-1: 18 field (header datum 3 computed readback A.3 + 9 computed + 6 input: 4 header id.* + 2 check)', () => {
     const kinds = { unbound: 0, computed: 0, input: 0 } as Record<string, number>;
     for (const f of IAMSAR_MPM_POINT_FORM.fields) kinds[f.kind] += 1;
-    expect(kinds).toEqual({ unbound: 3, computed: 9, input: 6 });
+    // Header datum h-lat/h-lng/h-time kini COMPUTED — readback titik datum
+    // worksheet Datum A.3/G.1 (permintaan operator; sebelumnya unbound).
+    expect(kinds).toEqual({ unbound: 0, computed: 12, input: 6 });
     expect(IAMSAR_MPM_POINT_FORM.fields.length).toBe(18);
-    // Datum lat/lng/time header tetap unbound (kebijakan store v2).
-    expect(IAMSAR_MPM_POINT_FORM.fields.filter((f) => f.kind === 'unbound').map((f) => f.id)).toEqual([
-      'h-lat', 'h-lng', 'h-time',
+    // Datum lat/lng/time header = computed readback Datum A.3.
+    expect(IAMSAR_MPM_POINT_FORM.fields.filter((f) => f.id === 'h-lat' || f.id === 'h-lng' || f.id === 'h-time').map((f) => f.kind)).toEqual([
+      'computed', 'computed', 'computed',
     ]);
     // Identitas kasus TERIKAT kunci id.* bersama (permintaan operator —
     // case title/planner/date/search object ikut worksheet ber-header lain).

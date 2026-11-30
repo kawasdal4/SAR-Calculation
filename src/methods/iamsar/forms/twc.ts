@@ -76,6 +76,31 @@ export type IamsarTwcFieldId = (typeof IAMSAR_TWC_FORM.fields)[number]['id'];
 const fmt = (v: number | null | undefined, d = 1): string =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(d);
 
+/** Kotak input TWC yang TIDAK ada derivasi antar-worksheet-nya — bila
+ *  operator tidak mengisi (sumber tidak tersedia: tidak ada observasi DMB,
+ *  tidal table, atau OWC di kasus), tampil "N/A" (permintaan operator
+ *  "apabila memang kosong beri keterangan aja N/A"), bukan kosong.
+ *  Header identitas (Case/Date/Planner/Datum number/Search plan) TIDAK
+ *  termasuk — kotaknya tetap diisi derivasi header. */
+const TWC_NA_KEYS: ReadonlySet<string> = new Set([
+  'twc.A.1',
+  'twc.A.2-dir',
+  'twc.A.2-spd',
+  'twc.A.3',
+  'twc.B.1a',
+  'twc.B.1b-dir',
+  'twc.B.1b-spd',
+  'twc.B.1c',
+  'twc.B.2a',
+  'twc.B.2b-dir',
+  'twc.B.2b-spd',
+  'twc.B.2c',
+  'twc.B.4a',
+  'twc.B.4b-dir',
+  'twc.B.4b-spd',
+  'twc.B.4c',
+]);
+
 /** Nilai overlay per field — MURNI; input: override > store > derivasi header; computed: override > engine. */
 export function resolveTwcFieldValue(field: IamsarFormField, ctx: IamsarResolveContext): string {
   const { store, results } = ctx;
@@ -83,6 +108,9 @@ export function resolveTwcFieldValue(field: IamsarFormField, ctx: IamsarResolveC
   if (field.kind === 'input') {
     const manual = field.storeKey ? lookupValue(store, field.storeKey) : '';
     if (manual.trim() !== '') return manual;
+    // Kotak tanpa data kasus → "N/A" (dicek SEBELUM derivasi header supaya
+    // kotak data tidak ikut terisi derivasi Case/Date).
+    if (field.storeKey && TWC_NA_KEYS.has(field.storeKey)) return 'N/A';
     // DERIVASI OTOMATIS kotak header yang kosong (./identityHeader —
     // Case/Datum number "01", Date MMDD, Search plan "A").
     return deriveIamsarIdentityHeader(field.id, (k) => lookupValue(store, k));

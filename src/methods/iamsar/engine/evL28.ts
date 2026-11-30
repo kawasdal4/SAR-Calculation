@@ -52,6 +52,14 @@ export interface IamsarEvColumnResult {
   pod: number | null;
   mpoc: number | null;
   valid: boolean;
+  /** Baris 1 — designation efektif (manual ?? mirror Zta) — aturan B.10 tampilan = engine. */
+  designation: string;
+  /** Baris 2 — facility efektif (manual ?? mirror Zta). */
+  facility: string;
+  /** Baris 8 — W efektif (manual ?? mirror Zta, NM). */
+  w: string;
+  /** Baris 9 — S efektif (manual ?? mirror EA, NM). */
+  s: string;
 }
 
 export interface IamsarEvResult {
@@ -81,11 +89,23 @@ export function computeIamsarEvaluation(input: IamsarEvInput): IamsarEvResult {
     let mpoc: number | null = null;
     if (w !== null && s !== null && s > 0) {
       coverage = computeCoverageFactorParallelSweep(w, s);
-      if (col.podMode === 'I') pod = lookupPodIdeal(coverage);
-      else if (col.podMode === 'P') pod = computePodNormal(coverage);
+      // Baris 11 — kurva POD: lingkaran I (keputusan operator) → Figure N-10;
+      // bila operator belum melingkari → default 'P' (Normal, 1 − e^(−C)),
+      // pola sama dengan worksheet EA generalized (L-18). Ketikan/lingkaran
+      // operator tetap menang (aturan b.2).
+      pod = col.podMode === 'I' ? lookupPodIdeal(coverage) : computePodNormal(coverage);
       if (pod !== null) mpoc = 1 - pod;
     }
-    return { coverage, pod, mpoc, valid: mpoc !== null };
+    return {
+      coverage,
+      pod,
+      mpoc,
+      valid: mpoc !== null,
+      designation: col.designation,
+      facility: col.facility,
+      w: col.w,
+      s: col.s,
+    };
   });
   const pos =
     pocOld !== null && pocNew !== null && pocNew <= pocOld ? pocOld - pocNew : null;

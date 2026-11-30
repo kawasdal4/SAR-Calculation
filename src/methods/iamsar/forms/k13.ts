@@ -146,10 +146,13 @@ export const IAMSAR_K13_FORM = {
     { id: 'A.3-lat-S', page: 355, option: 'S', source: { kind: 'coord', fieldId: 'A.3-lat' }, box: { x0: 455.69, x1: 460.94, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan latitude (S tercetak)' },
     { id: 'A.3-lng-W', page: 355, option: 'W', source: { kind: 'coord', fieldId: 'A.3-lng' }, box: { x0: 554.5, x1: 565.0, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan longitude (W tercetak)' },
     { id: 'A.3-lng-E', page: 355, option: 'E', source: { kind: 'coord', fieldId: 'A.3-lng' }, box: { x0: 567.69, x1: 572.94, y0: 564.09, y1: 576.58 }, note: 'A.3 — belahan longitude (E tercetak)' },
-    // ---- hlm 355 · A.1 Type of position (identitas, keputusan operator) ----
-    { id: 'A.1-LKP', page: 355, option: 'LKP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 476.51, y0: 640.09, y1: 652.58 }, note: 'A.1 — LKP (menunggu kunci store)' },
-    { id: 'A.1-EIP', page: 355, option: 'EIP', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.21, x1: 472.87, y0: 627.59, y1: 640.08 }, note: 'A.1 — EIP (menunggu kunci store)' },
-    { id: 'A.1-PD', page: 355, option: 'PD', source: { kind: 'identity', field: 'position-type' }, box: { x0: 459.22, x1: 473.09, y0: 615.09, y1: 627.59 }, note: 'A.1 — PD (menunggu kunci store)' },
+    // ---- hlm 355 · A.1 Type of position (keputusan operator, kunci
+    //      `dt.a1` — default "LKP" seed store; permintaan operator
+    //      "lingkari point A.1 Last Known Position Estimated secara
+    //      default (editable)" — lingkaran pindah mengikuti nilai dt.a1). ----
+    { id: 'A.1-LKP', page: 355, option: 'LKP', source: { kind: 'decision', storeKey: 'dt.a1' }, box: { x0: 459.22, x1: 476.51, y0: 640.09, y1: 652.58 }, note: 'A.1 — LKP (default terlingkar; keputusan operator dt.a1)' },
+    { id: 'A.1-EIP', page: 355, option: 'EIP', source: { kind: 'decision', storeKey: 'dt.a1' }, box: { x0: 459.21, x1: 472.87, y0: 627.59, y1: 640.08 }, note: 'A.1 — EIP (keputusan operator dt.a1)' },
+    { id: 'A.1-PD', page: 355, option: 'PD', source: { kind: 'decision', storeKey: 'dt.a1' }, box: { x0: 459.22, x1: 473.09, y0: 615.09, y1: 627.59 }, note: 'A.1 — PD (keputusan operator dt.a1)' },
     // ---- hlm 355 · Search plan A/B/C — decision kunci id.searchPlan
     //      (default "A" seed store — aturan C.2; kotak huruf tercetak hlm 355
     //      terekalibrasi sejak R2 — identik worksheet ASW/AWA/ADW). ----

@@ -414,11 +414,77 @@ export function resolveL28FieldValue(field: IamsarFormField, ctx: IamsarResolveC
       const ovr = store.overrides.find((o) => o.key === field.storeKey);
       if (ovr) return ovr.value;
       const feed = iamsarChainFeed(store, results.evChain);
-      if (field.storeKey === 'ev.pocOld' && feed.pocOld !== null) return feed.pocOld;
+      if (field.storeKey === 'ev.pocOld') {
+        if (feed.pocOld !== null) return feed.pocOld;
+        // Fallback peta standar aktif (Batch 5) — POCt-old = Σ POC awal sel
+        // peta (nilai tercetak registry, ≈ 1.0). Ketikan/feed operator menang.
+        const sumInit = results.evGrid?.sumInitial ?? null;
+        if (sumInit !== null) return fmt(sumInit, 3);
+      }
       if (field.storeKey === 'ev.prevPosc' && feed.prevPosc !== null) {
         return fmt(feed.prevPosc, 3);
       }
       return store.values[field.storeKey] ?? '';
+    }
+    // WIRING ANTAR WORKSHEET (laporan operator "worksheet Evaluation nilai
+    // masih kosong, cek wiring antar worksheet, peta, table, kurva"):
+    // kotak kosong diisi nilai efektif engine (aturan B.10 — tampilan =
+    // engine; mirror Zta/EA dihitung di buildIamsarResults evColumns):
+    //  - baris 1/2 (desig/fac) & 8/9 (W/S) = mirror kolom Zta/EA;
+    //  - baris 3 = huruf peta standar App. M aktif (ev.chain.map.grid);
+    //  - baris 4 = cell size readback worksheet EA generalized (eg.cellW/H);
+    //  - baris 5 = "N/A" bila peta STANDAR aktif (grid tercetak — skala peta
+    //    gambar tidak dipakai; IAMSAR baris 5 hanya untuk peta buatan sendiri);
+    //  - baris 7 = ✓ bila sub-area sudah ditugaskan ke sel peta;
+    //  - baris 13 = ✓ bila pembaruan peta (POCnew per sel) sudah dihitung;
+    //  - baris 14 = Σ POC sel hari-1 hasil engine peta (POCt-new).
+    // Ketikan operator/AI selalu menang (aturan b.2).
+    const colMIn = field.id.match(/^(1-desig|2-fac|8-w|9-s)-c(\d)$/);
+    if (colMIn) {
+      const col = results.ev?.columns[parseInt(colMIn[2], 10) - 1];
+      if (col) {
+        const engine =
+          colMIn[1] === '1-desig'
+            ? col.designation
+            : colMIn[1] === '2-fac'
+              ? col.facility
+              : colMIn[1] === '8-w'
+                ? col.w
+                : col.s;
+        if (engine.trim() !== '') return lookupComputed(store, `ev.${field.id}`, engine);
+      }
+      return '';
+    }
+    if (field.id === '3-map') {
+      const letter = results.evGrid?.grid?.letter ?? '';
+      if (letter) return lookupComputed(store, 'ev.3-map', letter);
+      return '';
+    }
+    if (field.id === '4-cw' || field.id === '4-ch') {
+      const egKey = field.id === '4-cw' ? 'eg.cellW' : 'eg.cellH';
+      const v = lookupValue(store, egKey).trim();
+      if (v !== '') return lookupComputed(store, `ev.${field.id}`, v);
+      return '';
+    }
+    if (field.id === '5-from' || field.id === '5-to') {
+      // Peta standar aktif → skala gambar tidak berlaku (grid tercetak App. M).
+      if (results.evGrid?.grid?.letter) return lookupComputed(store, `ev.${field.id}`, 'N/A');
+      return '';
+    }
+    if (field.id === '7-check') {
+      const plotted = (results.evGrid?.cells ?? []).some((c) => c.sub !== null);
+      if (plotted) return lookupComputed(store, 'ev.7-check', '✓');
+      return '';
+    }
+    if (field.id === '13-check') {
+      const updated = (results.evGrid?.days ?? []).some((d) => d.updatedCells > 0);
+      if (updated) return lookupComputed(store, 'ev.13-check', '✓');
+      return '';
+    }
+    if (field.id === '14-poc-new') {
+      const totalOut = results.evGrid?.days?.[0]?.totalOut ?? null;
+      if (totalOut !== null) return lookupComputed(store, 'ev.14-poc-new', fmt(totalOut, 3));
+      return '';
     }
     return field.storeKey ? lookupValue(store, field.storeKey) : '';
   }
