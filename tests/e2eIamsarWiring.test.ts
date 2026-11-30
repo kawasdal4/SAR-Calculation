@@ -52,11 +52,22 @@ class MemoryStorage {
   clear() { this.map.clear(); }
 }
 const storage = new MemoryStorage();
+// Shim window/localStorage HANYA selama file ini — file lain (mis.
+// caseProfile/iamsarPlotPrompt "lingkungan tanpa window") berjalan di proses
+// yang sama (bun); shim yang bocor mengubah hasil mereka. afterAll memulihkan.
+const priorWindow = (globalThis as Record<string, unknown>).window;
+const priorLocalStorage = (globalThis as Record<string, unknown>).localStorage;
 (globalThis as Record<string, unknown>).window = {
   localStorage: storage,
   dispatchEvent: () => true,
 };
 (globalThis as Record<string, unknown>).localStorage = storage;
+afterAll(() => {
+  if (priorWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+  else (globalThis as Record<string, unknown>).window = priorWindow;
+  if (priorLocalStorage === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+  else (globalThis as Record<string, unknown>).localStorage = priorLocalStorage;
+});
 
 const nmLng = (nm: number) => nm / 60.107716411; // skala ekuator WGS-84
 

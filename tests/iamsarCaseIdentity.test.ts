@@ -225,4 +225,23 @@ describe('AI asisten lebih pintar — sintesis alokasi aset dari tabel SRU soal'
     expect(iamsarAssetAllocCallsFromFacts(undefined, [])).toEqual([]);
     expect(iamsarAssetAllocCallsFromFacts([], [])).toEqual([]);
   });
+
+  test('iamsarAssetAllocCallsFromFacts: TAF + jenis mesin tabel SRU ikut ke lembar EST (laporan operator "TAF ada di soal tapi tidak muncul")', () => {
+    const facts = extractCaseFacts(PK_TAL_SOAL);
+    const calls = iamsarAssetAllocCallsFromFacts(facts.sruCandidates?.value, []);
+    const byName = new Map(calls.map((call) => [call.sruName, call.payload]));
+    // "TAF Inter" pada tabel SRU → tafCondition 'inter' (komponen TSF 30 menit).
+    expect(byName.get('HR-3604')?.tafCondition).toBe('inter');
+    expect(byName.get('PK-ELS')?.tafCondition).toBe('inter');
+    // Alut laut tanpa TAF — tidak dikarang.
+    expect(byName.get('KN SAR Drupada')?.tafCondition).toBeUndefined();
+  });
+
+  test('iamsarAssetAllocCallsFromFacts: fixed-wing "(Turbin)" pada model → airEngineType turbine', () => {
+    const calls = iamsarAssetAllocCallsFromFacts([
+      { callsign: 'PK-ELS', kind: 'fixed-wing', model: 'Cessna 208 Caravan (Turbin)', coord: { lat: -6.84, lng: 105.49 }, tasMaxKts: 120, tasSearchKts: 90 },
+    ], []);
+    expect(calls[0]?.payload.airEngineType).toBe('turbine');
+    expect(calls[0]?.payload.tafCondition).toBeUndefined();
+  });
 });

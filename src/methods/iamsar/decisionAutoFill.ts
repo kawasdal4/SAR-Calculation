@@ -56,6 +56,11 @@ import {
   resolveIamsarTrackSpacing,
   type IamsarTrackSpacingFacility,
 } from './iamsarTrackSpacing';
+import {
+  readIamsarAssetAllocPersist,
+  writeIamsarAssetAllocPersist,
+} from '../../lib/sar/iamsarAssetAllocStore';
+import { deriveIamsarDatumTimeDtg } from './forms/identityHeader';
 
 /* ============================================================
  * TIPE
@@ -896,4 +901,73 @@ function datumMidFor(results: IamsarEngineResults): LatLng | null {
 function numberOrNull(raw: string | undefined): number | null {
   const v = parseFloat((raw ?? '').trim());
   return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+/* ============================================================
+ * SEED RANTAI TRANSIT (CSP/Exit global + waktu berangkat) —
+ * helper bersama Pusat Keputusan (Simpan) & lembar Alokasi Aset
+ * (auto saat datum tersedia). Laporan operator: nilai S go/S back
+ * lembar EST tidak muncul karena CSP/Exit global masih (0,0).
+ * ========================================================== */
+
+
+/**
+ * Isi CSP/Exit Point GLOBAL yang masih kosong (0,0) dengan TITIK DATUM engine
+ * (tengah G.1–G.2, atau titik tunggal) + waktu keberangkat lembar yang masih
+ * kosong dengan Datum Time kasus (id.dateTime "MMDD.HHMM Z", fallback DTG
+ * worksheet ASW). Idempotent — hanya mengisi kekosongan (0,0 / ''); rencana
+ * Search Pattern lengkap selalu menimpa lewat geometri pola per lembar.
+ * Return daftar ringkasan perubahan (untuk toast/log).
+ */
+export function seedIamsarAssetAllocTransitFromDatum(
+  results: IamsarEngineResults | null | undefined,
+  storeValues: Record<string, string>,
+): string[] {
+  const summaries: string[] = [];
+  const datumSeedPt = datumMidFor(results ?? ({} as IamsarEngineResults));
+  if (!datumSeedPt) return summaries;
+  const datumTimeSeedM = (storeValues['id.dateTime'] ?? '').trim().match(/\d{2}\.(\d{4})(?:\s*Z)?$/);
+  const datumTimeDerivedM = (() => {
+    if (datumTimeSeedM) return null;
+    const dtg = deriveIamsarDatumTimeDtg((k) => storeValues[k] ?? '').trim();
+    const m = dtg.match(/^(\d{2})(\d{2})\s*Z$/);
+    return m ? `${m[1]}:${m[2]}` : null;
+  })();
+  const depSeed = datumTimeSeedM
+    ? `${datumTimeSeedM[1].slice(0, 2)}:${datumTimeSeedM[1].slice(2, 4)}`
+    : datumTimeDerivedM ?? '';
+  if (!datumSeedPt && !depSeed) return summaries;
+  const isPosUnset = (p: { lat: number; lng: number }): boolean => p.lat === 0 && p.lng === 0;
+  for (const domain of ['udara', 'laut'] as const) {
+    const persist = readIamsarAssetAllocPersist(domain);
+    if (persist.assets.length === 0) continue;
+    const persistNext = { ...persist };
+    let changed = false;
+    if (datumSeedPt && isPosUnset(persist.csp)) {
+      persistNext.csp = datumSeedPt;
+      changed = true;
+      summaries.push(`${domain}: CSP global = titik datum engine (seed awal transit Tr Go — rencana pola lengkap selalu menimpa)`);
+    }
+    if (datumSeedPt && isPosUnset(persist.exitPoint)) {
+      persistNext.exitPoint = datumSeedPt;
+      changed = true;
+      summaries.push(`${domain}: Exit Point global = titik datum engine (seed awal transit Tr Back)`);
+    }
+    if (depSeed) {
+      const depNext = { ...(persist.depTimeByAsset ?? {}) };
+      let added = 0;
+      persist.assets.forEach((asset) => {
+        if ((depNext[asset.id] ?? '').trim() !== '') return;
+        depNext[asset.id] = depSeed;
+        added += 1;
+      });
+      if (added > 0) {
+        persistNext.depTimeByAsset = depNext;
+        changed = true;
+        summaries.push(`${domain}: waktu berangkat ${added} lembar = ${depSeed} (Datum Time kasus — planner dapat menimpa di Alokasi Aset)`);
+      }
+    }
+    if (changed) writeIamsarAssetAllocPersist(domain, persistNext);
+  }
+  return summaries;
 }

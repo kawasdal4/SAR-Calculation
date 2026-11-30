@@ -14,7 +14,7 @@
  *     sumber (perubahan Case/Search Plan membatalkan kalkulasi lama — konteks benar).
  */
 
-import { describe, expect, it } from 'bun:test';
+import { afterAll, describe, expect, it } from 'bun:test';
 import {
   assignmentSubAreaOf, readWs2SruSheets, ws2AssignmentStorageKey, ws2AssignmentKeyOf,
   ws2CardStatus, ws2DraftStorageKey, ws2SourceSignature,
@@ -33,8 +33,18 @@ class MemoryStorage {
   clear() { this.map.clear(); }
 }
 const storage = new MemoryStorage();
+// Shim window/localStorage hanya selama file ini (proses bun dibagi antar
+// file test — shim bocor mengubah hasil file "lingkungan tanpa window").
+const priorWindow = (globalThis as Record<string, unknown>).window;
+const priorLocalStorage = (globalThis as Record<string, unknown>).localStorage;
 (globalThis as Record<string, unknown>).window = { localStorage: storage, dispatchEvent: () => true };
 (globalThis as Record<string, unknown>).localStorage = storage;
+afterAll(() => {
+  if (priorWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+  else (globalThis as Record<string, unknown>).window = priorWindow;
+  if (priorLocalStorage === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+  else (globalThis as Record<string, unknown>).localStorage = priorLocalStorage;
+});
 
 let seq = 0;
 function vessel(patch: Partial<SruAssetInput> = {}): SruAssetInput {

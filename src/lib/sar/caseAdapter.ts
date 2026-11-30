@@ -518,6 +518,9 @@ export function buildCaseWorksheetSeeds(
         sweepWidthNm: 0, // diisi pipeline dari track spacing lembar WS 2/8
         airEngineType: sru.engine,
         tafCondition: normalizeTafCondition(sru.taf),
+        // CAPTAIN / PIC header lembar EST (mis. "Joko Agus Budi" soal PK-TAL)
+        // — hanya bila soal menyebut nama komandan.
+        pic: (sru.captain ?? '').trim() || undefined,
       });
       if (sru.taf && normalizeTafCondition(sru.taf) === undefined) {
         assumptions.push({ field: `asset[${sru.callsign}].tafCondition`, reason: `TAF "${sru.taf}" tidak dikenali (cerah/inter/tempo) — tidak diisi.` });

@@ -1263,9 +1263,16 @@ function parseSruTableAt(text: string, headerIndex: number, headerLine: string):
   }
   const tafRow = rows.get('taf');
   if (tafRow) {
-    const tokens = tafRow.match(/inter|continue|con\b/gi);
-    const expanded = uniformExpand(tokens ?? [], count);
-    if (expanded) for (let i = 0; i < count; i += 1) sru[i]['taf'] = /^[Ii]/.test(expanded[i]) ? 'Inter' : 'Continue';
+    // Pasangan POSISI berurutan (kolom kiri→kanan): sel TAF alut laut sering
+    // KOSONG ("TAF Inter Inter" + kolom kapal kosong — laporan operator
+    // "TAF ada di soal tapi tidak muncul"): memaksa uniformExpand ke-3 SRU
+    // menaruh Inter pada kapal yang tidak memilikinya, dan jumlah token ≠
+    // count membuat TAF TIDAK terpasang sama sekali. Slot tanpa nilai dibiarkan
+    // kosong (tanpa rekaan).
+    const tokens = tafRow.match(/inter|continue|con\b/gi) ?? [];
+    for (let i = 0; i < Math.min(tokens.length, count); i += 1) {
+      sru[i]['taf'] = /^[Ii]/.test(tokens[i]) ? 'Inter' : 'Continue';
+    }
   }
   const phoneRow = rows.get('phone');
   if (phoneRow) {
@@ -1540,7 +1547,15 @@ function parseSruTableVertical(text: string, headerIndex: number): CaseTextFact<
   assign('tasSearchKts', labeledSequences['tasSearch'], (i, v) => setValue(i, 'tasSearchKts', v));
   assign('visibilityKm', labeledSequences['visibility'], (i, v) => setValue(i, 'visibilityKm', v));
   assign('observerCondition', labeledSequences['observer'], (i, v) => setValue(i, 'observerCondition', v));
-  assign('taf', labeledSequences['taf'], (i, v) => setValue(i, 'taf', v));
+  // TAF: pasangan POSISI berurutan — sel TAF kolom terakhir (alut laut) sering
+  // kosong (soal PK-TAL: "TAF / Inter / Inter / " untuk 3 SRU). Syarat penuh
+  // assign() (values.length === count) membuat TAF tidak pernah terpasang
+  // walau soal menuliskannya (akar masalah "TAF tidak muncul"). Slot tanpa
+  // nilai dibiarkan kosong.
+  const tafValues = labeledSequences['taf'];
+  if (tafValues) {
+    for (let i = 0; i < count && i < tafValues.length; i += 1) setValue(i, 'taf', tafValues[i]);
+  }
   assign('frequencies', labeledSequences['frequencies'], (i, v) => setValue(i, 'frequencies', [String(v)]));
   if (!labeledSequences['coord'] || (labeledSequences['coord'] as unknown[]).length < count) {
     for (let i = 0; i < count && i < unlabeled.coords.length; i += 1) setValue(i, 'coord', unlabeled.coords[i]);

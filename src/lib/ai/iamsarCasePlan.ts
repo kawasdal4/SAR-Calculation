@@ -20,7 +20,7 @@
  */
 import type { CaseTextFacts } from './caseTextEnrich';
 import { classifySarCaseKind } from './caseTextEnrich';
-import type { AssetAllocationCaseInput } from '@/lib/sar/assetAllocation';
+import { type AssetAllocationCaseInput, normalizeTafCondition } from '@/lib/sar/assetAllocation';
 import { autoEnrichIamsarAwaIntervals } from '@/lib/sar/iamsarAiBridge';
 import { figureN1Lookup } from '@/lib/sar/iamsarCaseGenerator';
 import {
@@ -941,6 +941,18 @@ export function iamsarAssetAllocCallsFromFacts(
     if (transit === undefined && search === undefined && endurance <= 0 && lat === undefined) continue;
     const sruType = sruTypeFromSruFact(entry);
     const captain = String(entry['captain'] ?? '').trim();
+    // Lembar EST asli alut udara memerlukan mesin & TAF (laporan operator:
+    // "soal kasus sudah ada data TAF, tapi tidak muncul") — bawa dari tabel
+    // SRU soal apa adanya; tanpa angka rekaan.
+    const tafCondition = normalizeTafCondition(String(entry['taf'] ?? ''));
+    const engineOfFact = (): 'piston' | 'turbine' | undefined => {
+      const raw = String(entry['engine'] ?? '').trim().toLowerCase();
+      const haystack = `${raw} ${model.toLowerCase()}`;
+      if (/\bpiston\b/.test(haystack)) return 'piston';
+      if (/\bturbin|turbine|turboprop|\bjet\b/.test(haystack)) return 'turbine';
+      return undefined;
+    };
+    const airEngineType = sruType === 'fixed-wing-aircraft' ? engineOfFact() : undefined;
     calls.push({
       sruName,
       payload: {
@@ -952,6 +964,8 @@ export function iamsarAssetAllocCallsFromFacts(
         ...(search !== undefined ? { searchSpeedKts: search } : {}),
         ...(endurance > 0 ? { enduranceHours: Math.round(endurance * 100) / 100 } : {}),
         ...(captain ? { pic: captain } : {}),
+        ...(airEngineType ? { airEngineType } : {}),
+        ...(tafCondition ? { tafCondition } : {}),
       },
       note: model ? `${sruName} (${model})` : `${sruName} (${sruType})`,
     });

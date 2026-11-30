@@ -80,6 +80,7 @@ import CaseManager from '@/components/sar/CaseManager';
 import AusSarManualDialog from '@/components/sar/AusSarManualDialog';
 import IamsarManualDialog from '@/components/sar/IamsarManualDialog';
 import IamsarDecisionCenter from '@/components/sar/iamsarForm/IamsarDecisionCenter';
+import IamsarErrorBoundary from '@/components/sar/iamsarForm/IamsarErrorBoundary';
 import IamsarMultiUnitPlanner from '@/components/sar/iamsar/IamsarMultiUnitPlanner';
 import { TableRefContext, type TableRefRequest } from '@/components/sar/TableRefContext';
 import ExportButtons from '@/components/sar/ExportButtons';
@@ -3562,7 +3563,13 @@ export default function Home() {
                   (Combined + Appendix I/J/K); IAMSAR → Referensi IAMSAR Vol I–III (R2). */}
               {activeProfile.id === 'iamsar' ? (
                 <>
-                  <IamsarDecisionCenter />
+                  {/* Pengaman render (laporan operator produksi: klik tombol
+                      notifikasi keputusan memicu client-side exception yang
+                      mematikan seluruh halaman) — batasi ledakan pada komponen
+                      keputusan; aplikasi & worksheet lain tetap berjalan. */}
+                  <IamsarErrorBoundary label="Pusat Keputusan IAMSAR">
+                    <IamsarDecisionCenter />
+                  </IamsarErrorBoundary>
                   {/* Planner Multi-Unit (Bagian A–E) — satu instansi page-level,
                       dibuka lewat event dari panel worksheet/DecisionCenter. */}
                   <IamsarMultiUnitPlanner />

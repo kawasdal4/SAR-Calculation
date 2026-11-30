@@ -1091,6 +1091,7 @@ export function buildApplyPlan(
       sweepWidthNm: asset['sweepWidthNm'] as number | undefined,
       airEngineType: asset['airEngineType'] as AssetAllocationCaseInput['airEngineType'],
       tafCondition: asset['tafCondition'] as AssetAllocationCaseInput['tafCondition'],
+      pic: typeof asset['pic'] === 'string' && asset['pic'].trim() !== '' ? asset['pic'].trim() : undefined,
     };
     steps.push({ id: `assets:${name}`, worksheet: 'assets', label: `Alokasi Aset — ${name}`, payload });
   }

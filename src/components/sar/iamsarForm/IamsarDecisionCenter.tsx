@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, MapPinned, Trash2 } from 'lucide-react';
 import {
   Dialog,
@@ -30,7 +30,7 @@ import {
   type IamsarPatternInputs,
 } from '@/lib/sar/iamsarPatternState';
 import { iamsarHemisphereFromLatitude } from '@/methods/iamsar/engine/wcK26';
-import { deriveIamsarDatumTimeDtg } from '@/methods/iamsar/forms/identityHeader';
+import { seedIamsarAssetAllocTransitFromDatum } from '@/methods/iamsar/decisionAutoFill';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import { toast } from 'sonner';
 import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
@@ -237,7 +237,22 @@ export default function IamsarDecisionCenter() {
   }, [sruOptions]);
 
   const openDialog = () => {
-    const currentPattern = readPatternInputs();
+    // Pengaman klik tombol notifikasi keputusan (laporan operator produksi:
+    // "Application error: a client-side exception has occurred" saat klik) —
+    // snapshot state yang gagal tidak boleh menjatuhkan seluruh aplikasi;
+    // dialog tetap terbuka dengan pesan kesalahan yang bisa ditindaklanjuti.
+    try {
+      openDialogInner();
+    } catch (error) {
+      console.error('[IamsarDecisionCenter] gagal membuka dialog keputusan:', error);
+      toast.error('Dialog keputusan tidak dapat dibuka dengan data saat ini.', {
+        description: `${error instanceof Error ? error.message : String(error)} — periksa konsol browser; aplikasi tetap berjalan. Coba "Bersihkan Semua" bila data lokal korup.`,
+      });
+    }
+  };
+
+  const openDialogInner = () => {
+  const currentPattern = readPatternInputs();
     const values: Record<string, string> = {};
     for (const key of WORKSHEET_DECISION_KEYS) values[key] = store.values[key] ?? '';
     values['ea.areaShapeConfirmed'] = store.values['ea.areaShapeConfirmed'] ?? '';
@@ -292,6 +307,7 @@ export default function IamsarDecisionCenter() {
       : '');
     setStatus('');
     setOpen(true);
+    return;
   };
 
   useEffect(() => {
@@ -342,6 +358,24 @@ export default function IamsarDecisionCenter() {
     () => iamsarTrackSpacingFacilityResults(store, results, coordinatedAssetEntries),
     [store, results, coordinatedAssetEntries],
   );
+
+  // ===== AUTO-SEED TRANSIT (S go/S back lembar EST muncul otomatis) =====
+  // Laporan operator: "untuk worksheet alokasi aset Udara, nilai S go dan S
+  // back belum muncul" — CSP/Exit Point global sebelumnya hanya terisi lewat
+  // tombol "Simpan keputusan" atau pola tergambar; kini komponen ini (selalu
+  // ter-mount di profil IAMSAR) menyemai kekosongan (0,0) begitu titik Datum
+  // engine tersedia (tengah G.1–G.2). Idempotent: hanya mengisi kekosongan;
+  // rencana Search Pattern lengkap tetap menimpa lewat geometri per lembar.
+  const seedDatumSigRef = useRef<string>('');
+  useEffect(() => {
+    const l = results?.datum?.datumLeft ?? null;
+    const r = results?.datum?.datumRight ?? null;
+    if (!l && !r) return;
+    const sig = `${l ? `${l.lat},${l.lng}` : ''}|${r ? `${r.lat},${r.lng}` : ''}`;
+    if (seedDatumSigRef.current === sig) return;
+    seedDatumSigRef.current = sig;
+    seedIamsarAssetAllocTransitFromDatum(results, store.values);
+  }, [results?.datum?.datumLeft, results?.datum?.datumRight, store.values, results]);
 
   /** Terapkan satu pilihan S terhitung → draft EA + patch S aset (bila kosong). */
   const applySpacingChoice = (facility: IamsarTrackSpacingFacility, choice: IamsarSpacingChoice) => {
@@ -842,69 +876,12 @@ export default function IamsarDecisionCenter() {
     }
 
     // SEED RANTAI WAKTU/TRANSIT (keputusan sistem — planner menang; permintaan
-    // operator "semua harus berjalan otomatis"): rantai Zta Tr Go → ETA →
-    // sunset → daylight → T → Z butuh TITIK AWAL TRANSIT dan WAKTU BERANGKAT.
-    // 1) CSP/Exit Point GLOBAL yang masih kosong (0,0 = penanda belum diisi)
-    //    diisi TITIK DATUM engine (tengah G.1–G.2, atau titik tunggal) — seed
-    //    awal "pencarian dimulai di datum"; rencana Search Pattern yang
-    //    lengkap SELALU menimpa seed ini lewat geometri pola per lembar
-    //    (assetRouteForPlan — route plan menang atas global).
-    // 2) Waktu keberangkat lembar yang masih kosong diisi DATUM TIME kasus
-    //    (id.dateTime "MMDD.HHMM Z" — data soal, bukan angka rekaan); planner
-    //    melengkapi waktu berangkat aktual pada lembar Alokasi Aset bila
-    //    berbeda (aturan b.2 — nilai lembar/plan tidak pernah ditimpa).
-    const datumSeedPt = (() => {
-      const l = results?.datum?.datumLeft ?? null;
-      const r = results?.datum?.datumRight ?? null;
-      if (l && r) return { lat: (l.lat + r.lat) / 2, lng: (l.lng + r.lng) / 2 };
-      return l ?? r ?? null;
-    })();
-    const datumTimeSeedM = (store.values['id.dateTime'] ?? '').trim().match(/\d{2}\.(\d{4})(?:\s*Z)?$/);
-    const datumTimeDerivedM = (() => {
-      if (datumTimeSeedM) return null;
-      // Fallback derivasi Datum Time worksheet ASW (satu sumber dengan kotak
-      // Date/time L-1/L-4/L-7 — identityHeader): "HHMM Z" → "HH:MM".
-      const dtg = deriveIamsarDatumTimeDtg((k) => store.values[k] ?? '').trim();
-      const m = dtg.match(/^(\d{2})(\d{2})\s*Z$/);
-      return m ? `${m[1]}:${m[2]}` : null;
-    })();
-    const depSeed = datumTimeSeedM
-      ? `${datumTimeSeedM[1].slice(0, 2)}:${datumTimeSeedM[1].slice(2, 4)}`
-      : datumTimeDerivedM ?? '';
-    if (datumSeedPt || depSeed) {
-      const isPosUnset = (p: { lat: number; lng: number }): boolean => p.lat === 0 && p.lng === 0;
-      for (const domain of ['udara', 'laut'] as const) {
-        const persist = readIamsarAssetAllocPersist(domain);
-        if (persist.assets.length === 0) continue;
-        const persistNext = { ...persist };
-        let changed = false;
-        if (datumSeedPt && isPosUnset(persist.csp)) {
-          persistNext.csp = datumSeedPt;
-          changed = true;
-          autoFillSummary.push(`${domain}: CSP global = titik datum engine (seed awal transit Tr Go — rencana pola lengkap selalu menimpa)`);
-        }
-        if (datumSeedPt && isPosUnset(persist.exitPoint)) {
-          persistNext.exitPoint = datumSeedPt;
-          changed = true;
-          autoFillSummary.push(`${domain}: Exit Point global = titik datum engine (seed awal transit Tr Back)`);
-        }
-        if (depSeed) {
-          const depNext = { ...(persist.depTimeByAsset ?? {}) };
-          let added = 0;
-          persist.assets.forEach((asset) => {
-            if ((depNext[asset.id] ?? '').trim() !== '') return;
-            depNext[asset.id] = depSeed;
-            added += 1;
-            autoFillSummary.push(`${asset.name}: waktu berangkat ${depSeed} (Datum Time kasus — planner dapat menimpa di Alokasi Aset)`);
-          });
-          if (added > 0) {
-            persistNext.depTimeByAsset = depNext;
-            changed = true;
-          }
-        }
-        if (changed) writeIamsarAssetAllocPersist(domain, persistNext);
-      }
-    }
+    // operator "semua harus berjalan otomatis") — satu sumber logika dengan
+    // lembar Alokasi Aset (seedIamsarAssetAllocTransitFromDatum): CSP/Exit
+    // global kosong diisi titik datum engine, waktu keberangkat lembar kosong
+    // diisi Datum Time kasus; rencana Search Pattern lengkap selalu menimpa
+    // lewat geometri pola per lembar (assetRouteForPlan — route plan menang).
+    autoFillSummary.push(...seedIamsarAssetAllocTransitFromDatum(results, store.values));
     emitIamsarAiFieldUpdate({ formId: 'iamsar-ea', values });
     const nextStore: IamsarFormStore = { ...store, values: { ...store.values, ...values } };
     const nextResults = buildIamsarResults(nextStore, assetAlloc);
