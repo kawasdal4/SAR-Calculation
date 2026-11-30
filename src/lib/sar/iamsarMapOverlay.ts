@@ -31,7 +31,7 @@ import { upsDirect } from '@/lib/sar/upsGeodesic';
 import { readIamsarAssetAllocPersist } from './iamsarAssetAllocStore';
 import { computeAssetPatternGeometry, effectivePlanPoints, resolveEffectiveTrackSpacing } from '@/methods/iamsar/assetPattern';
 import { emptyAssetPatternPlan } from '@/methods/iamsar/assetPattern';
-import { sanitizeIamsarOperationGroup, validateIamsarMultiUnit, validateIamsarSubAreas, validateZoneIntersections, IAMSAR_OPERATION_GROUP_KEY } from '@/methods/iamsar/multiUnit';
+import { sanitizeIamsarOperationGroup, validateIamsarMultiUnit, validateIamsarSubAreas, validateZoneIntersections, alignPlanToSubAreaPolygon, IAMSAR_OPERATION_GROUP_KEY } from '@/methods/iamsar/multiUnit';
 import { parseDegText } from './iamsarWs1State';
 import { computedIamsarPatternPoints, readPersistedIamsarPatternPanel } from './iamsarPatternState';
 import type { IamsarAeroPlot } from '@/lib/ai/iamsarCasePlan';
@@ -831,8 +831,16 @@ export function buildIamsarMapOverlay(
     }
     if (group.mode === 'multi') {
       const colors = ['#7c3aed', '#ea580c', '#0891b2', '#16a34a', '#db2777', '#4f46e5', '#ca8a04'];
+      // Polygon sub-area kanonik dari pembagian sub-area worksheet: cocokkan
+      // designation plan (A-1/A-2/… — diisi decisionAutoFill dari split)
+      // dengan strip. Rectangle pola DISELARASKAN ke polygon kanonik ini
+      // (alignPlanToSubAreaPolygon) sehingga geometri yang digambar, CSP/Exit,
+      // polygon "planned sub-area", dan validasi pattern-fit memakai rectangle
+      // yang SAMA — leg tidak mungkin keluar assigned area by construction.
+      const canonicalByDesignation = new Map((subAreaSplit?.subAreas ?? []).map((sa) => [sa.designation, sa.corners]));
       units.forEach(({ asset, plan }, index) => {
         if (!plan || !plan.code) return;
+        const alignedPlan = alignPlanToSubAreaPolygon(plan, canonicalByDesignation.get(plan.subAreaId ?? '') ?? null);
         const color = colors[index % colors.length];
         let eaValue = NaN;
         if (plan.eaColumn > 0) {
@@ -844,9 +852,9 @@ export function buildIamsarMapOverlay(
         // Pattern plan may carry a preliminary S; final S is resolved from the
         // live form store by worksheet consumers. Map falls back only to the
         // explicit preliminary value when a final column snapshot is absent.
-        const eff = resolveEffectiveTrackSpacing(plan, Number.isFinite(eaValue) && eaValue > 0 ? eaValue : null);
-        const geometry = computeAssetPatternGeometry(plan, eff.sNm);
-        const points = effectivePlanPoints(plan, geometry, eff.sNm);
+        const eff = resolveEffectiveTrackSpacing(alignedPlan, Number.isFinite(eaValue) && eaValue > 0 ? eaValue : null);
+        const geometry = computeAssetPatternGeometry(alignedPlan, eff.sNm);
+        const points = effectivePlanPoints(alignedPlan, geometry, eff.sNm);
         const label = `${plan.callSign || asset.name || asset.id} · ${plan.subAreaId} · ${plan.code}`;
         if (points.csp) markers.push({ position: points.csp, label: `${label} · CSP`, showLabel: true, color, isStart: true, source: 'Alokasi Aset SRU · geometry engine IAMSAR' });
         if (points.exit) markers.push({ position: points.exit, label: `${label} · Exit`, showLabel: true, color, source: 'Alokasi Aset SRU · waypoint akhir / override planner' });
@@ -870,29 +878,32 @@ export function buildIamsarMapOverlay(
         if (returnPos && points.exit) {
           pushTransitLine(lines, markers, 'Tr Back', unitName, returnPos, points.exit, backSpeedKts);
         }
-        if (plan.center && ['PS','CS','CSC'].includes(plan.code) && plan.lengthNm > 0 && plan.widthNm > 0) {
-          const hL = plan.lengthNm / 2; const hW = plan.widthNm / 2; const b = plan.orientationDeg;
+        if (alignedPlan.center && ['PS','CS','CSC'].includes(alignedPlan.code) && alignedPlan.lengthNm > 0 && alignedPlan.widthNm > 0) {
+          const hL = alignedPlan.lengthNm / 2; const hW = alignedPlan.widthNm / 2; const b = alignedPlan.orientationDeg;
           const corners = [
-            upsDirect(upsDirect(plan.center, b, hL), b + 90, hW),
-            upsDirect(upsDirect(plan.center, b + 90, hW), b + 180, hL),
-            upsDirect(upsDirect(plan.center, b + 180, hL), b + 270, hW),
-            upsDirect(upsDirect(plan.center, b + 270, hW), b, hL),
+            upsDirect(upsDirect(alignedPlan.center, b, hL), b + 90, hW),
+            upsDirect(upsDirect(alignedPlan.center, b + 90, hW), b + 180, hL),
+            upsDirect(upsDirect(alignedPlan.center, b + 180, hL), b + 270, hW),
+            upsDirect(upsDirect(alignedPlan.center, b + 270, hW), b, hL),
           ];
-          polygons.push({ points: corners, color, fillColor: color, fillOpacity: 0.06, label: `${plan.subAreaId} · planned sub-area`, designation: plan.subAreaId, facility: asset.name, source: 'Search Pattern worksheet · dimensi/orientasi planner' });
+          polygons.push({ points: corners, color, fillColor: color, fillOpacity: 0.06, label: `${plan.subAreaId} · planned sub-area`, designation: plan.subAreaId, facility: asset.name, source: canonicalByDesignation.get(plan.subAreaId ?? '') ? 'Search Pattern worksheet · diselaraskan ke sub-area kanonik (split worksheet)' : 'Search Pattern worksheet · dimensi/orientasi planner' });
         }
       });
       if (group.method === 'csc') {
         const aircraft = units.find(({ asset, plan }) => (asset.type === 'fixed-wing-aircraft' || asset.type === 'helicopter') && plan?.code === 'CS' && plan.center && plan.lengthNm > 0);
         const vessel = units.find(({ asset }) => !['fixed-wing-aircraft','helicopter'].includes(asset.type));
         if (aircraft?.plan?.center && vessel) {
-          const start = group.cscVesselTrackStart ?? upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg + 180, aircraft.plan.lengthNm / 2);
-          const end = group.cscVesselTrackEnd ?? upsDirect(aircraft.plan.center, aircraft.plan.orientationDeg, aircraft.plan.lengthNm / 2);
-          const color = '#0369a1';
-          lines.push({ from: start, to: end, color, weight: 3, arrow: true, label: `${vessel.asset.name || vessel.asset.id} · CSC surface track (planner review)`, source: 'Derivasi geometri dari major axis area CS; arah creep dan koordinasi akhir harus diverifikasi planner' });
-          markers.push({ position: start, label: `${vessel.plan?.callSign || vessel.asset.name || vessel.asset.id} · CSC track start`, color, showLabel: true, source: 'CSC · track pendamping derivasi geometri' });
-          markers.push({ position: end, label: `${vessel.plan?.callSign || vessel.asset.name || vessel.asset.id} · CSC track end`, color, showLabel: true, source: 'CSC · track pendamping derivasi geometri' });
-        } else {
-          warnings.push('Multi-unit CSC: lengkapi aircraft CS dengan pusat, panjang, dan orientation serta satu vessel agar track major-axis dapat diproyeksikan.');
+          const aircraftAligned = alignPlanToSubAreaPolygon(aircraft.plan, canonicalByDesignation.get(aircraft.plan.subAreaId ?? '') ?? null);
+          const start = aircraftAligned.center ? (group.cscVesselTrackStart ?? upsDirect(aircraftAligned.center, aircraftAligned.orientationDeg + 180, aircraftAligned.lengthNm / 2)) : null;
+          const end = aircraftAligned.center ? (group.cscVesselTrackEnd ?? upsDirect(aircraftAligned.center, aircraftAligned.orientationDeg, aircraftAligned.lengthNm / 2)) : null;
+          if (start && end) {
+            const color = '#0369a1';
+            lines.push({ from: start, to: end, color, weight: 3, arrow: true, label: `${vessel.asset.name || vessel.asset.id} · CSC surface track (planner review)`, source: 'Derivasi geometri dari major axis area CS; arah creep dan koordinasi akhir harus diverifikasi planner' });
+            markers.push({ position: start, label: `${vessel.plan?.callSign || vessel.asset.name || vessel.asset.id} · CSC track start`, color, showLabel: true, source: 'CSC · track pendamping derivasi geometri' });
+            markers.push({ position: end, label: `${vessel.plan?.callSign || vessel.asset.name || vessel.asset.id} · CSC track end`, color, showLabel: true, source: 'CSC · track pendamping derivasi geometri' });
+          } else {
+            warnings.push('Multi-unit CSC: lengkapi aircraft CS dengan pusat, panjang, dan orientation serta satu vessel agar track major-axis dapat diproyeksikan.');
+          }
         }
       }
       group.zones.forEach((zone) => {
@@ -905,8 +916,10 @@ export function buildIamsarMapOverlay(
       // designation plan (A-1/A-2/… — diisi decisionAutoFill dari split)
       // dengan strip; validasi memakai koordinat yang SAMA dengan poligon
       // yang digambar (bukan re-derivasi → sliver nol by construction).
-      const canonicalByDesignation = new Map((subAreaSplit?.subAreas ?? []).map((sa) => [sa.designation, sa.corners]));
-      const multiUnits = units.map(({ asset, plan }) => ({ id: asset.id, name: asset.name, type: asset.type, searchSpeedKts: asset.searchSpeedKts, finalSnm: plan?.eaColumn ? (() => { try { const form=JSON.parse(window.localStorage.getItem('sar.iamsar.forms.v2')??'null') as {values?:Record<string,string>}|null;const n=Number.parseFloat(form?.values?.[`ea.c${plan.eaColumn}.s`]??'');return Number.isFinite(n)&&n>0?n:null;}catch{return null;} })() : null, plan: plan ?? emptyAssetPatternPlan(asset.id), subAreaPolygon: canonicalByDesignation.get(plan?.subAreaId ?? '') ?? null }));
+      // Validasi memakai plan yang SUDAH diselaraskan ke polygon kanonik —
+      // pattern-fit (leg/titik tengah di dalam rectangle assigned) terpenuhi
+      // by construction bila designation plan tertaut ke strip kanonik.
+      const multiUnits = units.map(({ asset, plan }) => ({ id: asset.id, name: asset.name, type: asset.type, searchSpeedKts: asset.searchSpeedKts, finalSnm: plan?.eaColumn ? (() => { try { const form=JSON.parse(window.localStorage.getItem('sar.iamsar.forms.v2')??'null') as {values?:Record<string,string>}|null;const n=Number.parseFloat(form?.values?.[`ea.c${plan.eaColumn}.s`]??'');return Number.isFinite(n)&&n>0?n:null;}catch{return null;} })() : null, plan: plan ? alignPlanToSubAreaPolygon(plan, canonicalByDesignation.get(plan.subAreaId ?? '') ?? null) : emptyAssetPatternPlan(asset.id), subAreaPolygon: canonicalByDesignation.get(plan?.subAreaId ?? '') ?? null }));
       const issues = validateIamsarMultiUnit(group, multiUnits);
       warnings.push(...issues.map((warning) => `Multi-unit: ${warning}`));
       warnings.push(...validateZoneIntersections(group, multiUnits).map((warning) => `Zona: ${warning}`));

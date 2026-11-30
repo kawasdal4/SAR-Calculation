@@ -568,6 +568,26 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
     }
   }, [resolution.status, searchEnvironment, platform, visibilityNm, weatherSignature, windKts, seaM, assignmentColumnIndex, altitudeFt, altitudeRecommendation]);
 
+  // FALLBACK ALTITUDE (bug laporan operator "search altitude masih belum
+  // terisi"): efek di atas hanya berjalan saat status kartu tepat
+  // 'altitude-required' — status lain yang diproses lebih dulu oleh resolver
+  // (mis. 'speed-out-of-range' / review weather/visibility yang butuh keputusan
+  // planner) membuat dropdown altitude tetap kosong padahal rekomendasi sistem
+  // sudah tersedia. Efek ini mengisi altitude dari rekomendasi sistem kapan
+  // pun nilainya KOSONG, apa pun status kartu — ketikan planner TIDAK PERNAH
+  // ditimpa (hanya mengisi saat kosong).
+  useEffect(() => {
+    if (!altitudeRecommendation || platform === 'marine') return;
+    if (assignmentColumnIndex >= 0) {
+      if (!altitudeFt) setLinkedAltitude(altitudeRecommendation.ft);
+      return;
+    }
+    setState((prev) => prev.inputs.altitudeFt ? prev : {
+      ...prev,
+      inputs: { ...prev.inputs, altitudeFt: altitudeRecommendation.ft },
+    });
+  }, [altitudeRecommendation, platform, assignmentColumnIndex, altitudeFt]);
+
   return (
     <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">

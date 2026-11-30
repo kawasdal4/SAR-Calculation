@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Printer } from 'lucide-react';
+import { FileText, Printer, Wand2 } from 'lucide-react';
 import { type LatLng } from '@/lib/sar/sarCalculations';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import type { DatumResults } from '@/components/sar/DatumWorksheet';
 import type { SearchPlanResults } from '@/components/sar/SearchPlanWorksheet';
+import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
+import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 
 interface BriefingFormProps {
   lkp?: LatLng;
@@ -57,6 +59,81 @@ export default function BriefingForm({
     setFormData((prev) => ({ ...prev, [key]: val }));
   };
 
+  // AUTO-GENERATE dari data IAMSAR (permintaan operator: tab briefing &
+  // de-briefing diisi otomatis dari data yang ada — acuan pengisian IAMSAR
+  // Manual Vol II: briefing mencakup situasi, objek, area/pola, cuaca, CSP,
+  // dan rencana komunikasi; de-briefing mencatat fakta sortie). Hanya field
+  // yang MASIH placeholder ('-', '', '0') yang diisi — ketikan planner dan
+  // catatan de-briefing hasil sortie TIDAK PERNAH ditimpa.
+  const { store: iamsarStore, results: iamsarResults } = useIamsarFormStoreLive();
+  const iamsarOverlay = useMemo(() => buildIamsarMapOverlay(iamsarStore, iamsarResults), [iamsarStore, iamsarResults]);
+  const autoFilledRef = useRef(false);
+  const buildIamsarBriefingDraft = (): Record<string, string> => {
+    const v = iamsarStore.values;
+    const str = (key: string): string => (v[key] ?? '').trim();
+    const area = iamsarOverlay.searchArea;
+    const datum = iamsarOverlay.datumLeft ?? iamsarOverlay.datumRight ?? area?.center ?? null;
+    const srus = iamsarOverlay.srus;
+    const sruNames = [...new Set(srus.map((s) => s.name).filter(Boolean))].join(', ');
+    const patterns = [...new Set(srus.map((s) => s.code).filter((c): c is string => !!c))]
+      .map((code) => `${code}${srus.find((s) => s.code === code)?.subAreaId ? ` (${srus.find((s) => s.code === code)!.subAreaId})` : ''}`)
+      .join(', ');
+    const altitudes = [...new Set(Object.keys(v).filter((k) => /^zta\.c\d+\.r7$/.test(k)).map((k) => `${v[k]} ft`))];
+    const trackSpacings = [...new Set(Object.keys(v).filter((k) => /^ea\.c\d+\.s$/.test(k)).map((k) => `${v[k]} NM`))];
+    const weatherBits = [
+      str('zta.weather') && `weather ${str('zta.weather')}`,
+      str('zta.windSpeedKts') && `angin ${str('zta.windSpeedKts')} kt`,
+      str('zta.seaStateM') && `sea state ${str('zta.seaStateM')} m`,
+      str('zta.visNm') && `visibilitas ${str('zta.visNm')} NM`,
+    ].filter(Boolean).join(', ');
+    const draft: Record<string, string> = {};
+    const set = (key: string, value: string) => { if (value) draft[key] = value; };
+
+    set('opTitle', str('id.caseTitle'));
+    set('date', str('id.date') || new Date().toISOString().slice(0, 10));
+    set('sruName', sruNames);
+    set('accidentDetails', [
+      str('id.caseTitle') && `Kasus ${str('id.caseTitle')}`,
+      str('id.searchObject') && `objek ${str('id.searchObject')}`,
+      datum ? `LKP/datum ${formatDMS(datum.lat, false)}, ${formatDMS(datum.lng, true)}` : '',
+      str('id.dateTime') && `datum time ${str('id.dateTime')}`,
+    ].filter(Boolean).join(' — '));
+    set('targetDetails', str('id.searchObject'));
+    if (area) {
+      set('searchAreaDesc', `Luas ± ${(area.lengthNm * area.widthNm).toFixed(0)} NM², dimensi ${area.lengthNm.toFixed(1)} × ${area.widthNm.toFixed(1)} NM, orientasi ${area.orientationDegT.toFixed(0)}°T (EA L-8 baris 14)`);
+      set('searchAreaCoords', area.corners.map((c, i) => `${String.fromCharCode(65 + i)}: ${formatDMS(c.lat, false)} - ${formatDMS(c.lng, true)}`).join('\n'));
+    }
+    set('searchPattern', [
+      patterns || null,
+      trackSpacings.length ? `S = ${trackSpacings.join('/')}` : null,
+    ].filter(Boolean).join(' — '));
+    set('aircraftAltitude', altitudes.join(', '));
+    set('weatherData', [weatherBits, str('zta.weatherSourceTime') && `sumber ${str('zta.weatherSourceTime')}`].filter(Boolean).join(' — '));
+    const csps = srus.filter((s) => s.csp).map((s) => `${s.name || s.subAreaId || 'SRU'}: ${formatDMS(s.csp!.lat, false)}, ${formatDMS(s.csp!.lng, true)}`);
+    if (csps.length) set('cspCoords', csps.join('\n'));
+    // Rencana komunikasi standar on-scene IAMSAR (bukan nilai rekaan).
+    set('commsFreqs', 'VHF ch 16 (on-scene primary) / 2182 kHz — watch terus-menerus');
+    return draft;
+  };
+  const applyIamsarAutoFill = () => {
+    const draft = buildIamsarBriefingDraft();
+    setFormData((prev) => {
+      const next = { ...prev };
+      for (const [key, value] of Object.entries(draft)) {
+        const cur = (prev[key] ?? '').trim();
+        // Timpa hanya placeholder ("-"/"") — isi planner tetap menang.
+        if (cur === '' || cur === '-') next[key] = value;
+      }
+      return next;
+    });
+  };
+  // Terapkan sekali otomatis saat form masih placeholder penuh (bukan load kasus).
+  React.useEffect(() => {
+    if (autoFilledRef.current || initialState) return;
+    autoFilledRef.current = true;
+    applyIamsarAutoFill();
+  }, []);
+
   // Mirror isian form ke induk tiap perubahan (formData object tunggal).
   React.useEffect(() => {
     onStateChange?.(formData);
@@ -81,6 +158,14 @@ export default function BriefingForm({
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={applyIamsarAutoFill}
+            title="Isi field yang masih '-' dari data worksheet IAMSAR (kasus, datum, area, pola, cuaca, CSP, altitude)"
+            className="flex items-center gap-1.5 text-xs bg-emerald-700 hover:bg-emerald-600 text-white font-semibold px-3 py-1.5 rounded transition-colors"
+          >
+            <Wand2 className="h-4 w-4" /> Generate otomatis (data IAMSAR)
+          </button>
           <button
             type="button"
             onClick={handlePrint}

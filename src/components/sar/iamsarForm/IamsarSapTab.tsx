@@ -12,10 +12,11 @@
  */
 
 import { useMemo, useState } from 'react';
-import { BookOpen, Download, Wand2 } from 'lucide-react';
+import { BookOpen, Copy, Download, FileText, Wand2 } from 'lucide-react';
 import type { LatLng } from '@/lib/sar/geo';
 import { parseDegText } from '@/lib/sar/iamsarWs1State';
 import { computeIamsarSapCorners, formatSapCorner } from '@/methods/iamsar/engine/sapL23';
+import { buildIamsarSapMessage } from '@/methods/iamsar/engine/sapMessage';
 import { buildIamsarAreaScene } from '@/methods/iamsar/areaSceneL';
 import IamsarSceneSvg from '../IamsarSceneSvg';
 import { IAMSAR_L23_FORM } from '@/methods/iamsar/forms/l23';
@@ -115,14 +116,39 @@ export default function IamsarSapTab() {
     if (Number.isFinite(eaOrientation)) setOrientation(String(Math.round(eaOrientation * 10) / 10));
   };
 
+  // PESAN SAP OTOMATIS (permintaan operator: isi action plan digenerate dari
+  // data yang ada — struktur bagian 1-7 tetap sesuai template IAMSAR L-23).
+  // Field yang memang keputusan operator (frekuensi khusus, OSC/ACO, POB)
+  // ditandai "— (isi manual)" dan direkap di manualGaps — tanpa nilai rekaan.
+  const sapMessage = useMemo(
+    () => buildIamsarSapMessage({ values: store.values, results, overlay }),
+    [store.values, results, overlay],
+  );
+  const [copied, setCopied] = useState(false);
+  const copySapMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(sapMessage.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard tidak tersedia — pakai tombol unduh */ }
+  };
+  const downloadSapMessage = () => {
+    const blob = new Blob([sapMessage.text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `search-action-plan-${(store.values['id.caseNumber'] || '01').replace(/[^\w-]+/g, '_')}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // docUrl SELALU lewat proxy same-origin /api/iamsar-doc — bucket r2.dev
   // tidak mengirim header CORS sehingga fetch bytes pdf.js dari browser
   // langsung ke R2 selalu gagal "Failed to fetch" (panel error di semua
   // worksheet asli). Route meneruskan Range/206 ke upstream.
   const docUrl = useMemo(() => iamsarWorksheetDocUrl(IAMSAR_WS_SOURCE_FILE), []);
 
-  const corners = useMemo(() => {
-    const lat = parseDegText(centerLat);
+  const corners = useMemo(() => {    const lat = parseDegText(centerLat);
     const lng = parseDegText(centerLng);
     const len = parseFloat(lengthNm);
     const wid = parseFloat(widthNm);
@@ -250,6 +276,42 @@ export default function IamsarSapTab() {
       ),
     },
     {
+      id: 'panel-auto',
+      title: 'Pesan SAP — generate otomatis dari data worksheet (bagian 1–7 sesuai IAMSAR L-23)',
+      open: true,
+      content: (
+        <div className="space-y-2">
+          <p className="text-[11px] leading-relaxed text-slate-600">
+            Pesan lengkap disusun otomatis: 1 SITUATION (A–E) dari kasus/datum/cuaca, 2 ACTION, 3 SEARCH
+            AREAS dari corner points engine, 4 EXECUTION per SRU (facility, sub-area, pattern, creep, CSP,
+            Exit, altitude/speed), 5 COORDINATION, 6 COMMUNICATIONS, 7 REPORTS — mengikuti urutan template
+            IAMSAR Manual Vol II App. L-23. Nilai yang memang keputusan operator ditandai “— (isi manual)”.
+          </p>
+          {sapMessage.manualGaps.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+              <p className="font-bold">Perlu dilengkapi planner ({sapMessage.manualGaps.length}):</p>
+              <ul className="mt-1 list-disc pl-4">
+                {sapMessage.manualGaps.map((gap, i) => <li key={i}>{gap}</li>)}
+              </ul>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={copySapMessage}
+              className="flex items-center gap-1.5 rounded-md bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-slate-700">
+              <Copy className="h-3.5 w-3.5" /> {copied ? 'Tersalin' : 'Salin pesan'}
+            </button>
+            <button type="button" onClick={downloadSapMessage}
+              className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50">
+              <FileText className="h-3.5 w-3.5" /> Unduh .txt
+            </button>
+          </div>
+          <pre className="max-h-96 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[10px] leading-relaxed text-slate-800 whitespace-pre-wrap">
+            {sapMessage.text}
+          </pre>
+        </div>
+      ),
+    },
+    {
       id: 'panel-message',
       title: 'Kerangka pesan SAP (aturan L-23/L-24 — teks mengikuti template asli)',
       content: (
@@ -297,6 +359,7 @@ export default function IamsarSapTab() {
         statusBar={statusBar}
         pageLabels={['L-23', 'L-24']}
         jumpLinks={[
+          { id: 'panel-auto', label: 'Pesan otomatis' },
           { id: 'panel-composer', label: 'Corner points' },
           { id: 'panel-message', label: 'Kerangka pesan' },
           { id: 'panel-sumber', label: 'Sumber' },

@@ -293,6 +293,35 @@ export function assetSearchAreaPolygon(plan: IamsarAssetPatternPlan): LatLng[] |
   ];
 }
 
+/**
+ * SELARASKAN rectangle pola dengan sub-area kanonik (bug laporan operator
+ * "leg/titik tengah keluar dari rectangle assigned area"): geometri pola
+ * digenerate dari rectangle planner (center/L/W/orientasi ketikan), tetapi
+ * validasi pattern-fit membandingkannya dengan polygon kanonik hasil pembagian
+ * sub-area worksheet — dua sumber yang bisa berbeda tipis (pusat, dimensi,
+ * orientasi) sehingga ujung/tengah leg jatuh di luar polygon assigned.
+ * Derivasi rectangle dari polygon kanonik (centroid + sisi terpanjang) membuat
+ * pola yang digambar, dihitung, dan divalidasi memakai rectangle yang SAMA —
+ * by construction seluruh leg berada di dalam assigned area.
+ */
+export function alignPlanToSubAreaPolygon(plan: IamsarAssetPatternPlan, polygon: ReadonlyArray<LatLng> | null): IamsarAssetPatternPlan {
+  if (!polygon || polygon.length < 4 || !['PS', 'CS', 'CSC'].includes(plan.code)) return plan;
+  const corners = [...polygon];
+  const center = {
+    lat: corners.reduce((s, p) => s + p.lat, 0) / corners.length,
+    lng: corners.reduce((s, p) => s + p.lng, 0) / corners.length,
+  };
+  // Sisi polygon (edge berurutan) → panjang & orientasi rectangle.
+  const edges = corners.map((p, i) => {
+    const q = corners[(i + 1) % corners.length];
+    return { lengthNm: distanceNm(p, q), bearing: bearingDeg(p, q) };
+  });
+  const longest = edges.reduce((a, b) => (b.lengthNm > a.lengthNm ? b : a));
+  const second = edges.filter((e) => e !== longest).reduce((a, b) => (b.lengthNm > a.lengthNm ? b : a));
+  if (!(longest.lengthNm > 0) || !(second.lengthNm > 0)) return plan;
+  return { ...plan, center, lengthNm: longest.lengthNm, widthNm: second.lengthNm, orientationDeg: longest.bearing };
+}
+
 export function sharedBoundaryLengthNm(a: ReadonlyArray<LatLng>, b: ReadonlyArray<LatLng>): number {
   if(a.length<3||b.length<3)return 0;let length=0;
   for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++){

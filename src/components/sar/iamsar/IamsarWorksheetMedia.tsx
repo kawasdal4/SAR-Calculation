@@ -237,6 +237,25 @@ export default function IamsarWorksheetMedia({
     pola: true,
   });
   const [showPatternOverlay, setShowPatternOverlay] = useState(true);
+  // CHECKLIST LABEL VEKTOR (permintaan operator: "buat ceklist pilihan untuk
+  // menyembunyikan label; bisa dipilih label pada vektor mana saja"): state
+  // per vektor (key = kind:index:label) — persist di localStorage agar pilihan
+  // bertahan antar sesi. showLabel=false menyembunyikan LABEL saja; geometri
+  // vektor tetap digambar.
+  const HIDDEN_LABELS_KEY = 'sar.iamsar.hiddenLabels.v1';
+  const [hiddenLabels, setHiddenLabels] = useState<Record<string, boolean>>(() => {
+    if (typeof window === 'undefined') return {};
+    try { return JSON.parse(window.localStorage.getItem(HIDDEN_LABELS_KEY) ?? '{}') as Record<string, boolean>; }
+    catch { return {}; }
+  });
+  const [showLabelPanel, setShowLabelPanel] = useState(false);
+  useEffect(() => {
+    try { window.localStorage.setItem(HIDDEN_LABELS_KEY, JSON.stringify(hiddenLabels)); }
+    catch { /* storage penuh/tidak tersedia — pilihan sesi saja */ }
+  }, [hiddenLabels]);
+  const toggleLabelHidden = (key: string) => {
+    setHiddenLabels((prev) => { const next = { ...prev }; if (next[key]) delete next[key]; else next[key] = true; return next; });
+  };
   // Selalu berlangganan store live: tab non-form (sap/search-pattern/ups)
   // tidak punya props store, tetapi harus menampilkan overlay kasus yang sama.
   const live = useIamsarFormStoreLive();
@@ -332,29 +351,54 @@ export default function IamsarWorksheetMedia({
     return filtered;
   }, [overlay, layers, activeShowsOverlay]);
   const patternVisible = showPatternOverlay && layers.pola && patternOverlay !== null && activeShowsOverlay;
+  // DAFTAR LABEL untuk ceklist: semua marker/vektor/polygon/lingkaran yang
+  // berlabel, dari overlay worksheet + pola (identik dengan yang digambar).
+  const labelItems = useMemo(() => {
+    const items: Array<{ key: string; label: string; kind: string }> = [];
+    shownOverlay.markers.forEach((m, i) => { if (m.label) items.push({ key: `marker:${i}:${m.label}`, label: m.label, kind: 'Marker' }); });
+    shownOverlay.lines.forEach((l, i) => { if (l.label) items.push({ key: `line:${i}:${l.label}`, label: l.label, kind: 'Vektor' }); });
+    shownOverlay.polygons.forEach((p, i) => { if (p.label) items.push({ key: `poly:${i}:${p.label}`, label: p.label, kind: 'Area' }); });
+    shownOverlay.circles.forEach((c, i) => { if (c.label) items.push({ key: `circle:${i}:${c.label}`, label: c.label, kind: 'Radius' }); });
+    if (patternVisible && patternOverlay) {
+      patternOverlay.markers.forEach((m, i) => { if (m.label) items.push({ key: `pmarker:${i}:${m.label}`, label: m.label, kind: 'Pola' }); });
+      patternOverlay.lines.forEach((l, i) => { if (l.label) items.push({ key: `pline:${i}:${l.label}`, label: l.label, kind: 'Leg pola' }); });
+    }
+    return items;
+  }, [shownOverlay, patternOverlay, patternVisible]);
+  const labelHidden = (key: string) => hiddenLabels[key] === true;
   const mergedMarkers = useMemo(() => {
-    if (!patternVisible) return shownOverlay.markers;
+    const base = shownOverlay.markers.map((m, i) => ({
+      ...m,
+      // Marker tanpa showLabel eksplisit tetap tanpa label (perilaku SeaMap);
+      // hanya marker berlabel yang dapat disembunyikan lewat ceklist.
+      showLabel: m.showLabel === true ? !(hiddenLabels[`marker:${i}:${m.label}`] === true) : m.showLabel,
+    }));
+    if (!patternVisible) return base;
     return [
-      ...shownOverlay.markers,
-      ...patternOverlay!.markers.map((m) => ({
+      ...base,
+      ...patternOverlay!.markers.map((m, i) => ({
         position: m.position,
         label: m.label,
-        showLabel: m.showLabel,
+        showLabel: m.showLabel !== false && !(hiddenLabels[`pmarker:${i}:${m.label}`] === true),
         color: m.color,
         isStart: m.isStart,
         source: m.source,
       })),
     ];
-  }, [shownOverlay, patternVisible, patternOverlay]);
+  }, [shownOverlay, patternVisible, patternOverlay, hiddenLabels]);
   const mergedLines = useMemo(() => {
-    if (!patternVisible) return shownOverlay.lines;
+    const base = shownOverlay.lines.map((l, i) => ({
+      ...l,
+      label: (hiddenLabels[`line:${i}:${l.label ?? ''}`] === true) ? undefined : l.label,
+    }));
+    if (!patternVisible) return base;
     return [
-      ...shownOverlay.lines,
-      ...patternOverlay!.lines.map((l) => ({
+      ...base,
+      ...patternOverlay!.lines.map((l, i) => ({
         from: l.from,
         to: l.to,
         color: l.color,
-        label: l.label,
+        label: (hiddenLabels[`pline:${i}:${l.label ?? ''}`] === true) ? undefined : l.label,
         dashed: l.dashed,
         arrow: l.arrow,
         weight: l.weight,
@@ -362,7 +406,16 @@ export default function IamsarWorksheetMedia({
         labelClassName: 'sar-pattern-label',
       })),
     ];
-  }, [shownOverlay, patternVisible, patternOverlay]);
+  }, [shownOverlay, patternVisible, patternOverlay, hiddenLabels]);
+  // Polygon & lingkaran: label disembunyikan bila dicentang di ceklist.
+  const mergedPolygons = useMemo(() => shownOverlay.polygons.map((p, i) => ({
+    ...p,
+    label: (hiddenLabels[`poly:${i}:${p.label ?? ''}`] === true) ? undefined : p.label,
+  })), [shownOverlay, hiddenLabels]);
+  const mergedCircles = useMemo(() => shownOverlay.circles.map((c, i) => ({
+    ...c,
+    label: (hiddenLabels[`circle:${i}:${c.label ?? ''}`] === true) ? undefined : c.label,
+  })), [shownOverlay, hiddenLabels]);
   // Overlay untuk dialog cetak A3/A4 — TAMPILAN YANG SAMA dengan layar (hasil
   // cetak peta = tampilan fungsi Fullscreen, permintaan operator): marker/garis
   // termasuk pola (toggle ON) + poligon + lingkaran hasil filter layer.
@@ -374,8 +427,8 @@ export default function IamsarWorksheetMedia({
     return {
       markers: mergedMarkers,
       lines: mergedLines,
-      polygons: shownOverlay.polygons,
-      circles: shownOverlay.circles,
+      polygons: mergedPolygons,
+      circles: mergedCircles,
       autoFitTo: overlay.center
         ? {
             points: overlay.markers.map((m) => m.position),
@@ -386,7 +439,7 @@ export default function IamsarWorksheetMedia({
           }
         : undefined,
     };
-  }, [printKind, domainPlan.effective, mergedMarkers, mergedLines, shownOverlay, overlay]);
+  }, [printKind, domainPlan.effective, mergedMarkers, mergedLines, mergedPolygons, mergedCircles, overlay]);
   // Layar penuh kontainer: seluruh Card media memenuhi viewport (fitur
   // disetarakan dengan kartu Peta Laut AusSAR). Ref menempel pada wrapper
   // Card (fs-target) — media aktif memenuhi tinggi wrapper saat fullscreen.
@@ -478,6 +531,40 @@ export default function IamsarWorksheetMedia({
                   >
                     <Route className="h-3 w-3" /> Pola {patternOverlay ? `(${patternOverlay.summary})` : '— belum ada'}
                   </button>
+                  {/* CEKLIST LABEL VEKTOR (permintaan operator): pilih label
+                      pada vektor mana saja yang mau disembunyikan — geometri
+                      tetap digambar, hanya labelnya yang hilang. */}
+                  <button
+                    type="button"
+                    onClick={() => setShowLabelPanel((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[8px] font-semibold ${
+                      showLabelPanel
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-300 bg-white text-slate-700'
+                    }`}
+                    title="Ceklist label per vektor — sembunyikan/tampilkan label pilihan"
+                  >
+                    <EyeOff className="h-3 w-3" /> Label{Object.values(hiddenLabels).some(Boolean) ? ` (${Object.values(hiddenLabels).filter(Boolean).length} tersembunyi)` : ''}
+                  </button>
+                  {showLabelPanel && (
+                    <div className="mt-1 flex max-h-48 w-full flex-col gap-0.5 overflow-y-auto rounded border border-slate-200 bg-white p-2 shadow-sm">
+                      <div className="flex items-center justify-between text-[8px] font-bold text-slate-500">
+                        <span>CEKLIS LABEL — centang = label disembunyikan</span>
+                        <span className="flex gap-1">
+                          <button type="button" onClick={() => setHiddenLabels({})} className="rounded border border-slate-300 px-1 py-0.5 font-semibold text-slate-600 hover:bg-slate-50">Tampilkan semua</button>
+                          <button type="button" onClick={() => setHiddenLabels(Object.fromEntries(labelItems.map((it) => [it.key, true])))} className="rounded border border-slate-300 px-1 py-0.5 font-semibold text-slate-600 hover:bg-slate-50">Sembunyikan semua</button>
+                        </span>
+                      </div>
+                      {labelItems.length === 0 && <span className="py-1 text-[8px] text-slate-400">Belum ada vektor berlabel pada tampilan aktif.</span>}
+                      {labelItems.map((it) => (
+                        <label key={it.key} className="flex items-center gap-1.5 text-[8px] font-semibold text-slate-700">
+                          <input type="checkbox" checked={labelHidden(it.key)} onChange={() => toggleLabelHidden(it.key)} className="h-3 w-3" />
+                          <span className={`rounded px-1 ${labelHidden(it.key) ? 'bg-slate-200 text-slate-400 line-through' : 'bg-slate-50'}`}>{it.kind}</span>
+                          <span className="truncate" title={it.label}>{it.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </CardHeader>
@@ -648,8 +735,8 @@ export default function IamsarWorksheetMedia({
                   preferenceKey="iamsar-media-laut"
                   markers={mergedMarkers}
                   lines={mergedLines}
-                  polygons={shownOverlay.polygons}
-                  circles={shownOverlay.circles}
+                  polygons={mergedPolygons}
+                  circles={mergedCircles}
                   autoFitTo={
                     overlay.center
                       ? {
@@ -685,8 +772,8 @@ export default function IamsarWorksheetMedia({
                   fill={cardFs}
                   markers={mergedMarkers}
                   lines={mergedLines}
-                  polygons={shownOverlay.polygons}
-                  circles={shownOverlay.circles}
+                  polygons={mergedPolygons}
+                  circles={mergedCircles}
                   autoFitTo={
                     overlay.center
                       ? {
@@ -720,8 +807,8 @@ export default function IamsarWorksheetMedia({
                   fill={cardFs}
                   markers={mergedMarkers}
                   lines={mergedLines}
-                  polygons={shownOverlay.polygons}
-                  circles={shownOverlay.circles}
+                  polygons={mergedPolygons}
+                  circles={mergedCircles}
                   autoFitTo={
                     overlay.center
                       ? {
