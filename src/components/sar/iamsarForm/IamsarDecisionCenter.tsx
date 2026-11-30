@@ -366,16 +366,25 @@ export default function IamsarDecisionCenter() {
   // ter-mount di profil IAMSAR) menyemai kekosongan (0,0) begitu titik Datum
   // engine tersedia (tengah G.1–G.2). Idempotent: hanya mengisi kekosongan;
   // rencana Search Pattern lengkap tetap menimpa lewat geometri per lembar.
+  // BUG URUTAN PRODUKSI (laporan operator "S go/S back masih belum muncul"):
+  // tanda tangan datum dicatat SEBELUM cek apakah ada lembar SRU — saat data
+  // kasus (fields) tiba lebih dulu daripada lembar Alokasi Aset (urutan dua
+  // pesan "Terapkan" yang berbeda), seed jalan sekali sebagai no-op lalu
+  // PERMANEN mati: CSP/Exit tetap (0,0) untuk kedua domain. Kini: tanda
+  // tangan hanya dicatat bila saat itu lembar SRU SUDAH ada — bila belum,
+  // seed diulang begitu snapshot Alokasi Aset bertambah (assetAlloc masuk
+  // deps; fungsi seed idempotent — hanya mengisi kekosongan).
   const seedDatumSigRef = useRef<string>('');
   useEffect(() => {
     const l = results?.datum?.datumLeft ?? null;
     const r = results?.datum?.datumRight ?? null;
     if (!l && !r) return;
     const sig = `${l ? `${l.lat},${l.lng}` : ''}|${r ? `${r.lat},${r.lng}` : ''}`;
-    if (seedDatumSigRef.current === sig) return;
-    seedDatumSigRef.current = sig;
+    const assetsPresent = ((assetAlloc.udara?.assets.length ?? 0) + (assetAlloc.laut?.assets.length ?? 0)) > 0;
+    if (seedDatumSigRef.current === sig && assetsPresent) return;
+    if (assetsPresent) seedDatumSigRef.current = sig;
     seedIamsarAssetAllocTransitFromDatum(results, store.values);
-  }, [results?.datum?.datumLeft, results?.datum?.datumRight, store.values, results]);
+  }, [results?.datum?.datumLeft, results?.datum?.datumRight, store.values, results, assetAlloc]);
 
   /** Terapkan satu pilihan S terhitung → draft EA + patch S aset (bila kosong). */
   const applySpacingChoice = (facility: IamsarTrackSpacingFacility, choice: IamsarSpacingChoice) => {
@@ -447,6 +456,27 @@ export default function IamsarDecisionCenter() {
       setAssetSelection(autoSuggestions.sruSelection.value);
       applied.push(`SRU pola tunggal = ${autoSuggestions.sruSelection.value} — ${autoSuggestions.sruSelection.reason}`);
     }
+    // POLA & KECEPATAN (laporan operator: "sudah klik rekomendasi semua, klik
+    // simpan, masih ada saja data yang harus diisi — jadi useless"): kode pola
+    // rekomendasi sistem (§5.5) dan kecepatan cari SRU terpilih ikut diisi
+    // bila masih kosong. Sebelumnya keduanya TIDAK pernah diisi otomatis
+    // (rekomendasi hanya ditandai ★ pada opsi) sehingga Simpan selalu
+    // tersandung gate pola. Kecepatan mengikuti jalur selectAsset (manual
+    // planner tetap menang — hanya mengisi yang kosong).
+    if (!patternDraft.code && recommendedPattern
+      && (PATTERN_OPTIONS.some((option) => option.value === recommendedPattern.code))) {
+      updatePattern('code', recommendedPattern.code as GeometricCode);
+      applied.push(`Kode pola ${recommendedPattern.code} — ${recommendedPattern.reason} (IAMSAR Vol II §5.5)`);
+    }
+    if (!(Number(patternDraft.speedKts) > 0)) {
+      const selectionKey = assetSelection || autoSuggestions.sruSelection?.value || '';
+      const selected = sruOptions.find(({ domain, asset }) => assetKey(domain, asset) === selectionKey)?.asset;
+      const speed = selected?.searchSpeedKts ?? 0;
+      if (speed > 0) {
+        updatePattern('speedKts', String(speed));
+        applied.push(`Kecepatan cari pola = ${speed} kts (V search ${selected?.name ?? ''} — Alokasi Aset)`);
+      }
+    }
     if (autoSuggestions.groupMode) {
       const mode = autoSuggestions.groupMode.value;
       // Rekomendasi metode dihitung DI LUAR updater (React strict mode
@@ -492,6 +522,27 @@ export default function IamsarDecisionCenter() {
         run: () => {
           setPlanPatches((prev) => ({ ...prev, [assetId]: { ...prev[assetId], ...fill.patch } }));
           setAutoFilledLog((prev) => [...prev, `Rencana ${fill.assetName} terisi otomatis: ${fill.reasons.join(' ')} `]);
+        },
+      };
+    }
+    if (id.startsWith('altitude:')) {
+      // LAPORAN OPERATOR: notifikasi "Tentukan search altitude" sebelumnya
+      // TIDAK punya tombol penyelesaian (resolveNotification mengembalikan
+      // null) — satu-satunya jalan adalah Simpan (planFill). Kini tombol
+      // "Gunakan rekomendasi" memakai baris Tabel N-5/N-6 ber-W terbesar
+      // dari saran engine (sumber sama dengan applyAltitudeChoice).
+      const assetId = id.slice('altitude:'.length);
+      const fill = autoSuggestions.planFills.find((item) => item.assetId === assetId);
+      const altitudeM = fill?.patch.searchAltitudeM ?? 0;
+      if (!(altitudeM > 0)) return null;
+      const assetName = coordinatedAssetEntries.find((item) => item.asset.id === assetId)?.asset.name
+        ?? multiUnits.find((unit) => unit.id === assetId)?.name ?? assetId;
+      return {
+        label: `Gunakan rekomendasi ${altitudeM} m`,
+        run: () => {
+          setUnitEdits((prev) => ({ ...prev, [assetId]: { ...(prev[assetId] ?? { callSign: '', searchAltitudeM: 0, arrivalTime: '', commenceTime: '', searchSequence: 0, searchRole: '' }), searchAltitudeM: altitudeM } }));
+          setPlanPatches((prev) => ({ ...prev, [assetId]: { ...prev[assetId], searchAltitudeM: altitudeM } }));
+          setAutoFilledLog((prev) => [...prev, `Search altitude ${assetName} = ${altitudeM} m (baris Tabel N-5/N-6 dengan W terbesar — dipakai lookup Wu WS2)`]);
         },
       };
     }
@@ -887,13 +938,96 @@ export default function IamsarDecisionCenter() {
     const nextResults = buildIamsarResults(nextStore, assetAlloc);
     const overlay = buildIamsarMapOverlay(nextStore, nextResults);
     const area = overlay.searchArea;
-    if (area && !areaRequiredMissing) {
+    // GATE DIHITUNG ULANG DARI NILAI GABUNGAN PASCA-ISI-OTOMATIS (laporan
+    // operator: "klik rekomendasi semua + simpan masih minta isian — jadi
+    // useless"): boolean areaRequiredMissing/patternMissing dihitung saat
+    // render dari STORE, sedangkan Simpan menulis saran ke `values` (draft) —
+    // pada simpan pertama gate masih memakai nilai basi sehingga toast selalu
+    // "lengkapi pilihan yang masih kosong" meski isian sudah terisi. Kini
+    // kelengkapan dinilai dari `values` (draft + saran yang baru ditulis).
+    const mergedKind = (values['ea.datumKind'] ?? '') || (store.values['ea.datumKind'] ?? '');
+    const sNmMerged = Number(values['ea.c1.s']) || Number(store.values['ea.c1.s']);
+    const orientationMerged = orientationOverride
+      ? Number(values['ea.orientation'])
+      : orientationAuto?.value ?? NaN;
+    const areaComplete = !!mergedKind
+      && !!(values['ea.fsMode'] ?? store.values['ea.fsMode'])
+      && sNmMerged > 0
+      && Number.isFinite(orientationMerged) && orientationMerged >= 0 && orientationMerged < 360
+      && (mergedKind !== 'leeway' || (!!values['ea.areaShape'] && values['ea.areaShapeConfirmed'] === 'ya'))
+      && (mergedKind !== 'line' || !!values['ea.ext']);
+    // GEOMETRI RENCANA PER-SRU DARI KOTAK AREA (laporan operator: setelah
+    // "rekomendasi semua + simpan", S go/S back lembar EST Asli+Overlay justru
+    // HILANG — rencana ber-kode tanpa titik membuat lembar fail-closed §18.1).
+    // planFill memo (autoSuggestions) dihitung dari hasil SEBELUM simpan —
+    // kotak area belum tersedia saat itu, jadi rencana baru mendapat kode
+    // tanpa pusat/ukuran. Kini, begitu kotak area terhitung, rencana ber-kode
+    // yang masih tanpa geometri diisi pusat/ukuran/orientasi area → rencana
+    // lengkap → rute & Transit Go/Back (S go/S back) terhitung engine pola.
+    if (area && areaComplete) {
+      const planOrientation = Number(patternDraft.orientationDeg) > 0
+        ? Number(patternDraft.orientationDeg)
+        : Number(values['ea.orientation']) || 0;
+      // Kolom EA per aset (pemetaan sama dengan wiring altitude → zta.c{n}.r7):
+      // kolom = hasil pencocokan alokasi di results.zta (identitas r1/r2),
+      // fallback posisi daftar terkoordinasi.
+      const allocationColumnByAsset = new Map<string, number>();
+      (results?.zta?.columns ?? []).forEach((col, idx) => {
+        if (col.allocation && !allocationColumnByAsset.has(col.allocation.assetId)) {
+          allocationColumnByAsset.set(col.allocation.assetId, idx + 1);
+        }
+      });
+      const allocationColumnFallback = new Map(coordinatedAssetEntries.map((entry, idx) => [entry.asset.id, entry.plan?.eaColumn || idx + 1] as const));
+      for (const patchDomain of ['udara', 'laut'] as const) {
+        const persist = readIamsarAssetAllocPersist(patchDomain);
+        const plansByAsset = { ...(persist.plansByAsset ?? {}) };
+        let patched = false;
+        for (const asset of persist.assets) {
+          const plan = plansByAsset[asset.id];
+          if (!plan || !plan.code || plan.center) continue;
+          const eaColumn = plan.eaColumn >= 1
+            ? plan.eaColumn
+            : allocationColumnByAsset.get(asset.id) ?? allocationColumnFallback.get(asset.id) ?? 0;
+          plansByAsset[asset.id] = {
+            ...plan,
+            center: area.center,
+            lengthNm: area.lengthNm,
+            widthNm: area.widthNm,
+            orientationDeg: planOrientation,
+            eaColumn,
+            // Tanpa kolom EA terpetakan, S preliminary = S final EA saat ini
+            // (baris 10) supaya geometri/transit rencana tetap terhitung
+            // (resolveEffectiveTrackSpacing jalur PRELIMINARY).
+            prelimSnm: eaColumn >= 1 || plan.prelimSnm > 0 ? plan.prelimSnm : Math.round(sNmMerged * 100) / 100,
+            prelimSource: eaColumn >= 1 || plan.prelimSnm > 0 ? plan.prelimSource : 'EA baris 10 (S final saat Simpan keputusan)',
+          };
+          patched = true;
+        }
+        if (patched) {
+          writeIamsarAssetAllocPersist(patchDomain, { ...persist, plansByAsset });
+          autoFillSummary.push(`Geometri rencana ${persist.assets.length} lembar ${patchDomain} = kotak area EA (pusat ${area.center.lat.toFixed(2)}, ${area.center.lng.toFixed(2)} · ${area.lengthNm.toFixed(1)}×${area.widthNm.toFixed(1)} NM) — Transit Go/Back rencana terhitung`);
+        }
+      }
+    }
+    const patternSpacingNm = Number(patternDraft.trackSpacingNm) > 0
+      ? Number(patternDraft.trackSpacingNm)
+      : (Number(values['ea.c1.s']) || Number(store.values['ea.c1.s']));
+    const patternComplete = !!patternDraft.code
+      && patternSpacingNm > 0
+      && Number(patternDraft.speedKts) > 0
+      && !!assetSelection
+      && Number.isFinite(Number(patternDraft.orientationDeg)) && Number(patternDraft.orientationDeg) >= 0 && Number(patternDraft.orientationDeg) < 360
+      && (!['SS', 'VS'].includes(patternDraft.code) || !!patternDraft.turnDirection)
+      && (patternDraft.code !== 'VS'
+        ? true
+        : Number(patternDraft.sectorAngleDeg) > 0 && Number(patternDraft.sectorAngleDeg) <= 360 && Number(patternDraft.sectorLegLengthNm) > 0 && Number(patternDraft.sectorLegCount) >= 3);
+    if (area && areaComplete) {
       const nextPattern: Partial<IamsarPatternInputs> = {
         mode: 'pattern',
         code: patternDraft.code as GeometricCode,
         lat: String(area.center.lat),
         lng: String(area.center.lng),
-        trackSpacingNm: Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : store.values['ea.c1.s'] || '',
+        trackSpacingNm: Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : values['ea.c1.s'] || store.values['ea.c1.s'] || '',
         speedKts: patternDraft.speedKts,
         // Kemiringan pola: pilihan planner → orientasi area → arah otomatis
         // LKP → Titik Datum (permintaan operator / App. L-13).
@@ -916,7 +1050,7 @@ export default function IamsarDecisionCenter() {
           description: `${autoFillSummary.slice(0, 6).join('\n')}${autoFillSummary.length > 6 ? `\n+${autoFillSummary.length - 6} lainnya — log pada Pusat Keputusan` : ''}`,
         });
       }
-      if (patternMissing) {
+      if (!patternComplete) {
         toast.warning('Kotak area sudah diperbarui. Lengkapi pilihan pola yang masih kurang pada worksheet Search Pattern.');
       } else {
         toast.success('Pilihan tersimpan. Kotak area, pola, dan rute transit sudah diperbarui pada peta.');
@@ -930,7 +1064,7 @@ export default function IamsarDecisionCenter() {
         description: `${autoFillSummary.slice(0, 6).join('\n')}${autoFillSummary.length > 6 ? `\n+${autoFillSummary.length - 6} lainnya — log pada Pusat Keputusan` : ''}`,
       });
     }
-    if (!areaRequiredMissing && !area) {
+    if (!areaComplete && !area) {
       toast.warning('Pilihan tersimpan. Kotak belum dapat dihitung; lengkapi Zta, datum, dan usaha pencarian pada worksheet.');
     } else {
       toast.warning('Keputusan tersimpan. Lengkapi pilihan yang masih kosong agar area dan pola dapat digambar.');

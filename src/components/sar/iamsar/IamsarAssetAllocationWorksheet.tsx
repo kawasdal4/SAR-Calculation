@@ -438,8 +438,16 @@ export default function IamsarAssetAllocationWorksheet({
       return { ...emptyAssetPatternPlan(assetId), ...(plan ?? {}), searchAltitudeM: altitudeM };
     };
     // Domain tab ini: patch state lokal — efek save di atas yang menulis persist.
+    // FIX LOOP RENDER (akar "Application error: client-side exception" saat
+    // membuka Pusat Keputusan — React #185 Maximum update depth): updater lama
+    // `setAssets(prev => prev.map(...))` mengembalikan ARRAY BARU WALAUI tidak
+    // ada adopsi → render ulang → memo spacingFacilities (deps `assets`)
+    // beridentitas baru → efek ini jalan lagi → setAssets lagi → loop ~1000×
+    // (teramati instrumentasi console: adoptEffectRun 1000+ kali). Kini hasil
+    // dihitung dari state saat ini dan HANYA setState bila ada item yang benar
+    // benar berubah (referensi lama dikembalikan → React bailout → konvergen).
     let adoptedAny = false;
-    setAssets((prev) => prev.map((asset) => {
+    const nextAssets = assets.map((asset) => {
       if (asset.sweepWidthNm > 0) return asset;
       const facility = spacingFacilities.find((f) => f.facilityId === asset.id);
       if (!facility) return asset;
@@ -447,7 +455,8 @@ export default function IamsarAssetAllocationWorksheet({
       if (!rec) return asset;
       adoptedAny = true;
       return { ...asset, sweepWidthNm: rec.sNm };
-    }));
+    });
+    if (nextAssets.some((asset, index) => asset !== assets[index])) setAssets(nextAssets);
     setPlansByAsset((prev) => {
       const next = { ...prev };
       let changed = false;

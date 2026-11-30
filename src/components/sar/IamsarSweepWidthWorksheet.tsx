@@ -218,9 +218,16 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
   const linkedObject = mapIamsarSearchObjectToWs2(rawObject, platform);
   const linkedObjectLabel = linkedObject ? (OBJECT_LABELS[linkedObject as MarineObjectN4] ?? AIR_OBJECT_LABELS[linkedObject]) : '';
   const assignmentEnvironment = assignmentColumnIndex >= 0 ? linkedValues[`zta.c${assignmentColumnIndex + 1}.searchEnvironment`] : '';
-  const rawEnvironment = assignmentEnvironment || linkedValues['zta.searchEnvironment'];
+  const globalEnvironmentRaw = linkedValues['zta.searchEnvironment'];
+  const globalEnvironment = globalEnvironmentRaw === 'maritime' || globalEnvironmentRaw === 'land' ? globalEnvironmentRaw : '';
+  const rawEnvironment = assignmentEnvironment || globalEnvironmentRaw;
   const searchEnvironment = rawEnvironment === 'maritime' ? 'maritime' : rawEnvironment === 'land' ? 'land' : '';
-  const environmentIsAuto = !assignmentEnvironment && !!linkedValues['zta.searchEnvironment.source']?.startsWith('AUTO_DETECTED');
+  // Badge otomatis: nilai per-kolom yang sama dengan nilai global terdeteksi
+  // otomatis (propagasi sistem) tetap dianggap otomatis — planner yang mengubah
+  // kolomnya membuat nilai berbeda dari global dan badge hilang.
+  const environmentIsAuto = !!globalEnvironment
+    && (assignmentEnvironment === '' || assignmentEnvironment === globalEnvironment)
+    && !!linkedValues['zta.searchEnvironment.source']?.startsWith('AUTO_DETECTED');
   const visibilityNm = linkedValues['zta.visNm'] ?? '';
   const windKtsNumber = Number(linkedValues['zta.windSpeedKts']);
   const seaMNumber = Number(linkedValues['zta.seaStateM']);
@@ -487,9 +494,18 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
       fatigueAssessment: 'not-significant' as Ws2FatigueAssessment,
       surfaceN4ClassificationConfirmed: true,
       surfaceN4ClassificationRationale: 'system',
-      visibilityPolicy: 'not-selected' as IamsarWs2Inputs['visibilityPolicy'],
-      visibilityPolicyApprovedForNm: '',
-      visibilityPolicyRationale: '',
+      // BUG (laporan operator "search altitude masih harus dipilih manual"):
+      // memo lama tanpa policy visibilitas — visibilitas aktual di antara
+      // kolom tabel (mis. 5,4 NM antara 5 dan 10 NM) membuat SETIAP baris
+      // altitude kembali 'visibility-review-required' → tidak ada baris sah →
+      // rekomendasi null → dropdown altitude tetap manual padahal kartu akan
+      // memilih kolom bawah secara otomatis juga. Policy kolom KONSERVATIF
+      // (bawah) dipakai di sini — keputusan yang sama dengan jalur
+      // keputusan kartu (WS2_SYSTEM_VISIBILITY_RATIONALE), jadi rekomendasi
+      // altitude dan kalkulasi kartu tidak pernah saling bertentangan.
+      visibilityPolicy: 'lower' as IamsarWs2Inputs['visibilityPolicy'],
+      visibilityPolicyApprovedForNm: visibilityNm,
+      visibilityPolicyRationale: 'rekomendasi sistem (kolom visibilitas bawah — konservatif)',
     };
     const options = (['500', '1000', '2000'] as const).map((ft) => {
       const r = resolveWs2SweepWidth({ ...baseInput, altitudeFt: ft });
@@ -692,32 +708,67 @@ function IamsarSweepWidthSheet({ sheet }: { sheet: Ws2SruSheet }) {
 export default function IamsarSweepWidthWorksheet() {
   const [sheets, setSheets] = useState<Ws2SruSheet[]>([]);
   const [activeKey, setActiveKey] = useState('');
-  const { store: envStore } = useIamsarFormStoreLive();
+  const { store: envStore, results: envResults } = useIamsarFormStoreLive();
 
   // SEARCH ENVIRONMENT OTOMATIS DARI KOORDINAT DATUM (permintaan operator:
   // "user masih harus memilih — harusnya otomatis ditentukan dari koordinat
   // datum pada peta, laut atau darat"): bila `zta.searchEnvironment` masih
-  // kosong dan koordinat datum (lat/lng store) valid, sistem mendeteksi
-  // laut/darat dari garis pantai Natural Earth 1:50m (point-in-polygon) dan
-  // mengisi environment. Provenance dicatat pada `zta.searchEnvironment.source`.
-  // Keputusan planner/ekstraksi (nilai sudah ada) TIDAK pernah ditimpa.
+  // kosong, sistem mendeteksi laut/darat dari garis pantai Natural Earth
+  // 1:50m (point-in-polygon) dan mengisi environment. Provenance dicatat
+  // pada `zta.searchEnvironment.source`. Keputusan planner/ekstraksi (nilai
+  // sudah ada) TIDAK pernah ditimpa.
+  // BUG ALUR PRODUKSI (laporan operator "search environment masih manual"):
+  // efek lama hanya membaca kunci mentah `lat`/`lng` (A.3 worksheet Datum) —
+  // pada kasus pesawat/helikopter (PK-TAL), A.3 KOSONG karena LKP diturunkan
+  // engine dari worksheet ADW (B.14 titik akhir glide / A.2 posisi insiden)
+  // dan datum G.1/G.2 dihitung engine — akibatnya deteksi tidak pernah jalan
+  // dan dropdown environment (serta rantai altitude otomatis yang syaratkan
+  // environment) tetap manual. Kini posisi acuan berjenjang:
+  //   A.3 (lat/lng) → ADW A.2 (adw.A.2-lat/lng) → titik datum engine
+  //   (tengah G.1–G.2) — sumber yang sama dengan engine (fail-closed).
+  // Kolom assignment `zta.c{n}.searchEnvironment` yang masih kosong ikut
+  // diisi nilai terdeteksi (provenance global dicatat) supaya kartu WS2
+  // per-assignment langsung menunjuk environment yang benar tanpa pilihan
+  // manual — nilai planner pada kolom itu tetap menang (tidak ditimpa).
   useEffect(() => {
     const existing = (envStore.values['zta.searchEnvironment'] ?? '').trim();
     if (existing) return;
-    const lat = parseDegText(envStore.values['lat'] ?? '');
-    const lng = parseDegText(envStore.values['lng'] ?? '');
-    if (lat === null || lng === null) return;
-    const detected = detectLkpEnvironment(lat, lng);
+    const lat = parseDegText(envStore.values['lat'] ?? '')
+      ?? parseDegText(envStore.values['adw.A.2-lat'] ?? '');
+    const lng = parseDegText(envStore.values['lng'] ?? '')
+      ?? parseDegText(envStore.values['adw.A.2-lng'] ?? '');
+    let detected: ReturnType<typeof detectLkpEnvironment> = null;
+    let originText = 'koordinat A.3 / ADW A.2 worksheet Datum';
+    if (lat !== null && lng !== null) {
+      detected = detectLkpEnvironment(lat, lng);
+    }
+    if (!detected && envResults?.datum?.datumLeft || !detected && envResults?.datum?.datumRight) {
+      const l = envResults?.datum?.datumLeft ?? null;
+      const r = envResults?.datum?.datumRight ?? null;
+      const midLat = l && r ? (l.lat + r.lat) / 2 : (l ?? r)!.lat;
+      const midLng = l && r ? (l.lng + r.lng) / 2 : (l ?? r)!.lng;
+      detected = detectLkpEnvironment(midLat, midLng);
+      originText = 'titik datum engine (tengah G.1–G.2)';
+    }
     if (!detected) return;
     const environment = detected === 'laut' ? 'maritime' : 'land';
     const current = loadIamsarFormStore();
     const values = {
       ...current.values,
       'zta.searchEnvironment': environment,
-      'zta.searchEnvironment.source': `AUTO_DETECTED: koordinat datum terdeteksi di ${detected === 'laut' ? 'LAUT' : 'DARAT'} (garis pantai Natural Earth 1:50m)`,
+      'zta.searchEnvironment.source': `AUTO_DETECTED: ${originText} terdeteksi di ${detected === 'laut' ? 'LAUT' : 'DARAT'} (garis pantai Natural Earth 1:50m)`,
     };
+    // Propagasi ke kolom assignment yang masih kosong (kartu WS2 per-SRU
+    // membaca zta.c{n}.searchEnvironment lebih dulu — tanpa ini dropdown
+    // kartu tetap "Select environment" meski global sudah terdeteksi).
+    for (const column of envResults?.zta?.columns ?? []) {
+      if (!column.allocation) continue;
+      const idx = envResults.zta!.columns.indexOf(column) + 1;
+      const key = `zta.c${idx}.searchEnvironment`;
+      if (!(values[key] ?? '').trim()) values[key] = environment;
+    }
     saveIamsarFormStore(withIamsarStoreEdited({ ...current, values }));
-  }, [envStore]);
+  }, [envStore, envResults]);
 
   useEffect(() => {
     const refresh = () => {
