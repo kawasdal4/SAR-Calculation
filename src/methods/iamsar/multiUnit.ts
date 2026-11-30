@@ -81,7 +81,6 @@ export interface IamsarDeconflictionSelection {
  * (sharedBoundary/acoDecision) tidak menimbulkan import melingkar; re-export
  * mempertahankan jalur impor lama. */
 export { IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM } from './searchAreaTopology';
-import { IAMSAR_COORDINATE_ROUNDING_TOLERANCE_NM } from './searchAreaTopology';
 const AREA_NUMERIC_EPSILON_NM2 = 1e-8;
 /** Toleransi sliver konstruksi geodesi (NM²) — overlap/gap di bawah nilai ini
  *  adalah artefak re-derivasi koordinat (bukan overlap perencanaan nyata). */

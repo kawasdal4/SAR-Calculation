@@ -149,6 +149,18 @@ function segmentHitsObb(seg: SegmentObstacle, o: Obb, step: number): boolean {
   return false;
 }
 
+/** Perkiraan luas irisan dua OBB (rata-rata SAT margin × keliling irisan kasar).
+ *  Cukup untuk RANKING kandidat fallback — bukan hitungan luas eksak. */
+function obbOverlapArea(a: Obb, b: Obb): number {
+  if (!obbOverlap(a, b)) return 0;
+  // aproksimasi: rata-rata sisi × rata-rata sisi, dikali faktor irisan
+  const avgW = (Math.min(a.w, b.w) + Math.abs(a.w - b.w)) / 2 + Math.min(a.w, b.w) * 0.5;
+  const avgH = (Math.min(a.h, b.h) + Math.abs(a.h - b.h)) / 2 + Math.min(a.h, b.h) * 0.5;
+  const dist = Math.hypot(a.cx - b.cx, a.cy - b.cy);
+  const scale = Math.max(0.15, 1 - dist / (avgW + 1));
+  return avgW * avgH * scale;
+}
+
 export interface PlaceOptions {
   fontSize: number;
   /** Jarak minimum label dari garisnya sendiri saat digeser ke samping (px). */
@@ -206,41 +218,51 @@ export function placeAlongLineLabels(
     }
 
     // Kandidat posisi: di garis (bila muat) → samping prefer → samping
-    // oposisi → offset lebih jauh → digeser sepanjang garis.
+    // oposisi → offset makin jauh → digeser sepanjang garis. (Rapat: laporan
+    // operator "label vektor masih berantakan" — dua label bisa kehabisan
+    // kandidat dan sama-sama fallback ke titik tengah garis, bertumpuk
+    // persis di posisi yang sama.)
+    const padStep = heightPx / 2 + minPad;
     const offsets: number[] = fitsOnLine
-      ? [0, side * (heightPx / 2 + minPad), -side * (heightPx / 2 + minPad),
-         side * (heightPx * 1.1 + minPad), -side * (heightPx * 1.1 + minPad)]
-      : [side * (heightPx / 2 + minPad), -side * (heightPx / 2 + minPad),
-         side * (heightPx * 1.1 + minPad), -side * (heightPx * 1.1 + minPad),
-         side * (heightPx * 1.9 + minPad)];
-    const alongShifts = fitsOnLine ? [0] : [0, len * 0.45, -len * 0.45];
+      ? [0]
+      : [];
+    for (let ring = 1; ring <= 8; ring++) {
+      offsets.push(side * padStep * ring, -side * padStep * ring);
+    }
+    const alongShifts = [0, len * 0.35, -len * 0.35, len * 0.7, -len * 0.7, len * 1.05, -len * 1.05, len * 1.5, -len * 1.5];
 
     let chosen: Obb | null = null;
     let fallback: Obb | null = null;
+    let fallbackOverlap = Number.POSITIVE_INFINITY;
+    const others = (opts.obstacleSegments ?? []).filter((s) => s.id !== item.id);
+    const statics = (opts.staticObstacles ?? []).map((b) => ({
+      cx: b.x,
+      cy: b.y,
+      w: b.w,
+      h: b.h,
+      angleRad: ((b.angleDeg ?? 0) * Math.PI) / 180,
+    }));
     outer:
     for (const along of alongShifts) {
       for (const off of offsets) {
         const cx = midX + ux * along + px * off;
         const cy = midY + uy * along + py * off;
         const obb: Obb = { cx, cy, w: widthPx, h: heightPx, angleRad };
-        if (!fallback) fallback = obb;
-        // Tabrakan dengan label yang sudah dipasang?
-        const hitsLabel = placed.some((o) => obbOverlap(obb, o));
-        if (hitsLabel) continue;
+        // Skor = total luas tumpang-tindih (label terpasang + kotak tetap)
+        // — kandidat pertama tanpa tabrakan langsung dipakai; bila SEMUA
+        // kandidat tabrak, dipakai kandidat dengan skor TERKECIL sehingga
+        // label tidak lagi jatuh bertumpuk persis di titik yang sama.
+        let overlapScore = 0;
+        for (const o of placed) overlapScore += obbOverlapArea(obb, o);
+        for (const s of statics) overlapScore += obbOverlapArea(obb, s);
+        if (!fallback || overlapScore < fallbackOverlap) {
+          fallback = obb;
+          fallbackOverlap = overlapScore;
+        }
+        if (overlapScore > 0) continue;
         // Tabrakan dengan garis vektor lain?
-        const others = (opts.obstacleSegments ?? []).filter((s) => s.id !== item.id);
         const hitsLine = others.some((s) => segmentHitsObb(s, obb, 8));
         if (hitsLine) continue;
-        // Tabrakan dengan kotak tetap (label titik dsb.)?
-        const hitsStatic = (opts.staticObstacles ?? []).some((b) =>
-          obbOverlap(obb, {
-            cx: b.x,
-            cy: b.y,
-            w: b.w,
-            h: b.h,
-            angleRad: ((b.angleDeg ?? 0) * Math.PI) / 180,
-          }));
-        if (hitsStatic) continue;
         chosen = obb;
         break outer;
       }

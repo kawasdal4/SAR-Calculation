@@ -32,6 +32,7 @@ import CoordinateFieldPopup from '../CoordinateFieldPopup';
 import { upsDirect, upsInverse } from '@/lib/sar/upsGeodesic';
 import {
   placeAlongLineLabels,
+  splitLabelLines,
   type BoxObstacle,
   type LabelPlacement,
 } from '@/lib/sar/labelPlacement';
@@ -55,14 +56,17 @@ const TEMPLATE_SCREEN = '/templates/ups_vpos_original_web.jpg?v=2';
 const TEMPLATE_PRINT = '/templates/ups_vpos_original_print.jpg?v=2';
 
 /** Preset "rentang skala": menit busur yang dicakup radius rose. 60' = skala asli. */
-const UPS_SPAN_PRESETS = [120, 90, 60, 45, 30, 20, 15, 10];
+export const UPS_SPAN_PRESETS = [120, 90, 60, 45, 30, 20, 15, 10];
+/** Radius rose dalam px viewBox — dipakai test auto-fit. */
+export const UPS_ROSE_RADIUS_PX = 900;
+/** Target isi rose pada auto skala: konten terjauh menempati ≤ 90% radius rose. */
+export const UPS_FIT_TARGET_RATIO = 0.9;
 /** Batas zoom tampilan lembar (transform scale) — tombol, roda mouse, dan layar penuh. */
 const UPS_ZOOM_MIN = 0.5;
 const UPS_ZOOM_MAX = 6;
 const UPS_ZOOM_STEP_BUTTON = 0.25;
 const UPS_ZOOM_STEP_WHEEL = 0.15;
-/** Target isi rose pada auto skala: konten terjauh menempati ≤ 90% radius rose. */
-const UPS_FIT_TARGET = 0.9;
+const UPS_FIT_TARGET = UPS_FIT_TARGET_RATIO;
 
 /* ---- Tick skala adaptif: pilihan langkah menit agar tick selalu terbaca ---- */
 const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60];
@@ -81,8 +85,9 @@ function pickMajorStep(minorStep: number, pxPerMin: number, minGapPx: number): n
 /**
  * Auto skala dari analisis soal kasus: preset terkecil yang memuat radius konten
  * pada ≤ UPS_FIT_TARGET radius rose — pas di lembar, tidak overflow, tidak terlalu kecil.
+ * (export untuk test auto-fit; komponen memakai fungsi yang sama.)
  */
-function autoSpanNm(radiusNm: number): number {
+export function autoSpanNm(radiusNm: number): number {
   const ascending = [...UPS_SPAN_PRESETS].sort((a, b) => a - b);
   const need = radiusNm / UPS_FIT_TARGET;
   return ascending.find((preset) => preset >= need) ?? ascending[ascending.length - 1];
@@ -492,19 +497,23 @@ export default function IamsarUpsSheet({
 
   // Skala selalu dianalisis ulang dari soal kasus saat data worksheet atau
   // ujung vektor berubah (fit penuh — titik + vektor + area pencarian).
+  // PENTING: sig juga memasukkan PUSAT lembar (centerLat/centerLon) — radius
+  // konten diukur dari pusat; pergeseran pusat (datum baru, LKP edit) mengubah
+  // radius TANPA mengubah koordinat relatif segmen, dan dulu span jadi stale
+  // (laporan operator "vektor & kotak search area masih belum auto scale").
   const worksheetFitSig = useMemo(
-    () => `${points.map((p) => `${p.id}:${p.pos.lat.toFixed(5)},${p.pos.lng.toFixed(5)}`).join('|')}#${
+    () => `${centerLat.toFixed(5)},${centerLon.toFixed(5)}#${points.map((p) => `${p.id}:${p.pos.lat.toFixed(5)},${p.pos.lng.toFixed(5)}`).join('|')}#${
       searchArea
         ? `${searchArea.center.lat.toFixed(5)},${searchArea.center.lng.toFixed(5)},${searchArea.lengthNm},${searchArea.widthNm},${searchArea.orientationDeg}`
         : '-'
     }#${vectorSegs
       .map((s) => `${s.key}:${s.from.lat.toFixed(5)},${s.from.lng.toFixed(5)}>${s.to.lat.toFixed(5)},${s.to.lng.toFixed(5)}`)
       .join('|')}`,
-    [points, searchArea, vectorSegs],
+    [centerLat, centerLon, points, searchArea, vectorSegs],
   );
   useEffect(() => {
     setSpanNm(autoSpanNm(worksheetRadiusNm));
-  }, [worksheetFitSig]);
+  }, [worksheetFitSig, worksheetRadiusNm]);
 
   const applyAutoSpan = () => setSpanNm(autoSpanNm(contentRadiusNm));
   const isAutoSpan = spanNm === autoSpanNm(contentRadiusNm) || spanNm === autoSpanNm(worksheetRadiusNm);
@@ -1057,7 +1066,8 @@ interface UpsSheetViewProps {
   explicitSizeMm?: { width: number; height: number };
 }
 
-function UpsSheetView({
+/** View SVG murni (tanpa efek) — export untuk test rendering auto-fit/label. */
+export function UpsSheetView({
   centerLat,
   centerLon,
   displayPoints,
@@ -1124,7 +1134,7 @@ function UpsSheetView({
   // ---- Label vektor: rotasi mengikuti arah segmen, hindari tabrakan ----
   // Format: "Nama - arah/jarak" (contoh "Datum L - 50°/12.3 NM"), font proporsional
   // agar tidak tumpang tindih; segmen pendek digeser ke samping garisnya.
-  const segLabelFont = isPrint ? 40 : 48;
+  const segLabelFont = isPrint ? 40 : 38;
   const segPixels = vectorSegs.map((seg) => ({
     seg,
     a: toPx(seg.from),
@@ -1136,7 +1146,10 @@ function UpsSheetView({
   if (segPixels.length > 0) {
     const items = segPixels.map(({ seg, a, b, inv }) => {
       const text = `${seg.name ? `${seg.name} - ` : ''}${Math.round(inv.bearingDeg) % 360}°/${inv.distanceNm.toFixed(1)} NM`;
-      segLabelText.set(seg.key, text);
+      segLabelText.set(seg.key, splitLabelLines(text).join('\n'));
+      // Dua baris bila panjang (mis. "B.11 Aircraft - 130°/5.0 NM") — kotak
+      // label lebih ramping, tidak menutupi vektor lain (laporan operator
+      // "label vektor masih berantakan").
       return {
         id: seg.key,
         x1: a.x,
@@ -1144,6 +1157,7 @@ function UpsSheetView({
         x2: b.x,
         y2: b.y,
         label: text,
+        lines: splitLabelLines(text),
       };
     });
     const obstacleSegments = segPixels.map(({ seg, a, b }) => ({
@@ -1491,13 +1505,22 @@ function UpsSheetView({
               />
               <text
                 x="0"
-                y={segLabelFont * 0.36}
                 textAnchor="middle"
                 fill="#ffffff"
                 fontSize={segLabelFont}
                 fontWeight="bold"
               >
-                {segLabelText.get(seg.key) ?? ''}
+                {(segLabelText.get(seg.key) ?? '').split('\n').length > 1
+                  // Label dua baris (splitLabelLines) — tiap baris satu tspan.
+                  ? (() => {
+                      const lines = segLabelText.get(seg.key)!.split('\n');
+                      const lh = segLabelFont * 1.18;
+                      const y0 = -((lines.length - 1) * lh) / 2 + segLabelFont * 0.36;
+                      return lines.map((line, i) => (
+                        <tspan key={i} x="0" y={y0 + i * lh}>{line}</tspan>
+                      ));
+                    })()
+                  : segLabelText.get(seg.key) ?? ''}
               </text>
             </g>
           );
