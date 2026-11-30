@@ -31,6 +31,7 @@ import {
 } from '@/lib/sar/iamsarPatternState';
 import { iamsarHemisphereFromLatitude } from '@/methods/iamsar/engine/wcK26';
 import { seedIamsarAssetAllocTransitFromDatum } from '@/methods/iamsar/decisionAutoFill';
+import { assessAcoRequirement } from '@/methods/iamsar/acoDecision';
 import type { SruAssetInput } from '@/lib/sar/assetAllocation';
 import { toast } from 'sonner';
 import { EMPTY_IAMSAR_OPERATION_GROUP, IAMSAR_COORDINATED_PATTERN_METHODS, IAMSAR_OPERATION_GROUP_CHANGED_EVENT, IAMSAR_OPERATION_GROUP_KEY, sanitizeIamsarOperationGroup, validateIamsarCsc, validateIamsarMultiUnit, validateIamsarPolygon, validateIamsarSubAreas, validateZoneIntersections, type IamsarOperationGroup } from '@/methods/iamsar/multiUnit';
@@ -778,19 +779,88 @@ export default function IamsarDecisionCenter() {
   };
 
   const applyDecisions = () => {
+    // ── OPERASI MULTI-UNIT DIATUR SISTEM (laporan operator: "masih ada warning
+    // isian — seharusnya semua sudah dibuatkan oleh sistem"): (a) metode
+    // independent-sector hanya sah untuk TEPAT satu aircraft + satu vessel
+    // (Vol II §5.5.1: "an aircraft and a vessel may be used together to
+    // perform independent sector searches of the same area") — komposisi lain
+    // dikoreksi ke deconfliction aircraft; (b) Operation ID dibuat dari
+    // Case ID + tanggal bila masih kosong; (c) penilaian kebutuhan ACO
+    // dijalankan otomatis (tidak menggantung Pending Assessment — §5.10.11)
+    // + usulan identitas ACO dari PIC alut udara (§5.4.3: pilot in command
+    // dapat ditunjuk sebagai aircraft coordinator saat beberapa aircraft
+    // terlibat). Semua keputusan sistem tercatat pada audit trail + log.
+    const systemAutoFill: string[] = [];
+    let groupNext: IamsarOperationGroup = multiGroup;
+    const aircraftEntries = coordinatedAssetEntries.filter(({ domain }) => domain === 'udara');
+    const vesselEntries = coordinatedAssetEntries.filter(({ domain }) => domain === 'laut');
+    if (groupNext.mode === 'multi' && groupNext.method === 'independent-sector'
+      && (aircraftEntries.length !== 1 || vesselEntries.length !== 1)) {
+      groupNext = { ...groupNext, method: 'visual' };
+      systemAutoFill.push(`Metode koordinasi dikoreksi ke 'visual' (deconfliction aircraft §5.4.3/§7.5.4) — Independent Sector Search hanya untuk tepat 1 aircraft + 1 vessel (Vol II §5.5.1); komposisi saat ini ${aircraftEntries.length} alut udara + ${vesselEntries.length} alut laut pada sub-area masing-masing.`);
+    }
+    if (groupNext.mode === 'multi' && !groupNext.operationId.trim()) {
+      const caseId = (draft['id.caseNumber'] ?? store.values['id.caseNumber'] ?? '').trim();
+      const datestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      groupNext = { ...groupNext, operationId: caseId ? `OP-${caseId}-${datestamp}` : `OP-${datestamp}` };
+      systemAutoFill.push(`Operation ID ${groupNext.operationId} dibuat sistem (Case ID + tanggal).`);
+    }
+    if (groupNext.mode === 'multi' && aircraftEntries.length >= 2) {
+      const acoAssessment = assessAcoRequirement(multiUnits);
+      if (!groupNext.acoDecision || groupNext.acoDecision.status === 'pending-assessment') {
+        groupNext = {
+          ...groupNext,
+          acoDecision: {
+            status: acoAssessment.required ? 'required' : 'not-appointed',
+            assessedAt: new Date().toISOString(),
+            detectionReasons: acoAssessment.reasons,
+            appointed: groupNext.acoDecision?.appointed ?? { name: '', facility: '', primaryChannel: '', secondaryChannel: '', notes: '' },
+            notAppointed: groupNext.acoDecision?.notAppointed ?? { reason: '', basis: '', decidedBy: '', decidedAt: '', alternativeSafetyNotes: '' },
+            needsSmcReview: false,
+          },
+        };
+        systemAutoFill.push(`Penilaian ACO dijalankan sistem: ${acoAssessment.required ? 'ACO REQUIRED' : 'kedekatan aircraft belum terdeteksi pada geometri sub-area'} (§5.10.11).`);
+      }
+      if (!groupNext.aco.trim()) {
+        // USULAN ACO dari data kasus: PIC alut udara pertama (captain soal —
+        // §5.4.3 "pilot in command ... may be assigned as aircraft coordinator
+        // when multiple aircraft are involved"). Bukan angka rekaan: nama
+        // diambil dari lembar Alokasi Aset.
+        const airWithPic = aircraftEntries.find(({ asset }) => (asset.pic ?? '').trim() !== '');
+        if (airWithPic) {
+          const proposedName = (airWithPic.asset.pic ?? '').trim();
+          groupNext = { ...groupNext, aco: proposedName };
+          systemAutoFill.push(`Usulan ACO = ${proposedName} (PIC ${airWithPic.asset.name}, lembar Alokasi Aset — §5.4.3); SMC dapat mengubah pada Multi-Unit Planner.`);
+        }
+      }
+    }
+    if (systemAutoFill.length > 0) {
+      groupNext = {
+        ...groupNext,
+        audit: [...groupNext.audit, { id: crypto.randomUUID(), at: new Date().toISOString(), message: 'Penyetelan otomatis sistem (Pusat Keputusan)', decision: systemAutoFill.join(' ') }].slice(-100),
+      };
+    }
     const prior = (() => { try { return JSON.parse(window.localStorage.getItem(IAMSAR_OPERATION_GROUP_KEY) ?? 'null') as IamsarOperationGroup | null; } catch { return null; } })();
-    const groupChanged = JSON.stringify(prior) !== JSON.stringify(multiGroup);
+    const groupChanged = JSON.stringify(prior) !== JSON.stringify(groupNext);
     const savedGroup: IamsarOperationGroup = groupChanged ? {
-      ...multiGroup,
-      audit: [...multiGroup.audit, { id: crypto.randomUUID(), at: new Date().toISOString(), message: 'Simpan keputusan Operation Group', decision: multiGroup.mode === 'multi' ? `${multiGroup.method}; Operation ID ${multiGroup.operationId || '(belum diisi)'}` : 'single-unit mode' }].slice(-100),
-    } : multiGroup;
+      ...groupNext,
+      audit: [...groupNext.audit, { id: crypto.randomUUID(), at: new Date().toISOString(), message: 'Simpan keputusan Operation Group', decision: groupNext.mode === 'multi' ? `${groupNext.method}; Operation ID ${groupNext.operationId || '(belum diisi)'}` : 'single-unit mode' }].slice(-100),
+    } : groupNext;
     try {
       window.localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(savedGroup));
       window.dispatchEvent(new Event(IAMSAR_OPERATION_GROUP_CHANGED_EVENT));
     } catch { toast.error('Keputusan multi-unit tidak dapat disimpan di penyimpanan browser.'); }
     // AUTO-FILL rencana per SRU (permintaan operator): patch manual dari tombol
     // notifikasi MENANG, saran engine hanya mengisi field yang masih KOSONG.
-    const autoFillSummary: string[] = [];
+    const autoFillSummary: string[] = [...systemAutoFill];
+    // PENGAMAN S GO/S BACK (laporan operator: "setelah menggunakan rekomendasi
+    // dari notifikasi keputusan, nilai S go dan S back hilang"): rencana yang
+    // mendapat KODE pola tetapi BELUM punya pusat/ukuran membuat lembar EST
+    // fail-closed §18.1 (routePlans memblokir transit — S go/S back justru
+    // hilang). Kode pola DITUNDA: rencana ditulis TANPA kode dulu (EST tetap
+    // memakai CSP/Exit global hasil seed — S go/S back tetap terhitung), dan
+    // kode dipulihkan di bawah begitu kotak area terhitung (patch geometri).
+    const deferredPlanCodes: Record<string, string> = {};
     for (const domain of ['udara', 'laut'] as const) {
       const persist = readIamsarAssetAllocPersist(domain);
       const plansByAsset = { ...(persist.plansByAsset ?? {}) };
@@ -812,6 +882,10 @@ export default function IamsarDecisionCenter() {
             plan = { ...plan, ...merged } as IamsarAssetPatternPlan;
             autoFillSummary.push(`${asset.name}: ${Object.keys(merged).length} isian rencana terisi otomatis (IAMSAR)`);
           }
+        }
+        if (plan.code !== '' && plan.center === null) {
+          deferredPlanCodes[asset.id] = plan.code;
+          plan = { ...plan, code: '' };
         }
         if (decision || manualPatch || Object.keys(plan).length > 0) plansByAsset[asset.id] = plan;
         // Patch aset: sub-area DAN track spacing S dari rantai tabel IAMSAR —
@@ -984,12 +1058,22 @@ export default function IamsarDecisionCenter() {
         let patched = false;
         for (const asset of persist.assets) {
           const plan = plansByAsset[asset.id];
-          if (!plan || !plan.code || plan.center) continue;
+          // SKIP hanya bila geometri SUDAH ada (center). Rencana ber-kode
+          // tanpa center justru kasus yang HARUS dipatch (bug kondisi lama
+          // `plan.code ||` men-skipp rencana itu — geometri tak pernah
+          // terisi). Kode yang DITUNDA di atas dipulihkan bersama geometri.
+          if (!plan || plan.center) continue;
+          // Kode yang DITUNDA (lihat pengaman S go/S back di atas) dipulihkan
+          // bersama geometri; rencana tanpa kode pun siapkan geometri (dipakai
+          // bila kode datang dari Simpan/saran berikutnya).
+          const deferredCode = deferredPlanCodes[asset.id];
+          const code = plan.code !== '' ? plan.code : deferredCode ?? '';
           const eaColumn = plan.eaColumn >= 1
             ? plan.eaColumn
             : allocationColumnByAsset.get(asset.id) ?? allocationColumnFallback.get(asset.id) ?? 0;
           plansByAsset[asset.id] = {
             ...plan,
+            code: (code || plan.code) as IamsarAssetPatternPlan['code'],
             center: area.center,
             lengthNm: area.lengthNm,
             widthNm: area.widthNm,

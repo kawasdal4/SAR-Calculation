@@ -272,12 +272,16 @@ describe('helper penggabungan tanggal kandidat datum (resolveDatumTimeValue)', (
 });
 
 describe('anchor chat AI (set_awa_case siap pakai + tanggal/waktu/LKP)', () => {
-  test('formatAwaCaseDataAnchor menghasilkan JSON baris angin persis', () => {
+  test('formatAwaCaseDataAnchor menghasilkan JSON baris angin persis (seleksi ≤ ketinggian distress)', () => {
     const facts = extractCaseFacts(SOAL_FULL_EXERCISE);
     const anchor = formatAwaCaseDataAnchor(facts.windLayers!.value, 18000);
     expect(anchor).toContain('distressAltFt: 18000');
     expect(anchor).toContain('{"altObs":"0","windDirFrom":200,"windSpeed":20}');
-    expect(anchor).toContain('{"altObs":"24000","windDirFrom":330,"windSpeed":40}');
+    // Baris 24000 ft berada DI ATAS ketinggian distress (18000) — tidak
+    // dikirim ke model (seleksi sistem: drift turun ke permukaan) dan
+    // dicatat eksplisit sebagai tidak dipakai.
+    expect(anchor).not.toContain('"altObs":"24000"');
+    expect(anchor).toContain('Catatan seleksi sistem: observasi 24000 ft');
     expect(anchor).toContain('altObs "0" = Surface');
   });
 

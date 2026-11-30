@@ -549,7 +549,20 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
   if (caseKind === 'aircraft' && facts.windLayers?.value && facts.windLayers.value.length >= 2) {
     const awa: Record<string, string> = {};
     const altMax = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
-    const windRows = facts.windLayers.value.slice(0, 8);
+    // SELEKSI DATA UNTUK AWA (permintaan operator: "data altitude of
+    // observation 24000 tidak dipakai — seharusnya tidak perlu dimasukkan ke
+    // worksheet; AI asisten dituntut bisa memilih data yang dipakai"):
+    // Aeronautical Drift menurun dari ketinggian distress pesawat ke
+    // permukaan (K-10/K-11: A = thousands of feet interval dari ketinggian
+    // distress turun ke surface — (D) = total altitude loss), sehingga hanya
+    // angin level ≤ ketinggian distress yang berkontribusi. Observasi soal
+    // DI ATAS ketinggian distress (mis. 24000 ft saat FL200) TIDAK dipakai
+    // dan TIDAK dimasukkan ke worksheet — barisnya dikosongkan eksplisit
+    // (menimpa salinan model bila model ikut menyalin seluruh tabel).
+    const allWindRows = facts.windLayers.value.slice(0, 8);
+    const windRows = (altMax !== undefined
+      ? allWindRows.filter((row) => row.altitudeFt <= altMax)
+      : allWindRows);
     windRows.forEach((row, i) => {
       const r = i + 1;
       awa[`awa.A.1-r${r}-alt`] = row.altitudeFt === 0 ? 'Surface' : String(row.altitudeFt);
@@ -557,27 +570,28 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
       awa[`awa.A.1-r${r}-spd`] = String(row.windSpeedKts);
     });
     const enrichedAwa = autoEnrichIamsarAwaIntervals(awa);
-    // Jangan integrasikan angin di atas ketinggian distress pesawat. Sampel
-    // terakhir di bawah batas mewakili interval sampai batas itu; sampel
-    // berikutnya tetap terlihat di worksheet dengan bobot nol.
+    // Baris terakhir ≤ ketinggian distress mewakili interval sampai batas
+    // itu (sampel terakhir di bawah batas mewakili angin hingga ketinggian
+    // distress pesawat).
+    if (altMax !== undefined && windRows.length >= 2) {
+      const active = windRows[windRows.length - 1];
+      const activeR = windRows.length;
+      const prev = windRows[activeR - 2]?.altitudeFt ?? active.altitudeFt;
+      const lowerFt = activeR === 1 ? active.altitudeFt : (prev + active.altitudeFt) / 2;
+      enrichedAwa[`awa.A.1-r${activeR}-intFrom`] = String(Math.round(altMax));
+      enrichedAwa[`awa.A.1-r${activeR}-intTo`] = String(Math.round(lowerFt));
+      enrichedAwa[`awa.A.1-r${activeR}-kft`] = ((altMax - lowerFt) / 1000).toFixed(1).replace(/\.0$/, '');
+    }
+    // KOSONGKAN baris yang diseleksi keluar (di atas ketinggian distress):
+    // nilai '' menimpa isian model pada kunci yang sama saat merge panggilan
+    // di chat route, sehingga worksheet tidak menampilkan baris tak terpakai.
     if (altMax !== undefined) {
-      const active = windRows
-        .map((row, index) => ({ row, r: index + 1 }))
-        .filter(({ row }) => row.altitudeFt <= altMax)
-        .at(-1);
-      if (active) {
-        const prev = windRows[active.r - 2]?.altitudeFt ?? active.row.altitudeFt;
-        const lowerFt = active.r === 1 ? active.row.altitudeFt : (prev + active.row.altitudeFt) / 2;
-        enrichedAwa[`awa.A.1-r${active.r}-intFrom`] = String(Math.round(altMax));
-        enrichedAwa[`awa.A.1-r${active.r}-intTo`] = String(Math.round(lowerFt));
-        enrichedAwa[`awa.A.1-r${active.r}-kft`] = ((altMax - lowerFt) / 1000).toFixed(1).replace(/\.0$/, '');
-      }
-      windRows.forEach((row, index) => {
+      allWindRows.forEach((row, index) => {
         if (row.altitudeFt <= altMax) return;
         const r = index + 1;
-        enrichedAwa[`awa.A.1-r${r}-intFrom`] = String(Math.round(altMax));
-        enrichedAwa[`awa.A.1-r${r}-intTo`] = String(Math.round(altMax));
-        enrichedAwa[`awa.A.1-r${r}-kft`] = '0';
+        for (const col of ['alt', 'dir', 'spd', 'intFrom', 'intTo', 'kft']) {
+          enrichedAwa[`awa.A.1-r${r}-${col}`] = '';
+        }
       });
     }
     entries.push({
@@ -585,7 +599,7 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
       values: enrichedAwa,
       note: altMax === undefined
         ? 'Angin atas per ketinggian dari teks soal; interval midpoint & kft dihitung otomatis.'
-        : `Angin atas per ketinggian dari teks soal; interval midpoint dibatasi hingga ketinggian distress ${altMax} ft.`,
+        : `Angin atas HANYA level ≤ ketinggian distress ${altMax} ft (drift turun dari ketinggian distress ke permukaan — K-10/K-11); observasi soal di atas ketinggian itu (mis. ${allWindRows.filter((row) => row.altitudeFt > altMax).map((row) => `${row.altitudeFt} ft`).join(', ') || '—'}) tidak dipakai dan barisnya dikosongkan; interval midpoint + batas atas ${altMax} ft otomatis.`,
     });
   } else if (caseKind === 'vessel') {
     // Kasus kapal: worksheet AWA sengaja TIDAK diisi (permintaan operator —
@@ -832,6 +846,53 @@ export function buildIamsarCasePlan(facts: CaseTextFacts, text: string): IamsarC
     missing.push('Data alat navigasi untuk fix error Total E');
   }
 
+  // ── Zta (L-1) — kondisi pencarian lookup tabel Appendix N ────────────
+  // (permintaan operator: "worksheet 2 nilainya masih tidak otomatis terisi
+  // berdasarkan data" — Visibility/Weather/Wind pada Linked Search Conditions
+  // kartu WS2 membaca kunci ini; tanpa isian, lookup Wu/fw fail-closed dan
+  // seluruh rantai S → area tidak terhitung).
+  {
+    const sruFactRows = facts.sruCandidates?.value ?? [];
+    const zta: Record<string, string> = {};
+    const visKmList = sruFactRows
+      .map((entry) => factNumber(entry['visibilityKm']))
+      .filter((v): v is number => v !== undefined);
+    if (visKmList.length > 0) {
+      // Visibilitas TERSAMA KECIL antar SRU soal (konservatif — kolom Wu
+      // terkecil; konvensi konversi soal km → NM: NM = km/1.852).
+      const minKm = Math.min(...visKmList);
+      zta['zta.visNm'] = (minKm / 1.852).toFixed(1).replace(/\.0$/, '');
+      assumptions.push(`Zta L-1: zta.visNm = visibilitas terkecil SRU soal ${minKm} km → ${(minKm / 1.852).toFixed(1)} NM (visibilitas umum tidak disebut soal; konservatif).`);
+    }
+    const windKtsList = sruFactRows
+      .map((entry) => factNumber(entry['windSpeedKts']))
+      .filter((v): v is number => v !== undefined);
+    if (windKtsList.length > 0) {
+      // Angin permukaan saat pencarian dari tabel SRU soal (terburuk antar
+      // SRU — band N-7 tidak boleh lebih optimistis dari data).
+      const maxWind = Math.max(...windKtsList);
+      zta['zta.windSpeedKts'] = String(maxWind);
+      const band = n7BandFromWindKts(maxWind);
+      if (band) {
+        zta['zta.weather'] = band;
+        assumptions.push(`Zta L-1: zta.weather = ${band} (Table N-7 dari angin ${maxWind} kt tabel SRU soal — band konservatif terburuk antar SRU).`);
+      }
+    }
+    if (datum) {
+      zta['zta.weatherSourceTime'] = composeBasarnasDtgText(datum);
+    }
+    if (lkp) {
+      zta['zta.weatherLocation'] = `Area pencarian — LKP soal ${coordText(lkp.lat)}, ${coordText(lkp.lng)}`;
+    }
+    if (Object.keys(zta).length > 0) {
+      entries.push({
+        formId: 'iamsar-zta',
+        values: zta,
+        note: 'Kondisi pencarian dari tabel SRU & waktu soal: visibilitas terkecil SRU (→ NM), angin permukaan terburuk → band Table N-7, waktu sumber = datum time, lokasi = LKP soal — kunci lookup tabel Appendix N baris Wu/fw worksheet L-1.',
+      });
+    }
+  }
+
   // ── Usulan identitas header (kartu konfirmasi Search object) ────────
   // Dari teks soal apa adanya; null = tidak diusulkan (kotak tetap kosong).
   // id.searchObject TIDAK masuk values form manapun di sini — client yang
@@ -887,6 +948,77 @@ export interface IamsarAssetAllocSynthesis {
 
 const factNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/** Band cuaca Table N-7 dari kecepatan angin — ambang SAMA dengan panel WS2
+ * (n7BandFromWindSea: >25 kt severe, >15 kt moderate, selain itu calm). */
+function n7BandFromWindKts(windKts: number): 'calm' | 'moderate' | 'severe' | '' {
+  if (!(windKts >= 0)) return '';
+  if (windKts > 25) return 'severe';
+  if (windKts > 15) return 'moderate';
+  return 'calm';
+}
+
+/** Payload deterministik per SRU dari tabel SRU soal — kunci = sruName
+ * (lowercase; callsign ATAU model alut). Dipakai (a) usulan panggilan baru
+ * (iamsarAssetAllocCallsFromFacts) dan (b) MEMPERKAYA panggilan model yang
+ * sudah ada (chat route: field yang tidak dikirim model diisi dari tabel
+ * soal — V search, PIC/captain, endurance, transit, TAF, mesin). */
+export function iamsarAssetAllocFactPayloads(
+  sruFacts: ReadonlyArray<Record<string, unknown>> | undefined,
+): Map<string, AssetAllocationCaseInput> {
+  const map = new Map<string, AssetAllocationCaseInput>();
+  if (!Array.isArray(sruFacts)) return map;
+  for (const raw of sruFacts) {
+    if (!raw || typeof raw !== 'object') continue;
+    const entry = raw as Record<string, unknown>;
+    const payload = iamsarAssetAllocPayloadFromSruFact(entry);
+    if (!payload) continue;
+    map.set(String(entry['callsign'] ?? '').trim().toLowerCase(), payload);
+    const model = String(entry['model'] ?? '').trim().toLowerCase();
+    if (model) map.set(model, payload);
+  }
+  return map;
+}
+
+/** Payload satu SRU dari satu baris tabel SRU soal — null bila callsign atau
+ * seluruh data kuantitatifnya kosong. */
+function iamsarAssetAllocPayloadFromSruFact(entry: Record<string, unknown>): AssetAllocationCaseInput | null {
+  const sruName = String(entry['callsign'] ?? '').trim();
+  if (!sruName) return null;
+  const model = String(entry['model'] ?? '').trim();
+  const transit = factNumber(entry['tasMaxKts']) ?? factNumber(entry['tasSearchKts']);
+  const search = factNumber(entry['tasSearchKts']) ?? factNumber(entry['tasMaxKts']);
+  const hours = factNumber(entry['enduranceHours']) ?? 0;
+  const minutes = factNumber(entry['enduranceMinutes']) ?? 0;
+  const endurance = hours + minutes / 60;
+  const coord = entry['coord'] as { lat?: unknown; lng?: unknown } | undefined;
+  const lat = factNumber(coord?.lat);
+  const lng = factNumber(coord?.lng);
+  if (transit === undefined && search === undefined && endurance <= 0 && lat === undefined) return null;
+  const sruType = sruTypeFromSruFact(entry);
+  const captain = String(entry['captain'] ?? '').trim();
+  const tafCondition = normalizeTafCondition(String(entry['taf'] ?? ''));
+  const engineOfFact = (): 'piston' | 'turbine' | undefined => {
+    const raw = String(entry['engine'] ?? '').trim().toLowerCase();
+    const haystack = `${raw} ${model.toLowerCase()}`;
+    if (/\bpiston\b/.test(haystack)) return 'piston';
+    if (/\bturbin|turbine|turboprop|\bjet\b/.test(haystack)) return 'turbine';
+    return undefined;
+  };
+  const airEngineType = sruType === 'fixed-wing-aircraft' ? engineOfFact() : undefined;
+  return {
+    sruName,
+    sruType,
+    homeBaseName: `Lokasi aset ${sruName}`,
+    ...(lat !== undefined && lng !== undefined ? { homeBaseLat: lat, homeBaseLng: lng } : {}),
+    ...(transit !== undefined ? { transitSpeedKts: transit } : {}),
+    ...(search !== undefined ? { searchSpeedKts: search } : {}),
+    ...(endurance > 0 ? { enduranceHours: Math.round(endurance * 100) / 100 } : {}),
+    ...(captain ? { pic: captain } : {}),
+    ...(airEngineType ? { airEngineType } : {}),
+    ...(tafCondition ? { tafCondition } : {}),
+  };
+}
 
 /** Jenis alut alokasi aset dari entri tabel SRU (paritas sruTypeFromCase di
  *  caseAdapter: model menentukan rib/patrol/sea-rider, sisanya rescue-vessel). */

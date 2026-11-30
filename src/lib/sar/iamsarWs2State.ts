@@ -30,7 +30,28 @@ export const IAMSAR_WS2_CASE_EVENT = 'sar:iamsar-ws2-case-applied';
 /** Map only objects represented by the maritime N-4 worksheet. */
 export type Ws2Platform = 'marine' | 'helicopter' | 'fixed-wing';
 export type Ws2SearchObject = MarineObjectN4 | AirObjectN56;
+/** Padanan entri leeway Figure N-2/N-3 (lw.entry) → kategori tabel sweep
+ *  width. Entri leeway soal yang lazim (aviation raft 4–6 orang, PIW)
+ *  mempunyai baris ekuivalen eksplisit pada Table N-4 (marine) dan N-5/N-6
+ *  (air); entri tanpa padanan (mis. sea rescue kit) dibiarkan null
+ *  (fail-closed). Padanan konservatif: raft aviation 46-person → baris
+ *  raft terbesar tabel (25) — Wu lebih kecil, cakupan terjamin. */
+const LEEWAY_ID_ALIASES: Record<string, Ws2SearchObject> = {
+  'n2-aviation-4-6-person-no-drogue': 'liferaft-6',
+  'n2-aviation-46-person-evac-slide': 'liferaft-25',
+  'n2-piw-position-gear-unknown': 'piw',
+  'n2-piw-survival-suit-or-deceased': 'piw',
+  'n2-piw-scuba-suit': 'piw',
+  'n2-piw-vertical': 'piw',
+};
+
 export function mapIamsarSearchObjectToWs2(raw: string, platform: Ws2Platform = 'marine'): Ws2SearchObject | null {
+  // Entri leeway (lw.entry, Figure N-2/N-3) — dipakai sebagai sumber objek
+  // ketika id.searchObject belum dikonfirmasi operator (kartu chat): tanpa
+  // padanan ini kartu WS2 menampilkan "category unavailable" padahal jenis
+  // objek sudah diketahui dari worksheet LW.
+  const leewayAlias = LEEWAY_ID_ALIASES[(raw ?? '').trim().toLowerCase()];
+  if (leewayAlias) return leewayAlias;
   const option = matchIamsarSearchObjectOption(raw);
   if (!option) return null;
   const label = option.label.toLowerCase();

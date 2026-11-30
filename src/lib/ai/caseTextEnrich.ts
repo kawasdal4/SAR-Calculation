@@ -2085,6 +2085,10 @@ export function formatWindLayersAnchor(rows: Array<{ altitudeFt: number; windDir
 
 /** Anchor argumen set_awa_case SIAP PAKAI (JSON persis): model tinggal menyalin
  *  tanpa mentransformasi label ketinggian ("Surface", "3000 FT" → altObs).
+ *  SELEKSI BARIS (permintaan operator: baris observasi DI ATAS ketinggian
+ *  distress pesawat tidak dipakai AWA — K-10/K-11 menghitung drift TURUN
+ *  dari ketinggian distress ke permukaan): bila distressAltFt diketahui,
+ *  baris di atasnya DIBUANG dari anchor sehingga model tidak mengirimnya.
  *  Bug yang dicegah (FULL EXERCISE SRX48): isian altitude/kolom "Altitude
  *  interval (A)" worksheet AWA kosong karena baris angin tak sampai/menjadi
  *  tidak valid saat model menyalin tabel soal. */
@@ -2092,7 +2096,14 @@ export function formatAwaCaseDataAnchor(
   rows: Array<{ altitudeFt: number; windDirFrom: number; windSpeedKts: number }>,
   distressAltFt?: number,
 ): string {
-  const windData = rows.map((row) => ({
+  // Baris ≤ ketinggian distress saja yang dipakai (drift turun ke permukaan).
+  const selected = typeof distressAltFt === 'number'
+    ? rows.filter((row) => row.altitudeFt <= distressAltFt)
+    : rows;
+  const dropped = typeof distressAltFt === 'number'
+    ? rows.filter((row) => row.altitudeFt > distressAltFt)
+    : [];
+  const windData = selected.map((row) => ({
     altObs: String(row.altitudeFt),
     windDirFrom: row.windDirFrom,
     windSpeed: row.windSpeedKts,
@@ -2101,19 +2112,32 @@ export function formatAwaCaseDataAnchor(
     'ARGUMEN set_awa_case SIAP PAKAI (salin PERSIS — DILARANG mengubah nilai, menambah/mengurangi baris, atau mengganti altObs dengan label lain seperti "Surface"/"3000 FT"):',
     `distressAltFt: ${typeof distressAltFt === 'number' ? distressAltFt : '<ketinggian insiden dari soal, feet>'}`,
     `windData: ${JSON.stringify(windData)}`,
-    'altObs "0" = Surface. Semua baris di atas wajib masuk windData set_awa_case.',
+    'altObs "0" = Surface. HANYA baris di atas yang masuk windData set_awa_case (sudah diseleksi sistem: level ≤ ketinggian distress).',
+    ...(dropped.length > 0
+      ? [`Catatan seleksi sistem: observasi ${dropped.map((row) => `${row.altitudeFt} ft`).join(', ')} berada DI ATAS ketinggian distress pesawat — TIDAK dipakai AWA (drift turun ke permukaan), jangan ditambahkan.`]
+      : []),
   ].join('\n');
 }
 
 /**
  * Anchor argument siap pakai untuk tool set_iamsar_fields form "iamsar-awa" (profil IAMSAR).
  * Menghasilkan pasangan storeKey -> nilai string untuk kolom altitude, direction, speed.
+ * SELEKSI BARIS sama dengan formatAwaCaseDataAnchor: hanya level ≤ ketinggian
+ * distress pesawat (drift turun ke permukaan — K-10/K-11); baris di atas
+ * ketinggian distress TIDAK dikirim ke worksheet.
  */
 export function formatIamsarAwaCaseDataAnchor(
   rows: Array<{ altitudeFt: number; windDirFrom: number; windSpeedKts: number }>,
+  distressAltFt?: number,
 ): string {
+  const selected = typeof distressAltFt === 'number'
+    ? rows.filter((row) => row.altitudeFt <= distressAltFt)
+    : rows;
+  const dropped = typeof distressAltFt === 'number'
+    ? rows.filter((row) => row.altitudeFt > distressAltFt)
+    : [];
   const values: Record<string, string> = {};
-  rows.slice(0, 8).forEach((row, i) => {
+  selected.slice(0, 8).forEach((row, i) => {
     const r = i + 1;
     values[`awa.A.1-r${r}-alt`] = row.altitudeFt === 0 ? 'Surface' : String(row.altitudeFt);
     values[`awa.A.1-r${r}-dir`] = String(row.windDirFrom);
@@ -2123,7 +2147,10 @@ export function formatIamsarAwaCaseDataAnchor(
     'ARGUMEN set_iamsar_fields FORM "iamsar-awa" SIAP PAKAI (salin PERSIS — DILARANG mengubah nilai atau mengganti kunci):',
     'formId: "iamsar-awa"',
     `values: ${JSON.stringify(values)}`,
-    'Catatan: kolom interval (intFrom, intTo) dan kft dihitung otomatis oleh sistem bila tidak disertakan. Salin semua baris observasi di atas ke values.',
+    'Catatan: kolom interval (intFrom, intTo) dan kft dihitung otomatis oleh sistem bila tidak disertakan. HANYA baris di atas yang dikirim (sudah diseleksi sistem: level ≤ ketinggian distress).',
+    ...(dropped.length > 0
+      ? [`Catatan seleksi sistem: observasi ${dropped.map((row) => `${row.altitudeFt} ft`).join(', ')} berada DI ATAS ketinggian distress pesawat — TIDAK dipakai AWA (drift turun ke permukaan), jangan ditambahkan.`]
+      : []),
   ].join('\n');
 }
 

@@ -27,7 +27,16 @@ export default function IamsarMultiUnitPanel({ domain, assets, plansByAsset }: {
     window.addEventListener('sar:iamsar-assets-clear', clear);
     return () => { window.removeEventListener(IAMSAR_ASSET_ALLOC_CHANGED_EVENT, refresh); window.removeEventListener(IAMSAR_OPERATION_GROUP_CHANGED_EVENT, refreshGroup); window.removeEventListener('storage', onStorage); window.removeEventListener('sar:iamsar-assets-clear', clear); };
   }, []);
-  useEffect(() => { if (ready) { try { localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(group)); } catch { /* storage unavailable; keep in-memory planner state */ } } }, [group, ready]);
+  useEffect(() => {
+    // JANGAN menulis grup default saat mount: hanya efek samping menulis
+    // grup KONFIGURASI nyata. Menulis EMPTY group saat mount menandai
+    // Operation Group "sudah dikonfigurasi" (operationGroupConfigured) pada
+    // Pusat Keputusan sehingga saran mode otomatis (single/multi) mati —
+    // mode multi tak pernah disarankan (laporan operator: mode single
+    // menempel padahal 3 SRU). Identitas objek dipakai sebagai penanda
+    // "state masih default yang belum tersentuh".
+    if (ready && group !== EMPTY_IAMSAR_OPERATION_GROUP) { try { localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(group)); } catch { /* storage unavailable; keep in-memory planner state */ } }
+  }, [group, ready]);
 
   const units = useMemo(() => {
     const current = { assets, plansByAsset };

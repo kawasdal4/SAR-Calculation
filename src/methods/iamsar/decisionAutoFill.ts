@@ -236,19 +236,32 @@ export interface CoordinatedRecommendation {
 }
 
 /** Rekomendasi Coordinated Search Pattern dari komposisi SRU (IAMSAR Vol II
- *  §5.5.12–5.5.13 CSC air–surface; §5.5.8–5.5.10 parallel multi-unit surface). */
+ *  §5.5.12–5.5.13 CSC air–surface; §5.5.8–5.5.10 parallel multi-unit surface;
+ *  §5.5.1 Independent Sector — "an aircraft and a vessel may be used together
+ *  to perform independent sector searches of the same area" = TEPAT satu
+ *  aircraft dan satu vessel). KOMPOSISI dipilih agar rekomendasi sistem tidak
+ *  bertentangan dengan syarat metodenya sendiri (laporan operator: sistem
+ *  memilih independent-sector untuk 2 helikopter + 1 kapal lalu validator
+ *  menolak komposisi itu). Komposisi tanpa pola koordinasi yang memenuhi
+ *  (mis. 2 aircraft + 1 vessel pada sub-area sendiri) → null: rencana
+ *  tetap tiap-SRU-sub-area-sendiri + deconfliction aircraft (§5.4.3/
+ *  §7.5.4), bukan pola gabungan. */
 export function recommendCoordinatedMethod(
   assetEntries: IamsarAutoFillAssetEntry[],
   patternCode: string,
 ): CoordinatedRecommendation | null {
   const aircraftCount = assetEntries.filter(({ domain }) => domain === 'udara').length;
   const vesselCount = assetEntries.filter(({ domain }) => domain === 'laut').length;
-  if (aircraftCount >= 1 && vesselCount >= 1) {
-    if (patternCode === 'CSC') return { method: 'csc', reason: 'Pola CSC dipilih pada Search Pattern — CSC (Creeping line search, coordinated) IAMSAR §5.5.12–5.5.13.' };
-    return { method: 'independent-sector', reason: 'Aircraft dan vessel menutup sub-area masing-masing (Independent Sector) — paling aman tanpa manuver gabungan.' };
+  if (patternCode === 'CSC') return { method: 'csc', reason: 'Pola CSC dipilih pada Search Pattern — CSC (Creeping line search, coordinated) IAMSAR §5.5.12–5.5.13.' };
+  if (aircraftCount === 1 && vesselCount === 1) {
+    const codes = assetEntries.map(({ plan }) => plan?.code ?? '');
+    if (codes.every((code) => code === '' || code === 'VS')) {
+      return { method: 'independent-sector', reason: 'Satu aircraft dan satu vessel — Independent Sector Search (Vol II §5.5.1: "an aircraft and a vessel may be used together to perform independent sector searches of the same area").' };
+    }
+    return null;
   }
-  if (vesselCount >= 2) return { method: 'surface-parallel', reason: 'Beberapa fasilitas laut tanpa aircraft — Surface Parallel Tracks (IAMSAR §5.5.8–5.5.10).' };
-  if (aircraftCount >= 1) return { method: 'electronic-visual', reason: 'Hanya aircraft pada Alokasi Aset — kombinasi deteksi electronic + visual.' };
+  if (vesselCount >= 2 && aircraftCount === 0) return { method: 'surface-parallel', reason: 'Beberapa fasilitas laut tanpa aircraft — Surface Parallel Tracks (IAMSAR §5.5.8–5.5.10).' };
+  if (aircraftCount >= 1 && vesselCount === 0) return { method: 'electronic-visual', reason: 'Hanya aircraft pada Alokasi Aset — kombinasi deteksi electronic + visual.' };
   return null;
 }
 

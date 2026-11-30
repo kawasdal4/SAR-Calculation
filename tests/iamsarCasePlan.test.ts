@@ -359,16 +359,22 @@ describe('remap ADW adw.pass.* → kunci engine per pass', () => {
 });
 
 describe('rencana kasus deterministik PK-TAL (semua form, bukan hanya AWA)', () => {
-  it('membatasi integral AWA sampai FL200 dan memberi bobot nol di atasnya', () => {
+  it('membatasi integral AWA sampai FL200 — baris di atas ketinggian distress DIKOSONGKAN (seleksi data AI)', () => {
     const facts = extractCaseFacts(PK_TAL_TEXT);
     const awa = buildIamsarCasePlan(facts, PK_TAL_TEXT).entries.find((e) => e.formId === 'iamsar-awa')!;
     const v = awa.values;
     expect(v['awa.A.1-r6-intFrom']).toBe('20000');
     expect(v['awa.A.1-r6-intTo']).toBe('15000');
     expect(v['awa.A.1-r6-kft']).toBe('5');
-    expect(v['awa.A.1-r7-intFrom']).toBe('20000');
-    expect(v['awa.A.1-r7-intTo']).toBe('20000');
-    expect(v['awa.A.1-r7-kft']).toBe('0');
+    // Baris 24000 ft (di atas FL200) tidak dipakai dan tidak dimasukkan
+    // worksheet — kunci barisnya dikosongkan eksplisit (menimpa salinan
+    // model saat panggilan digabung di chat route).
+    expect(v['awa.A.1-r7-alt']).toBe('');
+    expect(v['awa.A.1-r7-dir']).toBe('');
+    expect(v['awa.A.1-r7-spd']).toBe('');
+    expect(v['awa.A.1-r7-intFrom']).toBe('');
+    expect(v['awa.A.1-r7-intTo']).toBe('');
+    expect(v['awa.A.1-r7-kft']).toBe('');
   });
 
   it('mengalirkan soal PK-TAL ke engine dan overlay vektor tanpa langkah manual', () => {
@@ -414,7 +420,7 @@ describe('rencana kasus deterministik PK-TAL (semua form, bukan hanya AWA)', () 
   const facts = extractCaseFacts(PK_TAL_TEXT);
   const plan = buildIamsarCasePlan(facts, PK_TAL_TEXT);
 
-  it('menghasilkan 8 form App. K: AWA, ASW, ADW, Datum, WC, TWC, LW, E', () => {
+  it('menghasilkan 9 form App. K: AWA, ASW, ADW, Datum, WC, TWC, LW, E, Zta (kondisi pencarian)', () => {
     const ids = plan.entries.map((e) => e.formId);
     expect(ids).toContain('iamsar-awa');
     expect(ids).toContain('iamsar-asw');
@@ -424,7 +430,33 @@ describe('rencana kasus deterministik PK-TAL (semua form, bukan hanya AWA)', () 
     expect(ids).toContain('iamsar-twc');
     expect(ids).toContain('iamsar-lw');
     expect(ids).toContain('iamsar-total-e');
-    expect(ids).toHaveLength(8);
+    // Zta (L-1): kondisi pencarian lookup Appendix N dari tabel SRU soal
+    // (visibilitas → NM, angin → band N-7) — kartu WS2 "Linked Search
+    // Conditions" membaca kunci ini.
+    expect(ids).toContain('iamsar-zta');
+    expect(ids).toHaveLength(9);
+  });
+
+  it('Zta: visibilitas terkecil SRU 10 km → 5.4 NM; angin 20 kt → moderate (N-7)', () => {
+    // Tabel SRU soal (bagian fixture utama tidak memuatnya — gunakan teks SRU
+    // dari soal asli) — kondisi pencarian L-1 disintesis dari tabel ini.
+    const textWithSru = [
+      PK_TAL_TEXT,
+      '',
+      'SRU               Helikopter                    Helikopter              Rescue Boat',
+      'Tipe                                          Kapal 40 m',
+      'Call-Sign                   HR-3604                        PK-ELS              KN SAR Drupada',
+      'TAS / Speed di area pencarian      90 kts                        90 kts                   15 kts',
+      'Visibility                    10 km                         10 km                    20 km',
+      'Wind                      055⁰ / 20 kts                  055⁰ / 20 kts            055⁰ / 20 kts',
+      'Captain                        Joko                         Agus                      Budi',
+    ].join('\n');
+    const zta = buildIamsarCasePlan(extractCaseFacts(textWithSru), textWithSru).entries.find((e) => e.formId === 'iamsar-zta')!;
+    expect(zta.values['zta.visNm']).toBe('5.4');
+    expect(zta.values['zta.windSpeedKts']).toBe('20');
+    expect(zta.values['zta.weather']).toBe('moderate');
+    expect(zta.values['zta.weatherSourceTime']).toContain('1119');
+    expect(zta.values['zta.weatherLocation']).toContain('LKP');
   });
 
   it('ADW: FL200→20000 ft, Altmin 0, gr 6, TASg 121, heading True 104, A.1 Z = 0650', () => {

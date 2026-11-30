@@ -191,7 +191,14 @@ export function useIamsarMultiUnitPlannerState() {
       window.removeEventListener('sar:iamsar-assets-clear', clear);
     };
   }, []);
-  useEffect(() => { if (ready) { try { localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(group)); } catch { /* keep in-memory */ } } }, [group, ready]);
+  useEffect(() => {
+    // JANGAN menulis grup default saat mount (paritas IamsarMultiUnitPanel):
+    // menulis EMPTY group menandai Operation Group "sudah dikonfigurasi" di
+    // Pusat Keputusan (saran mode single/multi otomatis mati). Grup ditulis
+    // hanya bila bukan default yang belum tersentuh — identitas objek sebagai
+    // penanda state masih awal.
+    if (ready && group !== EMPTY_IAMSAR_OPERATION_GROUP) { try { localStorage.setItem(IAMSAR_OPERATION_GROUP_KEY, JSON.stringify(group)); } catch { /* keep in-memory */ } }
+  }, [group, ready]);
 
   // ---- Identitas operasi dari sumber kebenarannya (worksheet Identity) ----
   // Dinyatakan sebelum openPlanner — prefill SMC membaca planner aktif.
@@ -220,6 +227,47 @@ export function useIamsarMultiUnitPlannerState() {
     if (!loaded.primaryChannel.trim() || !loaded.sitrepSchedule.trim()) {
       audit.push({ id: crypto.randomUUID(), at: stamp, message: 'Prefill otomatis saat buka planner', decision: 'Primary Communication Channel & SITREP Schedule diisi default IAMSAR (123.1 MHz / VHF Ch 16; Progress SITREP per 30 menit) — verifikasi planner.' });
       loaded = { ...loaded, primaryChannel: loaded.primaryChannel || IAMSAR_DEFAULT_PRIMARY_CHANNEL, sitrepSchedule: loaded.sitrepSchedule || IAMSAR_DEFAULT_SITREP_SCHEDULE };
+    }
+    // OPERATION ID DIBUAT SEKARANG (permintaan operator: warning "Isi Operation
+    // ID" tidak boleh menunggu penyimpanan pertama) — Case ID + tanggal.
+    if (loaded.mode === 'multi' && !loaded.operationId.trim()) {
+      const datestamp = stamp.slice(0, 10).replace(/-/g, '');
+      loaded = { ...loaded, operationId: identity.caseId.trim() ? `OP-${identity.caseId.trim()}-${datestamp}` : `OP-${datestamp}` };
+      audit.push({ id: crypto.randomUUID(), at: stamp, message: 'Prefill otomatis saat buka planner', decision: `Operation ID ${loaded.operationId} dibuat sistem (Case ID + tanggal).` });
+    }
+    // PENILAIAN ACO dijalankan otomatis (tidak menggantung Pending Assessment —
+    // §5.10.11) + usulan identitas dari PIC alut udara (§5.4.3: pilot in
+    // command dapat ditunjuk sebagai aircraft coordinator saat beberapa
+    // aircraft terlibat; nama PIC dari lembar Alokasi Aset, bukan rekaan).
+    if (loaded.mode === 'multi') {
+      const airAssets = readIamsarAssetAllocPersist('udara').assets;
+      if (airAssets.length >= 2) {
+        const acoUnits = airAssets.map((asset) => ({
+          id: asset.id, name: asset.name, type: asset.type, searchSpeedKts: asset.searchSpeedKts,
+          plan: readIamsarAssetAllocPersist('udara').plansByAsset?.[asset.id] ?? {
+            assetId: asset.id, subAreaId: '-', eaColumn: 0, code: '', prelimSnm: 0, prelimSource: '',
+            orientationDeg: 0, lengthNm: 0, widthNm: 0, center: null, turnDirection: '', sectorAngleDeg: 0, sectorLegLengthNm: 0,
+            sectorLegCount: 0, tlStart: null, tlEnd: null, tlSide: '', departureName: '', departurePos: null, returnName: '', returnPos: null,
+            transitSpeedGoKts: 0, transitSpeedBackKts: 0, cspOverride: null, exitOverride: null, confirmed: false, confirmedSig: null,
+            maxIterations: 5, history: [], callSign: '', searchAltitudeM: 0, arrivalTime: '', commenceTime: '', searchSequence: 0, searchRole: '',
+          },
+        }));
+        const assessment = assessAcoRequirement(acoUnits);
+        if (!loaded.acoDecision || loaded.acoDecision.status === 'pending-assessment') {
+          loaded = {
+            ...loaded,
+            acoDecision: buildInitialAcoDecision(acoUnits, stamp),
+          };
+          audit.push({ id: crypto.randomUUID(), at: stamp, message: 'Penilaian ACO otomatis saat buka planner', decision: `Status: ${IAMSAR_ACO_DECISION_LABELS[loaded.acoDecision!.status]}. ${assessment.reasons.join(' ')}` });
+        }
+        if (!loaded.aco.trim()) {
+          const picProposed = airAssets.find((asset) => (asset.pic ?? '').trim() !== '');
+          if (picProposed) {
+            loaded = { ...loaded, aco: (picProposed.pic ?? '').trim() };
+            audit.push({ id: crypto.randomUUID(), at: stamp, message: 'Usulan ACO otomatis saat buka planner', decision: `ACO = ${loaded.aco} (PIC ${picProposed.name}, lembar Alokasi Aset — §5.4.3). SMC dapat mengubah.` });
+          }
+        }
+      }
     }
     setGroup({ ...loaded, audit: audit.slice(-100) });
     setStatus('');

@@ -1352,7 +1352,7 @@ ${describeDependencyGraph()}`;
           );
           const distressAltFt = facts.flightLevelFt ? facts.flightLevelFt.value * 100 : facts.altitudeFt?.value;
           if (isIamsarProfile) {
-            anchorSections.push(formatIamsarAwaCaseDataAnchor(facts.windLayers.value));
+            anchorSections.push(formatIamsarAwaCaseDataAnchor(facts.windLayers.value, distressAltFt));
           } else {
             anchorSections.push(formatAwaCaseDataAnchor(facts.windLayers.value, distressAltFt));
           }
@@ -2142,7 +2142,7 @@ ${describeDependencyGraph()}`;
     let iamsarPlanNote = '';
     if (isIamsarProfile && caseTextForFacts.trim()) {
       try {
-        const { buildIamsarCasePlan, injectIamsarIdentityIntoCalls, iamsarAssetAllocCallsFromFacts } = await import('@/lib/ai/iamsarCasePlan');
+        const { buildIamsarCasePlan, injectIamsarIdentityIntoCalls, iamsarAssetAllocCallsFromFacts, iamsarAssetAllocFactPayloads } = await import('@/lib/ai/iamsarCasePlan');
         const facts = extractedFacts ?? (await import('@/lib/ai/caseTextEnrich')).extractCaseFacts(caseTextForFacts);
         const plan = buildIamsarCasePlan(facts, caseTextForFacts);
         // Gerbang kartu waktu IAMSAR: selama kartu belum dijawab (atau SETELAH
@@ -2234,6 +2234,33 @@ ${describeDependencyGraph()}`;
             .filter((fc) => fc.name === 'set_iamsar_asset_allocation_case')
             .map((fc) => String((fc.arguments as Record<string, unknown> | undefined)?.['sruName'] ?? ''));
           const assetCalls = iamsarAssetAllocCallsFromFacts(sruFactsForGuard, existingAssetNames);
+          // PERKAYA panggilan model yang SUDAH ADA (laporan operator: "V search
+          // masih kosong, Nama Captain masih kosong padahal di soal ada
+          // datanya"): sintesis lama melewatkan SRU yang sudah dipanggil model
+          // ("model menang") — padahal panggilan model sering tidak membawa
+          // V search/PIC/endurance/TAF/mesin. Field yang TIDAK dikirim model
+          // diisi dari tabel SRU soal; nilai yang sudah dikirim model tetap.
+          const factPayloads = iamsarAssetAllocFactPayloads(sruFactsForGuard);
+          let enrichedAssetCalls = 0;
+          for (const fc of functionCalls) {
+            if (fc.name !== 'set_iamsar_asset_allocation_case' || !fc.arguments || typeof fc.arguments !== 'object') continue;
+            const a = fc.arguments as Record<string, unknown>;
+            const payload = factPayloads.get(String(a['sruName'] ?? '').trim().toLowerCase());
+            if (!payload) continue;
+            let filled = 0;
+            for (const [key, value] of Object.entries(payload)) {
+              if (a[key] === undefined || a[key] === null || a[key] === '') {
+                a[key] = value as never;
+                filled += 1;
+              }
+            }
+            if (filled > 0) enrichedAssetCalls += 1;
+          }
+          if (enrichedAssetCalls > 0) {
+            console.info(
+              `[AI chat] IAMSAR: ${enrichedAssetCalls} panggilan set_iamsar_asset_allocation_case model diperkaya field kurang dari tabel SRU soal (V search/PIC/endurance/TAF/mesin).`,
+            );
+          }
           for (const assetCall of assetCalls) {
             functionCalls.push({
               type: 'function_call',

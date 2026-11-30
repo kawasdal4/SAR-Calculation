@@ -130,6 +130,11 @@ export const IAMSAR_DECISION_KEYS: Record<string, readonly string[]> = {
     // sea state (m) menentukan band N-7 pada kartu Sweep Width WS2.
     'zta.windSpeedKts',
     'zta.seaStateM',
+    // Waktu sumber & lokasi data cuaca pencarian (tampilan kartu WS2 —
+    // "Search wind / sea state" baris waktu/lokasi; sintesis deterministik
+    // mengisi dari datum time + LKP soal).
+    'zta.weatherSourceTime',
+    'zta.weatherLocation',
     ...Array.from({ length: IAMSAR_L1_MAX_SHEETS * 5 }, (_, i) => `zta.c${i + 1}.dep`),
   ],
   // Continuation sheet L-1 (addendum §1 — lembar 2..6): keputusan dep kolom
@@ -281,7 +286,9 @@ export function splitIamsarFieldsCall(rawArgs: unknown): IamsarFieldsCallPart[] 
       continue;
     }
     const value = coerceFieldValue(raw);
-    if (!value) continue;
+    // Nilai '' kunci baris AWA = pengosongan eksplisit (seleksi baris angin)
+    // — ikut diteruskan agar menimpa isian lama; kunci lain kosong dibuang.
+    if (!value && !isExplicitAwaRowClear(key)) continue;
     // Kunci milik form tujuan panggilan tetap di form itu; kunci lain (kunci
     // form lain yang digabung model, atau kunci multi-pemilik tanpa tujuan)
     // rute ke SEMUA form pemiliknya — sah di masing-masing registry.
@@ -474,6 +481,11 @@ function normalizeIamsarRowVariation(formId: string, args: Record<string, unknow
   return normalizedMap;
 }
 
+/** Kunci baris worksheet AWA yang boleh dikosongkan eksplisit (nilai '') —
+ *  mekanisme seleksi baris angin hasil sintesis deterministik. */
+const AWA_ROW_KEY_RE = /^awa\.A\.1-r\d+-(alt|intFrom|intTo|kft|dir|spd)$/;
+const isExplicitAwaRowClear = (key: string): boolean => AWA_ROW_KEY_RE.test(key);
+
 /**
  * Parse & validasi argumen set_iamsar_fields — dipakai SERVER (ringkasan/log)
  * dan CLIENT (sebelum apply) satu sumber aturan. TIDAK pernah melempar;
@@ -537,7 +549,16 @@ export function parseIamsarFieldsArgs(rawArgs: unknown): IamsarFieldsParseResult
         ? String(raw)
         : '';
     if (!value.trim()) {
-      errors.push(`values["${key}"]: nilai wajib string/angka yang tidak kosong.`);
+      // KOSONG EKSPLISIT baris AWA (sintesis deterministik memilih baris angin
+      // ≤ ketinggian distress: baris soal di atas ketinggian pesawat tidak
+      // dipakai AWA dan harus hilang dari worksheet — nilai '' menimpa isian
+      // model pada kunci yang sama saat panggilan digabung). Hanya kunci baris
+      // AWA yang boleh '' (kunci lain tetap wajib berisi).
+      if (!isExplicitAwaRowClear(key)) {
+        errors.push(`values["${key}"]: nilai wajib string/angka yang tidak kosong.`);
+        continue;
+      }
+      values[key] = '';
       continue;
     }
     // FORMAT TANGGAL-WAKTU BASARNAS (permintaan operator — semua tanggal-
