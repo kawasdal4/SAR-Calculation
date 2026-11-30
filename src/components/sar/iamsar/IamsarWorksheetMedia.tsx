@@ -126,62 +126,32 @@ interface MediaSpec {
   alasan: string;
 }
 
-/** Matriks media per tab IAMSAR — turunan langsung spesifikasi §B. */
+/** Matriks media per tab IAMSAR — turunan langsung spesifikasi §B.
+ *  Permintaan operator: SEMUA penempatan PETA (Peta Laut/Darat/ONC) dan UPS
+ *  dikonsolidasikan ke SATU tab "Peta dan UPS" (kunci `peta-ups`); tab
+ *  worksheet lain hanya menyisakan MoBo (papan manuver, bukan peta). */
 export const WORKSHEET_MEDIA: Record<string, MediaSpec> = {
-  awa: {
-    media: ['mobo', 'ups'],
+  // Tab gabungan Peta dan UPS — satu kontainer untuk seluruh media peta +
+  // lembar plotting UPS kasus (overlay dari store/engine yang sama).
+  'peta-ups': {
+    media: ['laut', 'darat', 'onc', 'ups'],
     alasan:
-      'AWA (K-10): Manoeuvring Board atau UPS untuk plot vektor kontribusi angin per interval — chart/calculator juga diperbolehkan instruksi (spesifikasi §B baris AWA; K-10–K-11).',
+      'Tab Peta dan UPS (konsolidasi): seluruh media peta operasional — Peta Laut (MAP-16), Peta Darat, ONC referensi udara — dan lembar UPS (plotting vektor/posisi, App. K: chart, UPS atau calculator) ditampilkan dalam SATU tab; overlay LKP/datum/area/ADW dari worksheet yang sama.',
+  },
+  awa: {
+    media: ['mobo'],
+    alasan:
+      'AWA (K-10): Manoeuvring Board untuk plot vektor kontribusi angin per interval — chart/calculator juga diperbolehkan instruksi (spesifikasi §B baris AWA; K-10–K-11). Peta & UPS dipindah ke tab Peta dan UPS.',
   },
   ws1: {
-    media: ['mobo', 'ups'],
+    media: ['mobo'],
     alasan:
-      'Marine Datum (K-13/K-14): UPS atau chart untuk memplot starting position, drift, datum kiri/kanan dan mengukur jarak DD (spesifikasi §B Marine Datum; K-12–K-18); papan manuver bagian F (TWC ⊕ LW kiri/kanan) dari nilai rantai yang sama.',
+      'Marine Datum (K-13/K-14): papan manuver bagian F (TWC ⊕ LW kiri/kanan) dari nilai rantai yang sama. Peta & UPS (plot starting position, drift, datum kiri/kanan, ukur DD) dipindah ke tab Peta dan UPS.',
   },
   asw: {
     media: ['mobo'],
     alasan:
       'ASW (K-19): vektor kontribusi per interval di Manoeuvring Board — "bukan plot peta geografis" (spesifikasi §B baris ASW); resultan E/F digambar dari nilai worksheet yang sama.',
-  },
-  aero: {
-    media: ['laut', 'darat', 'onc', 'ups'],
-    alasan:
-      'Aeronautical Drift (K-6/K-7): media mengikuti domain LKP — Peta Laut bila LKP laut (MAP-16); Peta Darat bila LKP darat; bila SRU udara dikerahkan, ONC menjadi referensi tambahan BERSAMA Peta Darat (MAP-17). UPS tersedia sebagai lembar plotting vektor glide/drift ADW (B.8/B.9/B.11/B.12).',
-  },
-  land: {
-    media: ['laut', 'darat', 'onc'],
-    alasan:
-      'Pencarian darat: Peta Darat/topografi adalah peta utama (Vol III §12 — fasilitas darat dibekali peta skala besar dengan area ditandai); Peta Laut tersedia untuk konteks pantai/laut terdekat; ONC referensi navigasi udara, bukan pengganti (MAP-18).',
-  },
-  ea: {
-    media: ['laut', 'darat', 'onc'],
-    alasan:
-      'Effort Allocation (L-7/L-8): plot circle/adjusted search area/corner points pada suitable chart — Peta Laut untuk area laut (MAP-16), Peta Darat untuk area darat; ONC referensi udara bila SRU udara; UPS hanya alat plot manual lokal.',
-  },
-  'ea-gen': {
-    media: ['laut', 'darat', 'onc'],
-    alasan:
-      'Generalized EA (L-18/L-19): tiga trial area digambar di probability map sesuai domain — Peta Laut untuk probability area laut; Peta Darat untuk area darat; ONC referensi udara tambahan.',
-  },
-  mpm: {
-    media: ['laut', 'darat', 'onc'],
-    alasan:
-      'Initial probability maps (App. M): probability grid digambar pada chart/map overlay — Peta Laut bila LKP/domain laut; Peta Darat bila darat; ONC mendampingi untuk gambaran navigasi udara (bukan media detail).',
-  },
-  sap: {
-    media: ['laut', 'darat', 'onc'],
-    alasan:
-      'Search Action Plan (L-23/24): boundary, corner points, CSP, creep pada media sesuai LKP — Peta Laut bila LKP laut; Peta Darat bila LKP darat; bila SRU udara, Peta Darat BERSAMA ONC.',
-  },
-  'search-pattern': {
-    media: ['laut', 'darat', 'onc'],
-    alasan:
-      'Pola & Rute (Vol II §5.5 / Vol III §12): CSP, leg, turn points, track spacing digambar pada media sesuai tugas yang dinavigasi — Peta Laut untuk operasi laut, Peta Darat untuk operasi darat, ONC perspektif udara.',
-  },
-  eval: {
-    media: ['laut', 'darat', 'onc'],
-    alasan:
-      'Search Evaluation (L-28): sub-area diplot pada probability map media yang sama dengan awal — Peta Laut bila domain laut; Peta Darat bila domain darat; ONC hanya konteks/rute udara.',
   },
 };
 
@@ -829,8 +799,8 @@ export default function IamsarWorksheetMedia({
                     d_g/d_d/d_a (posisi, arah, font sama dengan AusSAR). Dirender
                     di ATAS lembar scan; bila posisi insiden A.2 belum ada →
                     peringatan ber-link ke worksheet ADW (tanpa nilai rekaan). */}
-                {worksheet === 'aero' &&
-                  (overlay.aero.incidentPos ? (
+                {worksheet === 'aero' || worksheet === 'peta-ups'
+                  ? (overlay.aero.incidentPos ? (
                     <div className="mb-3 space-y-2">
                       <AdwUpsSheet
                         datum={overlay.aero.incidentPos}
@@ -856,7 +826,7 @@ export default function IamsarWorksheetMedia({
                         <IamsarTabLink tab="aero" label="Buka Worksheet ADW (K-6/K-7)" />
                       </div>
                     </div>
-                  ))}
+                  )) : null}
                 <IamsarUpsSheet
                   lkp={overlay.lkp ?? undefined}
                   datumLeft={overlay.datumLeft ?? undefined}

@@ -27,10 +27,7 @@ import IamsarSweepWidthWorksheet from './IamsarSweepWidthWorksheet';
 import IamsarPatternWorksheet from './IamsarPatternWorksheet';
 import IamsarFormsWorksheet from './IamsarFormsWorksheet';
 import IamsarChainSummary from './IamsarChainSummary';
-import IamsarUpsSheet from './iamsar/IamsarUpsSheet';
-import AdwUpsSheet from './AdwUpsSheet';
 import IamsarWorksheetMedia from './iamsar/IamsarWorksheetMedia';
-import IamsarTabLink from './iamsar/IamsarTabLink';
 import IamsarFormChainTab from './iamsarForm/IamsarFormChainTab';
 import IamsarScenarioGeneratorPanel from './IamsarScenarioGeneratorPanel';
 import IamsarLandSearchPanel from './IamsarLandSearchPanel';
@@ -46,61 +43,6 @@ import { iamsarZtaSheetCount } from '@/lib/sar/iamsarFormState';
 import { IAMSAR_WS_SOURCE_FILE, iamsarWorksheetDocUrl } from '@/methods/iamsar/reference';
 import { prefetchOriginalPdf } from '@/lib/pdf/originalPageLoader';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
-import { buildIamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
-
-/** UPS dengan overlay kasus live (store/engine yang sama dengan worksheet). */
-function IamsarCaseUps() {
-  const { store, results } = useIamsarFormStoreLive();
-  const overlay = useMemo(() => buildIamsarMapOverlay(store, results), [store, results]);
-  // UPS Digital hasil ADW (paritas AusSAR — AdwUpsSheet): digambar di ATAS
-  // lembar scan bila posisi insiden A.2 sudah ada; sebelum itu tampil
-  // peringatan dengan link ke worksheet ADW (tanpa nilai rekaan).
-  const aeroDatum = overlay.aero.incidentPos ?? undefined;
-  return (
-    <div className="space-y-3">
-      {aeroDatum ? (
-        <AdwUpsSheet
-          datum={aeroDatum}
-          dg={overlay.aero.aircraftGlideVector ?? undefined}
-          dd={overlay.aero.aircraftWindVector ?? undefined}
-          pg={overlay.aero.parachuteGlideVector ?? undefined}
-          pw={overlay.aero.parachuteWindVector ?? undefined}
-          pp={overlay.aero.parachuteResultVector ?? undefined}
-        />
-      ) : (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-          <p className="font-bold">UPS Digital hasil ADW menunggu data</p>
-          <p className="mt-0.5">
-            Lembar digital (dg B.8/B.9, dd B.11, da B.12 — skala otomatis 3′–60′) digambar setelah
-            posisi insiden (A.2) dan hasil ADW tersedia. Lembar UPS scan di bawah tetap dapat dipakai
-            untuk plotting manual.
-          </p>
-          <div className="mt-1.5">
-            <IamsarTabLink tab="aero" label="Buka Worksheet ADW (K-6/K-7)" />
-          </div>
-        </div>
-      )}
-      <IamsarUpsSheet
-        lkp={overlay.lkp ?? undefined}
-        datumLeft={overlay.datumLeft ?? undefined}
-        datumRight={overlay.datumRight ?? undefined}
-        searchAreaCenter={overlay.searchArea?.center}
-        searchAreaLength={overlay.searchArea?.lengthNm}
-        searchAreaWidth={overlay.searchArea?.widthNm}
-        searchAreaOrientation={overlay.searchArea?.orientationDegT}
-        aeroIncidentPos={overlay.aero.incidentPos ?? undefined}
-        aeroEndGlidePos={overlay.aero.endGlidePos ?? undefined}
-        aeroLandingPos={overlay.aero.landingPos ?? undefined}
-        aeroAircraftGlideVector={overlay.aero.aircraftGlideVector ?? undefined}
-        aeroAircraftWindVector={overlay.aero.aircraftWindVector ?? undefined}
-        aeroParachuteGlideVector={overlay.aero.parachuteGlideVector ?? undefined}
-        aeroParachuteWindVector={overlay.aero.parachuteWindVector ?? undefined}
-        aeroParachuteResultVector={overlay.aero.parachuteResultVector ?? undefined}
-        showDefaultLkp={Boolean(overlay.lkp)}
-      />
-    </div>
-  );
-}
 
 /**
  * TAB ZTA (L-1) dengan CONTINUATION SHEET OTOMATIS (addendum §1): jumlah
@@ -290,24 +232,26 @@ const PANELS: Record<string, () => JSX.Element> = {
       <IamsarWorksheetMedia worksheet="land" />
     </>
   ),
-  // UPS (spesifikasi plotting bagian A/§8): alat plotting vektor manual untuk
-  // AWA/Marine Datum/ukur DD — di profil IAMSAR berdiri sendiri (tanpa state
-  // AusSAR; semua prop opsional, leg manual di dalam komponen). UPS bukan
-  // peta dasar operasional (MAP-19) — search area/grid tetap di layer peta.
-  // Memakai fork IamsarUpsSheet (copy fitur UPSPlotter, instance mandiri).
-  ups: () => (
+  // PETA DAN UPS — konsolidasi (permintaan operator): semua penempatan peta
+  // (Peta Laut/Darat/ONC) dan UPS dari tab worksheet lain dipindah ke SINI;
+  // tab UPS lama dilebur ke tab ini (matriks WORKSHEET_MEDIA kunci
+  // `peta-ups`). UPS bukan peta dasar operasional (MAP-19) — search
+  // area/grid tetap di layer peta. Memakai fork IamsarUpsSheet (copy fitur
+  // UPSPlotter, instance mandiri).
+  'peta-ups': () => (
     <div className="space-y-3">
       <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
-        <p className="font-semibold text-slate-800">Universal Plotting Sheet (UPS) — alat bantu plotting vektor manual</p>
+        <p className="font-semibold text-slate-800">Peta dan UPS — seluruh media peta & lembar plotting dalam satu tab</p>
         <p className="mt-1">
-          Untuk penjumlahan vektor (AWA, ASW, TWC), plotting posisi datum, dan pengukuran DD
-          (IAMSAR App. K: chart, UPS atau calculator). UPS bukan peta dasar operasional —
-          hasil koordinat/geometri dipakai kembali di layer peta search area (Peta Laut/Peta Darat
-          mengikuti lokasi LKP), bukan penggantinya. LKP/datum/area/vektor ADW di bawah otomatis
-          dari worksheet IAMSAR yang sama (tanpa nilai rekaan).
+          Sub-tab Peta Laut / Peta Darat / Peta ONC menampilkan peta dasar operasional
+          (overlay LKP, datum, search area, pola & vektor ADW dari worksheet IAMSAR yang
+          sama); sub-tab UPS memuat lembar plotting vektor manual (AWA, ASW, TWC,
+          penjumlahan vektor, ukur DD) plus UPS Digital hasil ADW. UPS bukan peta dasar
+          operasional — hasil koordinat/geometri dipakai kembali di layer peta search
+          area, bukan penggantinya. Tanpa nilai rekaan.
         </p>
       </div>
-      <IamsarCaseUps />
+      <IamsarWorksheetMedia worksheet="peta-ups" />
     </div>
   ),
 };

@@ -741,7 +741,7 @@ export default function Home() {
   useEffect(() => {
     if (focusUpsOnAeroValid && aeroResults?.positionValid) {
       setFocusUpsOnAeroValid(false);
-      setActiveTab('ups');
+      setActiveTab('peta-ups');
     }
   }, [focusUpsOnAeroValid, aeroResults]);
 
@@ -973,7 +973,7 @@ export default function Home() {
   // Fase 2 (keputusan no.9/10): badge "diisi AI" — chip kecil pada tab worksheet
   // yang baru diisi batch AI (bersih saat batch di-undo).
   const AI_BADGE_TAB_KEYS: Record<string, string[]> = {
-    asw: ['asw'], awa: ['awa'], aero: ['aero'], ups: ['aero'],
+    asw: ['asw'], awa: ['awa'], aero: ['aero'], ups: ['aero'], 'peta-ups': ['aero'],
     ws1: ['datum'], ws2: ['ws2'], ws8: ['ws8'], 'search-pattern': ['pattern'],
     ws3: ['ws3'], ws4: ['ws4'],
     // Tab varian domain: badge AI sama dengan worksheet sumbernya.
@@ -1421,6 +1421,7 @@ export default function Home() {
         setIsLkpSet(false);
         break;
       case 'ups':
+      case 'peta-ups':
         setLkp({ lat: 0, lng: 0 });
         setIsLkpSet(false);
         break;
@@ -3724,11 +3725,11 @@ export default function Home() {
                     <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-500" /> Generator Soal
                   </TabsTrigger>
                   <TabsTrigger
-                    value="ups"
+                    value="peta-ups"
                     className={NAV_TAB_BASE}
-                    data-tab-value="ups"
+                    data-tab-value="peta-ups"
                   >
-                    <MapIcon className="h-3.5 w-3.5 mr-1" /> UPS Plotter{aiBadgeDot('ups')}
+                    <MapIcon className="h-3.5 w-3.5 mr-1" /> Peta dan UPS{aiBadgeDot('peta-ups')}
                   </TabsTrigger>
                   {/* Hitung Dasar — alat bantu konversi (jarak, kecepatan,
                       waktu, zona waktu, S·V·T) dicopy dari AusSAR; komponen
