@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Minus, Plus } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
+  isRenderCancelledException,
   loadOriginalPdf,
   peekOriginalPdf,
   PdfPageError,
@@ -140,6 +141,8 @@ export default function IamsarEstOriginalSheet({
   }, [activeScale]);
 
   // Render halaman 1 (canvas × dpr 2–3 — bitmap cache per skala, instan).
+  // Pembatalan render lama oleh loader (sinkronisasi canvas) BUKAN kegagalan
+  // — RenderingCancelledException diabaikan, bukan panel error.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!doc || !canvas || activeScale <= 0) return;
@@ -148,7 +151,7 @@ export default function IamsarEstOriginalSheet({
       try {
         await renderOriginalPage(doc, 1, canvas, activeScale, docUrl);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || isRenderCancelledException(err)) return;
         const pe =
           err instanceof PdfPageError
             ? err

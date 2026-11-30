@@ -23,7 +23,7 @@
  *  3. PREFETCH — prefetchOriginalPdf(url) dipanggil saat profil dibuka
  *     sehingga dokumen sudah siap sebelum tab worksheet pertama diklik.
  */
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
 export type PdfPageErrorPhase = 'env' | 'network' | 'parse' | 'page';
 
@@ -106,6 +106,54 @@ export function prefetchOriginalPdf(url: string | null): void {
 const BITMAP_CACHE_MAX = 8;
 const pageBitmapCache = new Map<string, ImageBitmap>();
 
+/**
+ * JOB RENDER pdf.js YANG SEDANG BERJALAN, per elemen canvas.
+ *
+ * AKAR MASALAH "kadang muncul, kadang gagal": pdf.js menandai canvas di
+ * WeakSet statis `#canvasInUse` saat render mulai dan hanya melepasnya saat
+ * render selesai ATAU RenderTask.cancel() dipanggil. renderOriginalPage dulu
+ * tidak pernah menyimpan RenderTask — saat effect render berjalan ulang
+ * (skala berubah, dokumen selesai dimuat, mount ulang) sementara render
+ * pdf.js SEBELUMNYA masih berjalan pada canvas yang sama, pdf.js melempar
+ * "Cannot use the same canvas during multiple render() operations" dan panel
+ * error menggantikan worksheet. Di bawah, job aktif disimpan per canvas dan
+ * selalu dibatalkan + ditunggu sebelum canvas disentuh lagi.
+ */
+interface CanvasJob {
+  task: RenderTask;
+  /** Menutup render + penangkapan bitmap cache — tidak pernah reject di sini. */
+  done: Promise<void>;
+}
+const canvasJobs = new WeakMap<HTMLCanvasElement, CanvasJob>();
+
+/** Penanda pembatalan render pdf.js (bukan kegagalan — jangan jadikan panel error). */
+export function isRenderCancelledException(err: unknown): boolean {
+  return err instanceof Error && err.name === 'RenderingCancelledException';
+}
+
+/**
+ * Pastikan canvas siap untuk operasi berikutnya: batalkan job pdf.js yang
+ * masih berjalan pada canvas ini (RenderTask.cancel melepas canvas dari
+ * penanda "in use" pdf.js) lalu tunggu janjinya selesai. Janji job lama
+ * ditelan pengecualiannya di sini — pemanggil LAMA tetap menerima rejection
+ * (RenderingCancelledException) sehingga loop render usangnya berhenti
+ * seketika, bukan diperlakukan sebagai kegagalan form.
+ */
+async function settleCanvasJob(canvas: HTMLCanvasElement): Promise<void> {
+  const prev = canvasJobs.get(canvas);
+  if (!prev) return;
+  try {
+    prev.task.cancel();
+  } catch {
+    /* job sudah selesai — abaikan */
+  }
+  try {
+    await prev.done;
+  } catch {
+    /* RenderingCancelledException dari job lama — memang diminta */
+  }
+}
+
 function pageBitmapCacheKey(cacheKey: string, pageNo: number, effectiveScale: number): string {
   return `${cacheKey}#${pageNo}@${effectiveScale.toFixed(3)}`;
 }
@@ -142,7 +190,11 @@ export async function renderOriginalPage(
   if (key) {
     const cached = pageBitmapCache.get(key);
     if (cached) {
-      // HIT — gambar ulang bitmap yang sudah dirender (sinkron, tanpa pdf.js)
+      // HIT — tapi bila job pdf.js lama masih berjalan pada canvas ini,
+      // batal & tunggu dulu: drawImage sinkron yang berpacu dengan worker
+      // pdf.js menghasilkan kanvas tercampur (potongan skala lama/baru).
+      await settleCanvasJob(canvas);
+      // gambar ulang bitmap yang sudah dirender (sinkron, tanpa pdf.js)
       // → template langsung muncul tanpa loading saat pindah tab/mount ulang.
       pageBitmapCache.delete(key);
       pageBitmapCache.set(key, cached); // segarkan urutan LRU
@@ -164,17 +216,35 @@ export async function renderOriginalPage(
     );
   }
   const viewport = page.getViewport({ scale: effectiveScale });
+  // SINGKRONISASI CANVAS — selalu SEBELUM menyentuh ukuran/menggambar:
+  // job pdf.js lama pada canvas ini dibatalkan & ditunggu supaya pdf.js
+  // tidak menolak render baru ("multiple render() operations").
+  await settleCanvasJob(canvas);
   canvas.width = Math.floor(viewport.width);
   canvas.height = Math.floor(viewport.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new PdfPageError('parse', 'Canvas 2D tidak tersedia');
-  await page.render({ canvasContext: ctx, viewport }).promise;
-  // simpan hasil render sebagai bitmap — mount/zoom berikutnya instan
-  if (key && typeof createImageBitmap === 'function' && canvas.width > 0 && canvas.height > 0) {
-    try {
-      cacheBitmap(key, await createImageBitmap(canvas));
-    } catch {
-      /* browser tanpa createImageBitmap — render ulang pdf.js tetap bekerja */
+  const task = page.render({ canvasContext: ctx, viewport });
+  // Job tetap tercatat sampai render + penangkapan bitmap selesai — pemanggil
+  // berikutnya pada canvas yang sama akan membatalkan & menunggu job ini.
+  const done = (async () => {
+    await task.promise;
+    // simpan hasil render sebagai bitmap — mount/zoom berikutnya instan
+    if (key && typeof createImageBitmap === 'function' && canvas.width > 0 && canvas.height > 0) {
+      try {
+        cacheBitmap(key, await createImageBitmap(canvas));
+      } catch {
+        /* browser tanpa createImageBitmap — render ulang pdf.js tetap bekerja */
+      }
     }
+  })();
+  const job: CanvasJob = { task, done };
+  canvasJobs.set(canvas, job);
+  try {
+    // rejection (mis. RenderingCancelledException dari pemanggil baru)
+    // diteruskan ke pemanggil lama agar loop usangnya berhenti seketika.
+    await done;
+  } finally {
+    if (canvasJobs.get(canvas) === job) canvasJobs.delete(canvas);
   }
 }

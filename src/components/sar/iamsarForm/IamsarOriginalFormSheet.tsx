@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AlertTriangle } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
+  isRenderCancelledException,
   loadOriginalPdf,
   peekOriginalPdf,
   PdfPageError,
@@ -175,18 +176,22 @@ export default function IamsarOriginalFormSheet({
   }, [scale, onScaleChange]);
 
   // render semua halaman ketika doc/scale berubah (canvas × dpr 2–3 — tajam;
-  // cacheKey = docUrl → mount ulang/pindah tab menggambar bitmap cache)
+  // cacheKey = docUrl → mount ulang/pindah tab menggambar bitmap cache).
+  // Sinkronisasi canvas dijaga loader: render pdf.js lama pada canvas yang
+  // sama dibatalkan saat render baru dimulai — pembatalan BUKAN kegagalan
+  // (RenderingCancelledException diabaikan, bukan panel error).
   useEffect(() => {
     if (!doc || scale <= 0) return;
     let cancelled = false;
     (async () => {
       for (const p of form.pages) {
+        if (cancelled) return; // loop usang — jangan sentuh halaman berikut
         const canvas = canvasRefs.current.get(p);
         if (!canvas) continue;
         try {
           await renderOriginalPage(doc, p, canvas, scale, docUrl ?? undefined);
         } catch (err) {
-          if (cancelled) return;
+          if (cancelled || isRenderCancelledException(err)) return;
           const pe =
             err instanceof PdfPageError
               ? err
