@@ -263,6 +263,33 @@ export function placeAlongLineLabels(
 }
 
 /**
+ * Pecah label TITIK panjang (pemisah ' · ') menjadi maksimal 2 baris agar
+ * lencana titik tidak melebar menutup vektor/pola (permintaan operator:
+ * label rapih & terbaca tanpa bertumpuk). Contoh: "A-1 · KN SAR Drupada ·
+ * PS · CSP" → ["A-1 · KN SAR Drupada", "PS · CSP"]. Label pendek/rapat
+ * dikembalikan apa adanya.
+ */
+export function splitPointLabelLines(label: string, maxChars = 24): string[] {
+  if (label.length <= maxChars) return [label];
+  const parts = label.split(' · ');
+  if (parts.length < 2) return [label];
+  let best: string[] | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < parts.length; i++) {
+    const head = parts.slice(0, i).join(' · ');
+    const tail = parts.slice(i).join(' · ');
+    const longest = Math.max(head.length, tail.length);
+    if (longest > maxChars + 8) continue;
+    const score = Math.abs(head.length - tail.length);
+    if (score < bestScore) {
+      bestScore = score;
+      best = [head, tail];
+    }
+  }
+  return best ?? [label];
+}
+
+/**
  * Pecah label panjang menjadi maksimal 2 baris agar lencana rotated tetap
  * proporsional di atas vektor. Label pendek dikembalikan apa adanya.
  */

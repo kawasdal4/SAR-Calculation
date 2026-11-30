@@ -29,6 +29,9 @@ export const SCAN_PAPER_MM: Record<ScanPrintPaper, [number, number]> = {
 export interface ScanPrintBoxData {
   lkp?: LatLng | null;
   datum?: LatLng | null;
+  /** Datum kiri/kanan (leeway divergence — peta IAMSAR) bila terpisah. */
+  datumLeft?: LatLng | null;
+  datumRight?: LatLng | null;
   corners?: Array<{ label: string; pos: LatLng }>;
   sruCsp?: Array<{ sru: string; pos: LatLng | null }>;
   sruExit?: Array<{ sru: string; pos: LatLng | null }>;
@@ -83,7 +86,11 @@ export interface CornerBoxLines {
 export function buildCornerBoxLines(boxes: ScanPrintBoxData): CornerBoxLines {
   const tl: string[] = [];
   if (boxes.lkp) tl.push(`LKP: ${formatScanCoord(boxes.lkp)}`);
-  if (boxes.datum) tl.push(`DATUM: ${formatScanCoord(boxes.datum)}`);
+  // Datum kiri/kanan (IAMSAR leeway divergence) bila terpisah; fallback datum
+  // tunggal tetap "DATUM: …" (kompatibel pemanggil lama).
+  if (boxes.datumLeft) tl.push(`DATUM L: ${formatScanCoord(boxes.datumLeft)}`);
+  else if (boxes.datum) tl.push(`DATUM: ${formatScanCoord(boxes.datum)}`);
+  if (boxes.datumRight) tl.push(`DATUM R: ${formatScanCoord(boxes.datumRight)}`);
   const tr = (boxes.corners ?? []).map((corner) => `${corner.label}: ${formatScanCoord(corner.pos)}`);
   const bl = (boxes.sruCsp ?? []).map((entry) =>
     entry.pos ? `CSP ${entry.sru}: ${formatScanCoord(entry.pos)}` : `CSP ${entry.sru}: —`,

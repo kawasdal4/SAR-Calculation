@@ -114,6 +114,7 @@ import { selectiveWorkspaceContext, workflowPlanText, type ContextEntry } from '
 import { buildChangeRows, planUndo, undoRowsToSetFieldsValues, invertRows, postChangeLogBatch, type AiBatchInfo } from '@/lib/ai/changeLog';
 import SeaMapMount from '@/components/sar/SeaMapMount';
 import { FullscreenToggleButton } from '@/components/sar/FullscreenToggleButton';
+import SarMapCoordBox from '@/components/sar/SarMapCoordBox';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 
 // Worksheet navigation and training tools
@@ -5147,6 +5148,13 @@ export default function Home() {
                   {petaLautFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                   {petaLautFullscreen ? 'Keluar layar penuh' : 'Layar Penuh'}
                 </button>
+                {/* Kotak koordinat kiri-atas saat LAYAR PENUH (permintaan operator:
+                    layar penuh peta = peta + vektor/label/area/pola + text box
+                    LKP, A-D, Datum, CSP & Exit tiap SRU; cetak A3 memakai data
+                    yang sama). */}
+                {petaLautFullscreen && seaMapMode === 'digital' && (
+                  <SarMapCoordBox box={seaScanPrintData} />
+                )}
                 {seaMapMode === 'digital' ? (
                   <SeaMapMount
                     center={mapCenter}

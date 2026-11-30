@@ -25,7 +25,10 @@
 import L from 'leaflet';
 import {
   placeAlongLineLabels,
+  type BoxObstacle,
   type LabelPlacement,
+  splitLabelLines,
+  splitPointLabelLines,
 } from '@/lib/sar/labelPlacement';
 import { formatDmsFull } from '@/methods/iamsar/forms/overlay';
 import type {
@@ -107,6 +110,9 @@ export function drawIamsarOverlayLayers(
   const polygons = input.polygons ?? [];
   const circles = input.circles ?? [];
   let pointLabels: L.Tooltip[] = [];
+  // Kotak label titik terpasang (ruang px kontainer) — penghalang pass
+  // label garis (anti-bertumpuk lintas jenis label).
+  let pointLabelRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
 
   const draw = () => {
     // Bersihkan render lama (label titik menempel di map, bukan layer).
@@ -118,7 +124,7 @@ export function drawIamsarOverlayLayers(
     const labelCandidates: Array<{
       marker: L.Marker;
       tooltip: L.Tooltip;
-      text: string;
+      lines: string[];
       preferred?: IamsarMapMarker['labelDirection'];
     }> = [];
     markers.forEach((m) => {
@@ -128,18 +134,21 @@ export function drawIamsarOverlayLayers(
         icon: makeIamsarMarkerIcon(color, m.isStart, m.isDatum, m.sequence, m.cross),
       }).addTo(layer);
       if (m.showLabel) {
+        // Label panjang → 2 baris (splitPointLabelLines — paritas SeaMap):
+        // lencana titik kompak, tidak melebar menutup vektor/pola.
+        const labelLines = splitPointLabelLines(m.label);
         const tooltip = L.tooltip({
           permanent: true,
           direction: 'center',
-          className: 'sar-point-label',
+          className: `sar-point-label${labelLines.length > 1 ? ' multiline' : ''}`,
           opacity: 1,
           interactive: false,
         })
           .setLatLng(m.position)
-          .setContent(escapeHtml(m.label));
+          .setContent(labelLines.map(escapeHtml).join('<br>'));
         tooltip.addTo(map);
         pointLabels.push(tooltip);
-        labelCandidates.push({ marker, tooltip, text: m.label, preferred: m.labelDirection });
+        labelCandidates.push({ marker, tooltip, lines: labelLines, preferred: m.labelDirection });
       }
       marker.bindPopup(
         `<b>${escapeHtml(m.label)}</b><br/>${formatDMS(m.position.lat, true)}, ${formatDMS(m.position.lng, false)}` +
@@ -148,13 +157,17 @@ export function drawIamsarOverlayLayers(
     });
 
     const placeLabels = () => {
+      pointLabelRects = [];
       if (!map.getContainer().isConnected || labelCandidates.length === 0) return;
       const size = map.getSize();
       const placed: Array<{ left: number; top: number; right: number; bottom: number }> = [];
       for (const item of labelCandidates) {
         const point = map.latLngToContainerPoint(item.marker.getLatLng());
-        const width = Math.min(size.x - 12, Math.max(44, item.text.length * 6.5 + 18));
-        const height = 24;
+        // Kotak label dari BARIS nyata (2 baris → lebar baris terpanjang,
+        // tinggi 2× — label panjang tidak melebar menutupi vektor).
+        const maxChars = Math.max(...item.lines.map((line) => line.length));
+        const width = Math.min(size.x - 12, Math.max(44, maxChars * 6.5 + 18));
+        const height = item.lines.length > 1 ? 36 : 24;
         const margin = 12;
         const candidates = [
           { direction: 'top' as const, left: point.x - width / 2, top: point.y - height - margin },
@@ -186,7 +199,12 @@ export function drawIamsarOverlayLayers(
         placed.push(rect);
         item.tooltip.setLatLng(map.containerPointToLatLng(L.point(rect.left + width / 2, rect.top + height / 2)));
       }
+      pointLabelRects = placed;
     };
+
+    // PASS 1 — label titik ditempatkan dulu; kotaknya menjadi penghalang
+    // label garis (anti-bertumpuk lintas jenis label, paritas SeaMap).
+    placeLabels();
 
     // ---- Garis + panah + label dirotasi (cara SeaMap) ----
     const pxSegs = lines
@@ -203,6 +221,29 @@ export function drawIamsarOverlayLayers(
       .map((s, idx) => ({ s, idx }))
       .filter(({ s }) => !!s.line.label);
     if (labeled.length > 0) {
+      // PENGHALANG STATIS (anti-bertumpuk lintas jenis label — paritas
+      // SeaMap): kotak label titik terpasang + ikon marker + kotak label
+      // poligon pusat, semuanya dikonversi ke ruang LAYER (baris garis).
+      const staticObstacles: BoxObstacle[] = [];
+      for (const rect of pointLabelRects) {
+        const c = map.containerPointToLayerPoint(L.point(rect.left + (rect.right - rect.left) / 2, rect.top + (rect.bottom - rect.top) / 2));
+        staticObstacles.push({ x: c.x, y: c.y, w: rect.right - rect.left, h: rect.bottom - rect.top });
+      }
+      for (const m of markers) {
+        if (!Number.isFinite(m.position?.lat) || !Number.isFinite(m.position?.lng)) continue;
+        const p = map.latLngToLayerPoint([m.position.lat, m.position.lng]);
+        staticObstacles.push({ x: p.x, y: p.y, w: 20, h: 20 });
+      }
+      for (const poly of polygons) {
+        if (!poly.label || !poly.points?.length) continue;
+        const center = poly.points.reduce(
+          (acc, pt, _i, arr) => ({ lat: acc.lat + pt.lat / arr.length, lng: acc.lng + pt.lng / arr.length }),
+          { lat: 0, lng: 0 },
+        );
+        const p = map.latLngToLayerPoint([center.lat, center.lng]);
+        staticObstacles.push({ x: p.x, y: p.y, w: Math.max(44, poly.label.length * 6.5 + 18), h: 20 });
+      }
+      // Label garis panjang → maks 2 baris (splitLabelLines).
       const items = labeled.map(({ s, idx }) => ({
         id: String(idx),
         x1: s.a.x,
@@ -210,6 +251,7 @@ export function drawIamsarOverlayLayers(
         x2: s.b.x,
         y2: s.b.y,
         label: s.line.label as string,
+        lines: splitLabelLines(s.line.label as string),
       }));
       const obstacleSegments = pxSegs.map((s, idx) => ({
         id: String(idx),
@@ -224,6 +266,7 @@ export function drawIamsarOverlayLayers(
         minPad: 3,
         padX: 6,
         obstacleSegments,
+        staticObstacles,
         sceneCenter: { x: centerPx.x, y: centerPx.y },
       })) {
         placements.set(Number(pl.id), pl);
@@ -281,7 +324,11 @@ export function drawIamsarOverlayLayers(
       if (l.label && pl) {
         const fontSize = fontSizeOf(l);
         const isPattern = l.labelClassName === 'sar-pattern-label';
-        const escaped = l.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        // Dua baris (splitLabelLines) → <br> di dalam span ber-nowrap.
+        const labelLines = splitLabelLines(l.label);
+        const escaped = labelLines
+          .map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+          .join('<br>');
         const centerLL = map.layerPointToLatLng([pl.x, pl.y]);
         const icon = L.divIcon({
           className: 'sar-line-label-rot',
@@ -289,7 +336,7 @@ export function drawIamsarOverlayLayers(
           iconAnchor: [0, 0],
           html:
             `<div class="sar-line-label-inner">` +
-            `<span class="sar-line-label-text${isPattern ? ' pattern' : ''}" ` +
+            `<span class="sar-line-label-text${isPattern ? ' pattern' : ''}${labelLines.length > 1 ? ' multiline' : ''}" ` +
             `style="transform:rotate(${pl.angleDeg}deg);border-left:3px solid ${l.color};font-size:${fontSize}px">` +
             `${escaped}</span></div>`,
         });
@@ -340,9 +387,12 @@ export function drawIamsarOverlayLayers(
       }
     });
 
-    // Penempatan label titik harus berjalan SETELAH layer terpasang supaya
-    // posisi layar marker terkini (pola requestAnimationFrame SeaMap).
-    requestAnimationFrame(placeLabels);
+    // PASS 1 sudah sinkron (placeLabels di awal — kotaknya dipakai pass label
+    // garis). Satu pass RAF mengulang penempatan setelah layout stabil
+    // (peta awal: ukuran container belum final saat draw() pertama).
+    requestAnimationFrame(() => {
+      placeLabels();
+    });
   };
 
   const redraw = () => draw();

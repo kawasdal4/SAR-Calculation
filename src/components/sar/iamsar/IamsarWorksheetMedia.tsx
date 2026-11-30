@@ -32,6 +32,8 @@
  */
 
 import dynamic from 'next/dynamic';
+import { Minimize2 } from 'lucide-react';
+import SarMapCoordBox from '../SarMapCoordBox';
 import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -44,7 +46,7 @@ import { useFullscreen } from '@/hooks/use-fullscreen';
 import MediaPrintDialog, { type MediaPrintKind } from './MediaPrintDialog';
 import type { IamsarFormStore } from '@/lib/sar/iamsarFormState';
 import type { IamsarEngineResults } from '@/methods/iamsar/forms/types';
-import { buildIamsarMapOverlay, iamsarWarningLink, type IamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
+import { buildIamsarMapOverlay, buildIamsarCoordBoxData, iamsarWarningLink, type IamsarMapOverlay } from '@/lib/sar/iamsarMapOverlay';
 import { useIamsarFormStoreLive } from '@/lib/sar/useIamsarFormStoreLive';
 import { IAMSAR_ASSET_ALLOC_CHANGED_EVENT } from '@/lib/sar/iamsarAssetAllocStore';
 import { IAMSAR_OPERATION_GROUP_CHANGED_EVENT } from '@/methods/iamsar/multiUnit';
@@ -272,29 +274,16 @@ export default function IamsarWorksheetMedia({
     [domainPlan.effective],
   );
   const activeShowsOverlay = overlayMedia.has(active);
-  // Overlay untuk dialog cetak A3/A4: geometri worksheet YANG SAMA dengan
-  // layar, HANYA bila media cetak sesuai ketentuan domain (aturan identik
-  // layar — peta cetak pun harus "sesuai ketentuan", permintaan operator
-  // MAP-01..03). Null → dialog menampilkan base map + catatan tanpa rekaan.
-  const printOverlay = useMemo(() => {
-    if (!printKind) return null;
-    if (!iamsarOverlayMediaForDomain(domainPlan.effective).has(printKind)) return null;
-    return {
-      markers: overlay.markers,
-      lines: overlay.lines,
-      polygons: overlay.polygons,
-      circles: overlay.circles,
-      autoFitTo: overlay.center
-        ? {
-            points: overlay.markers.map((m) => m.position),
-            radiusNm: overlay.searchArea
-              ? Math.max(overlay.searchArea.lengthNm, overlay.searchArea.widthNm) / 2
-              : undefined,
-            key: `iamsar-print-${printKind}-${overlay.center.lat}-${overlay.center.lng}`,
-          }
-        : undefined,
-    };
-  }, [printKind, domainPlan.effective, overlay]);
+  // Overlay untuk dialog cetak A3/A4 — TAMPILAN YANG SAMA dengan layar /
+  // layar penuh (permintaan operator: hasil cetak peta = tampilan fungsi
+  // Fullscreen): marker/garis termasuk pola (bila toggle ON) + poligon +
+  // lingkaran hasil filter layer, plus KOTAK KOORDINAT kiri-atas. HANYA bila
+  // media cetak sesuai ketentuan domain (aturan identik layar — MAP-01..03).
+  // Null → dialog menampilkan base map + catatan tanpa rekaan.
+  const coordBoxData = useMemo(
+    () => buildIamsarCoordBoxData(overlay),
+    [overlay],
+  );
   const available = useMemo(
     () =>
       [...baseAvailable].sort(
@@ -374,6 +363,30 @@ export default function IamsarWorksheetMedia({
       })),
     ];
   }, [shownOverlay, patternVisible, patternOverlay]);
+  // Overlay untuk dialog cetak A3/A4 — TAMPILAN YANG SAMA dengan layar (hasil
+  // cetak peta = tampilan fungsi Fullscreen, permintaan operator): marker/garis
+  // termasuk pola (toggle ON) + poligon + lingkaran hasil filter layer.
+  // HANYA bila media cetak sesuai ketentuan domain (aturan identik layar —
+  // MAP-01..03); null → dialog menampilkan base map + catatan tanpa rekaan.
+  const printOverlay = useMemo(() => {
+    if (!printKind) return null;
+    if (!iamsarOverlayMediaForDomain(domainPlan.effective).has(printKind)) return null;
+    return {
+      markers: mergedMarkers,
+      lines: mergedLines,
+      polygons: shownOverlay.polygons,
+      circles: shownOverlay.circles,
+      autoFitTo: overlay.center
+        ? {
+            points: overlay.markers.map((m) => m.position),
+            radiusNm: overlay.searchArea
+              ? Math.max(overlay.searchArea.lengthNm, overlay.searchArea.widthNm) / 2
+              : undefined,
+            key: `iamsar-print-${printKind}-${overlay.center.lat}-${overlay.center.lng}`,
+          }
+        : undefined,
+    };
+  }, [printKind, domainPlan.effective, mergedMarkers, mergedLines, shownOverlay, overlay]);
   // Layar penuh kontainer: seluruh Card media memenuhi viewport (fitur
   // disetarakan dengan kartu Peta Laut AusSAR). Ref menempel pada wrapper
   // Card (fs-target) — media aktif memenuhi tinggi wrapper saat fullscreen.
@@ -381,6 +394,12 @@ export default function IamsarWorksheetMedia({
   if (!spec || available.length === 0) return null; // tab tanpa media per matriks (Zta, WDD, WS2, …)
 
   const leafletActive = active === 'laut' || active === 'darat' || active === 'onc';
+  // LAYAR PENUH PETA MURNI (permintaan operator): untuk peta geografis
+  // (laut/darat/ONC) layar penuh menampilkan HANYA peta + vektor/label/kotak
+  // search area/search pattern + text box koordinat kiri-atas — kepala
+  // kontainer, sub-tab, panel info & peringatan disembunyikan (MoBo/UPS tetap
+  // memakai layar penuh kontainer lama karena bukan peta koordinat).
+  const mapOnlyFullscreen = cardFs && leafletActive;
   const mediaHeight = cardFs ? '100%' : '420px';
   const defaultCenter = overlay.center ?? { lat: -2.5, lng: 118 };
   const mapZoom = overlay.center ? 9 : 5;
@@ -395,7 +414,7 @@ export default function IamsarWorksheetMedia({
           {/* SATU KONTAINER — semua media plot worksheet dalam Card ini, pindah
               media lewat sub-tab kecil di kepala kontainer. */}
           <Tabs value={active} onValueChange={(v) => setActive(v as MediaKind)} className={`gap-0 ${cardFs ? 'flex flex-col flex-1 min-h-0' : ''}`}>
-            <CardHeader className={`pb-2 ${cardFs ? 'shrink-0' : ''}`}>
+            <CardHeader className={`pb-2 ${cardFs ? 'shrink-0' : ''} ${mapOnlyFullscreen ? 'hidden' : ''}`}>
               <CardTitle className="flex flex-wrap items-center gap-2 text-[8px]">
                 <MapIcon className="h-4 w-4 text-slate-500" /> Media Plot Worksheet
                 <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[8px] font-semibold text-slate-600">
@@ -403,11 +422,11 @@ export default function IamsarWorksheetMedia({
                 </span>
                 {/* Fitur disetarakan dengan kartu peta Leaflet: cetak A3/A4
                     full peta + layar penuh kontainer. */}
-                {leafletActive && (
+                {leafletActive && !mapOnlyFullscreen && (
                   <button
                     type="button"
                     onClick={() => setPrintKind(active as MediaPrintKind)}
-                    title="Cetak peta aktif full-page (A3/A4 Landscape)"
+                    title="Cetak peta aktif full-page (A3/A4 Landscape) — hasil cetak = tampilan layar penuh (peta + vektor + kotak koordinat)"
                     className="print:hidden inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[8px] font-semibold text-emerald-700 hover:bg-emerald-50"
                   >
                     <Printer className="h-3 w-3" /> Cetak A3/A4
@@ -415,7 +434,7 @@ export default function IamsarWorksheetMedia({
                 )}
                 <FullscreenToggleButton isFullscreen={cardFs} onToggle={toggleCardFs} label="Layar Penuh Kontainer" />
               </CardTitle>
-              <TabsList className="mt-2 h-8 w-fit flex-wrap justify-start rounded-lg bg-slate-100 p-0.5">
+              <TabsList className={`mt-2 h-8 w-fit flex-wrap justify-start rounded-lg bg-slate-100 p-0.5 ${mapOnlyFullscreen ? 'hidden' : ''}`}>
                 {available.map((k) => (
                   <TabsTrigger
                     key={k}
@@ -463,14 +482,16 @@ export default function IamsarWorksheetMedia({
               )}
             </CardHeader>
             <CardContent className={`space-y-3 ${cardFs ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
-              {/* Aturan pemilihan peta berdasarkan LKP (prompt §2) — bukan SRU. */}
+              {/* Aturan pemilihan peta berdasarkan LKP (prompt §2) — bukan SRU.
+                  Semua panel informasi/peringatan/catatan disembunyikan saat
+                  LAYAR PENUH PETA MURNI (peta + kotak koordinat saja). */}
               <div className={`flex items-start gap-2 rounded-lg border p-2.5 text-[8px] leading-relaxed ${
                 domainPlan.domain
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                   : domainPlan.effective
                     ? 'border-sky-200 bg-sky-50 text-sky-900'
                     : 'border-amber-300 bg-amber-50 text-amber-900'
-              } ${cardFs ? 'shrink-0' : ''}`}>
+              } ${cardFs ? 'shrink-0' : ''} ${mapOnlyFullscreen ? 'hidden' : ''}`}>
                 <MapIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <div>
                   <b>
@@ -497,7 +518,7 @@ export default function IamsarWorksheetMedia({
               </div>
               {/* Media tidak sesuai ketentuan domain → dasar peta saja TANPA
                   overlay vektor (permintaan operator §2). */}
-              {leafletActive && !activeShowsOverlay && (
+              {leafletActive && !activeShowsOverlay && !mapOnlyFullscreen && (
                 <div className={`flex items-start gap-2 rounded-lg border border-slate-300 bg-slate-100 p-2.5 text-[8px] text-slate-700 ${cardFs ? 'shrink-0' : ''}`}>
                   <EyeOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <p>
@@ -507,7 +528,7 @@ export default function IamsarWorksheetMedia({
                   </p>
                 </div>
               )}
-              <div className={`flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-[8px] text-sky-900 ${cardFs ? 'shrink-0' : ''}`}>
+              <div className={`flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-[8px] text-sky-900 ${cardFs ? 'shrink-0' : ''} ${mapOnlyFullscreen ? 'hidden' : ''}`}>
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <p>
                   <b>{MEDIA_LABEL[active]}.</b> {spec.alasan}{' '}
@@ -526,7 +547,7 @@ export default function IamsarWorksheetMedia({
                   )}
                 </p>
               </div>
-              {overlay.warnings.length > 0 && (
+              {overlay.warnings.length > 0 && !mapOnlyFullscreen && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[8px] text-amber-900">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <div className="space-y-1">
@@ -557,7 +578,7 @@ export default function IamsarWorksheetMedia({
                   lengkap": acuan keputusan yang sudah sah (SR = DD/E, Fig
                   L-2/L-3 pasca konfirmasi, otomatisasi penyerapan sisa lebar,
                   garis rencana) BUKAN kekurangan data. */}
-              {overlay.notes.length > 0 && (
+              {overlay.notes.length > 0 && !mapOnlyFullscreen && (
                 <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[8px] text-slate-700">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
                   <div className="space-y-1">
@@ -605,8 +626,21 @@ export default function IamsarWorksheetMedia({
               </TabsContent>
 
               {/* Peta Laut digital — overlay kasus (LKP/datum/area/ADW) dari
-                  store & engine yang SAMA dengan worksheet (bukan peta bersih). */}
-              <TabsContent value="laut" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
+                  store & engine yang SAMA dengan worksheet (bukan peta bersih).
+                  LAYAR PENUH PETA MURNI: wrapper relative menempatkan kotak
+                  koordinat kiri-atas + tombol keluar (permintaan operator). */}
+              <TabsContent value="laut" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''} ${mapOnlyFullscreen ? 'relative' : ''}`}>
+                {mapOnlyFullscreen && <SarMapCoordBox box={coordBoxData} />}
+                {mapOnlyFullscreen && (
+                  <button
+                    type="button"
+                    onClick={toggleCardFs}
+                    title="Keluar layar penuh (Esc)"
+                    className="absolute right-3 top-3 z-[1200] print:hidden inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-slate-700 shadow-md hover:bg-slate-100"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5" /> Keluar Layar Penuh
+                  </button>
+                )}
                 <SeaMapMount
                   center={defaultCenter}
                   zoom={mapZoom}
@@ -630,7 +664,18 @@ export default function IamsarWorksheetMedia({
                 />
               </TabsContent>
 
-              <TabsContent value="darat" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
+              <TabsContent value="darat" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''} ${mapOnlyFullscreen ? 'relative' : ''}`}>
+                {mapOnlyFullscreen && <SarMapCoordBox box={coordBoxData} />}
+                {mapOnlyFullscreen && (
+                  <button
+                    type="button"
+                    onClick={toggleCardFs}
+                    title="Keluar layar penuh (Esc)"
+                    className="absolute right-3 top-3 z-[1200] print:hidden inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-slate-700 shadow-md hover:bg-slate-100"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5" /> Keluar Layar Penuh
+                  </button>
+                )}
                 {/* fill saat layar penuh kontainer — tanpa fill, height:100%
                     kolaps (parent auto) → peta hilang di layar penuh. */}
                 <IamsarLandMap
@@ -656,7 +701,18 @@ export default function IamsarWorksheetMedia({
                 />
               </TabsContent>
 
-              <TabsContent value="onc" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''}`}>
+              <TabsContent value="onc" className={`mt-0 ${cardFs ? 'flex-1 min-h-0' : ''} ${mapOnlyFullscreen ? 'relative' : ''}`}>
+                {mapOnlyFullscreen && <SarMapCoordBox box={coordBoxData} />}
+                {mapOnlyFullscreen && (
+                  <button
+                    type="button"
+                    onClick={toggleCardFs}
+                    title="Keluar layar penuh (Esc)"
+                    className="absolute right-3 top-3 z-[1200] print:hidden inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-slate-700 shadow-md hover:bg-slate-100"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5" /> Keluar Layar Penuh
+                  </button>
+                )}
                 <IamsarOncMap
                   center={defaultCenter}
                   zoom={mapZoom}
@@ -755,6 +811,7 @@ export default function IamsarWorksheetMedia({
           center={overlay.center ?? defaultCenter}
           zoom={mapZoom}
           overlay={printOverlay}
+          coordBox={coordBoxData}
         />
       )}
     </>

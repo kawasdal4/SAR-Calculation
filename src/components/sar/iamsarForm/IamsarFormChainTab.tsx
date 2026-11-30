@@ -13,8 +13,9 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BookOpen, ClipboardCheck, Download, Layers, RotateCcw, Sparkles } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Download, Layers, Printer, RotateCcw, Sparkles } from 'lucide-react';
 import type { BoardVector } from '@/lib/sar/maneuveringBoard';
+import { printPdfBlob } from '@/lib/sar/printPdfBlob';
 import IamsarWorksheetMedia from '../iamsar/IamsarWorksheetMedia';
 import { IamsarEditionLine, ProvenanceBadge, StaleBadge } from '../ProvenanceBadges';
 import IamsarOriginalFormSheet from './IamsarOriginalFormSheet';
@@ -320,42 +321,54 @@ export default function IamsarFormChainTab({
     return field ? rawEditText(field, effectiveStore) : '';
   };
 
+  // PDF worksheet asli + overlay — SATU pembuat untuk dua aksi (permintaan
+  // operator: hasil tombol Cetak & Ekspor = worksheet asli + overlay SAJA,
+  // tanpa hal lain — halaman PDF hasil pdf-lib memang hanya itu).
+  const buildOverlayPdf = async (mode: 'form' | 'chain') => {
+    if (!docUrl) throw new Error('Dokumen sumber belum siap');
+    const res = await fetch(docUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (mode === 'form') {
+      const r = await overlayFormItems(bytes, items);
+      return { bytes: r.bytes, filename: registered.exportFile, drawn: r.drawn, circled: r.circled };
+    }
+    const all = IAMSAR_DATUM_CHAIN.flatMap((id) => {
+      const reg = IAMSAR_FORM_REGISTRY[id];
+      const st = passToggle ? projectAdwPass(store, activePass) : store;
+      return computeOverlayItems(reg.def, st, results, reg.resolve).items;
+    });
+    const r = await overlayFormItems(bytes, all);
+    return { bytes: r.bytes, filename: 'iamsar-rantai-datum-terisi.pdf', drawn: r.drawn, circled: r.circled };
+  };
+
+  // CETAK: preview print = PDF worksheet asli + overlay (via iframe tersembunyi
+  // — browser mencetak PDF itu, BUKAN halaman app: kartu/tombol/tab tidak ikut).
+  const runPrint = async (mode: 'form' | 'chain') => {
+    if (!docUrl) return;
+    setExportStatus('Menyiapkan lembar untuk cetak…');
+    try {
+      const pdf = await buildOverlayPdf(mode);
+      setExportStatus(`Mencetak — ${pdf.drawn} isian, ${pdf.circled} lingkaran.`);
+      await printPdfBlob(new Blob([pdf.bytes as BlobPart], { type: 'application/pdf' }));
+      setExportStatus('Cetak selesai.');
+    } catch (err) {
+      setExportStatus(`Cetak gagal: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const runExport = async (mode: 'form' | 'chain') => {
     if (!docUrl) return;
     setExportStatus('Mengunduh halaman asli…');
     try {
-      const res = await fetch(docUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
       setExportStatus('Menimpa isian di halaman asli…');
-      let outBytes: Uint8Array;
-      let filename: string;
-      let drawn = 0;
-      let circled = 0;
-      if (mode === 'form') {
-        const r = await overlayFormItems(bytes, items);
-        outBytes = r.bytes;
-        filename = registered.exportFile;
-        drawn = r.drawn;
-        circled = r.circled;
-      } else {
-        const all = IAMSAR_DATUM_CHAIN.flatMap((id) => {
-          const reg = IAMSAR_FORM_REGISTRY[id];
-          const st = passToggle ? projectAdwPass(store, activePass) : store;
-          return computeOverlayItems(reg.def, st, results, reg.resolve).items;
-        });
-        const r = await overlayFormItems(bytes, all);
-        outBytes = r.bytes;
-        filename = 'iamsar-rantai-datum-terisi.pdf';
-        drawn = r.drawn;
-        circled = r.circled;
-      }
-      setExportStatus(`Ekspor selesai — ${drawn} isian, ${circled} lingkaran.`);
-      const blob = new Blob([outBytes as BlobPart], { type: 'application/pdf' });
+      const pdf = await buildOverlayPdf(mode);
+      setExportStatus(`Ekspor selesai — ${pdf.drawn} isian, ${pdf.circled} lingkaran.`);
+      const blob = new Blob([pdf.bytes as BlobPart], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = filename;
+      a.download = pdf.filename;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -545,6 +558,15 @@ export default function IamsarFormChainTab({
         className="flex items-center gap-1 text-[11px] font-bold bg-slate-600 hover:bg-slate-500 disabled:opacity-40 text-white px-2.5 py-1 rounded-md transition-colors"
       >
         <RotateCcw className="h-3.5 w-3.5" /> Hitung ulang
+      </button>
+      <button
+        type="button"
+        disabled={!docUrl}
+        onClick={() => runPrint('form')}
+        title="Cetak lembar worksheet asli + overlay — preview cetak berisi PDF lembar ini saja (tanpa kartu/tab aplikasi)"
+        className="flex items-center gap-1 text-[11px] font-bold bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white px-2.5 py-1 rounded-md transition-colors"
+      >
+        <Printer className="h-3.5 w-3.5" /> Cetak
       </button>
       <button
         type="button"
@@ -1159,6 +1181,15 @@ export default function IamsarFormChainTab({
               className="flex items-center gap-1 text-[11px] font-bold text-slate-700 border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 rounded-md"
             >
               <BookOpen className="h-3.5 w-3.5" /> Lihat sumber (manual)
+            </button>
+            <button
+              type="button"
+              disabled={!docUrl}
+              onClick={() => runPrint('chain')}
+              title="Cetak seluruh rantai datum (K-13/K-14 → E) — preview cetak berisi PDF paket rantai saja"
+              className="flex items-center gap-1 text-[11px] font-bold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white px-2.5 py-1 rounded-md"
+            >
+              <Printer className="h-3.5 w-3.5" /> Cetak paket rantai datum
             </button>
             <button
               type="button"

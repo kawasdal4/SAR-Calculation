@@ -31,6 +31,8 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { Printer, X, Maximize2 } from 'lucide-react';
+import SarMapCoordBox from '../SarMapCoordBox';
+import type { ScanPrintBoxData } from '@/lib/sar/scanPrint';
 import type { LatLng } from '@/lib/sar/geo';
 import type {
   IamsarMapMarker,
@@ -83,6 +85,7 @@ export default function MediaPrintDialog({
   center,
   zoom,
   overlay,
+  coordBox,
 }: {
   kind: MediaPrintKind;
   title: string;
@@ -93,6 +96,9 @@ export default function MediaPrintDialog({
   zoom?: number;
   /** Overlay kasus — null bila media cetak tidak sesuai ketentuan domain. */
   overlay?: MediaPrintOverlay | null;
+  /** Kotak koordinat kiri-atas (LKP, A-D, Datum, CSP & Exit tiap SRU) —
+   *  hasil cetak = tampilan fungsi layar penuh (permintaan operator). */
+  coordBox?: ScanPrintBoxData;
 }) {
   const [paper, setPaper] = useState<'a3' | 'a4'>('a3');
   const [printing, setPrinting] = useState(false);
@@ -191,7 +197,7 @@ export default function MediaPrintDialog({
         </div>
       )}
       <div
-        className="media-print-portal shrink-0 mx-auto my-3 bg-white rounded-lg overflow-hidden border border-slate-300"
+        className="media-print-portal shrink-0 mx-auto my-3 bg-white rounded-lg overflow-hidden border border-slate-300 relative"
         style={{ width: boxW, height: boxH }}
       >
         {kind === 'laut' && (
@@ -231,6 +237,7 @@ export default function MediaPrintDialog({
             autoFitTo={printAutoFitTo}
           />
         )}
+        {coordBox && <SarMapCoordBox box={coordBox} />}
       </div>
 
       <p className="media-print-no sticky bottom-0 z-10 bg-slate-900 text-slate-300 text-[11px] px-4 py-2 flex items-center gap-1.5">

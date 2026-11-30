@@ -31,7 +31,6 @@
  * tidak diotak-ek di luar modul profil (pemisahan profil §5b).
  */
 
-import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -107,11 +106,29 @@ import {
 } from '@/lib/sar/iamsarAssetAllocStore';
 import IamsarEstOriginalSheet from './IamsarEstOriginalSheet';
 import {
+  buildEstSheetOverlayItems,
   EST_AIR_PDF_PATH,
   EST_MAR_PDF_PATH,
 } from '@/methods/iamsar/estSheetOverlay';
+import { overlayEstSheet } from '@/methods/iamsar/estSheetExport';
+import { printPdfBlob } from '@/lib/sar/printPdfBlob';
 import { prefetchOriginalPdf } from '@/lib/pdf/originalPageLoader';
 import { computedIamsarPatternPoints } from '@/lib/sar/iamsarPatternState';
+
+/** Aset kosong — bila belum ada SRU, lembar EST dicetak tampil kosong (paritas
+ *  IamsarEstOriginalSheet: builder menerima objek aset walau nilainya kosong). */
+const EST_EMPTY_ASSET = {
+  id: '',
+  name: '',
+  type: 'rescue-vessel' as const,
+  homeBaseName: '',
+  homeBasePos: { lat: 0, lng: 0 },
+  transitSpeedKts: 0,
+  searchSpeedKts: 0,
+  enduranceHours: 0,
+  sweepWidthNm: 0,
+  assignedSubArea: '-',
+};
 
 const SRU_TYPE_LABELS: Record<SruType, string> = {
   'rescue-vessel': 'Rescue Vessel',
@@ -785,6 +802,60 @@ export default function IamsarAssetAllocationWorksheet({
   // EST Mar; header dari data lembar (ekstraksi soal Kasus AI Asisten);
   // worksheet berhenti di OSE — hasil OSE dipakai worksheet Zta.
   const [exportingEst, setExportingEst] = useState(false);
+  // ===== CETAK/UNDUH PDF LEMBAR EST — worksheet asli + overlay SAJA ======
+  // Permintaan operator: hasil tombol cetak/ekspor = lembar EST template
+  // ASLI + nilai overlay (PDF pdf-lib), tanpa kartu/tabel aplikasi lain.
+  // printPdfBlob mencetak PDF lewat iframe tersembunyi → preview print
+  // menampilkan PDF lembar itu saja (bukan halaman app).
+  const [estPdfBusy, setEstPdfBusy] = useState<'' | 'cetak' | 'unduh'>('');
+  const buildEstPdf = async () => {
+    const pdfPath = domain === 'udara' ? EST_AIR_PDF_PATH : EST_MAR_PDF_PATH;
+    const res = await fetch(pdfPath);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const items = buildEstSheetOverlayItems(domain, { asset: activeAsset ?? EST_EMPTY_ASSET, result: activeResult });
+    const r = await overlayEstSheet(bytes, items);
+    return {
+      blob: new Blob([r.bytes as BlobPart], { type: 'application/pdf' }),
+      drawn: r.drawn,
+    };
+  };
+  const handlePrintEstPdf = async () => {
+    if (estPdfBusy) return;
+    setEstPdfBusy('cetak');
+    try {
+      const { blob, drawn } = await buildEstPdf();
+      toast.success(`Mencetak lembar EST asli + overlay (${drawn} isian) — preview cetak berisi lembar ini saja.`);
+      await printPdfBlob(blob);
+    } catch (err) {
+      console.error('Gagal menyiapkan PDF EST:', err);
+      toast.error(err instanceof Error ? err.message : 'Gagal menyiapkan PDF EST.');
+    } finally {
+      setEstPdfBusy('');
+    }
+  };
+  const handleDownloadEstPdf = async () => {
+    if (estPdfBusy) return;
+    setEstPdfBusy('unduh');
+    try {
+      const { blob, drawn } = await buildEstPdf();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = domain === 'udara' ? 'Formula_IAMSAR_EST_Air_Terisi.pdf' : 'Formula_IAMSAR_EST_Mar_Terisi.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`PDF lembar EST asli + overlay (${drawn} isian) berhasil diunduh.`);
+    } catch (err) {
+      console.error('Gagal menyiapkan PDF EST:', err);
+      toast.error(err instanceof Error ? err.message : 'Gagal menyiapkan PDF EST.');
+    } finally {
+      setEstPdfBusy('');
+    }
+  };
+
   const handleExportEstExcel = async () => {
     setExportingEst(true);
     try {
@@ -891,11 +962,23 @@ export default function IamsarAssetAllocationWorksheet({
               </button>
               <button
                 type="button"
-                onClick={() => printActiveWorksheetFit()}
-                className="flex items-center gap-1.5 text-[9px] bg-slate-800 hover:bg-slate-700 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
+                onClick={handlePrintEstPdf}
+                disabled={estPdfBusy !== ''}
+                title="Cetak lembar EST ASLI + overlay (SRU aktif) — preview cetak berisi PDF lembar ini saja, tanpa hal aplikasi lain"
+                className="flex items-center gap-1.5 text-[9px] bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Cetak Lembar Ini
+                {estPdfBusy === 'cetak' ? 'Menyiapkan…' : 'Cetak PDF Lembar EST'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadEstPdf}
+                disabled={estPdfBusy !== ''}
+                title="Unduh PDF lembar EST ASLI + overlay (SRU aktif) — berkas hanya berisi lembar asli + isian"
+                className="flex items-center gap-1.5 text-[9px] bg-sky-800 hover:bg-sky-700 disabled:opacity-60 text-white font-medium px-2.5 py-1 rounded shadow-2xs transition-colors print:hidden"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                {estPdfBusy === 'unduh' ? 'Menyiapkan…' : 'Unduh PDF EST'}
               </button>
             </div>
           </div>

@@ -224,6 +224,20 @@
   pointer-events: none;
 }
 
+/* Label titik 2 baris (splitPointLabelLines) — lencana kompak: <br> memenggal
+   baris walau nowrap; rata tengah; tinggi baris rapat agar tidak menutup
+   vektor/pola di sekitar titik (permintaan operator: rapih & tetap terbaca). */
+.leaflet-tooltip.sar-point-label.multiline {
+  padding: 2px 7px;
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* Label garis 2 baris — <br> memenggal baris di dalam span rotasi. */
+.sar-line-label-rot .sar-line-label-text.multiline {
+  line-height: 1.3;
+}
+
 .leaflet-tooltip.sar-area-label {
   background: rgba(220, 252, 231, 0.92);
   border-color: rgba(22, 163, 74, 0.4);
@@ -231,6 +245,58 @@
   font-weight: 600;
   white-space: pre-line;
   text-align: center;
+}
+
+/* ---- Kotak koordinat peta (kiri-atas) — layar penuh & cetak peta ----
+   Permintaan operator: layar penuh/cetak peta = peta + vektor/label/area/
+   pola + SATU text box kiri-atas (LKP, A-D, Datum, CSP & Exit tiap SRU). */
+.sar-map-coord-box {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.28);
+  padding: 6px 10px 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #0f172a;
+  max-width: min(360px, 46vw);
+  pointer-events: auto;
+}
+
+.sar-map-coord-box .sar-map-coord-box-title {
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #334155;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 3px;
+  margin-bottom: 4px;
+}
+
+.sar-map-coord-box table {
+  border-collapse: collapse;
+}
+
+.sar-map-coord-box td {
+  vertical-align: top;
+  padding: 0;
+}
+
+.sar-map-coord-box td.k {
+  color: #475569;
+  white-space: nowrap;
+  padding-right: 10px;
+  font-weight: 600;
+}
+
+.sar-map-coord-box td.v {
+  white-space: nowrap;
 }
 
 .leaflet-control-attribution {

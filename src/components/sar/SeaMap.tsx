@@ -6,7 +6,10 @@ import 'leaflet/dist/leaflet.css';
 import { type LatLng, distanceNm, project } from '@/lib/sar/sarCalculations';
 import {
   placeAlongLineLabels,
+  type BoxObstacle,
   type LabelPlacement,
+  splitLabelLines,
+  splitPointLabelLines,
 } from '@/lib/sar/labelPlacement';
 import {
   chooseGridInterval,
@@ -329,6 +332,11 @@ export default function SeaMap({
   const depthPanelSyncEvent = `seamap:depth-panel-sync:${mapScope}`;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  // Kotak label titik terpasang (ruang px KONTAINER) — dipakai pass label
+  // garis sebagai penghalang (anti-bertumpuk lintas jenis label) dan
+  // pemancing render ulang garis setelah label titik berpindah.
+  const pointLabelRectsRef = useRef<Array<{ left: number; top: number; right: number; bottom: number }>>([]);
+  const lineRedrawRef = useRef<(() => void) | null>(null);
   // Refs to read latest prop values inside the map's once-bound click handler
   const pickModeRef = useRef<boolean>(pickMode);
   const measureModeRef = useRef<boolean>(measureMode);
@@ -1724,7 +1732,7 @@ export default function SeaMap({
     const layer = layersRef.current.markers;
     for (const label of layersRef.current.pointLabels ?? []) map.removeLayer(label);
     const pointLabels: L.Tooltip[] = [];
-    const labelCandidates: Array<{ marker: L.Marker; tooltip: L.Tooltip; text: string; preferred?: MapMarker['labelDirection'] }> = [];
+    const labelCandidates: Array<{ marker: L.Marker; tooltip: L.Tooltip; lines: string[]; preferred?: MapMarker['labelDirection'] }> = [];
     layer.clearLayers();
     markers.forEach((m) => {
       // Lewati marker dengan posisi tak valid — satu data rusak tidak boleh
@@ -1736,20 +1744,25 @@ export default function SeaMap({
         icon: makeColoredIcon(color, m.isStart, m.isDatum, m.sequence, m.cross),
       }).addTo(layer);
       if (m.showLabel) {
+        // Label panjang → 2 baris (splitPointLabelLines): lencana titik tidak
+        // melebar menutup vektor/pola (permintaan operator — label rapih &
+        // tetap terbaca). Baris digabung <br> (nowrap CSS tetap berhenti di <br>).
+        const labelLines = splitPointLabelLines(m.label);
+        const twoLine = labelLines.length > 1;
         const tooltip = L.tooltip({
           permanent: true,
           direction: 'center',
-          className: 'sar-point-label',
+          className: `sar-point-label${twoLine ? ' multiline' : ''}`,
           opacity: 1,
           interactive: false,
         })
           // Tooltip wajib punya latlng sebelum addTo — tanpa ini DivOverlay
           // memproyeksikan _latlng undefined dan merusak peta.
           .setLatLng(m.position)
-          .setContent(escapeHtml(m.label));
+          .setContent(labelLines.map(escapeHtml).join('<br>'));
         tooltip.addTo(map);
         pointLabels.push(tooltip);
-        labelCandidates.push({ marker, tooltip, text: m.label, preferred: m.labelDirection });
+        labelCandidates.push({ marker, tooltip, lines: labelLines, preferred: m.labelDirection });
       }
       marker.bindPopup(
         `<b>${escapeHtml(m.label)}</b><br/>${formatDMS(m.position.lat, false)}, ${formatDMS(m.position.lng, true)}`,
@@ -1772,13 +1785,21 @@ export default function SeaMap({
     // overlays so nearby markers can spread their captions around the point
     // cluster instead of stacking in the same pixel location.
     const placeLabels = () => {
-      if (!map.getContainer().isConnected || labelCandidates.length === 0) return;
+      if (!map.getContainer().isConnected || labelCandidates.length === 0) {
+        // Tanpa kandidat label, kotak lama wajib dibuang — label garis tidak
+        // menghindar kotak yang sudah tidak ada.
+        pointLabelRectsRef.current = [];
+        return;
+      }
       const size = map.getSize();
       const placed: Array<{ left: number; top: number; right: number; bottom: number }> = [];
       for (const item of labelCandidates) {
         const point = map.latLngToContainerPoint(item.marker.getLatLng());
-        const width = Math.min(size.x - 12, Math.max(44, item.text.length * 6.5 + 18));
-        const height = 24;
+        // Kotak label dari BARIS nyata (2 baris → lebar baris terpanjang,
+        // tinggi 2× — label panjang tidak melebar menutupi vektor).
+        const maxChars = Math.max(...item.lines.map((line) => line.length));
+        const width = Math.min(size.x - 12, Math.max(44, maxChars * 6.5 + 18));
+        const height = item.lines.length > 1 ? 36 : 24;
         const margin = 12;
         const candidates = [
           { direction: 'top' as const, left: point.x - width / 2, top: point.y - height - margin },
@@ -1810,6 +1831,13 @@ export default function SeaMap({
         placed.push(rect);
         item.tooltip.setLatLng(map.containerPointToLatLng(L.point(rect.left + width / 2, rect.top + height / 2)));
       }
+      // Simpan kotak terpasang — label garis (pass berikutnya) memakainya
+      // sebagai penghalang agar TIDAK menumpuk label titik (permintaan
+      // operator: arah vektor/bentuk area & pola tetap terlihat).
+      pointLabelRectsRef.current = placed;
+      // Render ulang garis setelah label titik berpindah — label garis dihitung
+      // ulang menghindari kotak label titik yang baru.
+      lineRedrawRef.current?.();
     };
     map.on('zoomend moveend resize', placeLabels);
     requestAnimationFrame(placeLabels);
@@ -1818,6 +1846,7 @@ export default function SeaMap({
       map.off('zoomend moveend resize', placeLabels);
       for (const label of pointLabels) map.removeLayer(label);
       if (layersRef.current.pointLabels === pointLabels) layersRef.current.pointLabels = [];
+      pointLabelRectsRef.current = [];
     };
   }, [markers]);
 
@@ -1839,6 +1868,32 @@ export default function SeaMap({
           b: map.latLngToLayerPoint([l.to.lat, l.to.lng]),
         }));
 
+      // PENGHALANG STATIS untuk label garis (anti-bertumpuk lintas jenis
+      // label — permintaan operator: label rapih namun arah vektor, bentuk
+      // search area & search pattern tetap terlihat):
+      //  (a) kotak label TITIK terpasang (ruang kontainer → layer),
+      //  (b) ikon marker (±20px) agar label garis tidak menutup titik,
+      //  (c) kotak label POLIGON (label area di pusat bounds).
+      const staticObstacles: BoxObstacle[] = [];
+      for (const rect of pointLabelRectsRef.current) {
+        const c = map.containerPointToLayerPoint(L.point(rect.left + (rect.right - rect.left) / 2, rect.top + (rect.bottom - rect.top) / 2));
+        staticObstacles.push({ x: c.x, y: c.y, w: rect.right - rect.left, h: rect.bottom - rect.top });
+      }
+      for (const m of markers) {
+        if (!Number.isFinite(m.position?.lat) || !Number.isFinite(m.position?.lng)) continue;
+        const p = map.latLngToLayerPoint([m.position.lat, m.position.lng]);
+        staticObstacles.push({ x: p.x, y: p.y, w: 20, h: 20 });
+      }
+      for (const poly of polygons) {
+        if (!poly.label || !poly.points?.length) continue;
+        const center = poly.points.reduce(
+          (acc, pt, _i, arr) => ({ lat: acc.lat + pt.lat / arr.length, lng: acc.lng + pt.lng / arr.length }),
+          { lat: 0, lng: 0 },
+        );
+        const p = map.latLngToLayerPoint([center.lat, center.lng]);
+        staticObstacles.push({ x: p.x, y: p.y, w: Math.max(44, poly.label.length * 6.5 + 18), h: 20 });
+      }
+
       // Label garis: dirotasi mengikuti bearing garis di ruang layar; label
       // garis pendek digeser agar tidak menutupi garis/label lain.
       const fontSizeOf = (l: MapLine) => (l.labelClassName === 'sar-pattern-label' ? 10 : 11);
@@ -1847,6 +1902,8 @@ export default function SeaMap({
         .map((s, idx) => ({ s, idx }))
         .filter(({ s }) => !!s.line.label);
       if (labeled.length > 0) {
+        // Label garis panjang → maks 2 baris (splitLabelLines) — lencana
+        // rotasi tidak memanjang menutupi kaki pola lain.
         const items = labeled.map(({ s, idx }) => ({
           id: String(idx),
           x1: s.a.x,
@@ -1854,6 +1911,7 @@ export default function SeaMap({
           x2: s.b.x,
           y2: s.b.y,
           label: s.line.label as string,
+          lines: splitLabelLines(s.line.label as string),
         }));
         const obstacleSegments = pxSegs.map((s, idx) => ({
           id: String(idx),
@@ -1868,6 +1926,7 @@ export default function SeaMap({
           minPad: 3,
           padX: 6,
           obstacleSegments,
+          staticObstacles,
           sceneCenter: { x: centerPx.x, y: centerPx.y },
         })) {
           placements.set(Number(pl.id), pl);
@@ -1918,7 +1977,12 @@ export default function SeaMap({
         if (l.label && pl) {
           const fontSize = fontSizeOf(l);
           const isPattern = l.labelClassName === 'sar-pattern-label';
-          const escaped = l.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          // Dua baris (splitLabelLines) → <br> di dalam span ber-nowrap —
+          // lencana rotasi kompak, tidak memanjang menutup kaki pola lain.
+          const labelLines = splitLabelLines(l.label);
+          const escaped = labelLines
+            .map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+            .join('<br>');
           const centerLL = map.layerPointToLatLng([pl.x, pl.y]);
           const icon = L.divIcon({
             className: 'sar-line-label-rot',
@@ -1926,7 +1990,7 @@ export default function SeaMap({
             iconAnchor: [0, 0],
             html:
               `<div class="sar-line-label-inner">` +
-              `<span class="sar-line-label-text${isPattern ? ' pattern' : ''}" ` +
+              `<span class="sar-line-label-text${isPattern ? ' pattern' : ''}${labelLines.length > 1 ? ' multiline' : ''}" ` +
               `style="transform:rotate(${pl.angleDeg}deg);border-left:3px solid ${l.color};font-size:${fontSize}px">` +
               `${escaped}</span></div>`,
           });
@@ -1936,11 +2000,15 @@ export default function SeaMap({
     };
 
     drawLines();
+    // Dipanggil juga oleh pass label titik (placeLabels) — setelah kotak label
+    // titik berpindah, label garis dihitung ulang menghindarinya.
+    lineRedrawRef.current = drawLines;
     map.on('zoomend', drawLines);
     return () => {
       map.off('zoomend', drawLines);
+      if (lineRedrawRef.current === drawLines) lineRedrawRef.current = null;
     };
-  }, [lines]);
+  }, [lines, markers, polygons]);
 
   // ---- Draw polygons (search areas) ----
   useEffect(() => {

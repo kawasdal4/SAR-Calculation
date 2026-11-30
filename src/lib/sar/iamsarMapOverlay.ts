@@ -98,6 +98,54 @@ export interface IamsarMapCircle {
   source?: string;
 }
 
+export interface IamsarMapSru {
+  /** Identitas SRU (call sign / nama aset). */
+  name: string;
+  /** Designation sub-area (A-1/A-2/…) bila ada. */
+  subAreaId?: string;
+  /** Kode pola (PS/CS/…) bila ada. */
+  code?: string;
+  /** Commencement Search Point — geometri rencana. */
+  csp: LatLng | null;
+  /** Titik keluar pola — geometri rencana. */
+  exit: LatLng | null;
+}
+
+/** Label sudut kotak search area: A–D searah jarum jam mulai barat laut. */
+export function labelSearchAreaCorners(corners: LatLng[]): Array<{ label: string; pos: LatLng }> {
+  if (corners.length === 0) return [];
+  const center = corners.reduce(
+    (acc, p, _i, arr) => ({ lat: acc.lat + p.lat / arr.length, lng: acc.lng + p.lng / arr.length }),
+    { lat: 0, lng: 0 },
+  );
+  const pts = corners.map((pos) => ({
+    pos,
+    // 0° = utara, berputar searah jarum jam (timur 90°) — arah mata angin.
+    angle: (Math.atan2(pos.lng - center.lng, pos.lat - center.lat) * 180 / Math.PI + 360) % 360,
+  })).sort((a, b) => a.angle - b.angle);
+  // Mulai dari yang paling dekat barat laut (315°): A = NW, B = NE, C = SE, D = SW.
+  const nwIdx = pts.reduce((best, p, i) => (Math.abs(p.angle - 315) < Math.abs(pts[best].angle - 315) ? i : best), 0);
+  const ordered = [...pts.slice(nwIdx), ...pts.slice(0, nwIdx)];
+  return ordered.map((p, i) => ({ label: String.fromCharCode(65 + i), pos: p.pos }));
+}
+
+/**
+ * Data kotak koordinat peta (layar penuh + cetak) dari overlay peta IAMSAR:
+ * LKP, Datum L/R, sudut A–D search area, CSP & Exit tiap SRU. Struktur =
+ * ScanPrintBoxData (satu sumber dengan cetakan peta hasil scan).
+ */
+export function buildIamsarCoordBoxData(overlay: IamsarMapOverlay): ScanPrintBoxData {
+  const sruName = (sru: IamsarMapSru) => (sru.subAreaId ? `${sru.name} (${sru.subAreaId})` : sru.name);
+  return {
+    lkp: overlay.lkp,
+    datumLeft: overlay.datumLeft,
+    datumRight: overlay.datumRight,
+    corners: labelSearchAreaCorners(overlay.searchArea?.corners ?? []),
+    sruCsp: overlay.srus.filter((sru) => sru.csp !== null).map((sru) => ({ sru: sruName(sru), pos: sru.csp })),
+    sruExit: overlay.srus.filter((sru) => sru.exit !== null).map((sru) => ({ sru: sruName(sru), pos: sru.exit })),
+  };
+}
+
 export interface IamsarMapOverlay {
   /** Pusat tampilan yang disarankan (LKP/datum). */
   center: LatLng | null;
@@ -116,6 +164,9 @@ export interface IamsarMapOverlay {
   lines: IamsarMapLine[];
   polygons: IamsarMapPolygon[];
   circles: IamsarMapCircle[];
+  /** CSP & Exit point per SRU (pola tunggal + multi-unit) — dipakai kotak
+   *  koordinat layar penuh & cetak peta (permintaan operator). */
+  srus: IamsarMapSru[];
   /** Vektor ADW untuk UPS (B.8/B.9/B.11/B.12). */
   aero: IamsarAeroPlot;
   /** Pesan data yang belum lengkap (bukan error). */
@@ -175,6 +226,7 @@ import {
   IAMSAR_TRANSIT_COLOR_BACK,
   IAMSAR_TRANSIT_COLOR_GO,
 } from '@/methods/iamsar/decisionAutoFill';
+import type { ScanPrintBoxData } from '@/lib/sar/scanPrint';
 
 function pushTransitLine(
   lines: IamsarMapLine[],
@@ -397,6 +449,7 @@ export function buildIamsarMapOverlay(
   const lines: IamsarMapLine[] = [];
   const polygons: IamsarMapPolygon[] = [];
   const circles: IamsarMapCircle[] = [];
+  const srus: IamsarMapSru[] = [];
 
   if (lkp) {
     markers.push({
@@ -770,6 +823,7 @@ export function buildIamsarMapOverlay(
         if (unit && unit.homeBasePos) {
           const unitName = unit.name || unit.id;
           const goSpeedKts = unit.transitSpeedKts;
+          srus.push({ name: unitName, csp: patternPoints.csp, exit: patternPoints.exit });
           pushTransitLine(lines, markers, 'Tr Go', unitName, unit.homeBasePos, patternPoints.csp, goSpeedKts);
           pushTransitLine(lines, markers, 'Tr Back', unitName, patternPoints.exit, unit.homeBasePos, goSpeedKts);
         }
@@ -796,7 +850,12 @@ export function buildIamsarMapOverlay(
         const label = `${plan.callSign || asset.name || asset.id} · ${plan.subAreaId} · ${plan.code}`;
         if (points.csp) markers.push({ position: points.csp, label: `${label} · CSP`, showLabel: true, color, isStart: true, source: 'Alokasi Aset SRU · geometry engine IAMSAR' });
         if (points.exit) markers.push({ position: points.exit, label: `${label} · Exit`, showLabel: true, color, source: 'Alokasi Aset SRU · waypoint akhir / override planner' });
-        geometry.result?.segments.forEach((segment) => lines.push({ from: segment.from, to: segment.to, color, weight: 2, label: `${label} · leg ${segment.legIndex}`, source: `Search Pattern ${plan.code} · S ${eff.sNm ?? '—'} NM` }));
+        srus.push({ name: plan.callSign || asset.name || asset.id, subAreaId: plan.subAreaId, code: plan.code, csp: points.csp, exit: points.exit });
+        // Label kaki pola ringkas "sub-area · leg N" (identitas SRU sudah pada
+        // marker CSP/Exit & label sub-area) — label panjang per kaki membuat
+        // lencana bertumpuk menutup arah vektor/bentuk pola (permintaan
+        // operator: label rapih namun pola tetap terlihat).
+        geometry.result?.segments.forEach((segment) => lines.push({ from: segment.from, to: segment.to, color, weight: 2, label: `${plan.subAreaId} · leg ${segment.legIndex}`, source: `Search Pattern ${plan.code} · S ${eff.sNm ?? '—'} NM` }));
         // RUTE TRANSIT per SRU (garis putus-putus) — Tr Go = Departure → CSP,
         // Tr Back = Exit → Return; fallback titik/kecepatan = pangkalan &
         // V jelajah lembar Alokasi Aset (tanpa nilai → tanpa garis).
@@ -819,7 +878,7 @@ export function buildIamsarMapOverlay(
             upsDirect(upsDirect(plan.center, b + 180, hL), b + 270, hW),
             upsDirect(upsDirect(plan.center, b + 270, hW), b, hL),
           ];
-          polygons.push({ points: corners, color, fillColor: color, fillOpacity: 0.06, label: `${label} · planned sub-area`, designation: plan.subAreaId, facility: asset.name, source: 'Search Pattern worksheet · dimensi/orientasi planner' });
+          polygons.push({ points: corners, color, fillColor: color, fillOpacity: 0.06, label: `${plan.subAreaId} · planned sub-area`, designation: plan.subAreaId, facility: asset.name, source: 'Search Pattern worksheet · dimensi/orientasi planner' });
         }
       });
       if (group.method === 'csc') {
@@ -865,6 +924,7 @@ export function buildIamsarMapOverlay(
     lines,
     polygons,
     circles,
+    srus,
     aero,
     warnings,
     notes,
