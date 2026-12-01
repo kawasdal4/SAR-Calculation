@@ -64,6 +64,9 @@ interface LaidItem {
   key: string;
   cx: number;
   baselineSvgY: number;
+  /** Tengah vertikal band baris (svgY) — bila kotak membawa `yt`, baseline
+   *  dihitung dari sini (teks di TENGAH band, buhan menempel garis bawah). */
+  centerSvgY?: number;
   /** Baseline entri kedua (secondary — ADW parachute) bila ada. */
   baseline2SvgY?: number;
   text: string;
@@ -131,6 +134,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           key: v.id,
           cx: (b.x0 + b.x1) / 2,
           baselineSvgY: pageSize.h - b.y - FILL_BASELINE_OFFSET,
+          centerSvgY: typeof b.yt === 'number' ? pageSize.h - (b.y + b.yt) / 2 : undefined,
           text,
           box: b,
           fitSize: fit,
@@ -301,6 +305,11 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                   const clickable = Boolean(it.request);
                   const primarySize = it.subMin ? it.fitSize : uniformSize;
                   const secondarySize = Math.max(FILL_FONT_ABS_MIN, primarySize * 0.62);
+                  // Band tengah (kotak ber-`yt`): baseline = tengah band + 0.35×size
+                  // (optikal) — teks persis di tengah vertikal baris tabel.
+                  const baselineY = it.centerSvgY !== undefined
+                    ? it.centerSvgY + primarySize * 0.35
+                    : it.baselineSvgY - (it.text2 ? primarySize * 0.35 : 0);
                   return (
                     <g
                       key={it.key}
@@ -314,7 +323,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       <title>{`${it.label}${it.text2 ? ` — entri 2: ${it.label2}` : ''}${clickable ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : ''}`}</title>
                       <text
                         x={it.cx}
-                        y={it.baselineSvgY - (it.text2 ? primarySize * 0.35 : 0)}
+                        y={baselineY}
                         textAnchor="middle"
                         fontSize={primarySize}
                         fontWeight={700}
@@ -328,7 +337,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       {it.text2 && (
                         <text
                           x={it.cx}
-                          y={it.baselineSvgY + secondarySize * 0.95}
+                          y={baselineY + secondarySize * 1.15}
                           textAnchor="middle"
                           fontSize={secondarySize}
                           fontWeight={700}
@@ -341,7 +350,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       {/* Area klik selebar kotak — menutupi teks */}
                       <rect
                         x={it.box.x0}
-                        y={it.baselineSvgY - primarySize - 2}
+                        y={baselineY - primarySize - 2}
                         width={Math.max(14, it.box.x1 - it.box.x0)}
                         height={primarySize + (it.text2 ? secondarySize * 1.9 : 6)}
                         fill="transparent"

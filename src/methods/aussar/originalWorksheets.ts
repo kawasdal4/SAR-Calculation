@@ -555,6 +555,7 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-object', label: 'Search Object', x: 80, y: 16.4, box: 'hdr-object', display: targetMeta?.label ?? '' });
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM)', x: 16, y: 20.2, box: 'hdr-visibility', display: visLabel ?? '' });
   values.push({ id: 'hdr-wind', label: 'Wind (kts)', x: 33, y: 20.2, box: 'hdr-wind', display: ctx.windKts ? `${Math.round(ctx.windKts)}` : '' });
+  values.push({ id: 'hdr-hours', label: 'Total Search Hours Available at 120 KTS (V)', x: 40, y: 59.8, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   return values;
 }
 
@@ -755,6 +756,7 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
   });
   values.push({ id: 'hdr-wind', label: 'Wind (kts) — header lembar', x: 44, y: 18.2, box: 'hdr-wind', display: ctx.windKts || ctx.caseWindKts ? `${Math.round(ctx.windKts || ctx.caseWindKts || 0)}` : '' });
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM) — header lembar', x: 30, y: 18.0, box: 'hdr-visibility', display: ctx.visibilityKm || '' });
+  values.push({ id: 'hdr-hours', label: 'Total Search Hours Available — (dari Worksheet No.7)', x: 30, y: 46.0, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   return values;
 }
 
