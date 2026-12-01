@@ -78,6 +78,18 @@ import SearchPlanWorksheet, {
 import type { Ws1Derived, Ws1Measured } from '@/components/sar/worksheets/Worksheet1';
 import CaseManager from '@/components/sar/CaseManager';
 import AusSarManualDialog from '@/components/sar/AusSarManualDialog';
+import AusSarOriginalWorksheet from '@/components/sar/AusSarOriginalWorksheet';
+import {
+  buildAwaOverlays,
+  buildAdwOverlays,
+  buildAswOverlays,
+  buildWs1Overlays,
+  buildWs2Overlays,
+  buildWs3Overlays,
+  buildWs4Overlays,
+  buildWs8Overlays,
+  buildEstOverlays,
+} from '@/methods/aussar/originalWorksheets';
 import IamsarManualDialog from '@/components/sar/IamsarManualDialog';
 import IamsarDecisionCenter from '@/components/sar/iamsarForm/IamsarDecisionCenter';
 import IamsarErrorBoundary from '@/components/sar/iamsarForm/IamsarErrorBoundary';
@@ -3952,6 +3964,15 @@ export default function Home() {
 
             {/* TAB 1: AWA + MANEUVERING BOARD */}
             <TabsContent value="awa" key={`awa-tab-${caseVersion}-${tabClearVersions.awa ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="awa"
+                values={buildAwaOverlays({
+                  observations: awaObservations,
+                  awaDirFrom: awa.aswDirFrom,
+                  awaSpeed: awa.aswSpeed,
+                  awaValid: awa.isValid,
+                })}
+              />
               <AWAWorksheet
                 key={`awa-${caseVersion}`}
                 onDataChange={setAwaWorksheet}
@@ -3981,6 +4002,47 @@ export default function Home() {
 
             {/* TAB 2: AERONAUTICAL DRIFT WORKSHEET (ADW) -> PRODUCES LKP */}
             <TabsContent value="aero" key={`aero-tab-${caseVersion}-${tabClearVersions.aero ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="adw"
+                values={buildAdwOverlays({
+                  aircraft: aeroResults?.positionValid && aeroResults.aircraftActive
+                    ? {
+                      incidentPos: aeroResults.incidentPos,
+                      altLossFt: aeroResults.aircraftAltLossFt,
+                      rateOfDescent: aeroResults.aircraftRateOfDescentFtMin,
+                      timeOfDescentMin: aeroResults.aircraftTimeOfDescentMin,
+                      glideDistanceNm: aeroResults.aircraftGlideDistanceNm,
+                      glideDir: aeroResults.aircraftGlideVector?.dir ?? null,
+                      windDir: aeroResults.aircraftWindVector?.dir ?? null,
+                      windDisplacementNm: aeroResults.aircraftWindDisplacementNm,
+                      displacementDir: aeroResults.aircraftGlideDisplacementVector?.dir ?? null,
+                      displacementNm: aeroResults.aircraftGlideDisplacementVector?.mag ?? null,
+                      descentHeading: aeroResults.aircraftDescentHeadingTrueDeg,
+                      awaDir: awa.aswDirFrom,
+                      awaSpeed: awa.aswSpeed,
+                      landingPos: aeroResults.landingPos,
+                    }
+                    : null,
+                  parachute: aeroResults?.positionValid && aeroResults.parachuteActive
+                    ? {
+                      incidentPos: aeroResults.incidentPos,
+                      altLossFt: aeroResults.parachuteAltLossFt,
+                      rateOfDescent: aeroResults.parachuteRateOfDescentFtMin,
+                      timeOfDescentMin: aeroResults.parachuteTimeOfDescentMin,
+                      glideDistanceNm: aeroResults.parachuteGlideDistanceNm,
+                      glideDir: aeroResults.parachuteGlideVector?.dir ?? null,
+                      windDir: aeroResults.parachuteWindVector?.dir ?? null,
+                      windDisplacementNm: aeroResults.parachuteWindDisplacementNm,
+                      displacementDir: aeroResults.parachuteDisplacementVector?.dir ?? null,
+                      displacementNm: aeroResults.parachuteDisplacementVector?.mag ?? null,
+                      descentHeading: aeroResults.parachuteDescentHeadingTrueDeg,
+                      awaDir: awa.aswDirFrom,
+                      awaSpeed: awa.aswSpeed,
+                      landingPos: aeroResults.landingPos,
+                    }
+                    : null,
+                })}
+              />
               <div className="bg-sky-50 border border-sky-200 rounded-lg p-3 text-xs flex flex-wrap items-center justify-between gap-2 print:hidden">
                 <div className="flex items-center gap-2">
                   <Plane className="h-5 w-5 text-sky-700" />
@@ -4079,6 +4141,17 @@ export default function Home() {
 
             {/* TAB 3: ASW + VECTOR MANEUVERING BOARD */}
             <TabsContent value="asw" key={`asw-tab-${caseVersion}-${tabClearVersions.asw ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="asw"
+                values={buildAswOverlays({
+                  observations: aswState.observations,
+                  aswDirFrom: asw.aswDirFrom,
+                  aswSpeed: asw.aswSpeed,
+                  aswErr: asw.aswErr,
+                  aswdve: asw.aswdve,
+                  totalHours: asw.totalHours,
+                })}
+              />
               <ASWWorksheet
                 key={`asw-${caseVersion}`}
                 onDataChange={setAswLive}
@@ -4107,6 +4180,32 @@ export default function Home() {
 
             {/* TAB 4: WORKSHEET 1 (MARINE DATUM & SEARCH AREA AO) */}
             <TabsContent value="ws1" key={`ws1-tab-${caseVersion}-${tabClearVersions.ws1 ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="ws1"
+                values={buildWs1Overlays({
+                  lkp,
+                  totalHours: asw.totalHours,
+                  seaCurrentDir: datumData?.seaCurrent?.dir ?? null,
+                  seaCurrentSpeed: datumData?.seaCurrent?.mag ?? null,
+                  aswDirFrom: asw.aswDirFrom,
+                  aswSpeed: asw.aswSpeed,
+                  leewaySpeed: datumResults?.lw?.leewaySpeed ?? null,
+                  leewayDivLeft: datumResults?.lw?.lwLeftDir ?? null,
+                  leewayDivRight: datumResults?.lw?.lwRightDir ?? null,
+                  leewayObjectLabel: datumResults?.lw?.objectType?.label ?? null,
+                  dL: ws1Map?.dL ?? null,
+                  dR: ws1Map?.dR ?? null,
+                  deL: ws1Map?.deL ?? null,
+                  deR: ws1Map?.deR ?? null,
+                  De: datumResults?.De ?? ws1Map?.De ?? null,
+                  xErr: datumResults?.X ?? null,
+                  yErr: datumResults?.Y ?? null,
+                  E: datumResults?.E ?? null,
+                  fs: worksheet1Fs ?? null,
+                  R: datumResults?.E != null && worksheet1Fs ? Math.ceil(datumResults.E * worksheet1Fs) : null,
+                  Ao: ws1Ao ?? null,
+                })}
+              />
               <Worksheet1
                 key={`ws1-${caseVersion}`}
                 lkp={lkp}
@@ -4184,6 +4283,30 @@ export default function Home() {
 
             {/* TAB 5: WORKSHEET 2 (LEEWAY DIVERGENCE & SUB-AREA DECISION USING AO) */}
             <TabsContent value="ws2" key={`ws2-tab-${caseVersion}-${tabClearVersions.ws2 ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="ws2"
+                values={(() => {
+                  const activeWs2 = ws2Sheets.find((s) => s.key === shownWs2Key) ?? ws2Sheets[0];
+                  return buildWs2Overlays({
+                    platform: activeWs2?.data.searchPlatform ?? '',
+                    tasKts: activeWs2?.data.searchTas,
+                    target: activeWs2?.data.searchObject ?? '',
+                    visibilityIndex: activeWs2?.data.visibilityIndex,
+                    windKts: asw.aswSpeed,
+                    caseWindKts: activeWs2?.data.caseWindSpeed,
+                    caseWaveHeightM: activeWs2?.data.caseWaveHeightM,
+                    fatigue: activeWs2?.data.isFatigue ?? '',
+                    searchNumber: activeWs2?.data.searchNumber ?? caseSearchNumber,
+                    piwFlotationKnown: activeWs2?.data.piwFlotationKnown,
+                    areaAoNm2: ws1Ao,
+                    hoursAvailable: activeWs2?.data.hoursAvailable,
+                    fwOverride: activeWs2?.data.fwOverride,
+                    fsOverride: activeWs2?.data.fsOverride,
+                    wuOverrides: activeWs2?.data.wuOverrides,
+                    selectedHeight: activeWs2?.data.selectedHeight,
+                  });
+                })()}
+              />
               <WorksheetSheetBar
                 title="Lembar WS 2 — 1 SRU = 1 lembar"
                 sheets={ws2Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
@@ -4235,6 +4358,27 @@ export default function Home() {
 
             {/* TAB 6: WORKSHEET 8 (CUMULATIVE POSC USING AO) */}
             <TabsContent value="ws8" key={`ws8-tab-${caseVersion}-${tabClearVersions.ws8 ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="ws8"
+                values={(() => {
+                  const activeWs8 = ws8Sheets.find((s) => s.key === shownWs8Key) ?? ws8Sheets[0];
+                  return buildWs8Overlays({
+                    target: activeWs8?.data.searchObject ?? '',
+                    eyeHeight: activeWs8?.data.eyeHeight ?? '',
+                    visibilityKm: activeWs8?.data.visibilityKm ?? '',
+                    windKts: asw.aswSpeed || (datumData?.aswSpeed ?? 0),
+                    caseWindKts: activeWs8?.data.caseWindSpeed,
+                    caseWaveHeightM: activeWs8?.data.caseWaveHeightM,
+                    fatigue: activeWs8?.data.isFatigue ?? '',
+                    searchNumber: activeWs8?.data.searchNumber ?? caseSearchNumber,
+                    vesselSpeedKts: activeWs8?.data.vesselSpeedKts,
+                    areaAoNm2: ws1Ao,
+                    hoursAvailable: activeWs8?.data.hoursAvailable,
+                    fwOverride: activeWs8?.data.fwOverride,
+                    wuOverrides: activeWs8?.data.wuOverrides,
+                  });
+                })()}
+              />
               <WorksheetSheetBar
                 title="Lembar WS 8 — 1 SRU = 1 lembar"
                 sheets={ws8Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
@@ -4271,6 +4415,30 @@ export default function Home() {
                 Satu daftar aset (state `assets`) disaring per domain; perubahan pada
                 tab domain digabung kembali ke daftar utama. */}
             <TabsContent value="asset-allocation-udara" key={`assets-udara-tab-${caseVersion}-${tabClearVersions['asset-allocation-udara'] ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="est-air"
+                values={(() => {
+                  const firstAir = assetsByDomain.udara[0];
+                  if (!firstAir) return [];
+                  const calc = calculateSruAsset(firstAir, csp, exitPoint);
+                  return buildEstOverlays({
+                    air: true,
+                    sruName: firstAir.name,
+                    pic: firstAir.pic,
+                    enduranceMins: firstAir.enduranceHours * 60,
+                    transitSpeedKts: firstAir.transitSpeedKts,
+                    searchSpeedKts: firstAir.searchSpeedKts,
+                    transitGoMins: calc.transitGoHours * 60,
+                    transitBackMins: calc.transitBackHours * 60,
+                    totalTransitMins: calc.totalTransitHours * 60,
+                    tsfMins: calc.totalSafetyFuelMinutes,
+                    oseMins: calc.onSceneEnduranceMinutes,
+                    estHours: calc.effectiveSearchHours,
+                    sweepWidthNm: firstAir.sweepWidthNm,
+                    sweepAreaNm2: calc.sweepAreaNm2,
+                  });
+                })()}
+              />
               <AssetAllocationWorksheet
                 key={`assets-udara-${caseVersion}`}
                 domain="udara"
@@ -4300,6 +4468,30 @@ export default function Home() {
             </TabsContent>
 
             <TabsContent value="asset-allocation-laut" key={`assets-laut-tab-${caseVersion}-${tabClearVersions['asset-allocation-laut'] ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="est-maritime"
+                values={(() => {
+                  const firstMar = assetsByDomain.laut[0];
+                  if (!firstMar) return [];
+                  const calc = calculateSruAsset(firstMar, csp, exitPoint);
+                  return buildEstOverlays({
+                    air: false,
+                    sruName: firstMar.name,
+                    pic: firstMar.pic,
+                    enduranceMins: firstMar.enduranceHours * 60,
+                    transitSpeedKts: firstMar.transitSpeedKts,
+                    searchSpeedKts: firstMar.searchSpeedKts,
+                    transitGoMins: calc.transitGoHours * 60,
+                    transitBackMins: calc.transitBackHours * 60,
+                    totalTransitMins: calc.totalTransitHours * 60,
+                    tsfMins: calc.totalSafetyFuelMinutes,
+                    oseMins: calc.onSceneEnduranceMinutes,
+                    estHours: calc.effectiveSearchHours,
+                    sweepWidthNm: firstMar.sweepWidthNm,
+                    sweepAreaNm2: calc.sweepAreaNm2,
+                  });
+                })()}
+              />
               <AssetAllocationWorksheet
                 key={`assets-laut-${caseVersion}`}
                 domain="laut"
@@ -4801,6 +4993,25 @@ export default function Home() {
             {/* TAB: WORKSHEET 3 (LAND) — darat, berdiri sendiri dari WS 1 Datum:
                 input hanya dari data kasus (AI) / WS 4 / planner */}
             <TabsContent value="ws3" key={`ws3-tab-${caseVersion}-${tabClearVersions.ws3 ?? 0}`} className="mt-0 space-y-4">
+              <AusSarOriginalWorksheet
+                docId="ws3"
+                values={(() => {
+                  const activeWs3 = ws3Sheets.find((s) => s.key === shownWs3Key) ?? ws3Sheets[0];
+                  return buildWs3Overlays({
+                    platform: activeWs3?.data.searchPlatform ?? '',
+                    target: (activeWs3?.data.searchObject ?? '') as Parameters<typeof buildWs3Overlays>[0]['target'],
+                    visibilityKm: activeWs3?.data.visibilityKm,
+                    vegetation: activeWs3?.data.vegetationType,
+                    fatigue: (activeWs3?.data.isFatigue === true ? 'Yes' : activeWs3?.data.isFatigue === false ? 'No' : null),
+                    searchNumber: activeWs3?.data.searchNumber ?? caseSearchNumber ?? null,
+                    searchSpeedKts: activeWs3?.data.searchSpeedKts,
+                    areaA: ws4State?.searchAreaNm2 ?? activeWs3?.data.searchAreaNm2 ?? null,
+                    hoursAvailable: activeWs3?.data.hoursAvailable,
+                    fvOverride: activeWs3?.data.fvOverride,
+                    wuOverrides: activeWs3?.data.wuOverrides,
+                  });
+                })()}
+              />
               <WorksheetSheetBar
                 title="Lembar WS 3 — 1 SRU = 1 lembar"
                 sheets={ws3Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
@@ -4834,6 +5045,15 @@ export default function Home() {
                 dari data kasus hasil analisa AI (set_fields "ws4") / planner;
                 tidak ada prop dari Worksheet 1 Datum */}
             <TabsContent value="ws4" key={`ws4-tab-${caseVersion}-${tabClearVersions.ws4 ?? 0}`} className="mt-0">
+              <AusSarOriginalWorksheet
+                docId="ws4"
+                values={buildWs4Overlays({
+                  trList: ws4State?.trList,
+                  fixErrors: ws4State?.fixErrors,
+                  yNavError: ws4State?.yNavError,
+                  safetyFactor: ws4State?.safetyFactor,
+                })}
+              />
               <Worksheet4
                 key={`ws4-${caseVersion}`}
                 initialState={ws4State ?? undefined}

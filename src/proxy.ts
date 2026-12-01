@@ -80,6 +80,6 @@ export default async function proxy(req: NextRequest) {
 export const config = {
   // Hanya halaman — /api (auth di route handler), login, aset statis & build Next.
   matcher: [
-    '/((?!api|login|_next|images|icon|foe.jpg|logo-sar.png|favicon.ico).*)',
+    '/((?!api|login|_next|images|worksheets|icon|foe.jpg|logo-sar.png|favicon.ico).*)',
   ],
 };
