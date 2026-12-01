@@ -1203,7 +1203,7 @@ function UpsSheetView({
                 strokeWidth={seg.width * k + 10}
                 strokeLinecap="round"
                 opacity={0.85}
-                className="animate-pulse"
+                className="sar-vector-blink"
               />
             )}
             {seg.halo && (

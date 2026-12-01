@@ -3161,6 +3161,7 @@ export default function Home() {
         label: `WC - ${(datumData.useWindCurrent === false ? downwindDir : datumResults.wc.wcSet).toFixed(0)}°/${fmtMapNm(ws1Map ? distanceNm(ws1Map.P1, ws1Map.P2) : datumResults.wc.wcDrift * driftHours)} nm`,
       });
       list.push({
+        id: 'drift-left',
         from: p2,
         to: pointL,
         color: '#f97316',
@@ -3169,6 +3170,7 @@ export default function Home() {
         label: `LWL - ${datumData.lwLeftDir.toFixed(0)}°/${fmtMapNm(datumData.lwSpeed * driftHours)} nm`,
       });
       list.push({
+        id: 'drift-right',
         from: p2,
         to: pointR,
         color: '#ea580c',
@@ -3177,6 +3179,7 @@ export default function Home() {
         label: `LWR - ${datumData.lwRightDir.toFixed(0)}°/${fmtMapNm(datumData.lwSpeed * driftHours)} nm`,
       });
       list.push({
+        id: 'datum-sep',
         from: pointL,
         to: pointR,
         color: '#64748b',
@@ -3185,6 +3188,7 @@ export default function Home() {
         label: `L-R - ${fmtMapNm(distanceNm(pointL, pointR))} nm`,
       });
       list.push({
+        id: 'drift-left',
         from: lkpPoint,
         to: pointL,
         color: '#111827',
@@ -3192,6 +3196,7 @@ export default function Home() {
         label: `d(L) - ${bearingDeg(lkpPoint, pointL).toFixed(0)}°/${fmtMapNm(distanceNm(lkpPoint, pointL))} nm`,
       });
       list.push({
+        id: 'drift-right',
         from: lkpPoint,
         to: pointR,
         color: '#64748b',
@@ -3232,6 +3237,7 @@ export default function Home() {
       const { L, R, datumB, deL, deR, De, RUp } = ws1Map;
       if (deL > 0) {
         list.push({
+          id: 'drift-left',
           center: L,
           radiusNm: deL,
           color: '#f97316',
@@ -3244,6 +3250,7 @@ export default function Home() {
       }
       if (deR > 0) {
         list.push({
+          id: 'drift-right',
           center: R,
           radiusNm: deR,
           color: '#f97316',
@@ -3256,6 +3263,7 @@ export default function Home() {
       }
       if (De > 0) {
         list.push({
+          id: 'datum-sep',
           center: datumB,
           radiusNm: De,
           color: '#6b7280',
@@ -3530,24 +3538,41 @@ export default function Home() {
 
   const [blinkSource, setBlinkSource] = useState<{ target: string; vectorId: string; ts: number } | null>(null);
 
+  // Scroll ulang beberapa kali: konten tab tujuan baru di-mount TabsContent dan
+  // layoutnya masih tumbuh (render PDF/worksheet/MOBO) — scroll tunggal di 120 ms
+  // sering meleset karena target terdorong turun setelah scroll dijalankan.
+  const scrollToElementStable = useCallback((id: string) => {
+    const tryScroll = (attempt: number) => {
+      const el = document.getElementById(id);
+      if (!el) {
+        if (attempt < 10) window.setTimeout(() => tryScroll(attempt + 1), 200);
+        return;
+      }
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (attempt < 4) window.setTimeout(() => tryScroll(attempt + 1), 350);
+    };
+    tryScroll(0);
+  }, []);
+
   const handleNavigateSource = useCallback((req: SourceNavRequest) => {
     setBlinkSource({ target: req.target, vectorId: req.vectorId, ts: Date.now() });
     if (req.target === 'map') {
-      setActiveTab('peta-ups');
+      // Peta laut (Peta Laut & Alokasi Vektor) adalah aside DI BAWAH container
+      // worksheet — selalu ter-render pada profil AusSAR. Tab 'peta-ups' hanya
+      // punya konten di profil IAMSAR, jadi JANGAN pindah tab: cukup gulir ke
+      // kartu peta; garis/lingkaran tujuan ber-blink orange via highlightId.
+      scrollToElementStable('sar-main-map');
     } else if (req.target === 'ups') {
       setActiveTab('ups');
+      scrollToElementStable('ups-plotter');
     } else if (req.target === 'mobo-awa') {
       setActiveTab('awa');
-      window.setTimeout(() => {
-        document.getElementById('mobo-awa')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 120);
+      scrollToElementStable('mobo-awa');
     } else if (req.target === 'mobo-asw') {
       setActiveTab('asw');
-      window.setTimeout(() => {
-        document.getElementById('mobo-asw')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 120);
+      scrollToElementStable('mobo-asw');
     }
-  }, []);
+  }, [scrollToElementStable]);
 
   return (
     <TableRefContext.Provider value={openTableRef}>
@@ -4072,7 +4097,7 @@ export default function Home() {
                 incidentPos={aeroDraft?.incidentPos ?? loadedInitialState?.aero?.incidentPos ?? undefined}
                 authUserName={userName ?? undefined}
               />
-              <div className="print-companion-page">
+              <div className="print-companion-page" id="mobo-awa">
                 <ManeuveringBoard
                   key={`awa-mobo-${caseVersion}`}
                   printTargetId="mobo-awa"
@@ -4221,9 +4246,10 @@ export default function Home() {
                   />
                 </div>
               )}
-              <UPSPlotter
-                key={`ups-${caseVersion}`}
-                highlightVectorId={blinkSource?.target === 'ups' ? blinkSource.vectorId : null}
+              <div id="ups-plotter">
+                <UPSPlotter
+                  key={`ups-${caseVersion}`}
+                  highlightVectorId={blinkSource?.target === 'ups' ? blinkSource.vectorId : null}
                 lkp={lkp}
                 aeroIncidentPos={aeroResults?.positionValid ? aeroResults.incidentPos : undefined}
                 aeroEndGlidePos={aeroResults?.positionValid && aeroResults.aircraftActive ? aeroResults.aircraftEndGlidePos : undefined}
@@ -4239,7 +4265,8 @@ export default function Home() {
                 searchAreaLength={searchResults?.searchAreaLength}
                 searchAreaWidth={searchResults?.searchAreaWidth}
                 searchAreaOrientation={searchResults?.orientationDeg}
-              />
+                />
+              </div>
             </TabsContent>
 
             {/* TAB 3: ASW + VECTOR MANEUVERING BOARD */}
@@ -4275,7 +4302,7 @@ export default function Home() {
                 lkpPos={lkp}
                 authUserName={userName ?? undefined}
               />
-              <div className="print-companion-page">
+              <div className="print-companion-page" id="mobo-asw">
                 <ManeuveringBoard
                   key={`asw-mobo-${caseVersion}`}
                   printTargetId="mobo-asw"
@@ -5350,6 +5377,7 @@ export default function Home() {
               sehingga HANYA SATU peta laut yang muncul (permintaan operator). */}
           {!(activeProfile.id !== 'aussar' && activeTab === 'aero') && (
           <div
+            id="sar-main-map"
             ref={petaLautFsRef}
             className={`fs-target ${petaLautFullscreen ? 'flex flex-col' : ''}`}
           >
@@ -5516,6 +5544,9 @@ export default function Home() {
                     lines={lines}
                     polygons={polygons}
                     circles={circles}
+                    /* SourceNav worksheet asli → vektor hasil penggambaran peta
+                       (LWL/LWR, d(L)/d(R), L–R, de(L)/de(R)/De) blink orange. */
+                    highlightId={blinkSource?.target === 'map' ? blinkSource.vectorId : null}
                     height={petaLautFullscreen ? '100%' : '460px'}
                     pickMode={pickMode || pickSruMode || mainMapToolMode === 'drop'}
                     measureMode={mainMapToolMode === 'measure'}

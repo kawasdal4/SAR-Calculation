@@ -904,7 +904,7 @@ function MoboBoardView({
                   strokeWidth={(isResultant ? 16 : 14) * k}
                   strokeLinecap="round"
                   opacity={0.85}
-                  className="animate-pulse"
+                  className="sar-vector-blink"
                 />
               )}
               {/* White border shadow for high contrast */}

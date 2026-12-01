@@ -972,6 +972,24 @@
   background-color: #fef3c7 !important;
 }
 
+/* ===== SOURCE NAV — vektor tujuan blinking ORANGE LOOPING =====
+   Dipakai di empat target sourceNav worksheet asli AusSAR: garis/lingkaran
+   Leaflet (Peta — SeaMap), garis highlight SVG Maneuvering Board AWA/ASW,
+   dan garis segmen UPS (ADW → UPS). className menganimasi opacity elemen
+   SVG path secara terus-menerus — kedip tidak berhenti sampai state
+   blinkSource diganti klik lain (permintaan operator: looping, bukan 3x). */
+@keyframes sar-vector-blink {
+  0%, 100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.1;
+  }
+}
+.sar-vector-blink {
+  animation: sar-vector-blink 0.9s ease-in-out infinite;
+}
+
 /* ===== WORKSHEET TAB STRIP — chip ukuran alami.
    TabsTrigger shadcn membawa flex-1 + h-[calc(100%-1px)]; di dalam susunan
    flex bersarang (host flex → TabsList flex-col → baris flex-wrap) ini

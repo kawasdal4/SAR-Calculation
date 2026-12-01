@@ -58,6 +58,10 @@ export interface MapMarker {
 }
 
 export interface MapLine {
+  /** ID semantik untuk highlight sourceNav (mis. 'drift-left' | 'drift-right' |
+   *  'datum-sep') — vektor dengan id yang diklik di worksheet asli diberi
+   *  blink orange looping. */
+  id?: string;
   from: LatLng;
   to: LatLng;
   color: string;
@@ -78,6 +82,9 @@ export interface MapPolygon {
 }
 
 export interface MapCircle {
+  /** ID semantik untuk highlight sourceNav (mis. 'drift-left' = de(L),
+   *  'datum-sep' = De) — lingkaran dengan id yang diklik diberi blink orange. */
+  id?: string;
   center: LatLng;
   radiusNm: number;
   color: string;
@@ -110,6 +117,9 @@ export interface SeaMapProps {
   /** Zoom otomatis (Panduan Datum §5): ketika `key` berubah, peta fit ke
    *  bounds gabungan `points` + lingkaran `radiusNm` di sekitar datum. */
   autoFitTo?: { points: LatLng[]; radiusNm?: number; key: string };
+  /** ID garis/lingkaran yang di-blink orange looping (sourceNav dari worksheet
+   *  asli — nilai hasil penggambaran peta). null/undefined = tanpa blink. */
+  highlightId?: string | null;
 }
 
 function escapeHtml(value: string): string {
@@ -320,6 +330,7 @@ export default function SeaMap({
   preferenceKey,
   basemap = 'nautical',
   autoFitTo,
+  highlightId = null,
 }: SeaMapProps) {
   const mapDisclaimer = basemap === 'onc'
     ? 'Peta ONC referensi; bukan pengganti chart/produk aeronautika resmi.'
@@ -1935,6 +1946,7 @@ export default function SeaMap({
 
       pxSegs.forEach((s, idx) => {
         const l = s.line;
+        const isHighlighted = Boolean(highlightId && l.id && l.id === highlightId);
         L.polyline(
           [
             [l.from.lat, l.from.lng],
@@ -1947,6 +1959,24 @@ export default function SeaMap({
             dashArray: l.dashed ? '6 6' : undefined,
           },
         ).addTo(layer);
+        if (isHighlighted) {
+          // SourceNav: vektor tujuan — glow oranye BERKEDIP LOOPING di atas
+          // garis aslinya (warna garis tidak diubah agar tetap terbaca).
+          L.polyline(
+            [
+              [l.from.lat, l.from.lng],
+              [l.to.lat, l.to.lng],
+            ],
+            {
+              color: '#f97316',
+              weight: (l.weight ?? 2.5) + 9,
+              opacity: 0.9,
+              lineCap: 'round',
+              className: 'sar-vector-blink',
+              interactive: false,
+            },
+          ).addTo(layer);
+        }
         if (l.arrow) {
           const startPx = s.a;
           const endPx = s.b;
@@ -1967,9 +1997,10 @@ export default function SeaMap({
             anchorY + arrowLength * Math.sin(angle + Math.PI + spread),
           ]);
           L.polyline([[left.lat, left.lng], [anchor.lat, anchor.lng], [right.lat, right.lng]], {
-            color: l.color,
-            weight: l.weight ?? 2.5,
+            color: isHighlighted ? '#f97316' : l.color,
+            weight: (l.weight ?? 2.5) + (isHighlighted ? 2 : 0),
             opacity: l.opacity ?? 0.85,
+            className: isHighlighted ? 'sar-vector-blink' : undefined,
             interactive: false,
           }).addTo(layer);
         }
@@ -2008,7 +2039,7 @@ export default function SeaMap({
       map.off('zoomend', drawLines);
       if (lineRedrawRef.current === drawLines) lineRedrawRef.current = null;
     };
-  }, [lines, markers, polygons]);
+  }, [lines, markers, polygons, highlightId]);
 
   // ---- Draw polygons (search areas) ----
   useEffect(() => {
@@ -2045,6 +2076,7 @@ export default function SeaMap({
     circles.forEach((c) => {
       if (!Number.isFinite(c.center?.lat) || !Number.isFinite(c.center?.lng) || !Number.isFinite(c.radiusNm)) return;
       const radiusMeters = c.radiusNm * 1852;
+      const isHighlighted = Boolean(highlightId && c.id && c.id === highlightId);
       L.circle([c.center.lat, c.center.lng], {
         radius: radiusMeters,
         color: c.color,
@@ -2053,6 +2085,19 @@ export default function SeaMap({
         fillOpacity: c.fillOpacity ?? 0.08,
         dashArray: c.dashArray === null ? undefined : (c.dashArray ?? '3 3'),
       }).addTo(layer);
+      if (isHighlighted) {
+        // SourceNav: lingkaran tujuan (de(L)/de(R)/De) — cincin oranye
+        // BERKEDIP LOOPING mengelilingi lingkaran aslinya.
+        L.circle([c.center.lat, c.center.lng], {
+          radius: radiusMeters,
+          color: '#f97316',
+          weight: 5,
+          fill: false,
+          opacity: 0.9,
+          className: 'sar-vector-blink',
+          interactive: false,
+        }).addTo(layer);
+      }
       if (c.label) {
         L.tooltip({ permanent: false, direction: 'top', className: 'sar-circle-label' })
           .setContent(c.label)
@@ -2060,7 +2105,7 @@ export default function SeaMap({
           .addTo(layer);
       }
     });
-  }, [circles]);
+  }, [circles, highlightId]);
 
   // ---- Tampilan menu handlers ----
   const togglePref = (key: keyof ViewPrefs) => {
