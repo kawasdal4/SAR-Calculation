@@ -31,7 +31,8 @@ export function buildWs2Snapshot(input: Ws2FormInput): Record<string, string> {
   const searchTas = sheet.searchTas ?? 0;
   const searchObject = (sheet.searchObject ?? '') as W2Target | '';
   const visibilityIndex = sheet.visibilityIndex ?? -1;
-  const isFatigue = sheet.isFatigue ?? '';
+  // Fatigue default "No" (lingkaran di worksheet asli + Ff = 1.0) — editable.
+  const isFatigue = sheet.isFatigue ?? 'No';
   const piwFlotationKnown = sheet.piwFlotationKnown ?? false;
   const searchNumber = (sheet.searchNumber ?? 1) as SearchNumber | 0;
   const selectedHeight = sheet.selectedHeight ?? 0;

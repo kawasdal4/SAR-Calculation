@@ -1,6 +1,7 @@
 'use client';
 
 import { worksheetFilledDate } from '@/methods/aussar/originalWorksheets';
+import { normalizeWorksheetDate } from '@/lib/sar/dateFormat';
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Printer, CheckCircle2, ArrowRight } from 'lucide-react';
@@ -242,12 +243,16 @@ export default function AeronauticalDriftWorksheet({
 }: AeronauticalDriftWorksheetProps) {
   const [formData, setFormData] = useState<AeroDriftInput>(() => {
   const base: AeroDriftInput = {
-    caseTitle: '-',
-    caseNumber: '0',
+    // Default header dari soal kasus Diklat XL 2026 (PK-TAL ditching) — tetap
+    // EDITABLE; initialState (ekstraksi AI/kasus tersimpan) menimpa di bawah.
+    caseTitle: 'PK-TAL Rusak Mesin',
+    caseNumber: '01',
     // Tanggal worksheet diisi — default tanggal hari ini (format "19 Nov 2026").
     date: worksheetFilledDate(),
     plannerName: '-',
-    searchObject: '-',
+    // Objek pencarian default = pesawat soal (Cessna 208 ≈ 3.970 kg < 5.700 kg) —
+    // ditimpa pilihan kartu objek AI Asisten (mirror halaman) / isian planner.
+    searchObject: 'Aircraft < 5700 kg',
 
     incidentPos: initialLkp,
     // Format tanggal/waktu apa pun dari soal (mis. "17 Nov 2026 07.00 UTC")
@@ -288,6 +293,9 @@ export default function AeronauticalDriftWorksheet({
     awaGlideDirFrom: awaDirFrom,
     awaGlideSpeedKts: awaSpeedKts,
   };
+  // Normalisasi tanggal header (ISO/bulan panjang dari ekstraksi AI → "18 Nov 2026")
+  // SEBELUM dipakai konversi waktu Basarnas di bawahnya.
+  base.date = normalizeWorksheetDate(base.date) || base.date;
   // Normalisasi format waktu insiden (setelah spread initialState): format
   // tanggal/waktu apa pun dari soal → Basarnas MMDD.HHMM.
   if (base.incidentTime && base.incidentTime !== '-') {

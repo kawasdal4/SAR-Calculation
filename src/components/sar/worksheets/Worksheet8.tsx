@@ -85,12 +85,18 @@ export default function Worksheet8({
   const [plannerName, setPlannerName] = useState('-');
   const [searchDate, setSearchDate] = useState('-');
   // "Search Platform" = callsign kapal pemilik lembar (diisi AI Asisten dari
-  // analisis kasus; fallback sruName). Editable oleh planner (input dotted).
-  const [searchPlatform, setSearchPlatform] = useState(initialState?.searchPlatform ?? initialState?.sruName ?? '');
+  // analisis kasus; fallback sruName; default dari soal Diklat XL 2026:
+  // KN SAR Drupada). Editable oleh planner (input dotted).
+  const [searchPlatform, setSearchPlatform] = useState(
+    initialState?.searchPlatform ?? initialState?.sruName ?? 'KN SAR Drupada',
+  );
   const [eyeHeight, setEyeHeight] = useState<''|'8'|'14'|'MERSHIP'>(initialState?.eyeHeight ?? '');
-  const [searchObject, setSearchObject] = useState<W8Target|''>(initialState?.searchObject ?? '');
+  // Search object default dari soal kasus: life raft kapasitas 6 orang PK-TAL —
+  // disamakan dengan pilihan kartu objek AI Asisten (mirror halaman).
+  const [searchObject, setSearchObject] = useState<W8Target|''>(initialState?.searchObject ?? 'raft6');
   const [visibilityKm, setVisibilityKm] = useState(initialState?.visibilityKm ?? '');
-  const [isFatigue, setIsFatigue] = useState<''|'Yes'|'No'>(initialState?.isFatigue ?? '');
+  // Fatigue default "No" (Ff = 1.0) — editable; pilih "Yes" → Ff = 0.9.
+  const [isFatigue, setIsFatigue] = useState<''|'Yes'|'No'>(initialState?.isFatigue ?? 'No');
   // Search number default 1 (First search — kurva pertama Figure I-12);
   // sinkron dengan pilihan di Worksheet 1 (fs)/WS 2/WS 3.
   const [searchNumber, setSearchNumber] = useState<SearchNumber | 0>(initialState?.searchNumber ?? 1);

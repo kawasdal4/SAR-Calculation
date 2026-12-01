@@ -20,9 +20,12 @@ function fmtS(v: number): string {
 
 export function buildWs8Snapshot(input: Ws8FormInput): Record<string, string> {
   const sheet = input.sheet ?? {};
-  const searchObject = (sheet.searchObject ?? '') as W8Target | '';
+  // Search object default dari soal kasus Diklat XL 2026: life raft 6 orang —
+  // selaras default Worksheet8.tsx (nilai sheet/AI tetap menimpa).
+  const searchObject = (sheet.searchObject ?? 'raft6') as W8Target | '';
   const visibilityKm = sheet.visibilityKm ?? '';
-  const isFatigue = sheet.isFatigue ?? '';
+  // Fatigue default "No" (lingkaran worksheet asli + Ff = 1.0) — editable.
+  const isFatigue = sheet.isFatigue ?? 'No';
   const searchNumber = (sheet.searchNumber ?? 1) as SearchNumber | 0;
   const vesselSpeedKts = sheet.vesselSpeedKts ?? 0;
   const eyeHeight = sheet.eyeHeight ?? '';

@@ -38,7 +38,7 @@ import {
 } from './landTables';
 import { computeAWA, computeASW, parseAltitudeFt, type AWAObservation, type AWAResult, type ASWObservation } from '@/lib/sar/sarCalculations';
 import { formatDMS } from '@/lib/sar/coordFormat';
-import { formatHoursShort } from '@/lib/sar/dateFormat';
+import { formatHoursShort, formatDateShort } from '@/lib/sar/dateFormat';
 import { readFigureI12 } from './tables';
 
 // ---------------------------------------------------------------------------
@@ -210,11 +210,10 @@ interface WsHeaderCtx {
 
 const txt = (v?: string | null): string => (v && v.trim() !== '' ? v.trim() : '—');
 
-/** Format tanggal isian worksheet: "11 Nov 2026" / "06 Mar 2026". */
+/** Format tanggal isian worksheet: "11 Nov 2026" / "06 Mar 2026".
+ *  Bulan = TIGA huruf pertama (single source di lib/sar/dateFormat). */
 export function formatWorksheetDate(d: Date): string {
-  const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const hari = `${d.getDate()}`.padStart(2, '0');
-  return `${hari} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
+  return formatDateShort(d);
 }
 
 /** Tanggal worksheet diisi — stabil per sesi halaman (sekali capture). */

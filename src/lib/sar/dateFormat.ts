@@ -34,3 +34,28 @@ export function formatHoursShort(value: number | null | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '-';
   return String(Number(value.toFixed(2)));
 }
+
+/** Bulan tiga huruf untuk tanggal worksheet (Indonesia — "Des" Desember). */
+const MONTHS_3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/** Date → "17 Nov 2026" (bulan tiga huruf pertama — permintaan operator). */
+export function formatDateShort(d: Date): string {
+  const hari = `${d.getDate()}`.padStart(2, '0');
+  return `${hari} ${MONTHS_3[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/**
+ * Normalisasi tanggal dari sumber apa pun ke format header worksheet:
+ * ISO "2026-11-18" / "2026-11-18T07:00:00Z" → "18 Nov 2026";
+ * "18 November 2026" → "18 Nov 2026"; "18 Nov 2026" tetap apa adanya.
+ */
+export function normalizeWorksheetDate(value: string | null | undefined): string {
+  const raw = (value ?? '').trim();
+  if (!raw) return '';
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(raw);
+  if (iso) {
+    const d = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    if (!Number.isNaN(d.getTime())) return formatDateShort(d);
+  }
+  return toShortMonthDate(raw);
+}

@@ -98,7 +98,8 @@ export default function Worksheet2({
   const [searchTas, setSearchTas] = useState(initialState?.searchTas ?? 0);
   const [searchObject, setSearchObject] = useState<W2Target | ''>(initialState?.searchObject ?? '');
   const [visibilityIndex, setVisibilityIndex] = useState(initialState?.visibilityIndex ?? -1);
-  const [isFatigue, setIsFatigue] = useState<'' | 'Yes' | 'No'>(initialState?.isFatigue ?? '');
+  // Fatigue Factor default "No" (Ff = 1.0) — editable; pilih "Yes" → Ff = 0.9.
+  const [isFatigue, setIsFatigue] = useState<'' | 'Yes' | 'No'>(initialState?.isFatigue ?? 'No');
   const [piwFlotationKnown, setPiwFlotationKnown] = useState(initialState?.piwFlotationKnown ?? false);
   // Search number default 1 (First search — kurva pertama Figure I-12);
   // sinkron dengan pilihan di Worksheet 1 (fs)/WS 3/WS 8.
@@ -120,12 +121,13 @@ export default function Worksheet2({
   // Angin penentu header: mirror halaman dulu (statis segar antar tab),
   // fallback mirror Datum (isi 0 bila tab Datum belum pernah dibuka).
   const windKts = aswSpeedKts ?? datumData?.aswSpeed ?? 0;
-  // Header wind: prioritas angin dari soal kasus (analisa AI Asisten),
-  // fallback ke angin ASW bila kasus tidak menyebut angin permukaan.
-  const caseWindDirFrom = initialState?.caseWindDirFrom;
-  const caseWindSpeed = initialState?.caseWindSpeed;
+  // Header wind: prioritas angin dari soal kasus (analisa AI Asisten) — default
+  // dari soal Diklat XL 2026: 055°/20 kts (tabel asset SRU) — fallback ke angin
+  // ASW bila kasus lain tidak menyebut angin permukaan.
+  const caseWindDirFrom = initialState?.caseWindDirFrom ?? 55;
+  const caseWindSpeed = initialState?.caseWindSpeed ?? 20;
   const caseWaveHeightM = initialState?.caseWaveHeightM;
-  const hasCaseWind = caseWindDirFrom !== undefined || caseWindSpeed !== undefined;
+  const hasCaseWind = true;
   const headerWindDir = hasCaseWind ? (caseWindDirFrom ?? aswDirFrom) : aswDirFrom;
   const headerWindKts = hasCaseWind ? (caseWindSpeed ?? windKts) : windKts;
   const heights = [500, 1000, 1500, 2000];
@@ -300,8 +302,8 @@ export default function Worksheet2({
       searchNumber: searchNumber || undefined,
       selectedHeight: selectedHeight || undefined,
       hoursAvailable,
-      caseWindDirFrom: initialState?.caseWindDirFrom,
-      caseWindSpeed: initialState?.caseWindSpeed,
+      caseWindDirFrom: caseWindDirFrom,
+      caseWindSpeed: caseWindSpeed,
       caseWaveHeightM: initialState?.caseWaveHeightM,
       fwOverride,
       fsOverride,
@@ -310,8 +312,8 @@ export default function Worksheet2({
   }, [
     onStateChange, caseTitle, searchPlatform, searchTas, searchObject, visibilityIndex,
     isFatigue, piwFlotationKnown, searchNumber, selectedHeight, hoursAvailable,
-    initialState?.sruName, initialState?.caseWindDirFrom, initialState?.caseWindSpeed,
-    initialState?.caseWaveHeightM, fwOverride, fsOverride, wuOverrides,
+    caseWindDirFrom, caseWindSpeed,
+    initialState?.sruName, initialState?.caseWaveHeightM, fwOverride, fsOverride, wuOverrides,
   ]);
 
   // Option A: Whole Area at chosen height

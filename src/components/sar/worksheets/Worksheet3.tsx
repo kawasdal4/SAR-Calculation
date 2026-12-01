@@ -105,9 +105,16 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
   const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? '-');
   const [plannerName, setPlannerName] = useState('-');
   const [searchDate, setSearchDate] = useState('-');
-  const [searchObject, setSearchObject] = useState<LandSearchTarget | null>(asLandTarget(initialState?.searchObject));
-  const [visibilityKm, setVisibilityKm] = useState(asNumber(initialState?.visibilityKm));
-  const [vegetationType, setVegetationType] = useState<LandVegetation | null>(asVegetation(initialState?.vegetationType));
+  // Default dari soal kasus Diklat XL 2026 (editable): objek = pesawat
+  // Cessna 208 (< 5700 kg); MET visibility 10 km (soal, tabel SRU);
+  // vegetasi tidak disebut soal → kategori terdekat "under-15" (laut/pantai).
+  const [searchObject, setSearchObject] = useState<LandSearchTarget | null>(
+    asLandTarget(initialState?.searchObject) ?? 'aircraft-under-5700',
+  );
+  const [visibilityKm, setVisibilityKm] = useState(asNumber(initialState?.visibilityKm, 10));
+  const [vegetationType, setVegetationType] = useState<LandVegetation | null>(
+    asVegetation(initialState?.vegetationType) ?? 'under-15',
+  );
 
   // ===== MET visibility + vegetasi live (koordinat area cari) =====
   const [liveHeightFt, setLiveHeightFt] = useState<number>(LAND_SEARCH_HEIGHTS[1] ?? 1000);
@@ -194,7 +201,8 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
       setVegLiveLoading(false);
     }
   };
-  const [isFatigue, setIsFatigue] = useState<boolean | null>(initialState?.isFatigue ?? null);
+  // Fatigue default "No" (Ff = 1.0) — editable; pilih "Yes" → Ff = 0.9.
+  const [isFatigue, setIsFatigue] = useState<boolean | null>(initialState?.isFatigue ?? false);
   const [searchPlatform, setSearchPlatform] = useState<LandSearchPlatform | null>(initialState?.searchPlatform ?? null);
   // Search number default 1 (1st search — kurva pertama Figure I-12); sinkron
   // dengan pilihan di Worksheet 1 (fs)/WS 2/WS 8.

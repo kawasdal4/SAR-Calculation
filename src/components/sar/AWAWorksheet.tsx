@@ -1,6 +1,7 @@
 'use client';
 
 import { worksheetFilledDate } from '@/methods/aussar/originalWorksheets';
+import { normalizeWorksheetDate } from '@/lib/sar/dateFormat';
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, Trash2, Printer, CheckCircle2, Plane, Wind } from 'lucide-react';
@@ -24,6 +25,9 @@ export interface AWAInitialState {
   observations?: AWAObservation[];
   distressAltFt?: number;
   caseTitle?: string;
+  /** Nomor kasus & nomor datum header worksheet (default "01" — editable). */
+  caseNumber?: string;
+  datumNumber?: string;
   forecastSource?: string;
   forecastValidTime?: string;
   /** Planner's name — hasil ekstraksi AI atau isian manual (header worksheet). */
@@ -120,9 +124,13 @@ export default function AWAWorksheet({
   const [forecastSource, setForecastSource] = useState(initialState?.forecastSource ?? '');
   const [forecastValidTime, setForecastValidTime] = useState(initialState?.forecastValidTime ?? '');
 
-  const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? '-');
-  const [caseNumber, setCaseNumber] = useState('0');
-  const [searchDate, setSearchDate] = useState(initialState?.date || worksheetFilledDate());
+  // Default header dari soal kasus Diklat XL 2026 (PK-TAL ditching) — semua
+  // field tetap EDITABLE; nilai ekstraksi AI/isian planner menimpa default.
+  const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? 'PK-TAL Rusak Mesin');
+  const [caseNumber, setCaseNumber] = useState(initialState?.caseNumber ?? '01');
+  const [searchDate, setSearchDate] = useState(
+    () => normalizeWorksheetDate(initialState?.date) || worksheetFilledDate(),
+  );
   const [plannerName, setPlannerName] = useState(initialState?.plannerName || '-');
   // Planner's name default = nama akun yang login (arrive async — sinkronkan
   // hanya saat masih '-' agar nilai ekstraksi/isian manual tidak tertimpa).
@@ -131,7 +139,7 @@ export default function AWAWorksheet({
       setPlannerName((prev) => (prev === '-' ? authUserName : prev));
     }
   }, [authUserName]);
-  const [datumNumber, setDatumNumber] = useState('0');
+  const [datumNumber, setDatumNumber] = useState(initialState?.datumNumber ?? '01');
   // Search plan default 'A' (pencarian pertama) — sinkron antar AWA/ADW/ASW.
   const [searchPlanLocal, setSearchPlanLocal] = useState<'A' | 'B' | 'C' | ''>('A');
   const searchPlanActive = searchPlan ?? searchPlanLocal;

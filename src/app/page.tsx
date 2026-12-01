@@ -116,6 +116,8 @@ import {
   LEEWAY_OBJECT_TYPES,
 } from '@/lib/sar/sarCalculations';
 import type { SearchNumber } from '@/lib/sar/wscPodTables';
+import { W2_TARGET_OPTIONS, W8_TARGET_OPTIONS } from '@/methods/aussar/tables';
+import { LAND_SEARCH_TARGETS } from '@/methods/aussar/landTables';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { installPrintFooterListener } from '@/lib/sar/printFooter';
 import { computeDatumWs1, ws1DatumDtgUtc } from '@/lib/sar/datumWs1';
@@ -295,6 +297,18 @@ function normalizeLoadedSheets<T>(value: unknown, legacy: T | undefined): Array<
     }));
   if (sheets.length > 0) return sheets;
   return [{ key: 'default', label: 'SRU 1', assetId: null, data: (legacy ?? {}) as T }];
+}
+
+/** id pilihan Search object (kartu AI / WS2/WS3/WS8) → label terbaca untuk
+ *  header worksheet ADW (mis. 'raft6' → 'Raft 6 person'); nilai bebas lolos. */
+function searchObjectLabel(value: string): string {
+  const id = value.trim().toLowerCase();
+  return (
+    W2_TARGET_OPTIONS.find((option) => option.id === id)?.label ??
+    LAND_SEARCH_TARGETS.find((option) => option.id === id)?.label ??
+    W8_TARGET_OPTIONS.find((option) => option.id === id)?.label ??
+    value.trim()
+  );
 }
 
 /** Lembar baru: label dari nama aset bila terikat ke SRU, atau "SRU n" bila bebas. */
@@ -2340,6 +2354,31 @@ export default function Home() {
             }
           }
           saveIamsarFormStore(withIamsarStoreEdited({ ...current, values: linked }));
+        }
+        // Pilihan Search object di kartu AI Asisten → SAMAKAN ke seluruh
+        // worksheet ber-header object (WS2/WS3/WS8) + worksheet ADW
+        // (permintaan operator: "disamakan isinya dengan yang dipilih dari
+        // kartu pemilihan object"). Hanya lembar yang masih KOSONG yang diisi
+        // agar pilihan spesifik per lembar tidak tertimpa; id dipetakan ke
+        // label terbaca untuk header ADW.
+        const caseSearchObject = typeof values['searchObject'] === 'string' ? values['searchObject'].trim() : '';
+        if (caseSearchObject) {
+          const validW2 = W2_TARGET_OPTIONS.some((option) => option.id === caseSearchObject);
+          const validLand = LAND_SEARCH_TARGETS.some((option) => option.id === caseSearchObject);
+          const validW8 = W8_TARGET_OPTIONS.some((option) => option.id === caseSearchObject);
+          const fillEmpty = (current: string | undefined) => current || caseSearchObject;
+          if (validW2) setWs2Sheets((prev) => prev.map((sheet) => ({ ...sheet, data: { ...sheet.data, searchObject: fillEmpty(sheet.data.searchObject) as Worksheet2InitialState['searchObject'] } })));
+          if (validLand) setWs3Sheets((prev) => prev.map((sheet) => ({ ...sheet, data: { ...sheet.data, searchObject: fillEmpty(sheet.data.searchObject) } })));
+          if (validW8) setWs8Sheets((prev) => prev.map((sheet) => ({ ...sheet, data: { ...sheet.data, searchObject: fillEmpty(sheet.data.searchObject) as Worksheet8InitialState['searchObject'] } })));
+          const objectLabel = searchObjectLabel(caseSearchObject);
+          setAeroDraft((prev) => ({ ...(prev ?? {}), searchObject: prev?.searchObject && prev.searchObject !== '-' ? prev.searchObject : objectLabel }));
+          setLoadedInitialState((prev) => ({
+            ...prev,
+            aero: {
+              ...(prev?.aero ?? {}),
+              searchObject: prev?.aero?.searchObject && prev.aero.searchObject !== '-' ? prev.aero.searchObject : objectLabel,
+            },
+          }));
         }
         const setter = worksheet === 'ws2' ? setWs2Sheets : worksheet === 'ws3' ? setWs3Sheets : setWs8Sheets;
         setter((prev) => {

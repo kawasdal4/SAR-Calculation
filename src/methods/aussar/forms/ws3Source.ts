@@ -50,10 +50,13 @@ function asSearchNumber(value: unknown): SearchNumber | null {
 
 export function buildWs3Snapshot(input: Ws3FormInput): Record<string, string> {
   const sheet = input.sheet ?? {};
-  const searchObject = asLandTarget(sheet.searchObject);
-  const visibilityKm = asNumber(sheet.visibilityKm);
-  const vegetationType = asVegetation(sheet.vegetationType);
-  const isFatigue = typeof sheet.isFatigue === 'boolean' ? sheet.isFatigue : null;
+  // Default dari soal kasus Diklat XL 2026 — selaras default Worksheet3.tsx
+  // (pesawat < 5700 kg, MET visibility 10 km, vegetasi terdekat "under-15",
+  // Fatigue "No") — nilai sheet (ekstraksi AI/planner) tetap menimpa.
+  const searchObject = asLandTarget(sheet.searchObject) ?? 'aircraft-under-5700';
+  const visibilityKm = asNumber(sheet.visibilityKm, 10);
+  const vegetationType = asVegetation(sheet.vegetationType) ?? 'under-15';
+  const isFatigue = typeof sheet.isFatigue === 'boolean' ? sheet.isFatigue : false;
   const searchPlatform = sheet.searchPlatform ?? null;
   const searchNumber = asSearchNumber(sheet.searchNumber) ?? 1;
   const searchSpeed = asNumber(sheet.searchSpeedKts ?? sheet.searchTas);
