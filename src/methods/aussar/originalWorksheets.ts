@@ -62,6 +62,8 @@ export interface WorksheetOverlayValue {
   display: string;
   /** Rujukan tabel/kurva/figure — bila ada, chip bisa diklik → dialog Manual. */
   request?: OverlayTableRef;
+  /** Gambar lingkaran mengelilingi kotak (fs — lingkari angka tercetak). */
+  circle?: boolean;
   /** ENTRI KEDUA pada kotak yang sama (ADW: parachute glide setelah aircraft). */
   secondary?: boolean;
 }
@@ -512,6 +514,12 @@ function figI1Ref(source: string): OverlayTableRef {
   return { docId: 'appendix-i', page: 2, tableId: 'FIG-I-1', sourceLabel: source, currentValue: null, allowOverride: false };
 }
 
+/** Kunci kotak opsi fs tercetak (dilingkari) sesuai nilai fs. */
+function fsCircleBox(fs: number | null | undefined): string | undefined {
+  const map: Record<string, string> = { '1.1': 'fs-1.1', '1.6': 'fs-1.6', '2': 'fs-2.0', '2.3': 'fs-2.3', '2.5': 'fs-2.5' };
+  return fs != null ? map[String(fs)] : undefined;
+}
+
 export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
   const hours = ctx.totalHours ?? 0;
   const scDist = ctx.seaCurrentSpeed ? ctx.seaCurrentSpeed * hours : null;
@@ -546,6 +554,9 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     { id: 'lw-spd', label: 'Leeway speed — Multiplier × Wind Speed — knots', x: 42, y: 53.7, box: 'lw-spd', display: fmt(ctx.lwProduct, 3) },
     { id: 'lw-mod', label: 'Leeway speed — Modifier', x: 70, y: 49.0, box: 'lw-mod', display: fmt(ctx.lwMod, 2) },
     { id: 'lw-speed', label: 'Leeway speed hasil (knots)', x: 80, y: 49.0, box: 'lw-speed', display: fmt(ctx.lwSpeedFinal, 3) },
+    // Baris Leeway distance: (Leeway speed ___ x (a) ___ hrs = ___ nm)
+    { id: 'lw-dist-spd', label: 'Leeway distance — Leeway speed (knots)', x: 58, y: 56.0, box: 'lw-spd2', display: fmt(ctx.lwSpeedFinal, 2) },
+    { id: 'lw-dist-hours', label: 'Leeway distance — (a) hrs', x: 68, y: 56.0, box: 'lw-hours', display: formatHoursShort(hours) },
     { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 56.7, box: 'lw-dist', display: fmt(ctx.lwSpeedFinal ? ctx.lwSpeedFinal * hours : null, 1) },
     { id: 'distLR', label: 'Distance Left/Right (jarak L–R) nm', x: 32, y: 67.0, box: 'distLR', display: fmt(ctx.distLR, 1) },
     { id: 'lw-l', label: 'Leeway vector LW (L) — arah (°T)', x: 47, y: 50.1, box: 'lw-l', display: deg(ctx.leewayDivLeft) },
@@ -557,8 +568,10 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.8, box: 'de', display: fmt(ctx.De, 1) },
     { id: 'x-err', label: 'Distress craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 72.9, box: 'x-err', display: fmt(ctx.xErr, 1) },
     { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 75.7, box: 'y-err', display: fmt(ctx.yErr, 1) },
-    { id: 'e', label: 'Total probable error (E) = √(De² + x² + y²) nm', x: 46, y: 78.1, box: 'e', display: fmt(ctx.E, 1) },
-    { id: 'fs', label: 'Safety factor (fs) — circle one: 1.1 / 1.6 / 2.0 / 2.3 / 2.5', x: 30, y: 85.0, box: 'fs', display: fmt(ctx.fs, 1) },
+    // Jabarkan angka di rumus: √(De² + x² + y²) = hasil (permintaan operator).
+    { id: 'e', label: 'Total probable error (E) = √(De² + x² + y²) nm', x: 46, y: 78.1, box: 'e', display: ctx.E != null ? `√(${fmt(ctx.De, 2)}² + ${fmt(ctx.xErr, 1)}² + ${fmt(ctx.yErr, 1)}²) = ${fmt(ctx.E, 2)}` : '—' },
+    // Safety factor: JANGAN tulis angka — lingkari opsi tercetak di lembar.
+    { id: 'fs', label: 'Safety factor (fs) — lingkari pilihan tercetak', box: fsCircleBox(ctx.fs), display: '', circle: true },
     { id: 'r', label: 'Search radius (E × fs) nm', x: 46, y: 87.8, box: 'r', display: fmt(ctx.R, 1) },
     { id: 'r-round', label: 'Search radius rounded up to whole figure — nm', x: 46, y: 90.6, box: 'r-round', display: ctx.R != null ? fmt(Math.ceil(ctx.R), 0) : '—' },
     { id: 'ao', label: 'Search area (nm²)', x: 46, y: 93.4, box: 'ao', display: fmt(ctx.Ao, 1) },

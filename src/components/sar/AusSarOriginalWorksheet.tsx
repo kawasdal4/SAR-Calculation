@@ -76,6 +76,8 @@ interface LaidItem {
   fitSize: number;
   /** ws1 — 4 isian awal: font MAKSIMAL per kotak (tidak diseragamkan). */
   maxFit?: boolean;
+  /** Gambar lingkaran di sekeliling kotak (fs) — tanpa teks. */
+  circle?: boolean;
   request: WorksheetOverlayValue['request'];
   label: string;
   /** Nilai kosong — tidak digambar, hanya tooltip hover. */
@@ -134,7 +136,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           continue;
         }
         const text = (v.display ?? '').trim();
-        const empty = !text || text === '—';
+        const empty = !v.circle && (!text || text === '—');
         const fit = empty ? FILL_FONT_SIZE : fitSizeFor(text, fillMaxWidth(b.x1 - b.x0));
         laid.push({
           key: v.id,
@@ -148,6 +150,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           label: v.label,
           empty,
           subMin: !empty && fit < FILL_FONT_MIN,
+          circle: v.circle,
           // ws1: 4 isian awal (Search target, LKP, @ Time, Hours of drift)
           // dirender MAKSIMAL pada kotaknya masing-masing — tidak ikut ukuran seragam.
           maxFit: docId === 'ws1' && WS1_MAX_FIT_BOXES.has(v.box ?? v.id),
@@ -342,18 +345,31 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       }}
                     >
                       <title>{`${it.label}${it.text2 ? ` — entri 2: ${it.label2}` : ''}${clickable ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : ''}`}</title>
-                      <text
-                        x={it.cx}
-                        y={baselineY}
-                        textAnchor="middle"
-                        fontSize={primarySize}
-                        fontWeight={700}
-                        fontFamily={FILL_FONT_STACK}
-                        fill={it.request ? FILL_COLOR_DERIVED : FILL_COLOR}
-                        style={clickable ? { pointerEvents: 'none' } : undefined}
-                      >
-                        {it.text}
-                      </text>
+                      {it.circle ? (
+                        // Lingkari opsi tercetak (fs) — gaya coretan tangan.
+                        <ellipse
+                          cx={it.cx}
+                          cy={it.centerSvgY ?? baselineY - primarySize / 2}
+                          rx={(it.box.x1 - it.box.x0) / 2 + 1.5}
+                          ry={it.box.yt != null ? (it.box.yt - it.box.y) / 2 + 1.5 : primarySize * 0.7}
+                          fill="none"
+                          stroke={FILL_COLOR}
+                          strokeWidth={1.4}
+                        />
+                      ) : (
+                        <text
+                          x={it.cx}
+                          y={baselineY}
+                          textAnchor="middle"
+                          fontSize={primarySize}
+                          fontWeight={700}
+                          fontFamily={FILL_FONT_STACK}
+                          fill={it.request ? FILL_COLOR_DERIVED : FILL_COLOR}
+                          style={clickable ? { pointerEvents: 'none' } : undefined}
+                        >
+                          {it.text}
+                        </text>
+                      )}
                       {/* Entri kedua (ADW: parachute) — lebih kecil, di bawah garis */}
                       {it.text2 && (
                         <text

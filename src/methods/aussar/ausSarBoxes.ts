@@ -245,6 +245,15 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     'lw-speed': { x0: 495.0, x1: 560.0, y: 388.3, yt: 420.9 },
     // Distance Left/Right (jarak L–R)
     'distLR': { x0: 147.5, x1: 195.1, y: 271.3, yt: 297.3 },
+    // Baris Leeway distance: slot Leeway speed & (a) hrs (kalibrasi teks PDF)
+    'lw-spd2': { x0: 286.0, x1: 345.0, y: 363.8, yt: 388.3 },
+    'lw-hours': { x0: 364.0, x1: 417.0, y: 363.8, yt: 388.3 },
+    // Safety factor — kotak opsi tercetak (1.1/1.6/2.0/2.3/2.5) untuk dilingkari
+    'fs-1.1': { x0: 256.4, x1: 269.9, y: 132.5, yt: 145.0 },
+    'fs-1.6': { x0: 293.5, x1: 307.0, y: 132.5, yt: 145.0 },
+    'fs-2.0': { x0: 330.6, x1: 344.1, y: 132.5, yt: 145.0 },
+    'fs-2.3': { x0: 367.7, x1: 381.2, y: 132.5, yt: 145.0 },
+    'fs-2.5': { x0: 405.4, x1: 418.9, y: 132.5, yt: 145.0 },
   },
   'ws2': {
     'wu-0': { x0: 165.0, x1: 249.3, y: 629.7, yt: 665.0 },
