@@ -52,6 +52,8 @@ interface AWAWorksheetProps {
   /** Koordinat ADW point A.2 (Incident latitude/longitude) dari worksheet ADW —
    *  lokasi pengambilan angin ketinggian live (tombol "Ambil Angin Ketinggian"). */
   incidentPos?: LatLng | null;
+  /** Nama akun yang login — default Planner's name bila tidak ada nilai lain. */
+  authUserName?: string;
 }
 
 const AWA_OBSERVATION_LEVELS_FT = [0, 3000, 6000, 9000, 12000, 18000, 24000, 30000] as const;
@@ -72,6 +74,7 @@ export default function AWAWorksheet({
   searchPlan,
   onSearchPlanChange,
   incidentPos,
+  authUserName,
 }: AWAWorksheetProps) {
   // CONTOH 1 (Slide Basarnas I Kadek Dedi K.: Pesawat tempur PD-ABC bail out 10.000 ft)
   const defaultObsEx1: AWAObservation[] = [
@@ -120,6 +123,13 @@ export default function AWAWorksheet({
   const [caseNumber, setCaseNumber] = useState('0');
   const [searchDate, setSearchDate] = useState(initialState?.date || '-');
   const [plannerName, setPlannerName] = useState(initialState?.plannerName || '-');
+  // Planner's name default = nama akun yang login (arrive async — sinkronkan
+  // hanya saat masih '-' agar nilai ekstraksi/isian manual tidak tertimpa).
+  useEffect(() => {
+    if (authUserName) {
+      setPlannerName((prev) => (prev === '-' ? authUserName : prev));
+    }
+  }, [authUserName]);
   const [datumNumber, setDatumNumber] = useState('0');
   // Search plan default 'A' (pencarian pertama) — sinkron antar AWA/ADW/ASW.
   const [searchPlanLocal, setSearchPlanLocal] = useState<'A' | 'B' | 'C' | ''>('A');

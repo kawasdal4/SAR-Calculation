@@ -59,6 +59,8 @@ interface ASWWorksheetProps {
   }) => void;
   windOverride?: { dirFrom: number; speed: number; hours: number; ts: number } | null;
   initialState?: ASWInitialState | null;
+  /** Nama akun yang login — default Planner's name bila tidak ada nilai lain. */
+  authUserName?: string;
   /**
    * Waktu distress turunan dari worksheet ADW (A.1 waktu insiden + B.7 menit
    * turun dibulatkan, format Basarnas MMDD.HHMM). Menimpa nilai distressTime
@@ -94,6 +96,7 @@ export default function ASWWorksheet({
   searchPlan,
   onSearchPlanChange,
   lkpPos,
+  authUserName,
 }: ASWWorksheetProps) {
   const [observations, setObservations] = useState<ASWObservation[]>(
     () => initialState?.observations ?? []
@@ -143,6 +146,13 @@ export default function ASWWorksheet({
   const [caseNumber, setCaseNumber] = useState('0');
   const [searchDate, setSearchDate] = useState(initialState?.date || '-');
   const [plannerName, setPlannerName] = useState(initialState?.plannerName || '-');
+  // Planner's name default = nama akun yang login (arrive async — sinkronkan
+  // hanya saat masih '-' agar nilai ekstraksi/isian manual tidak tertimpa).
+  useEffect(() => {
+    if (authUserName) {
+      setPlannerName((prev) => (prev === '-' ? authUserName : prev));
+    }
+  }, [authUserName]);
   const [datumNumber, setDatumNumber] = useState('0');
   // Search plan default 'A' (pencarian pertama) — sinkron antar AWA/ADW/ASW.
   const [searchPlanLocal, setSearchPlanLocal] = useState<'A' | 'B' | 'C' | ''>('A');

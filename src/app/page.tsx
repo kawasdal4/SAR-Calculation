@@ -4030,6 +4030,7 @@ export default function Home() {
                    ADW yang sedang diedit (update saat mengetik), fallback
                    ke initialState kasus yang dimuat. */
                 incidentPos={aeroDraft?.incidentPos ?? loadedInitialState?.aero?.incidentPos ?? undefined}
+                authUserName={userName ?? undefined}
               />
               <div className="print-companion-page">
                 <ManeuveringBoard
@@ -4230,6 +4231,7 @@ export default function Home() {
                 /* Koordinat LKP — Point A worksheet 1 (Datum) — lokasi tombol
                    "Ambil Angin Permukaan (Live)" di worksheet ASW. */
                 lkpPos={lkp}
+                authUserName={userName ?? undefined}
               />
               <div className="print-companion-page">
                 <ManeuveringBoard
