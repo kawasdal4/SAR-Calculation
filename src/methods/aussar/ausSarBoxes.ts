@@ -464,11 +464,45 @@ Object.assign(AUS_SAR_BOXES['est-air']!, {
   'taf': { x0: 490.0, x1: 524.0, y: 382.5 },
   'note-a': { x0: 180.0, x1: 565.0, y: 96.7 },
   'note-area': { x0: 180.0, x1: 565.0, y: 66.7 },
+  // Sel-dalam baris (kalibrasi pdftotext -bbox EST Air Asset _color.pdf):
+  //  - Transit Go/Back: "= S go / V TAS = [S NM] / [jam] x 60 = [Tr] Mins"
+  'trgo-s': { x0: 296.0, x1: 328.0, y: 647.1 },
+  'trgo-h': { x0: 337.0, x1: 383.0, y: 647.1 },
+  'trback-s': { x0: 296.0, x1: 328.0, y: 629.1 },
+  'trback-h': { x0: 337.0, x1: 383.0, y: 629.1 },
+  //  - Total Transit: "= Tr Go [min] + Tr Back [min] = [total] Mins"
+  'trtot-go': { x0: 296.0, x1: 382.0, y: 610.9 },
+  'trtot-back': { x0: 392.0, x1: 482.0, y: 610.9 },
+  //  - OSE: "= E [min] - TSF [min] = [OSE] Mins"
+  'ose-e': { x0: 296.0, x1: 329.0, y: 286.1 },
+  'ose-tsf': { x0: 336.0, x1: 422.0, y: 286.1 },
+  //  - EST: "= 85% x OSE [hrs] Hrs = [EST] Hrs"
+  'est-ose': { x0: 337.0, x1: 381.0, y: 231.0 },
+  //  - Sweep Width Area: "= EST [hrs] x V search [kts] x S [NM] = [A] Nm2"
+  'a-est': { x0: 296.0, x1: 328.0, y: 143.1 },
+  'a-v': { x0: 337.0, x1: 383.0, y: 143.1 },
+  'a-s': { x0: 392.0, x1: 422.0, y: 143.1 },
 });
 Object.assign(AUS_SAR_BOXES['est-mar']!, {
   'note-a': { x0: 170.0, x1: 565.0, y: 326.7 },
   'note-area': { x0: 170.0, x1: 565.0, y: 296.7 },
+  // Sel-dalam baris (kalibrasi EST Maritime Asset _color.pdf):
+  'trgo-s': { x0: 291.0, x1: 322.0, y: 647.1 },
+  'trgo-h': { x0: 331.0, x1: 377.0, y: 647.1 },
+  'trback-s': { x0: 291.0, x1: 322.0, y: 629.1 },
+  'trback-h': { x0: 331.0, x1: 377.0, y: 629.1 },
+  'trtot-go': { x0: 291.0, x1: 377.0, y: 610.9 },
+  'trtot-back': { x0: 386.0, x1: 476.0, y: 610.9 },
+  'ose-e': { x0: 291.0, x1: 323.0, y: 515.1 },
+  'ose-tsf': { x0: 328.0, x1: 417.0, y: 515.1 },
+  'est-ose': { x0: 331.0, x1: 375.0, y: 460.1 },
+  'a-est': { x0: 291.0, x1: 322.0, y: 366.1 },
+  'a-v': { x0: 331.0, x1: 377.0, y: 366.1 },
+  'a-s': { x0: 386.0, x1: 421.0, y: 366.1 },
 });
+// Koreksi y kotak hasil Sweep Width Area lembar laut (dulu 371.7 — 5.6pt di
+// bawah garis baris "= EST x V search x S = [A] Nm2" tercetak).
+AUS_SAR_BOXES['est-mar']!['a'] = { x0: 425.0, x1: 528.0, y: 366.1 };
 
 // ---------------------------------------------------------------------------
 // TAMBAHAN MANUAL (2) — lembar AWA (K-10) / ADW (K-6) / ASW (K-19):

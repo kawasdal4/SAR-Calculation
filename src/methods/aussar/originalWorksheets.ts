@@ -1071,6 +1071,10 @@ export interface EstOverlayCtx {
   searchSpeedKts?: number | null;
   transitGoMins?: number | null;
   transitBackMins?: number | null;
+  /** Jarak transit berangkat S go (NM) — sel "= S go / V TAS". */
+  transitGoNm?: number | null;
+  /** Jarak transit kembali S back (NM) — sel "= S back / V". */
+  transitBackNm?: number | null;
   totalTransitMins?: number | null;
   tsfMins?: number | null;
   oseMins?: number | null;
@@ -1123,8 +1127,37 @@ export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
       { id: 'taf', label: 'Terminal Aerodrome Forecast (TAF) — menit', box: 'taf', display: mins(ctx.tafMins) },
     );
   }
-  // Baris NOTES — kapasitas sapuan A = (OSE/60) × V cari × S, dan status
-  // mampu/tidak terhadap luas search area yang ditugaskan.
+  // Sel-dalam baris Section A/B/C/D — semua langkah rumus tercetak terisi
+  // (referensi: worksheet alokasi aset interaktif di bawah lembar asli).
+  const goHours = ctx.transitGoNm != null && ctx.transitSpeedKts ? ctx.transitGoNm / ctx.transitSpeedKts : null;
+  const backHours = ctx.transitBackNm != null && ctx.transitSpeedKts ? ctx.transitBackNm / ctx.transitSpeedKts : null;
+  values.push(
+    { id: 'trgo-s', label: 'S go — jarak transit berangkat (NM)', box: 'trgo-s', display: fmt(ctx.transitGoNm, 1) },
+    { id: 'trgo-h', label: 'S go / V TAS — jam', box: 'trgo-h', display: fmt(goHours, 2) },
+    { id: 'trback-s', label: 'S back — jarak transit kembali (NM)', box: 'trback-s', display: fmt(ctx.transitBackNm, 1) },
+    { id: 'trback-h', label: 'S back / V — jam', box: 'trback-h', display: fmt(backHours, 2) },
+    { id: 'trtot-go', label: 'Total Transit — Tr Go (menit)', box: 'trtot-go', display: mins(ctx.transitGoMins) },
+    { id: 'trtot-back', label: 'Total Transit — Tr Back (menit)', box: 'trtot-back', display: mins(ctx.transitBackMins) },
+    { id: 'ose-e', label: 'OSE — Endurance E (menit)', box: 'ose-e', display: mins(ctx.enduranceMins) },
+    { id: 'ose-tsf', label: 'OSE — TSF (menit)', box: 'ose-tsf', display: mins(ctx.tsfMins) },
+    { id: 'est-ose', label: 'EST — OSE dalam jam', box: 'est-ose', display: fmt(ctx.oseMins != null ? ctx.oseMins / 60 : null, 2) },
+    { id: 'a-est', label: 'Sweep Width Area — EST (jam)', box: 'a-est', display: fmt(ctx.estHours, 2) },
+    { id: 'a-v', label: 'Sweep Width Area — V search (kts)', box: 'a-v', display: fmt(ctx.searchSpeedKts, 0) },
+    { id: 'a-s', label: 'Sweep Width Area — S (NM)', box: 'a-s', display: fmt(ctx.sweepWidthNm, 1) },
+  );
+  // Lembar udara: baris Variable Transit (10%/15% mesin), Reserve, dan TAF
+  // pada seksi A — TSF total = Tr + Var + Reserve + TAF (nilai tsf di atas).
+  if (ctx.air) {
+    values.push(
+      { id: 'tr-var', label: 'Variable Transit (10%/15% × Total Tr) — menit', box: 'tr-var', display: mins(ctx.variableTransitMins) },
+      { id: 'reserve', label: 'Reserve — menit', box: 'reserve', display: mins(ctx.reserveMins) },
+      { id: 'taf', label: 'Terminal Aerodrome Forecast (TAF) — menit', box: 'taf', display: mins(ctx.tafMins) },
+    );
+  }
+  // Baris NOTES — kapasitas sapuan A = (OSE/60) × V cari × S, dan kesimpulan
+  // mampu/tidak terhadap luas search area yang ditugaskan BESERTA sisa
+  // endurance (mampu) atau kekurangan endurance dalam menit (tidak mampu):
+  // waktu sapu yang dibutuhkan = area / (V cari × S) × 60 menit.
   const oseVal = ctx.oseMins ?? null;
   const vSearch = ctx.searchSpeedKts ?? null;
   const sVal = ctx.sweepWidthNm ?? null;
@@ -1137,25 +1170,46 @@ export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
       display: `Kapasitas sapuan A = (OSE/60) × V cari × S = ${fmt(aVal, 2)} NM² (OSE ${fmt(oseVal, 2)} menit)`,
       freeText: true,
     });
+    const area = ctx.assignedAreaNm2 ?? null;
+    if (area != null && area > 0) {
+      // Menit sapu yang dibutuhkan untuk menutup luas area ditugaskan.
+      const needMins = (area / (vSearch * sVal)) * 60;
+      const margin = oseVal - needMins;
+      values.push({
+        id: 'note-area',
+        label: 'NOTES — Kesimpulan mampu/tidak + sisa/kekurangan endurance',
+        box: 'note-area',
+        display: margin >= 0
+          ? `Luas search area ditugaskan = ${fmt(area, 2)} NM² — SRU ini MAMPU menyapu area tugas; sisa endurance ± ${fmt(margin, 0)} menit.`
+          : `Luas search area ditugaskan = ${fmt(area, 2)} NM² — SRU ini TIDAK MAMPU menyapu seluruh area tugas; kekurangan endurance ± ${fmt(-margin, 0)} menit (perlu SRU tambahan / perpanjangan OSE).`,
+        freeText: true,
+      });
+    } else {
+      values.push({
+        id: 'note-area',
+        label: 'NOTES — Luas search area ditugaskan belum diisi',
+        box: 'note-area',
+        display: 'Luas search area yang ditugaskan belum diisi — kesimpulan mampu/tidak belum dapat ditentukan.',
+        freeText: true,
+      });
+    }
   } else {
-    values.push({
-      id: 'note-a',
-      label: 'NOTES — Kapasitas sapuan (OSE/V cari/S belum lengkap)',
-      box: 'note-a',
-      display: 'Kapasitas sapuan A belum dapat dihitung — lengkapi E, TSF, V cari, dan S pada worksheet interaktif.',
-      freeText: true,
-    });
+    values.push(
+      {
+        id: 'note-a',
+        label: 'NOTES — Kapasitas sapuan (OSE/V cari/S belum lengkap)',
+        box: 'note-a',
+        display: 'Kapasitas sapuan A belum dapat dihitung — lengkapi E, TSF, V cari, dan S pada worksheet interaktif.',
+        freeText: true,
+      },
+      {
+        id: 'note-area',
+        label: 'NOTES — Kesimpulan belum dapat dihitung',
+        box: 'note-area',
+        display: 'Kesimpulan mampu/tidak belum dapat dihitung — lengkapi E, TSF, V cari, S, dan luas area ditugaskan.',
+        freeText: true,
+      },
+    );
   }
-  values.push({
-    id: 'note-area',
-    label: 'NOTES — Luas search area ditugaskan & status mampu/tidak',
-    box: 'note-area',
-    display: ctx.assignedAreaNm2 != null && ctx.assignedAreaNm2 > 0
-      ? `Luas search area ditugaskan = ${fmt(ctx.assignedAreaNm2, 2)} NM² — ${
-          (ctx.sweepAreaNm2 ?? 0) >= ctx.assignedAreaNm2 ? 'SRU ini MAMPU menyapu area tugas' : 'SRU ini TIDAK MAMPU menyapu area tugas (perlu SRU tambahan)'
-        }`
-      : 'Luas search area yang ditugaskan belum diisi — nilai mampu/tidak belum dapat ditentukan.',
-    freeText: true,
-  });
   return values;
 }

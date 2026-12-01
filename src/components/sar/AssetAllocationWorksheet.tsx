@@ -298,6 +298,16 @@ export default function AssetAllocationWorksheet({
                   />
                 </div>
                 <div className="md:col-span-2">
+                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">CAPTAIN / PIC (header lembar EST)</label>
+                  <input
+                    type="text"
+                    value={activeAsset.pic ?? ''}
+                    onChange={(e) => updateAsset(activeAsset.id, 'pic', e.target.value)}
+                    placeholder="Nama captain/PIC bila disebut soal — tampil pada lembar asli EST"
+                    className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-bold text-slate-900" suppressHydrationWarning
+                  />
+                </div>
+                <div className="md:col-span-2">
                   <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500 block mb-1">Jenis SRU (klasifikasi udara/laut)</label>
                   <select
                     value={activeAsset.type}

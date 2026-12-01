@@ -752,8 +752,10 @@
     display: block !important;
     position: fixed !important;
     bottom: 1mm !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
+    /* RATA KIRI (permintaan pengguna) — bukan tengah halaman. */
+    left: 4mm !important;
+    transform: none !important;
+    text-align: left !important;
     max-width: 96% !important;
     padding: 0.5mm 3mm !important;
     border-radius: 2mm !important;
