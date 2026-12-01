@@ -119,7 +119,7 @@ import type { SearchNumber } from '@/lib/sar/wscPodTables';
 import { W2_TARGET_OPTIONS, W8_TARGET_OPTIONS } from '@/methods/aussar/tables';
 import { LAND_SEARCH_TARGETS } from '@/methods/aussar/landTables';
 import { formatDMS } from '@/lib/sar/coordFormat';
-import { installPrintFooterListener } from '@/lib/sar/printFooter';
+import { installPrintFooterListener, setPrintFooterUser } from '@/lib/sar/printFooter';
 import { computeDatumWs1, ws1DatumDtgUtc } from '@/lib/sar/datumWs1';
 import { leewayTableGroupKey } from '@/methods/aussar/manualTables';
 import type { MapMarker, MapLine, MapPolygon, MapCircle } from '@/components/sar/SeaMap';
@@ -658,6 +658,8 @@ export default function Home() {
       })
       .catch(() => setUserRole(null));
   }, []);
+  // Footer print memakai nama akun yang login (Printed by: ...).
+  useEffect(() => setPrintFooterUser(userName), [userName]);
   // Tanggal worksheet diisi — stabil per sesi halaman.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const wsFillDate = useMemo(() => worksheetFilledDate(), []);
@@ -687,6 +689,32 @@ export default function Home() {
   const handleDomainAssetsChange = useCallback((domain: SarDomain, updated: SruAssetInput[]) => {
     setAssets((prev) => [...prev.filter((a) => assetDomain(a.type) !== domain), ...updated]);
   }, []);
+
+  // === Worksheet Asli Alokasi Aset (EST udara/laut): 1 lembar = 1 SRU. ===
+  // Lembar dipilih dari daftar aset domain; lembar baru = SRU tambahan.
+  const [estAirAssetId, setEstAirAssetId] = useState<string>('');
+  const [estMarAssetId, setEstMarAssetId] = useState<string>('');
+  const estAirAsset = assetsByDomain.udara.find((a) => a.id === estAirAssetId) ?? assetsByDomain.udara[0];
+  const estMarAsset = assetsByDomain.laut.find((a) => a.id === estMarAssetId) ?? assetsByDomain.laut[0];
+  /** Tambah lembar SRU baru pada lembar asli alokasi aset — membuat aset baru
+   *  pada daftar domain (nama sementara, lengkapi di worksheet interaktif). */
+  const addEstDomainAsset = useCallback((domain: 'udara' | 'laut') => {
+    const list = domain === 'udara' ? assetsByDomain.udara : assetsByDomain.laut;
+    const newAsset: SruAssetInput = {
+      id: `sru-${Date.now()}`,
+      name: `SRU ${list.length + 1}`,
+      type: domain === 'udara' ? 'helicopter' : 'rescue-vessel',
+      homeBaseName: '-',
+      homeBasePos: lkp,
+      transitSpeedKts: 0,
+      searchSpeedKts: 0,
+      enduranceHours: 0,
+      sweepWidthNm: 0,
+    };
+    handleDomainAssetsChange(domain, [...list, newAsset]);
+    if (domain === 'udara') setEstAirAssetId(newAsset.id);
+    else setEstMarAssetId(newAsset.id);
+  }, [assetsByDomain, handleDomainAssetsChange, lkp]);
 
   // Primary SRU for quick controls
   const primarySru = assets[0] || {
@@ -4475,6 +4503,17 @@ export default function Home() {
 
             {/* TAB 5: WORKSHEET 2 (LEEWAY DIVERGENCE & SUB-AREA DECISION USING AO) */}
             <TabsContent value="ws2" key={`ws2-tab-${caseVersion}-${tabClearVersions.ws2 ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
+              <WorksheetSheetBar
+                title="Lembar WS 2 — 1 SRU = 1 lembar"
+                sheets={ws2Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
+                activeKey={shownWs2Key}
+                assets={airAssetOptions}
+                boundAssetIds={ws2Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null)}
+                onSelect={setActiveWs2Key}
+                onAddBlank={() => addWs2Sheet()}
+                onAddAsset={(assetId) => addWs2Sheet(assetId)}
+                onRemove={removeWs2Sheet}
+              />
               <AusSarOriginalWorksheet
                 docId="ws2"
                 values={(() => {
@@ -4500,17 +4539,6 @@ export default function Home() {
                     date: wsFillDate,
                   });
                 })()}
-              />
-              <WorksheetSheetBar
-                title="Lembar WS 2 — 1 SRU = 1 lembar"
-                sheets={ws2Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
-                activeKey={shownWs2Key}
-                assets={airAssetOptions}
-                boundAssetIds={ws2Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null)}
-                onSelect={setActiveWs2Key}
-                onAddBlank={() => addWs2Sheet()}
-                onAddAsset={(assetId) => addWs2Sheet(assetId)}
-                onRemove={removeWs2Sheet}
               />
               {ws2Sheets.map((sheet) => (
                 <div key={sheet.key} className={sheet.key === shownWs2Key ? '' : 'hidden'}>
@@ -4552,6 +4580,17 @@ export default function Home() {
 
             {/* TAB 6: WORKSHEET 8 (CUMULATIVE POSC USING AO) */}
             <TabsContent value="ws8" key={`ws8-tab-${caseVersion}-${tabClearVersions.ws8 ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
+              <WorksheetSheetBar
+                title="Lembar WS 8 — 1 SRU = 1 lembar"
+                sheets={ws8Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
+                activeKey={shownWs8Key}
+                assets={vesselAssetOptions}
+                boundAssetIds={ws8Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null)}
+                onSelect={setActiveWs8Key}
+                onAddBlank={() => addWs8Sheet()}
+                onAddAsset={(assetId) => addWs8Sheet(assetId)}
+                onRemove={removeWs8Sheet}
+              />
               <AusSarOriginalWorksheet
                 docId="ws8"
                 values={(() => {
@@ -4574,17 +4613,6 @@ export default function Home() {
                     date: wsFillDate,
                   });
                 })()}
-              />
-              <WorksheetSheetBar
-                title="Lembar WS 8 — 1 SRU = 1 lembar"
-                sheets={ws8Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
-                activeKey={shownWs8Key}
-                assets={vesselAssetOptions}
-                boundAssetIds={ws8Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null)}
-                onSelect={setActiveWs8Key}
-                onAddBlank={() => addWs8Sheet()}
-                onAddAsset={(assetId) => addWs8Sheet(assetId)}
-                onRemove={removeWs8Sheet}
               />
               {ws8Sheets.map((sheet) => (
                 <div key={sheet.key} className={sheet.key === shownWs8Key ? '' : 'hidden'}>
@@ -4611,27 +4639,44 @@ export default function Home() {
                 Satu daftar aset (state `assets`) disaring per domain; perubahan pada
                 tab domain digabung kembali ke daftar utama. */}
             <TabsContent value="asset-allocation-udara" key={`assets-udara-tab-${caseVersion}-${tabClearVersions['asset-allocation-udara'] ?? 0}`} className="mt-0 space-y-4">
+              <WorksheetSheetBar
+                title="Lembar Worksheet Alokasi Aset Udara — 1 SRU = 1 lembar"
+                sheets={assetsByDomain.udara.map((asset) => ({ key: asset.id, label: asset.name || 'SRU', bound: true }))}
+                activeKey={estAirAsset?.id ?? ''}
+                assets={assetsByDomain.udara.map((asset) => ({ id: asset.id, label: asset.name || 'SRU' }))}
+                boundAssetIds={assetsByDomain.udara.map((asset) => asset.id)}
+                onSelect={setEstAirAssetId}
+                onAddBlank={() => addEstDomainAsset('udara')}
+                onAddAsset={() => addEstDomainAsset('udara')}
+                onRemove={() => {}}
+              />
               <AusSarOriginalWorksheet
                 docId="est-air"
                 values={(() => {
-                  const firstAir = assetsByDomain.udara[0];
-                  if (!firstAir) return [];
-                  const calc = calculateSruAsset(firstAir, csp, exitPoint);
+                  const selAir = estAirAsset;
+                  if (!selAir) return [];
+                  // S (track spacing) hasil lembar WS 2 SRU terkait menimpa S awal aset.
+                  const sNm = assetWorksheetSpacing[selAir.id]?.spacingNm ?? selAir.sweepWidthNm;
+                  const calc = calculateSruAsset({ ...selAir, sweepWidthNm: sNm }, csp, exitPoint);
                   return buildEstOverlays({
                     air: true,
-                    sruName: firstAir.name,
-                    pic: firstAir.pic,
-                    enduranceMins: firstAir.enduranceHours * 60,
-                    transitSpeedKts: firstAir.transitSpeedKts,
-                    searchSpeedKts: firstAir.searchSpeedKts,
+                    sruName: selAir.name,
+                    pic: selAir.pic,
+                    enduranceMins: selAir.enduranceHours * 60,
+                    transitSpeedKts: selAir.transitSpeedKts,
+                    searchSpeedKts: selAir.searchSpeedKts,
                     transitGoMins: calc.transitGoHours * 60,
                     transitBackMins: calc.transitBackHours * 60,
                     totalTransitMins: calc.totalTransitHours * 60,
+                    variableTransitMins: calc.variableTransitMinutes,
+                    reserveMins: calc.reserveMinutes,
+                    tafMins: calc.tafMinutes,
                     tsfMins: calc.totalSafetyFuelMinutes,
                     oseMins: calc.onSceneEnduranceMinutes,
                     estHours: calc.effectiveSearchHours,
-                    sweepWidthNm: firstAir.sweepWidthNm,
+                    sweepWidthNm: sNm,
                     sweepAreaNm2: calc.sweepAreaNm2,
+                    assignedAreaNm2: selAir.assignedAreaNm2 ?? null,
                   });
                 })()}
               />
@@ -4664,27 +4709,40 @@ export default function Home() {
             </TabsContent>
 
             <TabsContent value="asset-allocation-laut" key={`assets-laut-tab-${caseVersion}-${tabClearVersions['asset-allocation-laut'] ?? 0}`} className="mt-0 space-y-4">
+              <WorksheetSheetBar
+                title="Lembar Worksheet Alokasi Aset Laut — 1 SRU = 1 lembar"
+                sheets={assetsByDomain.laut.map((asset) => ({ key: asset.id, label: asset.name || 'SRU', bound: true }))}
+                activeKey={estMarAsset?.id ?? ''}
+                assets={assetsByDomain.laut.map((asset) => ({ id: asset.id, label: asset.name || 'SRU' }))}
+                boundAssetIds={assetsByDomain.laut.map((asset) => asset.id)}
+                onSelect={setEstMarAssetId}
+                onAddBlank={() => addEstDomainAsset('laut')}
+                onAddAsset={() => addEstDomainAsset('laut')}
+                onRemove={() => {}}
+              />
               <AusSarOriginalWorksheet
                 docId="est-maritime"
                 values={(() => {
-                  const firstMar = assetsByDomain.laut[0];
-                  if (!firstMar) return [];
-                  const calc = calculateSruAsset(firstMar, csp, exitPoint);
+                  const selMar = estMarAsset;
+                  if (!selMar) return [];
+                  const sNm = assetWorksheetSpacing[selMar.id]?.spacingNm ?? selMar.sweepWidthNm;
+                  const calc = calculateSruAsset({ ...selMar, sweepWidthNm: sNm }, csp, exitPoint);
                   return buildEstOverlays({
                     air: false,
-                    sruName: firstMar.name,
-                    pic: firstMar.pic,
-                    enduranceMins: firstMar.enduranceHours * 60,
-                    transitSpeedKts: firstMar.transitSpeedKts,
-                    searchSpeedKts: firstMar.searchSpeedKts,
+                    sruName: selMar.name,
+                    pic: selMar.pic,
+                    enduranceMins: selMar.enduranceHours * 60,
+                    transitSpeedKts: selMar.transitSpeedKts,
+                    searchSpeedKts: selMar.searchSpeedKts,
                     transitGoMins: calc.transitGoHours * 60,
                     transitBackMins: calc.transitBackHours * 60,
                     totalTransitMins: calc.totalTransitHours * 60,
                     tsfMins: calc.totalSafetyFuelMinutes,
                     oseMins: calc.onSceneEnduranceMinutes,
                     estHours: calc.effectiveSearchHours,
-                    sweepWidthNm: firstMar.sweepWidthNm,
+                    sweepWidthNm: sNm,
                     sweepAreaNm2: calc.sweepAreaNm2,
+                    assignedAreaNm2: selMar.assignedAreaNm2 ?? null,
                   });
                 })()}
               />
@@ -5189,6 +5247,17 @@ export default function Home() {
             {/* TAB: WORKSHEET 3 (LAND) — darat, berdiri sendiri dari WS 1 Datum:
                 input hanya dari data kasus (AI) / WS 4 / planner */}
             <TabsContent value="ws3" key={`ws3-tab-${caseVersion}-${tabClearVersions.ws3 ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
+              <WorksheetSheetBar
+                title="Lembar WS 3 — 1 SRU = 1 lembar"
+                sheets={ws3Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
+                activeKey={shownWs3Key}
+                assets={airAssetOptions}
+                boundAssetIds={ws3Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null)}
+                onSelect={setActiveWs3Key}
+                onAddBlank={() => addWs3Sheet()}
+                onAddAsset={(assetId) => addWs3Sheet(assetId)}
+                onRemove={removeWs3Sheet}
+              />
               <AusSarOriginalWorksheet
                 docId="ws3"
                 values={(() => {
@@ -5209,17 +5278,6 @@ export default function Home() {
                     date: wsFillDate,
                   });
                 })()}
-              />
-              <WorksheetSheetBar
-                title="Lembar WS 3 — 1 SRU = 1 lembar"
-                sheets={ws3Sheets.map((sheet, index) => ({ key: sheet.key, label: sheet.label || `SRU ${index + 1}`, bound: sheet.assetId !== null }))}
-                activeKey={shownWs3Key}
-                assets={airAssetOptions}
-                boundAssetIds={ws3Sheets.map((sheet) => sheet.assetId).filter((id): id is string => id !== null)}
-                onSelect={setActiveWs3Key}
-                onAddBlank={() => addWs3Sheet()}
-                onAddAsset={(assetId) => addWs3Sheet(assetId)}
-                onRemove={removeWs3Sheet}
               />
               {ws3Sheets.map((sheet) => (
                 <div key={sheet.key} className={sheet.key === shownWs3Key ? '' : 'hidden'}>

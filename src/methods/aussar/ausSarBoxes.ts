@@ -444,3 +444,28 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     'a': { x0: 425.0, x1: 528.0, y: 371.7 },
   },
 };
+
+// ---------------------------------------------------------------------------
+// TAMBAHAN MANUAL (di luar generator) — lembar EST Basarnas:
+//  - Alias docId 'est-maritime' (registry originalWorksheets.ts) → kotak
+//    'est-mar' yang sama (dulu docId tidak menemukan kotak → overlay laut
+//    kosong seluruhnya).
+//  - Kotak baru hasil kalibrasi pdftotext -bbox dari PDF asli (EST Air/Maritime
+//    Asset _color.pdf, A4 595.2 × 841.68 pt, y-NAIK = 841.68 − ytop):
+//    udara — baris Variable Transit / Reserve / TAF seksi A; kedua lembar —
+//    baris NOTES (Kapasitas sapuan A; luas area tugas & mampu/tidak).
+// ---------------------------------------------------------------------------
+AUS_SAR_PAGE_SIZE['est-maritime'] = AUS_SAR_PAGE_SIZE['est-mar'];
+AUS_SAR_BOXES['est-maritime'] = AUS_SAR_BOXES['est-mar'];
+
+Object.assign(AUS_SAR_BOXES['est-air']!, {
+  'tr-var': { x0: 490.0, x1: 524.0, y: 546.3 },
+  'reserve': { x0: 490.0, x1: 524.0, y: 464.7 },
+  'taf': { x0: 490.0, x1: 524.0, y: 382.5 },
+  'note-a': { x0: 180.0, x1: 565.0, y: 96.7 },
+  'note-area': { x0: 180.0, x1: 565.0, y: 66.7 },
+});
+Object.assign(AUS_SAR_BOXES['est-mar']!, {
+  'note-a': { x0: 170.0, x1: 565.0, y: 326.7 },
+  'note-area': { x0: 170.0, x1: 565.0, y: 296.7 },
+});

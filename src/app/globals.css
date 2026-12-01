@@ -760,10 +760,41 @@
     background: rgba(255, 255, 255, 0.92) !important;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important;
     font-size: 7.5pt !important;
+    font-style: italic !important;
     line-height: 1.35 !important;
     color: #475569 !important;
     white-space: nowrap !important;
     z-index: 2147483647 !important;
+  }
+}
+
+/* ==========================================================================
+   CETAK SATU WORKSHEET ASLI (printOriginalWorksheet.ts)
+   <html class="sar-el-printing"> + target .sar-el-print-target aktif hanya
+   saat mencetak satu lembar asli: seluruh konten lain disembunyikan
+   (visibility), hanya lembar asli + overlay nilainya yang tercetak — fit
+   satu halaman (zoom di-set JS), footer stempel tetap tampil.
+   ========================================================================== */
+@media print {
+  html.sar-el-printing body * {
+    visibility: hidden !important;
+  }
+  html.sar-el-printing body .sar-el-print-target,
+  html.sar-el-printing body .sar-el-print-target * {
+    visibility: visible !important;
+  }
+  html.sar-el-printing body .sar-el-print-target {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  html.sar-el-printing body .sar-print-footer {
+    visibility: visible !important;
   }
 }
 

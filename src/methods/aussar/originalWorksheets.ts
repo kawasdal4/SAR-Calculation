@@ -75,6 +75,9 @@ export interface WorksheetOverlayValue {
   circle?: boolean;
   /** ENTRI KEDUA pada kotak yang sama (ADW: parachute glide setelah aircraft). */
   secondary?: boolean;
+  /** Teks bebas panjang (baris NOTES lembar EST) — tidak menyeret ukuran
+   *  font seragam tab dan selalu digambar pada ukuran fit kotaknya. */
+  freeText?: boolean;
 }
 
 export type AusSarWsDocId =
@@ -1028,6 +1031,14 @@ export interface EstOverlayCtx {
   estHours?: number | null;
   sweepWidthNm?: number | null;
   sweepAreaNm2?: number | null;
+  /** Variable Transit udara (10%/15% mesin × Total Tr) — menit. */
+  variableTransitMins?: number | null;
+  /** Reserve udara (piston 45' / turbine-helikopter 30') — menit. */
+  reserveMins?: number | null;
+  /** Terminal Aerodrome Forecast (TAF) — menit (cerah 0 / inter 30 / tempo 60). */
+  tafMins?: number | null;
+  /** Luas search area yang ditugaskan pada SRU ini (NM²) — baris NOTES. */
+  assignedAreaNm2?: number | null;
   /** true = lembar udara (y AIR), false = laut (y MAR). */
   air: boolean;
 }
@@ -1040,7 +1051,7 @@ const EST_Y = {
 export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
   const y = ctx.air ? EST_Y.air : EST_Y.mar;
   const mins = (v: number | null | undefined) => fmt(v, 1);
-  return [
+  const values: WorksheetOverlayValue[] = [
     { id: 'sru-name', label: 'SRU NAME', x: 34, y: y.name, box: 'sru-name', display: ctx.sruName || '—' },
     { id: 'pic', label: 'CAPTAIN / PIC', x: 78, y: y.name, box: 'pic', display: ctx.pic || '—' },
     { id: 'e', label: 'Endurance (E) — menit', x: 34, y: y.e, box: 'e', display: mins(ctx.enduranceMins) },
@@ -1056,4 +1067,48 @@ export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
     { id: 's', label: 'D.2 — Spacing (S) — Nm', x: 34, y: y.s, box: 's', display: fmt(ctx.sweepWidthNm, 1) },
     { id: 'a', label: 'Sweep Width Area (A) = T × V × S — Nm²', x: 46, y: y.a, box: 'a', display: fmt(ctx.sweepAreaNm2, 2) },
   ];
+  // Lembar udara: baris Variable Transit (10%/15% mesin), Reserve, dan TAF
+  // pada seksi A — TSF total = Tr + Var + Reserve + TAF (nilai tsf di atas).
+  if (ctx.air) {
+    values.push(
+      { id: 'tr-var', label: 'Variable Transit (10%/15% × Total Tr) — menit', box: 'tr-var', display: mins(ctx.variableTransitMins) },
+      { id: 'reserve', label: 'Reserve — menit', box: 'reserve', display: mins(ctx.reserveMins) },
+      { id: 'taf', label: 'Terminal Aerodrome Forecast (TAF) — menit', box: 'taf', display: mins(ctx.tafMins) },
+    );
+  }
+  // Baris NOTES — kapasitas sapuan A = (OSE/60) × V cari × S, dan status
+  // mampu/tidak terhadap luas search area yang ditugaskan.
+  const oseVal = ctx.oseMins ?? null;
+  const vSearch = ctx.searchSpeedKts ?? null;
+  const sVal = ctx.sweepWidthNm ?? null;
+  if (oseVal !== null && oseVal > 0 && vSearch !== null && vSearch > 0 && sVal !== null && sVal > 0) {
+    const aVal = ctx.sweepAreaNm2 ?? (oseVal / 60) * vSearch * sVal;
+    values.push({
+      id: 'note-a',
+      label: 'NOTES — Kapasitas sapuan A = (OSE/60) × V cari × S',
+      box: 'note-a',
+      display: `Kapasitas sapuan A = (OSE/60) × V cari × S = ${fmt(aVal, 2)} NM² (OSE ${fmt(oseVal, 2)} menit)`,
+      freeText: true,
+    });
+  } else {
+    values.push({
+      id: 'note-a',
+      label: 'NOTES — Kapasitas sapuan (OSE/V cari/S belum lengkap)',
+      box: 'note-a',
+      display: 'Kapasitas sapuan A belum dapat dihitung — lengkapi E, TSF, V cari, dan S pada worksheet interaktif.',
+      freeText: true,
+    });
+  }
+  values.push({
+    id: 'note-area',
+    label: 'NOTES — Luas search area ditugaskan & status mampu/tidak',
+    box: 'note-area',
+    display: ctx.assignedAreaNm2 != null && ctx.assignedAreaNm2 > 0
+      ? `Luas search area ditugaskan = ${fmt(ctx.assignedAreaNm2, 2)} NM² — ${
+          (ctx.sweepAreaNm2 ?? 0) >= ctx.assignedAreaNm2 ? 'SRU ini MAMPU menyapu area tugas' : 'SRU ini TIDAK MAMPU menyapu area tugas (perlu SRU tambahan)'
+        }`
+      : 'Luas search area yang ditugaskan belum diisi — nilai mampu/tidak belum dapat ditentukan.',
+    freeText: true,
+  });
+  return values;
 }

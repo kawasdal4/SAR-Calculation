@@ -2,33 +2,57 @@
 
 /**
  * Footer stempel untuk SELURUH hasil print aplikasi (aturan pengguna):
- *   "SAR Calculator App - <Tanggal Jam>"
+ *   "Printed by: <akun login> | <tanggal-jam format Militer/NATO DTG> | SAR Calculator"
  *
  * Mekanisme:
  *  - Sebuah <div class="sar-print-footer"> ditempel ke <body>. Di layar ia
  *    disembunyikan; saat print CSS `@media print` menampilkannya di bawah
- *    TENGAH tiap halaman (position: fixed diulang di semua halaman cetak).
- *  - Waktu diperbarui otomatis pada event `beforeprint` (mencakup semua jalur
- *    window.print: worksheet fit, portal lembar UPS/MoBo, dokumen, peta A3,
- *    studio peta scan, Ctrl+P browser).
+ *    TENGAH tiap halaman cetak (position: fixed diulang di semua halaman,
+ *    gaya italic).
+ *  - Waktu & nama akun diperbarui otomatis pada event `beforeprint` (mencakup
+ *    semua jalur window.print: worksheet fit, worksheet asli, portal lembar
+ *    UPS/MoBo, dokumen, peta A3, studio peta scan, Ctrl+P browser).
  *  - Jalur headless (?printFreeze, page.pdf() tidak memicu beforeprint)
  *    dicover oleh stampPrintFooter() eksplisit di printSheets/printFit.
+ *
+ * Format DTG Militer/NATO mengikuti konversi di tab Hitung Dasar
+ * (src/lib/sar/dtg.mjs — MONTH_SHORT_ID & huruf zona):
+ *   DDHHMM<G|H|I|Z> MON YY — G=WIB(+7), H=WITA(+8), I=WIT(+9), Z=UTC.
  */
+
+import { MONTH_SHORT_ID } from '@/lib/sar/dtg.mjs';
 
 const FOOTER_ID = 'sar-print-footer';
 
-/** Teks stempel: "SAR Calculator App - 21 November 2026 09.30" (locale id-ID). */
+/** Nama akun yang login — di-set dari page.tsx (hasil /api/auth/me). */
+let footerUser: string | null = null;
+
+/** Perbarui nama akun pada footer cetak (dipanggil saat sesi dimuat). */
+export function setPrintFooterUser(name: string | null | undefined): void {
+  footerUser = (name ?? '').trim() || null;
+  stampPrintFooter();
+}
+
+/** Huruf zona DTG: WIB→G, WITA→H, WIT→I, selain itu Z (UTC). */
+function dtgZoneLetter(now: Date): string {
+  const offsetH = -now.getTimezoneOffset() / 60;
+  if (offsetH === 7) return 'G';
+  if (offsetH === 8) return 'H';
+  if (offsetH === 9) return 'I';
+  return 'Z';
+}
+
+/** "011830Z DES 26" — DTG (Militer/NATO) dari waktu cetak (zona lokal). */
+export function formatNatoDtg(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const mon = (MONTH_SHORT_ID[now.getMonth()] ?? '').toUpperCase();
+  return `${p(now.getDate())}${p(now.getHours())}${p(now.getMinutes())}${dtgZoneLetter(now)} ${mon} ${String(now.getFullYear()).slice(-2)}`;
+}
+
+/** Teks stempel: "Printed by: <akun> | <DTG> | SAR Calculator". */
 export function formatPrintStamp(now: Date = new Date()): string {
-  const date = now.toLocaleDateString('id-ID', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
-  const time = now.toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return `SAR Calculator App - ${date} ${time}`;
+  const user = footerUser ?? '-';
+  return `Printed by: ${user} | ${formatNatoDtg(now)} | SAR Calculator`;
 }
 
 /** Pastikan footer cetak ada di <body> dan berisi waktu cetak terkini. */

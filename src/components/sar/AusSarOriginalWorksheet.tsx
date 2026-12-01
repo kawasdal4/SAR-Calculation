@@ -21,7 +21,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollText, MousePointerClick } from 'lucide-react';
+import { ScrollText, MousePointerClick, Printer } from 'lucide-react';
+import { printOriginalWorksheet } from '@/lib/sar/printOriginalWorksheet';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   isRenderCancelledException,
@@ -117,6 +118,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
 
   const pageSize = AUS_SAR_PAGE_SIZE[docId] ?? { w: 595, h: 842 };
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const printTargetRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [width, setWidth] = useState(0);
   const initialDoc = def ? peekOriginalPdf(def.docUrl) : null;
@@ -156,7 +158,8 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
         sourceNav: v.sourceNav,
           label: v.label,
           empty,
-          subMin: !empty && fit < FILL_FONT_MIN,
+          // freeText (NOTES lembar EST) tidak menyeret ukuran seragam tab.
+          subMin: !empty && (fit < FILL_FONT_MIN || v.freeText === true),
           circle: v.circle,
           // ws1: 4 isian awal (Search target, LKP, @ Time, Hours of drift)
           // dirender MAKSIMAL pada kotaknya masing-masing — tidak ikut ukuran seragam.
@@ -271,12 +274,12 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
 
   return (
     <section aria-label={`Worksheet asli — ${def.title}`} className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <ScrollText className="h-4 w-4 text-slate-600" />
-          <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
-            Worksheet asli — {def.title}
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <ScrollText className="h-4 w-4 text-slate-600" />
+            <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
+              Worksheet asli — {def.title}
+            </h3>
           <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">
             {def.source} · overlay nilai aplikasi (mekanisme IAMSAR — teks rata tengah kotak isian)
           </span>
@@ -287,8 +290,17 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700 border border-sky-200">
             font overlay tab ini: {uniformSize.toFixed(2)} pt (seragam, acuan fit terkecil)
           </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => printOriginalWorksheet(printTargetRef.current, `Worksheet Asli — ${def.title}`)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 shadow-sm hover:border-sky-500 hover:text-sky-700"
+            title={`Cetak hanya lembar asli + overlay nilainya — fit satu halaman A4 (${def.title})`}
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Cetak lembar ini
+          </button>
         </div>
-      </div>
 
       {error ? (
         <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-6 text-center">
@@ -297,7 +309,11 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
         </div>
       ) : (
         <div ref={containerRef} className="aussar-original-holder w-full overflow-x-auto rounded-lg">
-          <div className="relative bg-white" style={{ width: pxW || undefined, height: pxH || undefined, minWidth: pxW || undefined }}>
+          <div
+            ref={printTargetRef}
+            className="sar-ws-print-target relative bg-white"
+            style={{ width: pxW || undefined, height: pxH || undefined, minWidth: pxW || undefined }}
+          >
             <canvas
               ref={canvasRef}
               className="absolute left-0 top-0 h-full w-full rounded border border-slate-300 bg-white"
