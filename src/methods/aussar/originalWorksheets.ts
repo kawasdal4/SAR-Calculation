@@ -667,11 +667,47 @@ interface WsRowSpec {
   ref?: (colIdx: number, heightLabel: string) => OverlayTableRef | undefined;
 }
 
+function i7RowKey(windKts?: number, waveM?: number): 'r1' | 'r2' | 'r3' {
+  const w = windKts ?? 0;
+  const s = waveM ?? 0;
+  if (w > 25 || s > 1.5) return 'r3';
+  if (w >= 15 || s >= 1) return 'r2';
+  return 'r1';
+}
+
+function i7ColKey(target?: string): 'small' | 'other' {
+  const t = (target ?? '').toLowerCase();
+  if (t.includes('piw') || t.includes('raft') || t.includes('boat') || t.includes('10m') || t.includes('small')) {
+    return 'small';
+  }
+  return 'other';
+}
+
+function i8ColKey(platform?: string, tasKts?: number): string | undefined {
+  const tas = tasKts ?? 0;
+  if (platform === 'helicopter') {
+    if (tas <= 75) return 'heli60';
+    if (tas <= 105) return 'heli90';
+    if (tas <= 130) return 'heli120';
+    return 'heli140';
+  }
+  if (platform === 'fixed-wing') {
+    if (tas <= 165) return 'fw<=150';
+    if (tas <= 195) return 'fw180';
+    return 'fw210';
+  }
+  return undefined;
+}
+
 function w2RowSpecs(ctx: Ws2OverlayCtx): WsRowSpec[] {
   const vis = ctx.visibilityIndex != null && ctx.visibilityIndex >= 0 ? W2_VISIBILITY_LABELS[ctx.visibilityIndex] : undefined;
   const page = ctx.platform === 'helicopter' ? 15 : 13;
   const tableId = ctx.platform === 'helicopter' ? 'I-6' : 'I-5';
   const fsPage = 17;
+  const fwRow = i7RowKey(ctx.windKts || ctx.caseWindKts, ctx.caseWaveHeightM);
+  const fwCol = i7ColKey(ctx.target);
+  const fsRow = ctx.target ? W2_TARGET_OPTIONS.find((t) => t.id === ctx.target)?.fsRow : undefined;
+  const fsCol = i8ColKey(ctx.platform, ctx.tasKts);
   return [
     {
       id: 'wu', label: 'Uncorrected Sweep Width (Wu)', y: 22.5,
@@ -683,11 +719,11 @@ function w2RowSpecs(ctx: Ws2OverlayCtx): WsRowSpec[] {
     },
     {
       id: 'fw', label: 'Maritime Weather Correction Factor (Fw) — Table I-7', y: 26.4,
-      ref: () => ({ docId: 'appendix-i', page: 16, tableId: 'I-7', sourceLabel: 'Worksheet 2 — Fw (Table I-7)', allowOverride: false }),
+      ref: () => ({ docId: 'appendix-i', page: 16, tableId: 'I-7', rowKey: fwRow, colKey: fwCol, sourceLabel: 'Worksheet 2 — Fw (Table I-7)', allowOverride: false }),
     },
     {
       id: 'fs', label: 'Speed Correction Factor (Fs) — Table I-8', y: 29.2,
-      ref: () => ({ docId: 'appendix-i', page: fsPage, tableId: 'I-8', sourceLabel: 'Worksheet 2 — Fs (Table I-8)', allowOverride: false }),
+      ref: () => ({ docId: 'appendix-i', page: fsPage, tableId: 'I-8', rowKey: fsRow, colKey: fsCol, sourceLabel: 'Worksheet 2 — Fs (Table I-8)', allowOverride: false }),
     },
     { id: 'ff', label: 'Fatigue Correction Factor (Ff) — 0.9 bila fatigue', y: 32.4 },
     { id: 'w', label: 'Sweep Width Factor W = Wu·Fw·Fs·Ff', y: 39.4 },
@@ -804,12 +840,14 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
       values.push({ id: `${id}-${height}`, label: `${label} — ${height} ft${selSuffix}`, x, y, box: `${id}-${ci}`, display, request });
     push('wu', 'Uncorrected Sweep Width (Wu) — Table I-9', Y.wu, wu !== null ? wu.toFixed(1) : '—', {
       docId: 'appendix-i', page: 18, tableId: 'I-9', groupKey: `${height}`,
+      rowKey: ctx.target || undefined, colKey: vis ? String(vis) : undefined,
       sourceLabel: `Worksheet 3 — Wu (Table I-9 · ${height} ft)`,
       currentValue: wu ?? null, currentValueLabel: wu !== null ? `${wu.toFixed(1)} NM` : undefined,
       allowOverride: false,
     });
     push('fv', 'Terrain/Vegetation Correction Factor (Fv) — Table I-10', Y.fv, fv !== null ? fv.toFixed(2) : '—', {
       docId: 'appendix-i', page: 19, tableId: 'I-10',
+      rowKey: ctx.target || undefined, colKey: veg ? String(veg) : undefined,
       sourceLabel: 'Worksheet 3 — Fv (Table I-10)',
       currentValue: fv ?? null, currentValueLabel: fv !== null ? fv.toFixed(2) : undefined,
       allowOverride: false,
@@ -947,6 +985,8 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
     });
     push('fw', 'Maritime Weather Correction Factor (Fw) — Table I-7', Y.fw, number(row.fw, 2), {
       docId: 'appendix-i', page: 16, tableId: 'I-7',
+      rowKey: i7RowKey(ctx.windKts || ctx.caseWindKts, ctx.caseWaveHeightM),
+      colKey: i7ColKey(ctx.target),
       sourceLabel: 'Worksheet 8 — Fw (Table I-7)',
       currentValue: row.fw, currentValueLabel: row.fw.toFixed(2), allowOverride: false,
     });
