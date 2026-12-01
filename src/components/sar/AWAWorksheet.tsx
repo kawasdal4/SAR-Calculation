@@ -25,6 +25,10 @@ export interface AWAInitialState {
   caseTitle?: string;
   forecastSource?: string;
   forecastValidTime?: string;
+  /** Planner's name — hasil ekstraksi AI atau isian manual (header worksheet). */
+  plannerName?: string;
+  /** Tanggal header worksheet — bulan dipakai tiga huruf (mis. "19 Nov 2026"). */
+  date?: string;
 }
 
 interface AWAWorksheetProps {
@@ -114,8 +118,8 @@ export default function AWAWorksheet({
 
   const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? '-');
   const [caseNumber, setCaseNumber] = useState('0');
-  const [searchDate, setSearchDate] = useState('-');
-  const [plannerName, setPlannerName] = useState('-');
+  const [searchDate, setSearchDate] = useState(initialState?.date || '-');
+  const [plannerName, setPlannerName] = useState(initialState?.plannerName || '-');
   const [datumNumber, setDatumNumber] = useState('0');
   // Search plan default 'A' (pencarian pertama) — sinkron antar AWA/ADW/ASW.
   const [searchPlanLocal, setSearchPlanLocal] = useState<'A' | 'B' | 'C' | ''>('A');

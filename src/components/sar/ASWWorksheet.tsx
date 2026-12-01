@@ -12,6 +12,7 @@ import {
   windowTimesToIsoUtc,
 } from '@/lib/sar/aswTime';
 import type { LatLng } from '@/lib/sar/geo';
+import { formatHoursShort } from '@/lib/sar/dateFormat';
 
 export type { ASWObservation };
 
@@ -33,6 +34,10 @@ export interface ASWInitialState {
   datumTime?: string;
   obsIntervalMode?: '6h' | '3h';
   caseTitle?: string;
+  /** Planner's name — hasil ekstraksi AI atau isian manual (header worksheet). */
+  plannerName?: string;
+  /** Tanggal header worksheet — bulan dipakai tiga huruf (mis. "19 Nov 2026"). */
+  date?: string;
 }
 
 interface ASWWorksheetProps {
@@ -49,6 +54,7 @@ interface ASWWorksheetProps {
     caseTitle?: string;
     caseNumber?: string;
     plannerName?: string;
+    date?: string;
     datumNumber?: string;
   }) => void;
   windOverride?: { dirFrom: number; speed: number; hours: number; ts: number } | null;
@@ -135,8 +141,8 @@ export default function ASWWorksheet({
 
   const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? '-');
   const [caseNumber, setCaseNumber] = useState('0');
-  const [searchDate, setSearchDate] = useState('-');
-  const [plannerName, setPlannerName] = useState('-');
+  const [searchDate, setSearchDate] = useState(initialState?.date || '-');
+  const [plannerName, setPlannerName] = useState(initialState?.plannerName || '-');
   const [datumNumber, setDatumNumber] = useState('0');
   // Search plan default 'A' (pencarian pertama) — sinkron antar AWA/ADW/ASW.
   const [searchPlanLocal, setSearchPlanLocal] = useState<'A' | 'B' | 'C' | ''>('A');
@@ -159,7 +165,7 @@ export default function ASWWorksheet({
   }, [windOverride]);
 
   useEffect(() => {
-    onStateChange?.({ observations, aswErr, distressTime, datumTime, obsIntervalMode, caseTitle, caseNumber, plannerName, datumNumber });
+    onStateChange?.({ observations, aswErr, distressTime, datumTime, obsIntervalMode, caseTitle, caseNumber, plannerName, date: searchDate, datumNumber });
   }, [observations, aswErr, distressTime, datumTime, obsIntervalMode, caseTitle, caseNumber, plannerName, datumNumber, onStateChange]);
 
   // Compute mathematical vector components matching ASW dan POD.xls
@@ -807,7 +813,7 @@ export default function ASWWorksheet({
                     Total hours (D):
                   </td>
                   <td className="py-2.5 px-2 text-center border-r border-slate-300 text-blue-950 text-[10px]">
-                    {summary.totalHours.toFixed(1)}
+                    {formatHoursShort(summary.totalHours)}
                   </td>
                   <td colSpan={2} className="py-2.5 px-2 text-right border-r border-slate-300 font-sans">
                     Vector sum of contributions (E) °T & (F) NM:

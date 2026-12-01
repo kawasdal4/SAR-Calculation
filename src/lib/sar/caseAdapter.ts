@@ -19,6 +19,7 @@ import {
   type WindLayer,
 } from './caseSchema';
 import {  toBasarnasTimeFormat, type AswCaseWindEntry } from './aswTime';
+import { toShortMonthDate } from './dateFormat';
 import { normalizeTafCondition, type SruAssetInput, type SruType } from './assetAllocation';
 import {
   type W2Target,
@@ -74,6 +75,8 @@ export interface CaseWorksheetSeeds {
     distressAltFt: number;
     observations: Array<{ altObs: string; windDirFrom: number; windSpeed: number }>;
     caseTitle?: string;
+    plannerName?: string;
+    date?: string;
   };
   /** ASW: payload handleApplyASW (waktu dikonversi Basarnas oleh handler). */
   asw?: {
@@ -82,6 +85,8 @@ export interface CaseWorksheetSeeds {
     intervalMode: '6h' | '3h';
     windData: AswCaseWindEntry[];
     caseTitle?: string;
+    plannerName?: string;
+    date?: string;
   };
   /** ADW: AeroDriftInitialState (Partial) — AWA diisi pipeline/handler. */
   aero?: Record<string, unknown>;
@@ -260,6 +265,10 @@ export function buildCaseWorksheetSeeds(
         windSpeed: layer.windSpeedKts,
       })),
       caseTitle: sarCase.caseTitle,
+      // Planner's name + tanggal header (bulan 3 huruf) dari kop soal —
+      // sebelumnya tidak dipetakan sehingga worksheet selalu bernilai '-'.
+      plannerName: sarCase.examHeader?.plannerName ?? '',
+      date: toShortMonthDate(sarCase.examHeader?.examDate),
     };
   }
 
@@ -290,6 +299,8 @@ export function buildCaseWorksheetSeeds(
       intervalMode: mode,
       windData,
       caseTitle: sarCase.caseTitle,
+      plannerName: sarCase.examHeader?.plannerName ?? '',
+      date: toShortMonthDate(sarCase.examHeader?.examDate),
     };
   }
 
@@ -311,8 +322,8 @@ export function buildCaseWorksheetSeeds(
     seeds.aero = {
       caseTitle: sarCase.caseTitle ?? '',
       caseNumber: sarCase.incident.callsign ?? '',
-      date: sarCase.examHeader?.examDate ?? '',
-      plannerName: '',
+      date: toShortMonthDate(sarCase.examHeader?.examDate ?? ''),
+      plannerName: sarCase.examHeader?.plannerName ?? '',
       searchObject: [incident.craftType, incident.callsign].filter(Boolean).join(' '),
       incidentPos: { lat: lkpCoord.lat, lng: lkpCoord.lng },
       // Aturan pengguna: waktu insiden A.1 masuk worksheet dalam format

@@ -362,6 +362,7 @@ export default function Home() {
     caseTitle?: string;
     caseNumber?: string;
     plannerName?: string;
+    date?: string;
     datumNumber?: string;
   }>({ observations: [], aswErr: 0 });
   const [datumState, setDatumState] = useState<DatumInitialState | null>(null);
@@ -687,10 +688,9 @@ export default function Home() {
 
   // Raw state snapshots for saving cases
   const [awaObservations, setAwaObservations] = useState<AWAObservation[]>([]);
-  const [awaContext, setAwaContext] = useState<Pick<AWAInitialState, 'distressAltFt' | 'forecastSource' | 'forecastValidTime'> & {
+  const [awaContext, setAwaContext] = useState<Pick<AWAInitialState, 'distressAltFt' | 'forecastSource' | 'forecastValidTime' | 'plannerName' | 'date'> & {
     caseTitle?: string;
     caseNumber?: string;
-    plannerName?: string;
     datumNumber?: string;
   }>({ distressAltFt: 0 });
 
@@ -1559,6 +1559,8 @@ export default function Home() {
     intervalMode: '6h' | '3h';
     windData: { obsTime?: string; windDirFrom: number; windSpeed: number }[];
     caseTitle?: string;
+    plannerName?: string;
+    date?: string;
   }) => {
     // Konversi format tanggal/waktu apa pun dari soal → Basarnas MMDD.HHMM Z
     // (aturan workflow); bila tidak bisa diparse, pakai nilai asli.
@@ -1588,6 +1590,8 @@ export default function Home() {
         obsIntervalMode: data.intervalMode,
         observations: obsWithWind,
         caseTitle: data.caseTitle,
+        plannerName: data.plannerName,
+        date: data.date,
       },
     }));
     // Seed mirror ASW dari data AI: tab ASW mungkin belum pernah dibuka saat
@@ -1600,6 +1604,8 @@ export default function Home() {
       datumTime,
       obsIntervalMode: data.intervalMode,
       caseTitle: data.caseTitle,
+      plannerName: data.plannerName,
+      date: data.date,
     }));
     setCaseVersion((v) => v + 1);
     setActiveTab('asw');
@@ -1615,6 +1621,8 @@ export default function Home() {
      *  pengguna sudah konfirmasi). */
     observations?: { altObs: string; windDirFrom: number; windSpeed: number }[];
     caseTitle?: string;
+    plannerName?: string;
+    date?: string;
   }) => {
     const windData = normalizeAwaWindRows(
       ((data.windData ?? data.observations ?? []) as unknown),
@@ -1625,12 +1633,14 @@ export default function Home() {
         distressAltFt: data.distressAltFt,
         observations: windData,
         caseTitle: data.caseTitle,
+        plannerName: data.plannerName,
+        date: data.date,
       },
     }));
     // Observasi & konteks langsung ke state page agar alur beruntun AI (AWA → ADW → UPS)
     // tetap mengalir walau tab AWA tidak sempat dirender (TabsContent meng-unmount tab non-aktif).
     setAwaObservations(windData);
-    setAwaContext({ distressAltFt: data.distressAltFt, forecastSource: '', forecastValidTime: '' });
+    setAwaContext({ distressAltFt: data.distressAltFt, forecastSource: '', forecastValidTime: '', plannerName: data.plannerName, date: data.date });
 
     // SINKRONISASI KE PROFIL IAMSAR: Form asli iamsar-awa (K-10) diisi baris observasi +
     // interval midpoint (intFrom/intTo/kft) dan arah/laju angin, sehingga bila pengguna
@@ -2090,6 +2100,7 @@ export default function Home() {
     caseTitle?: string;
     caseNumber?: string;
     plannerName?: string;
+    date?: string;
     datumNumber?: string;
   }) => {
     setAswState((prev) => (deepEqualValue(prev as unknown as Record<string, unknown>, data as unknown as Record<string, unknown>)
@@ -2103,6 +2114,7 @@ export default function Home() {
         caseTitle: data.caseTitle,
         caseNumber: data.caseNumber,
         plannerName: data.plannerName,
+        date: data.date,
         datumNumber: data.datumNumber,
       }));
   }, []);
@@ -4028,6 +4040,7 @@ export default function Home() {
                   vectors={awaBoardVectors}
                   unitLabel="kts"
                   autoFitOrigin
+                  embedded
                 />
               </div>
             </TabsContent>
@@ -4227,6 +4240,7 @@ export default function Home() {
                   vectors={aswBoardVectors}
                   unitLabel="NM"
                   autoFitOrigin
+                  embedded
                 />
               </div>
             </TabsContent>

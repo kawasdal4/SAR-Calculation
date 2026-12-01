@@ -91,6 +91,7 @@ export const examHeaderSchema = z.object({
   durationMinutes: z.number().int().positive().optional(),
   isOpenBook: z.boolean().optional(),
   examDate: z.string().optional(),        // mis. "19 November 2026"
+  plannerName: z.string().optional(),     // mis. "Andi" — Planner's name worksheet AWA/ASW
 });
 export type ExamHeader = z.infer<typeof examHeaderSchema>;
 

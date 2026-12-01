@@ -36,6 +36,8 @@ import {
   type LandVegetation,
 } from './landTables';
 import { computeAWA, computeASW, parseAltitudeFt, type AWAObservation, type AWAResult, type ASWObservation } from '@/lib/sar/sarCalculations';
+import { formatDMS } from '@/lib/sar/coordFormat';
+import { formatHoursShort } from '@/lib/sar/dateFormat';
 import { readFigureI12 } from './tables';
 
 // ---------------------------------------------------------------------------
@@ -449,7 +451,7 @@ export function buildAswOverlays(ctx: AswOverlayCtx): WorksheetOverlayValue[] {
     });
   });
 
-  values.push({ id: 'total-hours', label: 'Total hours (D) jam', x: 38, y: 51.6, box: 'total-hours', display: fmt(result?.totalHours ?? ctx.totalHours, 2) });
+  values.push({ id: 'total-hours', label: 'Total hours (D) jam', x: 38, y: 51.6, box: 'total-hours', display: formatHoursShort(result?.totalHours ?? ctx.totalHours) });
   values.push({ id: 'vector-dir', label: 'Vector sum of contributions — arah (E) °T', x: 63, y: 51.6, box: 'vector-dir', display: deg(ctx.aswDirFrom) });
   values.push({ id: 'vector-nm', label: 'Vector sum of contributions — jarak (F) NM', x: 75.5, y: 51.6, box: 'vector-nm', display: fmt(result?.totalWindVector?.mag, 1) });
   values.push({ id: 'asw-dir', label: 'Average surface wind (ASW) — arah (E) °T', x: 64, y: 55.9, box: 'asw-dir', display: deg(ctx.aswDirFrom) });
@@ -500,9 +502,11 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
   const scDist = ctx.seaCurrentSpeed ? ctx.seaCurrentSpeed * hours : null;
   return [
     { id: 'target', label: 'Search target (description)', x: 40, y: 13.7, box: 'target', display: ctx.leewayObjectLabel || '—' },
-    { id: 'lkp', label: 'LKP (lat/long)', x: 47, y: 16.8, box: 'lkp', display: ctx.lkp ? `${ctx.lkp.lat.toFixed(4)}, ${ctx.lkp.lng.toFixed(4)}` : '—' },
+    // Format DMS seragam profil AusSAR (sama dengan worksheet interaktif).
+    { id: 'lkp', label: 'LKP (lat/long)', x: 47, y: 16.8, box: 'lkp', display: ctx.lkp ? `${formatDMS(ctx.lkp.lat, false)} - ${formatDMS(ctx.lkp.lng, true)}` : '—' },
     { id: 'a-time', label: '@ Time (UTC)', x: 47, y: 20.0, box: 'a-time', display: txt(ctx.incidentTime) },
-    { id: 'hours', label: 'Hours of drift (a) — jam', x: 46, y: 23.0, box: 'hours', display: fmt(hours, 2) },
+    // Permintaan operator: setelah angka ditambahkan satuan "hours".
+    { id: 'hours', label: 'Hours of drift (a) — jam', x: 46, y: 23.0, box: 'hours', display: `${fmt(hours, 2)} hours` },
     { id: 'sc-dir', label: 'Sea / tidal current — arah (°T)', x: 48.5, y: 27.7, box: 'sc-dir', display: deg(ctx.seaCurrentDir) },
     { id: 'sc-spd', label: 'Sea / tidal current — laju (knots)', x: 60, y: 27.7, box: 'sc-spd', display: fmt(ctx.seaCurrentSpeed, 2) },
     { id: 'sc-dist', label: 'Sea current vector/distance (a hrs × knots) nm', x: 55, y: 30.8, box: 'sc-dist', display: fmt(scDist, 1) },

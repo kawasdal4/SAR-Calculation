@@ -697,6 +697,12 @@
   .aussar-print-tab .aussar-original-holder {
     overflow: visible !important;
   }
+  /* Lembar worksheet asli di tengah halaman cetak (permintaan operator —
+     sebelumnya menempel ke tepi kiri dengan ruang kosong di kanan). */
+  .aussar-print-tab .aussar-original-holder > div {
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
   .aussar-print-tab .aussar-original-holder canvas {
     border: none !important;
     border-radius: 0 !important;
