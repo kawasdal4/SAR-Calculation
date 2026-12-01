@@ -74,6 +74,8 @@ interface LaidItem {
   label2?: string;
   box: AusSarBox;
   fitSize: number;
+  /** ws1 — 4 isian awal: font MAKSIMAL per kotak (tidak diseragamkan). */
+  maxFit?: boolean;
   request: WorksheetOverlayValue['request'];
   label: string;
   /** Nilai kosong — tidak digambar, hanya tooltip hover. */
@@ -89,6 +91,10 @@ function fillMaxWidth(boxW: number): number {
 
 /** Fit gaya IAMSAR: mulai FILL_FONT_SIZE, kecilkan bertahap sampai muat
  *  (floor FILL_FONT_ABS_MIN — tetap digambar meski sub-minimal). */
+/** ws1 — 4 bagian isian awal (di atas SEA CURRENT): font MAKSIMAL per kotak,
+ *  tidak ikut diseragamkan mengikuti ukuran terkecil worksheet. */
+const WS1_MAX_FIT_BOXES = new Set(['target', 'lkp', 'a-time', 'hours']);
+
 function fitSizeFor(text: string, maxW: number): number {
   let size = FILL_FONT_SIZE;
   for (;;) {
@@ -142,6 +148,9 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           label: v.label,
           empty,
           subMin: !empty && fit < FILL_FONT_MIN,
+          // ws1: 4 isian awal (Search target, LKP, @ Time, Hours of drift)
+          // dirender MAKSIMAL pada kotaknya masing-masing — tidak ikut ukuran seragam.
+          maxFit: docId === 'ws1' && WS1_MAX_FIT_BOXES.has(v.box ?? v.id),
         });
       }
     }
@@ -149,10 +158,13 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
     // fit seluruh item bernilai NORMAL (≥ FILL_FONT_MIN). Item yang hanya
     // muat di bawah ukuran normal dirender pada ukuran fit-nya sendiri dan
     // TIDAK menyeret seluruh worksheet menjadi kecil.
-    // PENGECUALIAN ws1 (permintaan operator): SEMUA isian (termasuk yang sub-
-    // minimal) diikutkan memilih ukuran — satu ukuran dipilih dari hasil fit
-    // seluruh isian dan diseragamkan pada seluruh bagian isian worksheet 1.
-    const normal = laid.filter((it) => !it.empty && (docId === 'ws1' || !it.subMin));
+    // PENGECUALIAN ws1 (permintaan operator): SEMUA isian (kecuali 4 bagian
+    // isian awal — target/LKP/time/hours yang MAKSIMAL per kotak) diikutkan
+    // memilih ukuran — satu ukuran dipilih dari hasil fit terkecil seluruh
+    // isian lainnya dan diseragamkan.
+    const normal = laid.filter(
+      (it) => !it.empty && !it.maxFit && (docId === 'ws1' || !it.subMin),
+    );
     const uniform = normal.length
       ? Math.min(FILL_FONT_SIZE, Math.min(...normal.map((it) => it.fitSize)))
       : FILL_FONT_SIZE;
@@ -306,8 +318,13 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                     );
                   }
                   const clickable = Boolean(it.request);
-                  // ws1: seluruh isian memakai ukuran seragam (tanpa pengecualian sub-min)
-                  const primarySize = docId === 'ws1' || !it.subMin ? uniformSize : it.fitSize;
+                  // ws1: 4 isian awal pakai fit maksimal kotaknya; isian lain
+                  // memakai ukuran seragam (tanpa pengecualian sub-min).
+                  const primarySize = it.maxFit
+                    ? it.fitSize
+                    : docId === 'ws1' || !it.subMin
+                      ? uniformSize
+                      : it.fitSize;
                   const secondarySize = Math.max(FILL_FONT_ABS_MIN, primarySize * 0.62);
                   // Band tengah (kotak ber-`yt`): baseline = tengah band + 0.35×size
                   // (optikal) — teks persis di tengah vertikal baris tabel.
