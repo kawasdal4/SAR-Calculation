@@ -979,13 +979,23 @@ export function buildApplyPlan(
     });
   }
 
-  // 3. ADW (butuh LKP + glide)
-  if (sources.aero && sources.lkp && sources.aero['aircraftGlideRatio'] && sources.aero['aircraftTASgKts']) {
-    steps.push({ id: 'aero', worksheet: 'aero', label: 'Aero Drift (ADW) — ditching', payload: { ...sources.aero } });
+  // 3. ADW — header (Search object, Case title, waktu A.1) WAJIB diterapkan
+  // meski data glide belum lengkap (dulu seluruh langkah dilewati → Search
+  // object ekstraksi AI tidak pernah masuk worksheet asli ADW); segmen glide
+  // pesawat/parasut hanya aktif bila glide ratio + TAS tersedia (paritas
+  // worksheet interaktif — useAircraftGlide/useParachute dari seed).
+  if (sources.aero && sources.lkp) {
+    const hasGlide = Boolean(sources.aero['aircraftGlideRatio'] && sources.aero['aircraftTASgKts']);
+    steps.push({
+      id: 'aero',
+      worksheet: 'aero',
+      label: hasGlide ? 'Aero Drift (ADW) — ditching' : 'Aero Drift (ADW) — header (data glide belum lengkap)',
+      payload: { ...sources.aero },
+    });
   } else {
     skipped.push({
       worksheet: 'aero',
-      reason: 'ADW tidak dibuat — LKP, glide speed, atau data glide belum lengkap (koordinat lost contact wajib ada).',
+      reason: 'ADW tidak dibuat — LKP belum ada (koordinat lost contact wajib ada).',
     });
   }
 

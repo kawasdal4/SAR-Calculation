@@ -173,7 +173,12 @@ export function calculateSruAsset(
     && input.homeBaseName.trim() !== '' && input.homeBaseName !== '-'
     && input.searchSpeedKts > 0 && input.sweepWidthNm > 0
     && input.enduranceHours > 0 && tsf !== null;
-  const effectiveSearchHours = validInputs && ose !== null && ose > 0 ? 0.85 * ose / 60 : 0;
+  // EST = 85% × OSE TIDAK bergantung pada V search/S (rumus C lembar EST
+  // hanya melibatkan OSE) — dulu Spacing (S) = 0 membuat EST ikut 0,00
+  // padahal OSE sudah terhitung (permintaan operator: angka belum muncul
+  // semua). Sweep Width Area (A) tetap bergantung V search × S.
+  const estReady = validTransitSpeed && input.enduranceHours > 0 && tsf !== null;
+  const effectiveSearchHours = estReady && ose !== null && ose > 0 ? 0.85 * ose / 60 : 0;
   const sweepAreaNm2 = effectiveSearchHours * input.searchSpeedKts * input.sweepWidthNm;
   const isValid = validInputs && ose !== null && ose > 0;
   const statusMessage = !validInputs

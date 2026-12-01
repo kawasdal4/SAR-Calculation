@@ -1140,17 +1140,19 @@ export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
   }
   // Sel-dalam baris Section A/B/C/D — semua langkah rumus tercetak terisi
   // (referensi: worksheet alokasi aset interaktif di bawah lembar asli).
-  const goHours = ctx.transitGoNm != null && ctx.transitSpeedKts ? ctx.transitGoNm / ctx.transitSpeedKts : null;
-  const backHours = ctx.transitBackNm != null && ctx.transitSpeedKts ? ctx.transitBackNm / ctx.transitSpeedKts : null;
+  // Sel "S go / V TAS" & "S back / V" menampilkan V (kts) — PERSIS seperti
+  // header di atasnya (permintaan operator: dulu jam 0.06/0.66 tampil di
+  // sel itu padahal rumus tercetak "S go / V TAS × 60").
   values.push(
     { id: 'trgo-s', label: 'S go — jarak transit berangkat (NM)', box: 'trgo-s', display: fmt(ctx.transitGoNm, 1) },
-    { id: 'trgo-h', label: 'S go / V TAS — jam', box: 'trgo-h', display: fmt(goHours, 2) },
+    { id: 'trgo-h', label: 'V TAS — kecepatan transit (kts)', box: 'trgo-h', display: fmt(ctx.transitSpeedKts, 0) },
     { id: 'trback-s', label: 'S back — jarak transit kembali (NM)', box: 'trback-s', display: fmt(ctx.transitBackNm, 1) },
-    { id: 'trback-h', label: 'S back / V — jam', box: 'trback-h', display: fmt(backHours, 2) },
+    { id: 'trback-h', label: 'V — kecepatan transit (kts)', box: 'trback-h', display: fmt(ctx.transitSpeedKts, 0) },
     { id: 'trtot-go', label: 'Total Transit — Tr Go (menit)', box: 'trtot-go', display: mins(ctx.transitGoMins) },
     { id: 'trtot-back', label: 'Total Transit — Tr Back (menit)', box: 'trtot-back', display: mins(ctx.transitBackMins) },
     { id: 'ose-e', label: 'OSE — Endurance E (menit)', box: 'ose-e', display: mins(ctx.enduranceMins) },
     { id: 'ose-tsf', label: 'OSE — TSF (menit)', box: 'ose-tsf', display: mins(ctx.tsfMins) },
+    { id: 'ose-hrs', label: 'OSE dalam jam = OSE / 60', box: 'ose-hrs', display: fmt(ctx.oseMins != null ? ctx.oseMins / 60 : null, 2) },
     { id: 'est-ose', label: 'EST — OSE dalam jam', box: 'est-ose', display: fmt(ctx.oseMins != null ? ctx.oseMins / 60 : null, 2) },
     { id: 'a-est', label: 'Sweep Width Area — EST (jam)', box: 'a-est', display: fmt(ctx.estHours, 2) },
     { id: 'a-v', label: 'Sweep Width Area — V search (kts)', box: 'a-v', display: fmt(ctx.searchSpeedKts, 0) },

@@ -1742,11 +1742,21 @@ export default function Home() {
 
   // AI menerapkan data ADW: worksheet ADW dihitung sampai selesai (angin AWA otomatis),
   // landing position menjadi LKP (sinkron otomatis), lalu hasil digambar di UPS.
-  const handleApplyAeroDrift = useCallback((data: AeroDriftInitialState) => {
-    setLoadedInitialState((prev) => ({ ...prev, aero: data }));
+  const handleApplyAeroDrift = useCallback((rawData: AeroDriftInitialState) => {
+    // Search object dari AI dinormalkan ke label terbaca (id kategori seperti
+    // 'aircraft-under-5700' → 'Aircraft < 5700 kg') supaya worksheet asli ADW
+    // SAMA dengan ekstraksi/kartu AI Asisten — nilai bebas lolos apa adanya.
+    const mapped = typeof rawData.searchObject === 'string' && rawData.searchObject.trim() !== ''
+      ? searchObjectLabel(rawData.searchObject)
+      : rawData.searchObject;
+    const data: AeroDriftInitialState = mapped !== rawData.searchObject ? { ...rawData, searchObject: mapped } : rawData;
+    // MERGE (bukan replace): payload parsial (mis. langkah header tanpa data
+    // glide, atau AI yang tidak mengirim searchObject) TIDAK BOLEH menghapus
+    // nilai yang sudah diterapkan AI sebelumnya di header ADW.
+    setLoadedInitialState((prev) => ({ ...prev, aero: { ...(prev?.aero ?? {}), ...data } }));
     // Draf ikut diisi dari data AI: bila tab ADW belum pernah dibuka saat
     // kasus disimpan, draf ADW tetap masuk snapshot (aeroDraft ?? aero awal).
-    setAeroDraft(data);
+    setAeroDraft((prev) => ({ ...(prev ?? {}), ...data }));
     if (data.incidentPos && Number.isFinite(data.incidentPos.lat) && Number.isFinite(data.incidentPos.lng)) {
       setLkp({ lat: data.incidentPos.lat, lng: data.incidentPos.lng });
       setIsLkpSet(true);
@@ -2025,6 +2035,8 @@ export default function Home() {
         assignedSubArea: data.assignedSubArea ?? existing?.assignedSubArea ?? '-',
         airEngineType: isAir ? data.airEngineType ?? existing?.airEngineType : undefined,
         tafCondition: isAir ? data.tafCondition ?? existing?.tafCondition : undefined,
+        // CAPTAIN / PIC header lembar EST — dari soal via AI (mis. PK-TAL).
+        pic: data.pic?.trim() || existing?.pic,
       };
       return existing
         ? prev.map((asset) => (asset.id === existing.id ? next : asset))

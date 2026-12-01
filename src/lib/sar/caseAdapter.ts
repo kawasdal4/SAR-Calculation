@@ -306,7 +306,13 @@ export function buildCaseWorksheetSeeds(
 
   // ── ADW (Aeronautical Drift) ─────────────────────────────────────────────
   const aero = sarCase.aeroDrift;
-  if (aero?.glideSpeedKts && aero.glideRatio && lkpCoord) {
+  // Header ADW dibangun SETIAP ada LKP (Search object, Case title, waktu A.1
+  // wajib masuk worksheet asli meski data glide belum lengkap — dulu seluruh
+  // seed dilewati bila glide speed/ratio tidak ada, Search object ekstraksi
+  // AI tidak pernah sampai worksheet). Segmen glide pesawat hanya aktif bila
+  // data glide lengkap (paritas worksheet interaktif).
+  if (lkpCoord) {
+    const hasGlide = Boolean(aero?.glideSpeedKts && aero.glideRatio);
     const altMaxFt = incident.flightLevelFt !== undefined
       ? incident.flightLevelFt * 100
       : incident.altitudeFt ?? 0;
@@ -316,7 +322,7 @@ export function buildCaseWorksheetSeeds(
     if (incident.headingReference === undefined && incident.headingDeg !== undefined) {
       assumptions.push({ field: 'aero.aircraftHeadingReference', value: 'magnetic', reason: 'Referensi heading tidak disebut; heading soal dengan variation umumnya magnetic.' });
     }
-    if (!aero.variationDeg) {
+    if (!aero?.variationDeg) {
       assumptions.push({ field: 'aero.variation', reason: 'Variation tidak disebut soal — konversi magnetic→true tidak dapat dilakukan.' });
     }
     seeds.aero = {
@@ -332,21 +338,21 @@ export function buildCaseWorksheetSeeds(
       incidentTime: toBasarnasTimeFormat(incident.lastContactTime ?? '', sarCase.examHeader?.examDate ?? '')
         ? `${toBasarnasTimeFormat(incident.lastContactTime ?? '', sarCase.examHeader?.examDate ?? '')} Z`
         : (incident.lastContactTime ?? ''),
-      useAircraftGlide: true,
-      aircraftAltMaxFt: altMaxFt,
+      useAircraftGlide: hasGlide,
+      aircraftAltMaxFt: hasGlide ? altMaxFt : 0,
       aircraftAltMinFt: incident.type === 'aircraft-ditching' ? 0 : 0,
-      aircraftGlideRatio: aero.glideRatio,
-      aircraftTASgKts: aero.glideSpeedKts,
+      aircraftGlideRatio: hasGlide ? aero?.glideRatio : undefined,
+      aircraftTASgKts: hasGlide ? aero?.glideSpeedKts : undefined,
       aircraftDescentHeadingDeg: incident.headingDeg,
       aircraftHeadingReference: incident.headingReference ?? 'magnetic',
-      magneticVariationDeg: aero.variationDeg ?? 0,
-      magneticVariationDirection: aero.variationDirection ?? 'E',
-      aircraftDeviationDeg: aero.deviationDeg ?? 0,
-      aircraftDeviationDirection: aero.deviationDirection ?? 'E',
+      magneticVariationDeg: aero?.variationDeg ?? 0,
+      magneticVariationDirection: aero?.variationDirection ?? 'E',
+      aircraftDeviationDeg: aero?.deviationDeg ?? 0,
+      aircraftDeviationDirection: aero?.deviationDirection ?? 'E',
       parachuteDeviationDeg: 0,
       parachuteDeviationDirection: 'E',
-      useParachute: aero.parachute?.present ?? false,
-      ...(aero.parachute?.present ? {
+      useParachute: aero?.parachute?.present ?? false,
+      ...(aero?.parachute?.present ? {
         parachuteType: aero.parachute.type ?? 'round-zero-glide',
         parachuteAltMaxFt: aero.parachute.altMaxFt ?? 0,
         parachuteTerrainAltFt: 0,
@@ -357,7 +363,7 @@ export function buildCaseWorksheetSeeds(
       fixErrorXNm: 0,
       safetyFactorFs: planner.fs ?? 1.1,
     };
-    if (planner.fs === undefined) {
+    if (planner.fs === undefined && hasGlide) {
       assumptions.push({ field: 'aero.safetyFactorFs', value: '1.1', reason: 'Fs tidak disebut soal — default worksheet pencarian ke-1 (1.1).' });
     }
   }

@@ -476,9 +476,12 @@ Object.assign(AUS_SAR_BOXES['est-air']!, {
   //  - Total Transit: "= Tr Go [min] + Tr Back [min] = [total] Mins"
   'trtot-go': { x0: 296.0, x1: 382.0, y: 610.9 },
   'trtot-back': { x0: 392.0, x1: 482.0, y: 610.9 },
-  //  - OSE: "= E [min] - TSF [min] = [OSE] Mins"
+  //  - OSE: "= E [min] - TSF [min] = [OSE] Mins" + baris "= [OSE/60] Hrs"
+  //    (kalibrasi pdftotext -bbox: token 'Hrs' baris OSE-hrs x526.42,
+  //    ytop 569.71-579.31 → baseline bawah 262.4)
   'ose-e': { x0: 296.0, x1: 329.0, y: 286.1 },
   'ose-tsf': { x0: 336.0, x1: 422.0, y: 286.1 },
+  'ose-hrs': { x0: 431.0, x1: 522.0, y: 262.4 },
   //  - EST: "= 85% x OSE [hrs] Hrs = [EST] Hrs"
   'est-ose': { x0: 337.0, x1: 381.0, y: 231.0 },
   //  - Sweep Width Area: "= EST [hrs] x V search [kts] x S [NM] = [A] Nm2"
@@ -499,6 +502,9 @@ Object.assign(AUS_SAR_BOXES['est-mar']!, {
   'trtot-back': { x0: 386.0, x1: 476.0, y: 610.9 },
   'ose-e': { x0: 291.0, x1: 323.0, y: 515.1 },
   'ose-tsf': { x0: 328.0, x1: 417.0, y: 515.1 },
+  // Baris "= [OSE/60] Hrs" di bawah OSE Mins ('Hrs' x532.3, ytop 340.73-350.33
+  // → baseline bawah 491.4).
+  'ose-hrs': { x0: 425.0, x1: 528.0, y: 491.4 },
   'est-ose': { x0: 331.0, x1: 375.0, y: 460.1 },
   'a-est': { x0: 291.0, x1: 322.0, y: 366.1 },
   'a-v': { x0: 331.0, x1: 377.0, y: 366.1 },
@@ -541,14 +547,18 @@ Object.assign(AUS_SAR_BOXES['adw']!, {
   'B-enddate': { x0: 435.0, x1: 550.0, y: 185.2 },
   // B.7 pembulatan menit — ruang kosong kanan unit 'min' (x527-544).
   'B-td-round': { x0: 548.0, x1: 615.0, y: 370.2 },
-  // Hemisfer A.2: N/S x417-433, W/E x525-543 (huruf kedua = S / E).
-  'hemi-lat-n': { x0: 415.0, x1: 425.0, y: 614.7 },
-  'hemi-lat-s': { x0: 425.0, x1: 436.0, y: 614.7 },
-  'hemi-lng-w': { x0: 522.0, x1: 534.0, y: 614.7 },
-  'hemi-lng-e': { x0: 534.0, x1: 545.0, y: 614.7 },
-  // Hemisfer B.14: N/S x416-433, W/E x527-545 (baris B-endll, y≈113.2).
-  'hemi-lat-n2': { x0: 414.0, x1: 425.0, y: 113.2 },
-  'hemi-lat-s2': { x0: 425.0, x1: 436.0, y: 113.2 },
-  'hemi-lng-w2': { x0: 524.0, x1: 535.0, y: 113.2 },
-  'hemi-lng-e2': { x0: 535.0, x1: 546.0, y: 113.2 },
+  // Hemisfer A.2 — kalibrasi ulang pdftotext -bbox huruf "N/S" & "W/E"
+  // (A.2: N/S x416.96-433.41 ytop 274.83-287.32; W/E x524.64-543.09) —
+  // kotak membawa yt (band huruf) agar lingkaran TERKUNCI ke glyph dan tidak
+  // menutup huruf lagi (dulu tanpa yt → cy mengikuti font seragam tab, rx/ry
+  // melebar hingga huruf tertutup). Lebar tiap kotak = SATU huruf saja.
+  'hemi-lat-n': { x0: 416.0, x1: 424.9, y: 612.9, yt: 625.4 },
+  'hemi-lat-s': { x0: 426.0, x1: 434.2, y: 612.9, yt: 625.4 },
+  'hemi-lng-w': { x0: 523.8, x1: 534.7, y: 612.9, yt: 625.4 },
+  'hemi-lng-e': { x0: 535.8, x1: 543.9, y: 612.9, yt: 625.4 },
+  // Hemisfer B.14 (N/S x415.74-433.24, W/E x526.99-545.44; ytop 779.17-788.88).
+  'hemi-lat-n2': { x0: 414.9, x1: 423.7, y: 111.4, yt: 121.1 },
+  'hemi-lat-s2': { x0: 424.8, x1: 434.0, y: 111.4, yt: 121.1 },
+  'hemi-lng-w2': { x0: 526.2, x1: 537.0, y: 111.4, yt: 121.1 },
+  'hemi-lng-e2': { x0: 538.1, x1: 546.2, y: 111.4, yt: 121.1 },
 });
