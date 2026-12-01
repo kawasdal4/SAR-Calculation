@@ -230,17 +230,28 @@ export function resetWorksheetFilledDate(): void { _wsFilledDate = null; }
 
 /** Huruf Search plan dipilih (default A) — overlay MENGELILINGI huruf
  *  tercetak pada lembar (circle-only, tanpa teks; pilihan editable via
- *  tombol A/B/C pada worksheet interaktif yang tersinkron AWA/ADW/ASW). */
-function planOverlay(sheet: string, chosen?: string): WorksheetOverlayValue {
+ *  tombol A/B/C pada worksheet interaktif yang tersinkron AWA/ADW/ASW).
+ *  DITAMBAH (permintaan operator): huruf pilihan JUGA ditulis pada kotak
+ *  isian di kanan huruf tercetak — jadi ada DUA: lingkaran di huruf A/B/C
+ *  tercetak + huruf pada bagian isian (box 'hdr-plan'). */
+function planOverlay(sheet: string, chosen?: string): WorksheetOverlayValue[] {
   const plan = (chosen ?? 'A').toString().trim().toUpperCase().charAt(0);
   const key = plan === 'B' ? 'b' : plan === 'C' ? 'c' : 'a';
-  return {
-    id: `${sheet}-hdr-plan`,
-    label: `Search plan (circle one) — ${key.toUpperCase()}`,
-    box: `plan-${key}`,
-    display: '',
-    circle: true,
-  };
+  return [
+    {
+      id: `${sheet}-hdr-plan`,
+      label: `Search plan (circle one) — ${key.toUpperCase()}`,
+      box: `plan-${key}`,
+      display: '',
+      circle: true,
+    },
+    {
+      id: `${sheet}-hdr-plan-fill`,
+      label: `Search plan — isian huruf (${key.toUpperCase()})`,
+      box: 'hdr-plan',
+      display: key.toUpperCase(),
+    },
+  ];
 }
 
 function headerOverlays(sheet: string, h: WsHeaderCtx): WorksheetOverlayValue[] {
@@ -250,7 +261,7 @@ function headerOverlays(sheet: string, h: WsHeaderCtx): WorksheetOverlayValue[] 
     { id: `${sheet}-hdr-date`, label: 'Date', box: 'hdr-date', display: txt(h.date) },
     { id: `${sheet}-hdr-planner`, label: 'Planner’s name', box: 'hdr-planner', display: txt(h.plannerName) },
     { id: `${sheet}-hdr-datum`, label: 'Datum number', box: 'hdr-datum', display: txt(h.datumNumber) },
-    planOverlay(sheet, h.searchPlan),
+    ...planOverlay(sheet, h.searchPlan),
   ];
 }
 

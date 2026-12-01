@@ -2264,8 +2264,15 @@ export default function Home() {
         break;
       }
       case 'aero': {
-        setAeroDraft((prev) => ({ ...(prev ?? {}), ...values } as AeroDriftInitialState));
-        setLoadedInitialState((prev) => ({ ...prev, aero: { ...(prev?.aero ?? {}), ...values } } as typeof prev));
+        // Search object dari AI dipetakan ke label terbaca (id kategori seperti
+        // 'raft6' → 'Raft 6 person') supaya header Search object worksheet ADW
+        // SAMA dengan ekstraksi AI asisten — bukan kode id mentah.
+        const aeroValues = { ...values } as Record<string, unknown>;
+        if (typeof aeroValues['searchObject'] === 'string' && aeroValues['searchObject'].trim() !== '') {
+          aeroValues['searchObject'] = searchObjectLabel(aeroValues['searchObject'] as string);
+        }
+        setAeroDraft((prev) => ({ ...(prev ?? {}), ...aeroValues } as AeroDriftInitialState));
+        setLoadedInitialState((prev) => ({ ...prev, aero: { ...(prev?.aero ?? {}), ...aeroValues } } as typeof prev));
         const pos = values['incidentPos'] as { lat?: number; lng?: number } | undefined;
         if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lng)) {
           setLkp({ lat: pos.lat as number, lng: pos.lng as number });
@@ -2399,12 +2406,15 @@ export default function Home() {
           if (validLand) setWs3Sheets((prev) => prev.map((sheet) => ({ ...sheet, data: { ...sheet.data, searchObject: fillEmpty(sheet.data.searchObject) } })));
           if (validW8) setWs8Sheets((prev) => prev.map((sheet) => ({ ...sheet, data: { ...sheet.data, searchObject: fillEmpty(sheet.data.searchObject) as Worksheet8InitialState['searchObject'] } })));
           const objectLabel = searchObjectLabel(caseSearchObject);
-          setAeroDraft((prev) => ({ ...(prev ?? {}), searchObject: prev?.searchObject && prev.searchObject !== '-' ? prev.searchObject : objectLabel }));
+          // Worksheet ADW SELALU mengikuti pilihan kartu AI Asisten (pilihan
+          // operator eksplisit = otoritatif) — tidak hanya bila masih kosong,
+          // agar nilai header Search object selalu sama dengan ekstraksi AI.
+          setAeroDraft((prev) => ({ ...(prev ?? {}), searchObject: objectLabel }));
           setLoadedInitialState((prev) => ({
             ...prev,
             aero: {
               ...(prev?.aero ?? {}),
-              searchObject: prev?.aero?.searchObject && prev.aero.searchObject !== '-' ? prev.aero.searchObject : objectLabel,
+              searchObject: objectLabel,
             },
           }));
         }

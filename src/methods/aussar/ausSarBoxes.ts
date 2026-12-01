@@ -462,8 +462,11 @@ Object.assign(AUS_SAR_BOXES['est-air']!, {
   'tr-var': { x0: 490.0, x1: 524.0, y: 546.3 },
   'reserve': { x0: 490.0, x1: 524.0, y: 464.7 },
   'taf': { x0: 490.0, x1: 524.0, y: 382.5 },
-  'note-a': { x0: 180.0, x1: 565.0, y: 96.7 },
-  'note-area': { x0: 180.0, x1: 565.0, y: 66.7 },
+  // Garis isian NOTES terukur dari PDF (pdftoppm 150dpi): air ytop 748.6 /
+  // 766.4 / 784.6. Baseline overlay = garis − 3.5pt → teks RATA DI ATAS
+  // garisnya (b.y = 841.68 − garis + 3.5 − 2.5), tidak menabrak garis lagi.
+  'note-a': { x0: 180.0, x1: 565.0, y: 94.1 },
+  'note-area': { x0: 180.0, x1: 565.0, y: 76.3 },
   // Sel-dalam baris (kalibrasi pdftotext -bbox EST Air Asset _color.pdf):
   //  - Transit Go/Back: "= S go / V TAS = [S NM] / [jam] x 60 = [Tr] Mins"
   'trgo-s': { x0: 296.0, x1: 328.0, y: 647.1 },
@@ -484,8 +487,9 @@ Object.assign(AUS_SAR_BOXES['est-air']!, {
   'a-s': { x0: 392.0, x1: 422.0, y: 143.1 },
 });
 Object.assign(AUS_SAR_BOXES['est-mar']!, {
-  'note-a': { x0: 170.0, x1: 565.0, y: 326.7 },
-  'note-area': { x0: 170.0, x1: 565.0, y: 296.7 },
+  // Garis isian NOTES lembar laut terukur: ytop 519.7 / 537.4 / 555.6.
+  'note-a': { x0: 170.0, x1: 565.0, y: 323.0 },
+  'note-area': { x0: 170.0, x1: 565.0, y: 305.3 },
   // Sel-dalam baris (kalibrasi EST Maritime Asset _color.pdf):
   'trgo-s': { x0: 291.0, x1: 322.0, y: 647.1 },
   'trgo-h': { x0: 331.0, x1: 377.0, y: 647.1 },
@@ -524,9 +528,14 @@ Object.assign(AUS_SAR_BOXES['asw']!, {
   'plan-c': { x0: 538.0, x1: 548.0, y: 719.1 },
 });
 Object.assign(AUS_SAR_BOXES['adw']!, {
-  'plan-a': { x0: 487.0, x1: 499.0, y: 722.2 },
-  'plan-b': { x0: 498.0, x1: 508.5, y: 722.2 },
-  'plan-c': { x0: 508.0, x1: 518.5, y: 722.2 },
+  // Huruf Search plan tercetak (pdftotext -bbox, halaman 900.236pt):
+  // A x489.5-496.5, B x499.4-505.9, C x508.8-515.8 — baris ytop 167.8-180.3.
+  // Kotak membawa `yt` agar lingkaran PUSAT-nya terkunci ke huruf (band tengah,
+  // cy & ry dihitung dari y/yt — tidak ikut bergeser saat ukuran font seragam
+  // tab berubah; dulu lingkaran "belum rapih" karena cy = baseline − size/2).
+  'plan-a': { x0: 488.5, x1: 497.5, y: 719.7, yt: 732.7 },
+  'plan-b': { x0: 498.4, x1: 506.9, y: 719.7, yt: 732.7 },
+  'plan-c': { x0: 507.8, x1: 516.8, y: 719.7, yt: 732.7 },
   // Sel tanggal — kanan huruf Z tercetak (A.1 Z x417-423; B.13 Z x422-429).
   'A-date': { x0: 430.0, x1: 550.0, y: 637.2 },
   'B-enddate': { x0: 435.0, x1: 550.0, y: 185.2 },
