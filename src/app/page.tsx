@@ -119,6 +119,7 @@ import type { SearchNumber } from '@/lib/sar/wscPodTables';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { installPrintFooterListener } from '@/lib/sar/printFooter';
 import { computeDatumWs1, ws1DatumDtgUtc } from '@/lib/sar/datumWs1';
+import { leewayTableGroupKey } from '@/methods/aussar/manualTables';
 import type { MapMarker, MapLine, MapPolygon, MapCircle } from '@/components/sar/SeaMap';
 import BasicCalculation from '@/components/sar/BasicCalculation';
 import ChartDistanceGuide from '@/components/sar/chart-distance/ChartDistanceGuide';
@@ -4302,6 +4303,8 @@ export default function Home() {
                   lwProduct: ws1Map.lwProduct ?? null,
                   lwSpeedFinal: ws1Map.lwSpeedEff ?? null,
                   distLR: ws1Map.LR > 0 ? ws1Map.LR : null,
+                  leewayGroup: datumResults?.lw?.objectType ? leewayTableGroupKey(datumResults.lw.objectType) : undefined,
+                  leewayRowId: datumResults?.lw?.objectType?.id,
                 })}
               />
               <Worksheet1

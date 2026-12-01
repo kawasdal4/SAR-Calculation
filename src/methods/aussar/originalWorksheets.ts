@@ -1,3 +1,4 @@
+import { TABLE_J1_NAV_ERRORS, TABLE_J2_NAV_ERRORS } from './calculations';
 /**
  * WORKSHEET ASLI AUS SAR — registry + builder nilai overlay.
  *
@@ -507,11 +508,42 @@ export interface Ws1OverlayCtx {
   lwSpeedFinal?: number | null;
   /** Distance Left/Right (jarak L–R, nm). */
   distLR?: number | null;
+  /** Grup tabel leeway ('I-1'/'I-2') & id kategori aktif — rujukan klik overlay. */
+  leewayGroup?: 'I-1' | 'I-2';
+  leewayRowId?: string;
 }
 
-/** Rujukan Figure I-1 (arus angin) — hanya gambar, tanpa override. */
-function figI1Ref(source: string): OverlayTableRef {
-  return { docId: 'appendix-i', page: 2, tableId: 'FIG-I-1', sourceLabel: source, currentValue: null, allowOverride: false };
+/** Rujukan Figure I-1 ter-digitasi — titik (ASW, drift 0,036×ASW) pulse orange. */
+function figI1Ref(source: string, windSpeed?: number | null): OverlayTableRef {
+  const ws = typeof windSpeed === 'number' && Number.isFinite(windSpeed) ? windSpeed : null;
+  return {
+    docId: 'appendix-i', page: 2, tableId: 'FIG-I-1', sourceLabel: source,
+    currentValue: ws != null ? 0.036 * ws : null,
+    currentValueLabel: ws != null ? `${fmt(0.036 * ws, 2)} knots` : undefined,
+    allowOverride: false,
+    curvePoint: ws != null ? { coverage: ws, pod: 0.036 * ws } : undefined,
+  };
+}
+
+/** Rujukan Table I-1/I-2 leeway (multiplier/modifier/divergence) — sel blinking. */
+function leewayRef(source: string, ctx: Ws1OverlayCtx, colKey: string, value: number | null | undefined, label: string): OverlayTableRef {
+  return {
+    docId: 'appendix-i', page: ctx.leewayGroup === 'I-2' ? 4 : 3, tableId: 'I-1',
+    groupKey: ctx.leewayGroup, rowKey: ctx.leewayRowId, colKey,
+    sourceLabel: source, currentValue: typeof value === 'number' ? value : null,
+    currentValueLabel: label, allowOverride: false,
+  };
+}
+
+/** Rujukan Table J-1/J-2 fix error — baris sesuai nilai x/y. */
+function fixErrorRef(source: string, value: number | null | undefined, label: string): OverlayTableRef {
+  const hit = [...TABLE_J1_NAV_ERRORS, ...TABLE_J2_NAV_ERRORS].find((e) => e.errorNm === value);
+  return {
+    docId: 'appendix-j', page: 1, tableId: TABLE_J1_NAV_ERRORS.some((e) => e.errorNm === value) ? 'J-1' : 'J-2',
+    rowKey: hit?.id, colKey: 'error', sourceLabel: source,
+    currentValue: typeof value === 'number' ? value : null,
+    currentValueLabel: label, allowOverride: false,
+  };
 }
 
 /** Kunci kotak opsi fs tercetak (dilingkari) sesuai nilai fs. */
@@ -532,7 +564,7 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     { id: 'hours', label: 'Hours of drift (a) — jam', x: 46, y: 23.0, box: 'hours', display: `${formatHoursShort(hours)} hours` },
     { id: 'sc-dir', label: 'Sea / tidal current — arah (°T)', x: 48.5, y: 27.7, box: 'sc-dir', display: deg(ctx.seaCurrentDir) },
     { id: 'sc-spd', label: 'Sea / tidal current — laju (knots)', x: 60, y: 27.7, box: 'sc-spd', display: fmt(ctx.seaCurrentSpeed, 2) },
-    { id: 'sc-dist', label: 'Sea current vector/distance (a hrs × knots) nm', x: 55, y: 30.8, box: 'sc-dist', display: fmt(scDist, 1) },
+    { id: 'sc-dist', label: 'Sea current vector/distance (a hrs × knots) nm', x: 55, y: 30.8, box: 'sc-dist', display: fmt(scDist, 2) },
     { id: 'sw-dir', label: 'Surface winds — arah (°T)', x: 42, y: 36.0, box: 'sw-dir', display: deg(ctx.aswDirFrom) },
     { id: 'sw-spd', label: 'Surface winds — laju (knots)', x: 53, y: 36.0, box: 'sw-spd', display: fmt(ctx.aswSpeed, 2) },
     // Sea current vector/distance — baris lengkap UI klasik (arah, laju, a hrs, jarak).
@@ -546,37 +578,38 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     { id: 'recip30-dir', label: 'Reciprocal −30°T — arah (°T)', x: 66, y: 33.4, box: 'recip30-dir', display: deg(ctx.wcDirEff) },
     { id: 'recip30-spd', label: 'Reciprocal −30°T — laju (knots)', x: 78, y: 33.4, box: 'recip30-spd', display: fmt(ctx.wcSpeedEff, 2) },
     { id: 'wc-hours', label: 'Wind current vector — (a) hours', x: 44, y: 37.8, box: 'wc-hours', display: formatHoursShort(hours) },
-    { id: 'wc-spd', label: 'Wind current — laju (knots, Figure I-1)', x: 56, y: 37.8, box: 'wc-spd', display: fmt(ctx.wcSpeedEff, 2), request: figI1Ref('Worksheet 1 — Wind current laju (Figure I-1)') },
+    { id: 'wc-spd', label: 'Wind current — laju (knots, Figure I-1)', x: 56, y: 37.8, box: 'wc-spd', display: fmt(ctx.wcSpeedEff, 2), request: figI1Ref('Worksheet 1 — Wind current laju (Figure I-1)', ctx.aswSpeed) },
     { id: 'wc-dir', label: 'Wind current — arah hasil (°T)', x: 72, y: 37.8, box: 'wc-dir', display: deg(ctx.wcDirEff) },
-    { id: 'wc', label: 'Wind current vector/distance (a hours × knots, Figure I-1) nm', x: 54, y: 42.1, box: 'wc', display: fmt(ctx.wcSpeedEff ? ctx.wcSpeedEff * hours : null, 1), request: figI1Ref('Worksheet 1 — Wind current vector (Figure I-1)') },
+    { id: 'wc', label: 'Wind current vector/distance (a hours × knots, Figure I-1) nm', x: 54, y: 42.1, box: 'wc', display: fmt(ctx.wcSpeedEff ? ctx.wcSpeedEff * hours : null, 2), request: figI1Ref('Worksheet 1 — Wind current vector (Figure I-1)', ctx.aswSpeed) },
     { id: 'lw-recip-dir', label: 'Leeway angles — Reciprocal Surface Wind (b) (°T)', x: 52, y: 45.5, box: 'lw-recip-dir', display: deg(ctx.windRecip) },
-    { id: 'lw-div', label: 'Leeway angles divergence ± (°)', x: 62, y: 45.5, box: 'lw-div', display: ctx.lwDivAngle ? fmt(ctx.lwDivAngle, 0) : '—' },
-    { id: 'lw-mult', label: 'Leeway speed — Multiplier (Table I-1/I-2)', x: 40, y: 49.0, box: 'lw-mult', display: fmt(ctx.lwMult, 3) },
+    { id: 'lw-div', label: 'Leeway angles divergence ± (°)', x: 62, y: 45.5, box: 'lw-div', display: ctx.lwDivAngle ? fmt(ctx.lwDivAngle, 0) : '—', request: leewayRef('Worksheet 1 — Leeway angles divergence (Table I-1/I-2)', ctx, 'divergence', ctx.lwDivAngle, `±${fmt(ctx.lwDivAngle ?? null, 0)}° — ${ctx.leewayRowId ?? 'kategori leeway'}`) },
+    { id: 'lw-mult', label: 'Leeway speed — Multiplier (Table I-1/I-2)', x: 40, y: 49.0, box: 'lw-mult', display: fmt(ctx.lwMult, 3), request: leewayRef('Worksheet 1 — Leeway multiplier (Table I-1/I-2)', ctx, 'multiplier', ctx.lwMult, `${fmt(ctx.lwMult, 3)} — ${ctx.leewayRowId ?? 'kategori leeway'}`) },
     { id: 'lw-windspd', label: 'Leeway speed — Wind Speed (knots)', x: 52, y: 49.0, box: 'lw-windspd', display: formatHoursShort(ctx.aswSpeed ?? 0) },
-    { id: 'lw-spd', label: 'Leeway speed — Multiplier × Wind Speed — knots', x: 42, y: 53.7, box: 'lw-spd', display: fmt(ctx.lwProduct, 3) },
-    { id: 'lw-mod', label: 'Leeway speed — Modifier', x: 70, y: 49.0, box: 'lw-mod', display: fmt(ctx.lwMod, 2) },
-    { id: 'lw-speed', label: 'Leeway speed hasil (knots)', x: 80, y: 49.0, box: 'lw-speed', display: fmt(ctx.lwSpeedFinal, 3) },
+    { id: 'lw-spd', label: 'Leeway speed — Multiplier × Wind Speed — knots', x: 42, y: 53.7, box: 'lw-spd', display: fmt(ctx.lwProduct, 2) },
+    { id: 'lw-mod', label: 'Leeway speed — Modifier', x: 70, y: 49.0, box: 'lw-mod', display: fmt(ctx.lwMod, 2), request: leewayRef('Worksheet 1 — Leeway modifier (Table I-1/I-2)', ctx, 'modifier', ctx.lwMod, `${fmt(ctx.lwMod, 2)} — ${ctx.leewayRowId ?? 'kategori leeway'}`) },
+    { id: 'lw-speed', label: 'Leeway speed hasil (knots)', x: 80, y: 49.0, box: 'lw-speed', display: fmt(ctx.lwSpeedFinal, 2) },
     // Baris Leeway distance: (Leeway speed ___ x (a) ___ hrs = ___ nm)
     { id: 'lw-dist-spd', label: 'Leeway distance — Leeway speed (knots)', x: 58, y: 56.0, box: 'lw-spd2', display: fmt(ctx.lwSpeedFinal, 2) },
     { id: 'lw-dist-hours', label: 'Leeway distance — (a) hrs', x: 68, y: 56.0, box: 'lw-hours', display: formatHoursShort(hours) },
-    { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 56.7, box: 'lw-dist', display: fmt(ctx.lwSpeedFinal ? ctx.lwSpeedFinal * hours : null, 1) },
-    { id: 'distLR', label: 'Distance Left/Right (jarak L–R) nm', x: 32, y: 67.0, box: 'distLR', display: fmt(ctx.distLR, 1) },
+    { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 56.7, box: 'lw-dist', display: fmt(ctx.lwSpeedFinal ? ctx.lwSpeedFinal * hours : null, 2) },
+    { id: 'distLR', label: 'Distance Left/Right (jarak L–R) nm', x: 32, y: 67.0, box: 'distLR', display: fmt(ctx.distLR, 2) },
     { id: 'lw-l', label: 'Leeway vector LW (L) — arah (°T)', x: 47, y: 50.1, box: 'lw-l', display: deg(ctx.leewayDivLeft) },
     { id: 'lw-r', label: 'Leeway vector LW (R) — arah (°T)', x: 61, y: 50.1, box: 'lw-r', display: deg(ctx.leewayDivRight) },
-    { id: 'dl', label: 'Distance (L) nm', x: 45, y: 61.7, box: 'dl', display: fmt(ctx.dL, 1) },
-    { id: 'dr', label: 'Distance (R) nm', x: 74, y: 61.7, box: 'dr', display: fmt(ctx.dR, 1) },
-    { id: 'del', label: 'd(L) → de (L) nm', x: 45, y: 64.6, box: 'del', display: fmt(ctx.deL, 1) },
-    { id: 'der', label: 'd(R) → de (R) nm', x: 74, y: 64.6, box: 'der', display: fmt(ctx.deR, 1) },
-    { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.8, box: 'de', display: fmt(ctx.De, 1) },
-    { id: 'x-err', label: 'Distress craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 72.9, box: 'x-err', display: fmt(ctx.xErr, 1) },
-    { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 75.7, box: 'y-err', display: fmt(ctx.yErr, 1) },
+    { id: 'dl', label: 'Distance (L) nm', x: 45, y: 61.7, box: 'dl', display: fmt(ctx.dL, 2) },
+    { id: 'dr', label: 'Distance (R) nm', x: 74, y: 61.7, box: 'dr', display: fmt(ctx.dR, 2) },
+    { id: 'del', label: 'd(L) → de (L) nm', x: 45, y: 64.6, box: 'del', display: fmt(ctx.deL, 2) },
+    { id: 'der', label: 'd(R) → de (R) nm', x: 74, y: 64.6, box: 'der', display: fmt(ctx.deR, 2) },
+        // Jabarkan rumus De dengan angka (permintaan operator — ruang kotak lega).
+    { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.8, box: 'de', display: ctx.De != null ? `(${fmt(ctx.deL, 2)}+${fmt(ctx.deR, 2)}+${fmt(ctx.distLR, 2)})/2 = ${fmt(ctx.De, 2)}` : '—' },
+    { id: 'x-err', label: 'Distress craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 72.9, box: 'x-err', display: fmt(ctx.xErr, 2), request: fixErrorRef('Worksheet 1 — Distress craft error (x) (Table J)', ctx.xErr, `${fmt(ctx.xErr, 2)} NM`) },
+    { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 75.7, box: 'y-err', display: fmt(ctx.yErr, 2), request: fixErrorRef('Worksheet 1 — Search craft error (y) (Table J)', ctx.yErr, `${fmt(ctx.yErr, 2)} NM`) },
     // Jabarkan angka di rumus: √(De² + x² + y²) = hasil (permintaan operator).
     { id: 'e', label: 'Total probable error (E) = √(De² + x² + y²) nm', x: 46, y: 78.1, box: 'e', display: ctx.E != null ? `√(${fmt(ctx.De, 2)}² + ${fmt(ctx.xErr, 1)}² + ${fmt(ctx.yErr, 1)}²) = ${fmt(ctx.E, 2)}` : '—' },
     // Safety factor: JANGAN tulis angka — lingkari opsi tercetak di lembar.
     { id: 'fs', label: 'Safety factor (fs) — lingkari pilihan tercetak', box: fsCircleBox(ctx.fs), display: '', circle: true },
-    { id: 'r', label: 'Search radius (E × fs) nm', x: 46, y: 87.8, box: 'r', display: fmt(ctx.R, 1) },
+    { id: 'r', label: 'Search radius (E × fs) nm', x: 46, y: 87.8, box: 'r', display: fmt(ctx.R, 2) },
     { id: 'r-round', label: 'Search radius rounded up to whole figure — nm', x: 46, y: 90.6, box: 'r-round', display: ctx.R != null ? fmt(Math.ceil(ctx.R), 0) : '—' },
-    { id: 'ao', label: 'Search area (nm²)', x: 46, y: 93.4, box: 'ao', display: fmt(ctx.Ao, 1) },
+    { id: 'ao', label: 'Search area (nm²)', x: 46, y: 93.4, box: 'ao', display: fmt(ctx.Ao, 2) },
   ];
 }
 

@@ -22,6 +22,7 @@ import {
 import type { TableRefRequest } from './TableRefContext';
 import { R2_BASE, MANUAL_DOCS, WORKSHEET_REFS } from '@/methods/aussar/reference';
 import FigureI12Chart from './FigureI12Chart';
+import FigureI1Chart from './FigureI1Chart';
 
 /**
  * Penampil Australian SAR Manual (National Search and Rescue Manual — AMSA)
@@ -397,6 +398,12 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
                           curvePoint={activeRef.curvePoint ?? (activeRef.currentValue !== null
                             ? { coverage: NaN, pod: activeRef.currentValue }
                             : null)}
+                          className="mb-2"
+                        />
+                      )}
+                      {activeRef.tableId === 'FIG-I-1' && (
+                        <FigureI1Chart
+                          curvePoint={activeRef.curvePoint ?? null}
                           className="mb-2"
                         />
                       )}
