@@ -472,6 +472,7 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
                   tableId: 'FIG-I-12',
                   sourceLabel: 'Worksheet 3 — POD (Figure I-12)',
                   currentValueLabel: `POD ${pods[0] === null || pods[0] === undefined ? '—' : pods[0].toFixed(2) + '%'} (C = ${coverages[0] ?? 0})`,
+                  curvePoint: { coverage: coverages[0] ?? 0, pod: pods[0] ?? 0, searchNumber: searchNumber ?? undefined },
                 }}
               >Figure I-12</TableRefText></td>{pods.map((pod, i) => <td key={heights[i]} className="py-1.5 px-2 text-center border-r border-slate-300 last:border-r-0 font-mono font-black text-emerald-900"><WsTip kind="table" title={`POD (${heights[i]} ft)`} emptyHint="POD dibaca dari Figure I-12 setelah Coverage C (W/S) terhitung dan Search Number dipilih." text={`POD dibaca dari Figure I-12 untuk Coverage C = ${renderValue(coverages[i])}`} tableRef={{ name: "Figure I-12", no: "Appendix I hal. 11" }}><TableValue
                 disabled={readOnly}
@@ -483,6 +484,7 @@ export default function Worksheet3({ readOnly = false, initialState, ws4AreaNm2,
                   currentValue: pod,
                   currentValueLabel: pod === null ? '—' : `${pod.toFixed(2)}%`,
                   allowOverride: false,
+                  curvePoint: { coverage: coverages[i] ?? 0, pod: pod ?? 0, searchNumber: searchNumber ?? undefined },
                 }}
                 title="Klik untuk lihat Figure I-12 (POD) di Appendix"
               >{pod === null ? (hasBaseInputs ? '—' : '0') : pod.toFixed(2)}</TableValue>{pod === null ? '' : '%'}</WsTip></td>)}</tr>

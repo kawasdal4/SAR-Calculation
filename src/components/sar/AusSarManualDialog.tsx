@@ -21,6 +21,7 @@ import {
 } from '@/lib/sar/manualTables';
 import type { TableRefRequest } from './TableRefContext';
 import { R2_BASE, MANUAL_DOCS, WORKSHEET_REFS } from '@/methods/aussar/reference';
+import FigureI12Chart from './FigureI12Chart';
 
 /**
  * Penampil Australian SAR Manual (National Search and Rescue Manual — AMSA)
@@ -61,6 +62,10 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
   // diklik langsung terlihat sebagai nilai terpakai (bukan blink di sel lama).
   const [selectedCell, setSelectedCell] = useState<{ rowKey: string; colKey: string } | null>(null);
   const [panelHidden, setPanelHidden] = useState(false);
+  // Browser tabel appendix M/N/O (referensi bebas — bukan rujukan worksheet):
+  // pilih id tabel di panel kiri untuk menampilkan tabel read-only + lompat
+  // halaman PDF, tanpa efek blinking/override.
+  const [browseTableId, setBrowseTableId] = useState<string | null>(null);
   // Rujukan dari worksheet (mis. tombol "Lihat Table I-1/I-2" Worksheet 1):
   // saat dialog dibuka dengan initialDocId yang dikenal, langsung tampilkan
   // dokumen yang dirujuk; bila tidak, pilihan sebelumnya tetap berlaku.
@@ -89,11 +94,18 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
     if (!refForDoc || !def) return null;
     return manualTablePage(def, refForDoc.groupKey) || refForDoc.page;
   }, [refForDoc, def]);
+  // Tabel referensi yang dibrowse (Appendix M/N/O) untuk dokumen aktif.
+  const BROWSE_TABLE_IDS = ['M-1', 'N-1', 'N-2', 'O-1'] as const;
+  const browseDef: ManualTableDef | undefined = browseTableId ? MANUAL_TABLES[browseTableId] : undefined;
+  const activeRef = refForDoc && def ? refForDoc : null;
+  const browseVisible = !activeRef && browseDef && browseDef.docId === selectedDocId;
+  const browseRows = browseDef && browseVisible ? manualTableRows(browseDef) : [];
+
   const selectedUrl = refForDoc && pdfPage
     ? `${R2_BASE}/${selectedDoc.file}#page=${pdfPage}`
-    : `${R2_BASE}/${selectedDoc.file}`;
-
-  const activeRef = refForDoc && def ? refForDoc : null;
+    : browseVisible && browseDef
+      ? `${R2_BASE}/${selectedDoc.file}#page=${browseDef.page}`
+      : `${R2_BASE}/${selectedDoc.file}`;
 
   // Sel yang dipilih pada tabel rujukan (satu-satunya yang blink) + label nilainya.
   // Blink mengikuti sel TERAKHIR yang diklik planner (selectedCell); sebelum ada
@@ -326,8 +338,34 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
                 ))}
               </ul>
             </div>
-          </div>
 
+            {/* Browser tabel appendix M/N/O — referensi bebas (bukan lookup worksheet) */}
+            {BROWSE_TABLE_IDS.some((id) => MANUAL_TABLES[id]?.docId === selectedDocId) && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                  <Table2 className="h-3.5 w-3.5 text-slate-600" /> Tabel appendix tambahan
+                </div>
+                <div className="mt-1 text-[10px] text-slate-500">Referensi SRU, RAAF equipment & respons RAN — klik untuk menampilkan tabel.</div>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {BROWSE_TABLE_IDS.filter((id) => MANUAL_TABLES[id]?.docId === selectedDocId).map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setBrowseTableId(browseTableId === id ? null : id)}
+                      className={cn(
+                        'text-[10px] font-bold px-2 py-1 rounded border transition-colors',
+                        browseTableId === id
+                          ? 'border-slate-600 bg-slate-700 text-white'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100',
+                      )}
+                    >
+                      {id}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           {/* Panel kanan: verifikasi nilai + penampil PDF */}
           <div className="flex-1 min-h-[45vh] md:min-h-0 flex flex-col gap-2 min-w-0">
             {/* PANEL VERIFIKASI NILAI — muncul bila dialog dibuka dari klik nilai worksheet */}
@@ -354,6 +392,14 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
 
                   {def.figure ? (
                     <div className="rounded border border-amber-300 bg-white p-2.5">
+                      {activeRef.tableId === 'FIG-I-12' && (
+                        <FigureI12Chart
+                          curvePoint={activeRef.curvePoint ?? (activeRef.currentValue !== null
+                            ? { coverage: NaN, pod: activeRef.currentValue }
+                            : null)}
+                          className="mb-2"
+                        />
+                      )}
                       <div className="text-[11px] text-slate-700">{def.note}</div>
                       {hasRefValue && (
                         <div className="mt-2 flex items-center gap-3">
@@ -458,11 +504,59 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
               </button>
             )}
 
+            {/* TABEL REFERENSI APPENDIX M/N/O — read-only, tanpa blinking/override */}
+            {browseVisible && browseDef && (
+              <div className="rounded-lg border border-slate-300 bg-white overflow-hidden shrink-0 max-h-[45%] flex flex-col">
+                <div className="flex items-center justify-between gap-2 bg-slate-200 px-3 py-1.5">
+                  <div className="text-[11px] font-bold text-slate-800 truncate">
+                    {browseDef.title}
+                    <span className="ml-2 font-normal text-slate-500">(PDF hal. {browseDef.page})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBrowseTableId(null)}
+                    className="text-[10px] font-bold bg-white/80 hover:bg-white text-slate-700 px-2 py-0.5 rounded border border-slate-300 shrink-0"
+                  >
+                    tutup
+                  </button>
+                </div>
+                <div className="overflow-auto p-2.5 space-y-2 text-xs">
+                  <table className="w-full border-collapse text-[11px]">
+                    <thead>
+                      <tr>
+                        <th className="border border-slate-300 bg-slate-100 px-2 py-1 text-left font-bold text-slate-700 w-[38%]">
+                          {browseDef.rowLabelHeader ?? 'Search object'}
+                        </th>
+                        {browseDef.columns.map((col, ci) => (
+                          <th key={browseDef.colKeys[ci]} className="border border-slate-300 px-2 py-1 text-center font-bold text-slate-700">
+                            {col}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {browseRows.map((row) => (
+                        <tr key={row.key}>
+                          <td className="border border-slate-300 px-2 py-1 font-semibold text-slate-800">{row.label}</td>
+                          {browseDef.columns.map((col, ci) => (
+                            <td key={browseDef.colKeys[ci]} className="border border-slate-300 px-2 py-1 text-slate-700">
+                              {row.cells[ci] ?? '—'}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {browseDef.note && <div className="text-[10px] leading-relaxed text-slate-600">{browseDef.note}</div>}
+                </div>
+              </div>
+            )}
+
             <div className="flex-1 min-h-[30vh] flex flex-col rounded-lg border border-slate-300 overflow-hidden bg-slate-100">
               <div className="flex items-center justify-between gap-2 bg-slate-800 text-white px-3 py-1.5">
                 <div className="text-[11px] font-bold truncate" title={selectedDoc.title}>
                   {selectedDoc.title}
-                  {pdfPage ? <span className="ml-2 font-normal text-slate-300">hal. {pdfPage}</span> : null}
+                  {(() => { const page = pdfPage ?? (browseVisible && browseDef ? browseDef.page : null); return page ? <span className="ml-2 font-normal text-slate-300">hal. {page}</span> : null; })()}
                 </div>
                 <a
                   href={selectedUrl}

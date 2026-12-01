@@ -18,6 +18,7 @@
 import { FIXED, HELI, TABLE_I8_ROWS, W2_TARGET_OPTIONS, W8_TARGET_OPTIONS, W8_I3, W8_I4 } from './tables';
 import { LAND_SEARCH_TARGETS, TABLE_I9, TABLE_I10 } from './landTables';
 import { LEEWAY_OBJECT_TYPES, isLeewayTableI2, TABLE_J1_NAV_ERRORS, TABLE_J2_NAV_ERRORS } from './calculations';
+import { TABLE_M1_SRU_TIERS, TABLE_N1_RAAF_EQUIPMENT, TABLE_N2_DROP_CAPABILITIES, TABLE_O1_RAN_RESPONSE } from './appendixMN';
 
 export type ManualDocId = 'combined' | 'appendix-i' | 'appendix-j' | 'appendix-k';
 
@@ -450,6 +451,79 @@ const FIGURE_I1: ManualTableDef = {
 };
 
 // ---------------------------------------------------------------------------
+// Appendix M/N/O — digitize tambahan (combined PDF hal. 230-233):
+// Table M-1 (tier SRU), RAAF equipment, drop capabilities, RAN response.
+// Data sumber: appendixMN.ts — panel verifikasi hanya menampilkan nilai,
+// bukan untuk klik-terapkan worksheet (tabel referensi, bukan lookup WS).
+// ---------------------------------------------------------------------------
+
+const TABLE_M1: ManualTableDef = {
+  id: 'M-1',
+  title: 'Table M-1. Search and Rescue Units (SRU) — tiering capability',
+  docId: 'combined',
+  page: 230,
+  colKeys: ['capability'],
+  columns: ['Capability'],
+  rows: TABLE_M1_SRU_TIERS.map((t) => ({ key: t.tier, label: `Tier ${t.tier}`, cells: [t.capability] })),
+  rowLabelHeader: 'Tier',
+  note: 'Tier 1 dikoordinasikan SAR Authority melalui RCC Australia (pesawat kontrak Commonwealth standby SAR). Supplementary SRU dulu disebut Tier 6.',
+};
+
+const TABLE_N1: ManualTableDef = {
+  id: 'N-1',
+  title: 'Appendix N. RAAF SAR Equipment — holdings per base',
+  docId: 'combined',
+  page: 232,
+  colKeys: ['asrk', 'storpedo', 'rafts', 'sdb', 'heli', 'salcom'],
+  columns: ['ASRK', 'Storpedo', 'Rafts', 'SDB (sets)', 'Heli-boxes', 'Salcom radios'],
+  rows: TABLE_N1_RAAF_EQUIPMENT.map((r) => ({
+    key: r.base,
+    label: r.base,
+    cells: [String(r.asrk), String(r.storpedo), String(r.rafts), String(r.sdbSets), String(r.heliBoxes), String(r.salcomRadios)],
+  })),
+  rowLabelHeader: 'Base',
+  note: 'Minimum requirements holdings SAR equipment di RAAF bases. SDB = set SAR Datum Buoy (4 buoy per set). Darwin SAR store telah disestablish (redeployment Caribou).',
+};
+
+const TABLE_N2: ManualTableDef = {
+  id: 'N-2',
+  title: 'Appendix N. Aircraft drop capabilities',
+  docId: 'combined',
+  page: 232,
+  colKeys: ['base', 'asrk', 'storpedo', 'heli', 'sdb'],
+  columns: ['Base', 'ASRK', 'Storpedos', 'Heliboxes', 'SDB'],
+  rows: TABLE_N2_DROP_CAPABILITIES.map((r) => ({
+    key: r.acftType,
+    label: r.acftType,
+    cells: [
+      r.bases.join(', '),
+      r.asrk === 'YES' ? 'YES' : 'YES (4-unit, see note)',
+      r.storpedos ? 'YES' : '—',
+      r.heliBoxes ? 'YES' : '—',
+      r.sdb ? 'YES' : '—',
+    ],
+  })),
+  rowLabelHeader: 'ACFT type',
+  note: 'ASRK 5-unit (C130H/C130J/DHC4): 2 × 10-man raft + 3 marine supply containers; ASRK P3C 4-unit (2 × 8-man Switlik) lewat bomb bay. ASRK dilepas 50 m upwind target, mencakup 500 m.',
+};
+
+const TABLE_O1: ManualTableDef = {
+  id: 'O-1',
+  title: 'Appendix O. RAN response — steaming time vs jenis pesan',
+  docId: 'combined',
+  page: 233,
+  colKeys: ['action', 'advise'],
+  columns: ['Action', 'Advise details to'],
+  rows: TABLE_O1_RAN_RESPONSE.map((r) => ({
+    key: `${r.messageType}-${r.steamingTime}`,
+    label: `${r.messageType} message — steaming ${r.steamingTime}`,
+    cells: [r.action, r.adviseTo.join(', ')],
+  })),
+  rowLabelHeader: 'Pesan / steaming time',
+  note: 'Batas steaming time: ALERTING 6 jam, DISTRESS 12 jam. Semua signals IMMEDIATE UNCLASSIFIED, addressees ACTION. Posisi tidak diterima: acknowledge + attempt to get a position from vessel.',
+};
+
+// ---------------------------------------------------------------------------
 // Registry + helper
 // ---------------------------------------------------------------------------
 export const MANUAL_TABLES: Record<string, ManualTableDef> = {
@@ -467,6 +541,10 @@ export const MANUAL_TABLES: Record<string, ManualTableDef> = {
   'J-3': TABLE_J3,
   'FIG-I-12': FIGURE_I12,
   'FIG-I-1': FIGURE_I1,
+  'M-1': TABLE_M1,
+  'N-1': TABLE_N1,
+  'N-2': TABLE_N2,
+  'O-1': TABLE_O1,
 };
 
 /** Baris efektif dari def (group bila ada). */

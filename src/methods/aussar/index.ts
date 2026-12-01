@@ -13,8 +13,10 @@ import * as tables from './tables';
 import * as landTables from './landTables';
 import * as intercept from './interceptCalculations';
 import { R2_BASE, MANUAL_DOCS, WORKSHEET_REFS } from './reference';
+import * as appendixMN from './appendixMN';
+import * as figureLookup from './figureLookup';
 
-export { calculations, datumWs1, tables, landTables, intercept, R2_BASE, MANUAL_DOCS, WORKSHEET_REFS };
+export { calculations, datumWs1, tables, landTables, intercept, appendixMN, figureLookup, R2_BASE, MANUAL_DOCS, WORKSHEET_REFS };
 
 export const ausSarProfile: SarProfile = {
   id: 'aussar',

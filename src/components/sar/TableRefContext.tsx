@@ -38,6 +38,9 @@ export interface TableRefRequest {
   tableValueLabel?: string;
   /** False untuk nilai hasil perhitungan (POD) atau yang diubah lewat selektor lain. */
   allowOverride?: boolean;
+  /** Titik (coverage, POD, searchNumber) pada kurva ter-digitalisasi Figure I-12 —
+   *  ditandai titik pulse orange pada grafik di panel verifikasi. */
+  curvePoint?: { coverage: number; pod: number; searchNumber?: number };
 }
 
 export type OpenTableRef = (request: TableRefRequest) => void;

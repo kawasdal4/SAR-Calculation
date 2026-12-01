@@ -603,6 +603,7 @@ export default function Worksheet2({
                   tableId: 'FIG-I-12',
                   sourceLabel: 'Worksheet 2 — POD (Figure I-12)',
                   currentValueLabel: `POD ${(selP || 0).toFixed(2)}% (C = ${(selC || 0).toFixed(2)}, urutan pencarian ke-${searchNumber || 1})`,
+                  curvePoint: { coverage: selC || 0, pod: selP || 0, searchNumber: searchNumber || undefined },
                 }}
               >
                 Figure I-12
@@ -853,6 +854,7 @@ export default function Worksheet2({
                           currentValue: p,
                           currentValueLabel: `${p.toFixed(2)}%`,
                           allowOverride: false,
+                          curvePoint: { coverage: coverages[i] ?? 0, pod: p, searchNumber: searchNumber || undefined },
                         }}
                         title="Klik untuk lihat Figure I-12 (POD) di Appendix"
                       >
