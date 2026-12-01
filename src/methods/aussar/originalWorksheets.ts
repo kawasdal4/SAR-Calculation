@@ -51,15 +51,17 @@ export interface WorksheetOverlayValue {
   /** Tooltip / keterangan nilai (mis. 'Practical Track Spacing (S) — 1000 ft'). */
   label: string;
   /** Pusat chip — persen lebar halaman asli (fallback tanpa kotak terkalibrasi). */
-  x: number;
+  x?: number;
   /** Pusat chip — persen tinggi halaman asli (fallback tanpa kotak terkalibrasi). */
-  y: number;
+  y?: number;
   /** Kunci kotak isian terkalibrasi (ausSarBoxes.ts) — mekanisme IAMSAR (pt). */
   box?: string;
-  /** Teks pendek yang tampil di chip. */
+  /** Teks pendek yang tampil di chip (angka saja — unit tercetak di lembar). */
   display: string;
   /** Rujukan tabel/kurva/figure — bila ada, chip bisa diklik → dialog Manual. */
   request?: OverlayTableRef;
+  /** ENTRI KEDUA pada kotak yang sama (ADW: parachute glide setelah aircraft). */
+  secondary?: boolean;
 }
 
 export type AusSarWsDocId =
@@ -159,11 +161,11 @@ export const AUS_SAR_ORIGINAL_WORKSHEETS: Record<AusSarWsDocId, AusSarOriginalWo
 // Util
 // ---------------------------------------------------------------------------
 
-const fmt = (v: number | null | undefined, digits = 1, suffix = ''): string =>
-  typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(digits)}${suffix}` : '—';
+const fmt = (v: number | null | undefined, digits = 1): string =>
+  typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(digits)}` : '—';
 
 const deg = (v: number | null | undefined, digits = 0): string =>
-  typeof v === 'number' && Number.isFinite(v) && v > 0 ? `${v.toFixed(digits)}°T` : '—';
+  typeof v === 'number' && Number.isFinite(v) && v > 0 ? `${v.toFixed(digits)}` : '—';
 
 /** Rujukan Figure I-12 (kurva POD ter-digitalisasi) — titik (coverage, POD). */
 function podRef(source: string, coverage: number, pod: number, searchNumber: number): OverlayTableRef {
@@ -199,15 +201,17 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
   obs.slice(0, 8).forEach((o, i) => {
     const y = rowY[i];
     const alt = o.altitudeFt ?? (o.altLow !== undefined ? o.altLow : undefined);
-    values.push({ id: `obs-alt-${i}`, label: `Baris ${i + 1} — Altitude of observation (ft)`, x: 15, y, display: fmt(alt, 0) });
-    values.push({ id: `obs-dir-${i}`, label: `Baris ${i + 1} — Wind direction (B)`, x: 49, y, display: deg(o.windDirFrom) });
-    values.push({ id: `obs-spd-${i}`, label: `Baris ${i + 1} — Wind speed (C)`, x: 60.5, y, display: fmt(o.windSpeed, 1, ' kts') });
+    values.push({ id: `obs-alt-${i}`, label: `Baris ${i + 1} — Altitude of observation (ft)`, x: 12, y, box: `obs-alt-${i}`, display: fmt(alt, 0) });
+    values.push({ id: `obs-kft-${i}`, label: `Baris ${i + 1} — Thousands of feet (A)`, x: 39, y, box: `obs-kft-${i}`, display: fmt(alt ? alt / 1000 : null, 1) });
+    values.push({ id: `obs-dir-${i}`, label: `Baris ${i + 1} — Wind direction (B) °T`, x: 49, y, box: `obs-dir-${i}`, display: deg(o.windDirFrom) });
+    values.push({ id: `obs-spd-${i}`, label: `Baris ${i + 1} — Wind speed (C) kts`, x: 60.5, y, box: `obs-spd-${i}`, display: fmt(o.windSpeed, 1) });
     values.push({
       id: `obs-con-${i}`,
-      label: `Baris ${i + 1} — Wind contribution (A × C)`,
+      label: `Baris ${i + 1} — Wind contribution (A × C) kts`,
       x: 72.5,
       y,
-      display: fmt(alt && o.windSpeed ? (alt / 1000) * o.windSpeed : null, 1, ' kts'),
+      box: `obs-con-${i}`,
+      display: fmt(alt && o.windSpeed ? (alt / 1000) * o.windSpeed : null, 1),
     });
   });
 
@@ -216,27 +220,31 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
     label: 'Total altitude loss (D) — ribuan kaki',
     x: 39,
     y: 48.3,
+    box: 'total-alt-loss',
     display: fmt(result?.totalAltLossKft, 1),
   });
   values.push({
     id: 'vector-sum-dir',
-    label: 'Vector sum of contributions — arah (E)',
+    label: 'Vector sum of contributions — arah (E) °T',
     x: 62,
     y: 48.3,
+    box: 'vector-sum-dir',
     display: deg(ctx.awaValid ? ctx.awaDirFrom : undefined),
   });
   values.push({
     id: 'vector-sum-spd',
-    label: 'Vector sum of contributions — laju (F)',
+    label: 'Vector sum of contributions — laju (F) kts',
     x: 73.5,
     y: 48.3,
-    display: fmt(ctx.awaValid ? ctx.awaSpeed : undefined, 2, ' kts'),
+    box: 'vector-sum-spd',
+    display: fmt(ctx.awaValid ? ctx.awaSpeed : undefined, 2),
   });
   values.push({
     id: 'awa-dir',
-    label: 'Average wind aloft (AWA) — arah (E)°T',
+    label: 'Average wind aloft (AWA) — arah (E) °T',
     x: 52,
     y: 52.9,
+    box: 'awa-dir',
     display: deg(ctx.awaValid ? ctx.awaDirFrom : undefined),
   });
   values.push({
@@ -244,7 +252,8 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
     label: 'Average wind aloft (AWA) — laju (F/D) kts',
     x: 65,
     y: 52.9,
-    display: fmt(ctx.awaValid ? ctx.awaSpeed : undefined, 2, ' kts'),
+    box: 'awa-spd',
+    display: fmt(ctx.awaValid ? ctx.awaSpeed : undefined, 2),
   });
   return values;
 }
@@ -273,30 +282,31 @@ export interface AdwOverlayCtx {
   parachute?: AdwOverlayCtx['aircraft'];
 }
 
-const adwRowY: Record<string, number> = {
-  incident: 28.5, latlng: 30.9, hmin: 40.6, hsurf: 43.1, altloss: 45.5, glide: 48.0,
-  tas: 50.4, rod: 52.8, td: 55.3, dg: 57.7, hdg: 60.1, awa: 62.6, dw: 65.0,
-  ag: 67.4, datetime: 69.7, endll: 74.9,
-};
-
-function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircraft']>, xBase: number): WorksheetOverlayValue[] {
+/**
+ * Worksheet K-6 punya SATU bagian B yang dipakai DUA kali — sekali untuk
+ * aircraft glide, sekali lagi untuk parachute glide (petunjuk tercetak di
+ * lembar). Overlay: aircraft = entri utama (di atas garis), parachute =
+ * entri kedua lebih kecil di bawahnya pada kotak yang sama (secondary).
+ */
+function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircraft']>, secondary: boolean): WorksheetOverlayValue[] {
   const tas = d.timeOfDescentMin && d.timeOfDescentMin > 0 && d.glideDistanceNm
     ? d.glideDistanceNm / (d.timeOfDescentMin / 60) : null;
+  const s = side === 'AC' ? 'Aircraft' : 'Parachute';
   const v: WorksheetOverlayValue[] = [
-    { id: `${side}-altloss`, label: `${side} — Altitude loss (Alt Loss = Hmin − Hsurf) ft`, x: xBase, y: adwRowY.altloss, display: fmt(d.altLossFt, 0) },
-    { id: `${side}-tas`, label: `${side} — Glide true air speed (TASg) kts`, x: xBase, y: adwRowY.tas, display: fmt(tas, 1) },
-    { id: `${side}-rod`, label: `${side} — Rate of descent (kg) ft/min`, x: xBase, y: adwRowY.rod, display: fmt(d.rateOfDescent, 0) },
-    { id: `${side}-td`, label: `${side} — Time of descent (td = Alt Loss / kg) min`, x: xBase, y: adwRowY.td, display: fmt(d.timeOfDescentMin, 1) },
-    { id: `${side}-dg`, label: `${side} — Glide true distance (dg = TASg × td/60) NM`, x: xBase, y: adwRowY.dg, display: fmt(d.glideDistanceNm, 1) },
-    { id: `${side}-hdg`, label: `${side} — Descent heading (if unknown, leave blank)`, x: xBase, y: adwRowY.hdg, display: deg(d.descentHeading) },
-    { id: `${side}-awa-dir`, label: `${side} — Average wind aloft during glide (AWAg) — arah`, x: xBase - 9, y: adwRowY.awa, display: deg(d.awaDir) },
-    { id: `${side}-awa-spd`, label: `${side} — Average wind aloft during glide (AWAg) — laju kts`, x: xBase + 7.5, y: adwRowY.awa, display: fmt(d.awaSpeed, 2, ' kts') },
-    { id: `${side}-dw-dir`, label: `${side} — Downwind drift/displacement due to average wind (dwg) — arah`, x: xBase - 9, y: adwRowY.dw, display: deg(d.windDir) },
-    { id: `${side}-dw-nm`, label: `${side} — dwg = td × AWA/60 NM`, x: xBase + 7.5, y: adwRowY.dw, display: fmt(d.windDisplacementNm, 1, ' NM') },
-    { id: `${side}-ag-dir`, label: `${side} — Aircraft/parachute displacement (ag = dg + dw) — arah`, x: xBase - 9, y: adwRowY.ag, display: deg(d.displacementDir) },
-    { id: `${side}-ag-nm`, label: `${side} — ag = dg + dw NM`, x: xBase + 7.5, y: adwRowY.ag, display: fmt(d.displacementNm, 1, ' NM') },
-    { id: `${side}-endll`, label: `${side} — Latitude at end of glide (Total probable error of position → A.5)`, x: xBase + 2, y: adwRowY.endll, box: `${side}-endll`, display: d.landingPos ? d.landingPos.lat.toFixed(4) : '—' },
-    { id: `${side}-endll-lng`, label: `${side} — Longitude at end of glide`, x: xBase + 8, y: adwRowY.endll, box: `${side}-endll-lng`, display: d.landingPos ? d.landingPos.lng.toFixed(4) : '—' },
+    { id: `${side}-altloss`, label: `${s} — B.3 Altitude loss (Alt loss = Alt max − Alt min) ft`, box: 'B-altloss', display: fmt(d.altLossFt, 0), secondary },
+    { id: `${side}-tas`, label: `${s} — B.5 Glide true air speed (TASg) kts`, box: 'B-tas', display: fmt(tas, 1), secondary },
+    { id: `${side}-rod`, label: `${s} — B.6 Rate of descent (rate) ft/min`, box: 'B-rod', display: fmt(d.rateOfDescent, 0), secondary },
+    { id: `${side}-td`, label: `${s} — B.7 Time of descent (td = Alt Loss / rate) min`, box: 'B-td', display: fmt(d.timeOfDescentMin, 1), secondary },
+    { id: `${side}-dg`, label: `${s} — B.8 Glide true distance (dg = TASg × td/60) NM`, box: 'B-dg', display: fmt(d.glideDistanceNm, 1), secondary },
+    { id: `${side}-hdg`, label: `${s} — B.9 Descent heading (if unknown, leave blank) °T`, box: 'B-hdg', display: deg(d.descentHeading), secondary },
+    { id: `${side}-awa-dir`, label: `${s} — B.10 Average wind aloft during glide (AWAg) — arah °T`, box: 'B-awa-dir', display: deg(d.awaDir), secondary },
+    { id: `${side}-awa-spd`, label: `${s} — B.10 AWAg — laju kts`, box: 'B-awa-spd', display: fmt(d.awaSpeed, 2), secondary },
+    { id: `${side}-dw-dir`, label: `${s} — B.11 Downwind displacement due to average wind (dw) — arah °T`, box: 'B-dw-dir', display: deg(d.windDir), secondary },
+    { id: `${side}-dw-nm`, label: `${s} — B.11 dw = td × AWA/60 NM`, box: 'B-dw-nm', display: fmt(d.windDisplacementNm, 1), secondary },
+    { id: `${side}-ag-dir`, label: `${s} — B.12 Aircraft/parachute glide displacement (ag) — arah °T`, box: 'B-ag-dir', display: deg(d.displacementDir), secondary },
+    { id: `${side}-ag-nm`, label: `${s} — B.12 ag = vector sum of dg and dw NM`, box: 'B-ag-nm', display: fmt(d.displacementNm, 1), secondary },
+    { id: `${side}-endll`, label: `${s} — B.14 Latitude at end of glide`, box: 'B-endll', display: d.landingPos ? d.landingPos.lat.toFixed(4) : '—', secondary },
+    { id: `${side}-endll-lng`, label: `${s} — B.14 Longitude at end of glide`, box: 'B-endll-lng', display: d.landingPos ? d.landingPos.lng.toFixed(4) : '—', secondary },
   ];
   return v;
 }
@@ -307,13 +317,12 @@ export function buildAdwOverlays(ctx: AdwOverlayCtx): WorksheetOverlayValue[] {
   const ch = ctx.parachute ?? null;
   const pos = ac?.incidentPos ?? ch?.incidentPos ?? null;
   if (pos) {
-    values.push({ id: 'incident-ll', label: 'A.2 — Latitude, longitude (incident/bailout position)', x: 58, y: adwRowY.latlng, box: 'incident-ll', display: pos.lat.toFixed(4) });
-    values.push({ id: 'incident-ll-lng', label: 'A.2 — Longitude (incident/bailout position)', x: 66, y: adwRowY.latlng, box: 'incident-ll-lng', display: pos.lng.toFixed(4) });
+    values.push({ id: 'incident-ll', label: 'A.2 — Latitude (incident/bailout position)', x: 58, y: 31, box: 'incident-ll', display: pos.lat.toFixed(4) });
+    values.push({ id: 'incident-ll-lng', label: 'A.2 — Longitude (incident/bailout position)', x: 66, y: 31, box: 'incident-ll-lng', display: pos.lng.toFixed(4) });
   }
-  // Section B diisi dua kali (aircraft & parachute) — chip AC di kotak isian,
-  // chip CH di margin kanan bila keduanya aktif.
-  if (ac) values.push(...adwSideOverlays('AC', ac, 71));
-  if (ch) values.push(...adwSideOverlays('CH', ch, ac ? 89 : 71));
+  // Bagian B — aircraft dulu, lalu parachute (entri kedua, kotak sama)
+  if (ac) values.push(...adwSideOverlays('AC', ac, false));
+  if (ch) values.push(...adwSideOverlays('CH', ch, true));
   return values;
 }
 
@@ -338,25 +347,26 @@ export function buildAswOverlays(ctx: AswOverlayCtx): WorksheetOverlayValue[] {
 
   obs.slice(0, 8).forEach((o, i) => {
     const y = rowY[i];
-    values.push({ id: `obs-hours-${i}`, label: `Baris ${i + 1} — Number of hours (A)`, x: 45.5, y, display: fmt(o.hours, 2, ' jam') });
-    values.push({ id: `obs-dir-${i}`, label: `Baris ${i + 1} — Wind direction (B)`, x: 57.5, y, display: deg(o.windDirFrom) });
-    values.push({ id: `obs-spd-${i}`, label: `Baris ${i + 1} — Wind speed (C)`, x: 69, y, display: fmt(o.windSpeed, 1, ' kts') });
+    values.push({ id: `obs-hours-${i}`, label: `Baris ${i + 1} — Number of hours (A) jam`, x: 45.5, y, box: `obs-hours-${i}`, display: fmt(o.hours, 2) });
+    values.push({ id: `obs-dir-${i}`, label: `Baris ${i + 1} — Wind direction (B) °T`, x: 57.5, y, box: `obs-dir-${i}`, display: deg(o.windDirFrom) });
+    values.push({ id: `obs-spd-${i}`, label: `Baris ${i + 1} — Wind speed (C) kts`, x: 69, y, box: `obs-spd-${i}`, display: fmt(o.windSpeed, 1) });
     values.push({
       id: `obs-con-${i}`,
-      label: `Baris ${i + 1} — Wind contribution (A × C)`,
+      label: `Baris ${i + 1} — Wind contribution (A × C) NM`,
       x: 81.5,
       y,
-      display: fmt(o.hours * o.windSpeed, 1, ' NM'),
+      box: `obs-con-${i}`,
+      display: fmt(o.hours * o.windSpeed, 1),
     });
   });
 
-  values.push({ id: 'total-hours', label: 'Total hours (D)', x: 38, y: 51.6, display: fmt(result?.totalHours ?? ctx.totalHours, 2, ' jam') });
-  values.push({ id: 'vector-dir', label: 'Vector sum of contributions — arah (E)', x: 63, y: 51.6, display: deg(ctx.aswDirFrom) });
-  values.push({ id: 'vector-nm', label: 'Vector sum of contributions — jarak (F) NM', x: 75.5, y: 51.6, display: fmt(result?.totalWindVector?.mag, 1, ' NM') });
-  values.push({ id: 'asw-dir', label: 'Average surface wind (ASW) — arah (E)°T', x: 64, y: 55.9, display: deg(ctx.aswDirFrom) });
-  values.push({ id: 'asw-spd', label: 'Average surface wind (ASW) — laju (F/D) kts', x: 77, y: 55.9, display: fmt(ctx.aswSpeed, 2, ' kts') });
-  values.push({ id: 'aswv', label: 'B.1 — Probable error of the average surface wind (ASWv) kts', x: 79, y: 60.0, display: fmt(ctx.aswErr, 2, ' kts') });
-  values.push({ id: 'aswdve', label: 'B.2 — Probable error of drift velocity (ASWDVe) kts', x: 79, y: 62.3, display: fmt(ctx.aswdve, 2, ' kts') });
+  values.push({ id: 'total-hours', label: 'Total hours (D) jam', x: 38, y: 51.6, box: 'total-hours', display: fmt(result?.totalHours ?? ctx.totalHours, 2) });
+  values.push({ id: 'vector-dir', label: 'Vector sum of contributions — arah (E) °T', x: 63, y: 51.6, box: 'vector-dir', display: deg(ctx.aswDirFrom) });
+  values.push({ id: 'vector-nm', label: 'Vector sum of contributions — jarak (F) NM', x: 75.5, y: 51.6, box: 'vector-nm', display: fmt(result?.totalWindVector?.mag, 1) });
+  values.push({ id: 'asw-dir', label: 'Average surface wind (ASW) — arah (E) °T', x: 64, y: 55.9, box: 'asw-dir', display: deg(ctx.aswDirFrom) });
+  values.push({ id: 'asw-spd', label: 'Average surface wind (ASW) — laju (F/D) kts', x: 77, y: 55.9, box: 'asw-spd', display: fmt(ctx.aswSpeed, 2) });
+  values.push({ id: 'aswv', label: 'B.1 — Probable error of the average surface wind (ASWv) kts', x: 79, y: 60.0, box: 'aswv', display: fmt(ctx.aswErr, 2) });
+  values.push({ id: 'aswdve', label: 'B.2 — Probable error of drift velocity (ASWDVe) kts', x: 79, y: 62.3, box: 'aswdve', display: fmt(ctx.aswdve, 2) });
   return values;
 }
 
@@ -398,29 +408,31 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
   const hours = ctx.totalHours ?? 0;
   const scDist = ctx.seaCurrentSpeed ? ctx.seaCurrentSpeed * hours : null;
   return [
-    { id: 'lkp', label: 'LKP (lat/long)', x: 47, y: 14.8, display: ctx.lkp ? `${ctx.lkp.lat.toFixed(4)}, ${ctx.lkp.lng.toFixed(4)}` : '—' },
-    { id: 'hours', label: 'Hours of drift (a) — jam', x: 46, y: 21.0, display: fmt(hours, 2, ' jam') },
-    { id: 'sc-dir', label: 'Sea / tidal current — arah (°T)', x: 48.5, y: 25.4, display: deg(ctx.seaCurrentDir) },
-    { id: 'sc-spd', label: 'Sea / tidal current — laju (knots)', x: 60, y: 25.4, display: fmt(ctx.seaCurrentSpeed, 2, ' kts') },
-    { id: 'sc-dist', label: 'Sea current vector/distance (a hrs × knots) nm', x: 55, y: 28.5, display: fmt(scDist, 1, ' NM') },
-    { id: 'sw-dir', label: 'Surface winds — arah (°T)', x: 42, y: 33.7, display: deg(ctx.aswDirFrom) },
-    { id: 'sw-spd', label: 'Surface winds — laju (knots)', x: 53, y: 33.7, display: fmt(ctx.aswSpeed, 2, ' kts') },
-    { id: 'wc', label: 'Wind current vector (a hours × knots, Figure I-1)', x: 54, y: 39.6, display: fmt(ctx.aswSpeed ? 0.036 * ctx.aswSpeed * hours : null, 1, ' NM'), request: figI1Ref('Worksheet 1 — Wind current vector (Figure I-1)') },
-    { id: 'lw-l', label: 'Leeway vector L W (L) — arah (°T)', x: 47, y: 47.8, display: deg(ctx.leewayDivLeft) },
-    { id: 'lw-r', label: 'Leeway vector L W (R) — arah (°T)', x: 61, y: 47.8, display: deg(ctx.leewayDivRight) },
-    { id: 'lw-spd', label: 'Leeway speed (Multiplier × Wind Speed) — knots', x: 42, y: 50.3, display: fmt(ctx.leewaySpeed, 2, ' kts') },
-    { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 54.8, display: fmt(ctx.leewaySpeed ? ctx.leewaySpeed * hours : null, 1, ' NM') },
-    { id: 'dl', label: 'Distance (L) nm', x: 45, y: 59.8, display: fmt(ctx.dL, 1, ' NM') },
-    { id: 'dr', label: 'Distance (R) nm', x: 74, y: 59.8, display: fmt(ctx.dR, 1, ' NM') },
-    { id: 'del', label: 'd(L) → de (L) nm', x: 45, y: 62.7, display: fmt(ctx.deL, 1, ' NM') },
-    { id: 'der', label: 'd(R) → de (R) nm', x: 74, y: 62.7, display: fmt(ctx.deR, 1, ' NM') },
-    { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.0, display: fmt(ctx.De, 1, ' NM') },
-    { id: 'x-err', label: 'Search craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 71.8, display: fmt(ctx.xErr, 1, ' NM') },
-    { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 71.8, display: fmt(ctx.yErr, 1, ' NM') },
-    { id: 'e', label: 'Total probable error (E) = √(De² + x² + y²)', x: 46, y: 78.5, display: fmt(ctx.E, 1, ' NM') },
-    { id: 'r', label: 'Search radius (E × fs) nm', x: 46, y: 86.0, display: fmt(ctx.R, 1, ' NM') },
-    { id: 'r-round', label: 'Search radius rounded up to whole figure — nm', x: 46, y: 88.7, display: ctx.R != null ? fmt(Math.ceil(ctx.R), 0, ' NM') : '—' },
-    { id: 'ao', label: 'Search area (nm²)', x: 46, y: 91.3, display: fmt(ctx.Ao, 1, ' NM²') },
+    { id: 'target', label: 'Search target (description)', x: 40, y: 13.7, box: 'target', display: ctx.leewayObjectLabel || '—' },
+    { id: 'lkp', label: 'LKP (lat/long)', x: 47, y: 16.8, box: 'lkp', display: ctx.lkp ? `${ctx.lkp.lat.toFixed(4)}, ${ctx.lkp.lng.toFixed(4)}` : '—' },
+    { id: 'hours', label: 'Hours of drift (a) — jam', x: 46, y: 23.0, box: 'hours', display: fmt(hours, 2) },
+    { id: 'sc-dir', label: 'Sea / tidal current — arah (°T)', x: 48.5, y: 27.7, box: 'sc-dir', display: deg(ctx.seaCurrentDir) },
+    { id: 'sc-spd', label: 'Sea / tidal current — laju (knots)', x: 60, y: 27.7, box: 'sc-spd', display: fmt(ctx.seaCurrentSpeed, 2) },
+    { id: 'sc-dist', label: 'Sea current vector/distance (a hrs × knots) nm', x: 55, y: 30.8, box: 'sc-dist', display: fmt(scDist, 1) },
+    { id: 'sw-dir', label: 'Surface winds — arah (°T)', x: 42, y: 36.0, box: 'sw-dir', display: deg(ctx.aswDirFrom) },
+    { id: 'sw-spd', label: 'Surface winds — laju (knots)', x: 53, y: 36.0, box: 'sw-spd', display: fmt(ctx.aswSpeed, 2) },
+    { id: 'wc', label: 'Wind current vector (a hours × knots, Figure I-1) nm', x: 54, y: 42.1, box: 'wc', display: fmt(ctx.aswSpeed ? 0.036 * ctx.aswSpeed * hours : null, 1), request: figI1Ref('Worksheet 1 — Wind current vector (Figure I-1)') },
+    { id: 'lw-l', label: 'Leeway vector LW (L) — arah (°T)', x: 47, y: 50.1, box: 'lw-l', display: deg(ctx.leewayDivLeft) },
+    { id: 'lw-r', label: 'Leeway vector LW (R) — arah (°T)', x: 61, y: 50.1, box: 'lw-r', display: deg(ctx.leewayDivRight) },
+    { id: 'lw-spd', label: 'Leeway speed (Multiplier × Wind Speed) — knots', x: 42, y: 53.7, box: 'lw-spd', display: fmt(ctx.leewaySpeed, 2) },
+    { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 56.7, box: 'lw-dist', display: fmt(ctx.leewaySpeed ? ctx.leewaySpeed * hours : null, 1) },
+    { id: 'dl', label: 'Distance (L) nm', x: 45, y: 61.7, box: 'dl', display: fmt(ctx.dL, 1) },
+    { id: 'dr', label: 'Distance (R) nm', x: 74, y: 61.7, box: 'dr', display: fmt(ctx.dR, 1) },
+    { id: 'del', label: 'd(L) → de (L) nm', x: 45, y: 64.6, box: 'del', display: fmt(ctx.deL, 1) },
+    { id: 'der', label: 'd(R) → de (R) nm', x: 74, y: 64.6, box: 'der', display: fmt(ctx.deR, 1) },
+    { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.8, box: 'de', display: fmt(ctx.De, 1) },
+    { id: 'x-err', label: 'Distress craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 72.9, box: 'x-err', display: fmt(ctx.xErr, 1) },
+    { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 75.7, box: 'y-err', display: fmt(ctx.yErr, 1) },
+    { id: 'e', label: 'Total probable error (E) = √(De² + x² + y²) nm', x: 46, y: 78.1, box: 'e', display: fmt(ctx.E, 1) },
+    { id: 'fs', label: 'Safety factor (fs) — circle one: 1.1 / 1.6 / 2.0 / 2.3 / 2.5', x: 30, y: 85.0, box: 'fs', display: fmt(ctx.fs, 1) },
+    { id: 'r', label: 'Search radius (E × fs) nm', x: 46, y: 87.8, box: 'r', display: fmt(ctx.R, 1) },
+    { id: 'r-round', label: 'Search radius rounded up to whole figure — nm', x: 46, y: 90.6, box: 'r-round', display: ctx.R != null ? fmt(Math.ceil(ctx.R), 0) : '—' },
+    { id: 'ao', label: 'Search area (nm²)', x: 46, y: 93.4, box: 'ao', display: fmt(ctx.Ao, 1) },
   ];
 }
 
@@ -484,6 +496,7 @@ function w2RowSpecs(ctx: Ws2OverlayCtx): WsRowSpec[] {
       id: 'fs', label: 'Speed Correction Factor (Fs) — Table I-8', y: 29.2,
       ref: () => ({ docId: 'appendix-i', page: fsPage, tableId: 'I-8', sourceLabel: 'Worksheet 2 — Fs (Table I-8)', allowOverride: false }),
     },
+    { id: 'ff', label: 'Fatigue Correction Factor (Ff) — 0.9 bila fatigue', y: 32.4 },
     { id: 'w', label: 'Sweep Width Factor W = Wu·Fw·Fs·Ff', y: 39.4 },
     { id: 's', label: 'Practical Track Spacing S (NM)', y: 42.5 },
     { id: 'c', label: 'Coverage Factor C = W/S', y: 45.6 },
@@ -523,12 +536,15 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
     push(specs[0], number(row.Wu, 1), specs[0].ref?.(ci, h) ? { ...specs[0].ref!(ci, h)!, currentValue: row.Wu, currentValueLabel: `${row.Wu.toFixed(1)} NM` } : undefined);
     push(specs[1], number(row.fw, 2), { ...specs[1].ref!(ci, h)!, currentValue: row.fw, currentValueLabel: row.fw.toFixed(2) });
     push(specs[2], number(row.fs, 2), { ...specs[2].ref!(ci, h)!, currentValue: row.fs, currentValueLabel: row.fs.toFixed(2) });
-    push(specs[3], number(row.W, 2));
-    push(specs[4], number(row.S, 1));
-    push(specs[5], number(row.C, 2));
-    push(specs[6], number(row.POD, 1), podRef(`Worksheet 2 — POD (Figure I-12, ${h} ft)`, row.C, row.POD, Number(ctx.searchNumber) || 1));
-    push(specs[7], ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
-    push(specs[8], number(row.T, 1));
+    // Baris Ff (fatigue) — nilai yang dipakai engine baris ini
+    const ffVal = ctx.fatigue === 'Yes' ? 0.9 : ctx.fatigue === 'No' ? 1.0 : null;
+    push(specs[3], ffVal !== null ? ffVal.toFixed(2) : '—');
+    push(specs[4], number(row.W, 2));
+    push(specs[5], number(row.S, 1));
+    push(specs[6], number(row.C, 2));
+    push(specs[7], number(row.POD, 1), podRef(`Worksheet 2 — POD (Figure I-12, ${h} ft)`, row.C, row.POD, Number(ctx.searchNumber) || 1));
+    push(specs[8], ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
+    push(specs[9], number(row.T, 1));
   });
   // Header worksheet 2 — kotak titik-titik terkalibrasi pada lembar asli
   const platformLabel = ctx.platform === 'helicopter' ? 'Helicopter' : ctx.platform === 'fixed-wing' ? 'Fixed-wing aircraft' : null;
@@ -660,12 +676,12 @@ export function buildWs4Overlays(ctx: Ws4OverlayCtx): WorksheetOverlayValue[] {
       sourceLabel: `Worksheet 4 — ${label} (Table J-1)`,
       allowOverride: false,
     });
-    values.push({ id: `tr-${p}`, label: `Position ${p} — Track distance since last Positive Fix (Tr) nm`, x, y: W4_Y.tr, box: `tr-${i}`, display: fmt(tr ?? null, 1, ' NM') });
-    values.push({ id: `x-${p}`, label: `Position ${p} — Distress Craft Position Error (Fix+10%Tr) (x) nm`, x, y: W4_Y.x, box: `x-${i}`, display: fmt(xErr, 1, ' NM'), request: xErr != null ? jRef('Distress craft position error (x)', 'x') : undefined });
-    values.push({ id: `y-${p}`, label: `Position ${p} — Search Draft Navigation Error (y) nm`, x, y: W4_Y.y, box: `y-${i}`, display: fmt(yErr ?? null, 1, ' NM'), request: yErr != null ? jRef('Search draft navigation error (y)', 'y') : undefined });
-    values.push({ id: `e-${p}`, label: `Position ${p} — Probable Error of Position (e) nm`, x, y: W4_Y.e, box: `e-${i}`, display: fmt(eList ?? null, 1, ' NM') });
-    values.push({ id: `r-${p}`, label: `Position ${p} — Search Radius (R) = (e) × (fs) nm`, x, y: W4_Y.r, box: `r-${i}`, display: fmt(rList ?? null, 1, ' NM') });
-    values.push({ id: `rr-${p}`, label: `Position ${p} — Rounded up of Radius nm`, x, y: W4_Y.rr, box: `rr-${i}`, display: fmt(roundedList ?? null, 0, ' NM') });
+    values.push({ id: `tr-${p}`, label: `Position ${p} — Track distance since last Positive Fix (Tr) nm`, x, y: W4_Y.tr, box: `tr-${i}`, display: fmt(tr ?? null, 1) });
+    values.push({ id: `x-${p}`, label: `Position ${p} — Distress Craft Position Error (Fix+10%Tr) (x) nm`, x, y: W4_Y.x, box: `x-${i}`, display: fmt(xErr, 1), request: xErr != null ? jRef('Distress craft position error (x)', 'x') : undefined });
+    values.push({ id: `y-${p}`, label: `Position ${p} — Search Draft Navigation Error (y) nm`, x, y: W4_Y.y, box: `y-${i}`, display: fmt(yErr ?? null, 1), request: yErr != null ? jRef('Search draft navigation error (y)', 'y') : undefined });
+    values.push({ id: `e-${p}`, label: `Position ${p} — Probable Error of Position (e) nm`, x, y: W4_Y.e, box: `e-${i}`, display: fmt(eList ?? null, 1) });
+    values.push({ id: `r-${p}`, label: `Position ${p} — Search Radius (R) = (e) × (fs) nm`, x, y: W4_Y.r, box: `r-${i}`, display: fmt(rList ?? null, 1) });
+    values.push({ id: `rr-${p}`, label: `Position ${p} — Rounded up of Radius nm`, x, y: W4_Y.rr, box: `rr-${i}`, display: fmt(roundedList ?? null, 0) });
   });
   values.push({ id: 'fs', label: 'Safety Factor for this search (fs) — 1.1 / 1.6 / 2.0 / 2.3 / 2.5', x: 30, y: W4_Y.fs, box: 'fs-0', display: fmt(ctx.safetyFactor ?? null, 1) });
   return values;
@@ -773,20 +789,21 @@ const EST_Y = {
 
 export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
   const y = ctx.air ? EST_Y.air : EST_Y.mar;
-  const mins = (v: number | null | undefined) => fmt(v, 1, ' min');
+  const mins = (v: number | null | undefined) => fmt(v, 1);
   return [
-    { id: 'sru-name', label: 'SRU NAME', x: 34, y: y.name, display: ctx.sruName || '—' },
-    { id: 'pic', label: 'CAPTAIN / PIC', x: 78, y: y.name, display: ctx.pic || '—' },
-    { id: 'e', label: 'Endurance (E) — menit', x: 34, y: y.e, display: mins(ctx.enduranceMins) },
-    { id: 'v', label: `Speed (V ${ctx.air ? 'TAS' : ''}) — kts`, x: 34, y: y.v, display: fmt(ctx.transitSpeedKts, 0, ' kts') },
-    { id: 'vsearch', label: 'Search Speed (V search) — kts', x: 34, y: y.vsearch, display: fmt(ctx.searchSpeedKts, 0, ' kts') },
-    { id: 'trgo', label: 'Transit Go (Tr Go) — menit', x: 52, y: y.trgo, display: mins(ctx.transitGoMins) },
-    { id: 'trtot', label: 'Total Transit (Total Tr) — menit', x: 52, y: y.trtot, display: mins(ctx.totalTransitMins) },
-    { id: 'tsf', label: 'Total Safety Fuel (TSF) — menit', x: 34, y: y.tsf, display: mins(ctx.tsfMins) },
-    { id: 'ose', label: 'On Scene Endurance (OSE = E − TSF) — menit', x: 52, y: y.ose, display: mins(ctx.oseMins) },
-    { id: 'est', label: 'Effective Search Time (EST = 85% × OSE) — jam', x: 52, y: y.est, display: fmt(ctx.estHours, 2, ' jam') },
-    { id: 'vsearch-d', label: 'D.1 — Search Speed (V search) — kts', x: 34, y: y.vsearchD, display: fmt(ctx.searchSpeedKts, 0, ' kts') },
-    { id: 's', label: 'D.2 — Spacing (S) — Nm', x: 34, y: y.s, display: fmt(ctx.sweepWidthNm, 1, ' NM') },
-    { id: 'a', label: 'Sweep Width Area (A) = T × V × S — Nm²', x: 46, y: y.a, display: fmt(ctx.sweepAreaNm2, 2, ' NM²') },
+    { id: 'sru-name', label: 'SRU NAME', x: 34, y: y.name, box: 'sru-name', display: ctx.sruName || '—' },
+    { id: 'pic', label: 'CAPTAIN / PIC', x: 78, y: y.name, box: 'pic', display: ctx.pic || '—' },
+    { id: 'e', label: 'Endurance (E) — menit', x: 34, y: y.e, box: 'e', display: mins(ctx.enduranceMins) },
+    { id: 'v', label: `Speed (V ${ctx.air ? 'TAS' : ''}) — kts`, x: 34, y: y.v, box: 'v', display: fmt(ctx.transitSpeedKts, 0) },
+    { id: 'vsearch', label: 'Search Speed (V search) — kts', x: 34, y: y.vsearch, box: 'vsearch', display: fmt(ctx.searchSpeedKts, 0) },
+    { id: 'trgo', label: 'Transit Go (Tr Go) — menit', x: 52, y: y.trgo, box: 'trgo', display: mins(ctx.transitGoMins) },
+    { id: 'trback', label: 'Transit Back (Tr Back) — menit', x: 52, y: y.trgo, box: 'trback', display: mins(ctx.transitBackMins) },
+    { id: 'trtot', label: 'Total Transit (Total Tr) — menit', x: 52, y: y.trtot, box: 'trtot', display: mins(ctx.totalTransitMins) },
+    { id: 'tsf', label: 'Total Safety Fuel (TSF) — menit', x: 34, y: y.tsf, box: 'tsf', display: mins(ctx.tsfMins) },
+    { id: 'ose', label: 'On Scene Endurance (OSE = E − TSF) — menit', x: 52, y: y.ose, box: 'ose', display: mins(ctx.oseMins) },
+    { id: 'est', label: 'Effective Search Time (EST = 85% × OSE) — jam', x: 52, y: y.est, box: 'est', display: fmt(ctx.estHours, 2) },
+    { id: 'vsearch-d', label: 'D.1 — Search Speed (V search) — kts', x: 34, y: y.vsearchD, box: 'vsearch-d', display: fmt(ctx.searchSpeedKts, 0) },
+    { id: 's', label: 'D.2 — Spacing (S) — Nm', x: 34, y: y.s, box: 's', display: fmt(ctx.sweepWidthNm, 1) },
+    { id: 'a', label: 'Sweep Width Area (A) = T × V × S — Nm²', x: 46, y: y.a, box: 'a', display: fmt(ctx.sweepAreaNm2, 2) },
   ];
 }

@@ -50,6 +50,7 @@ import {
   FILL_FONT_ABS_MIN,
   FILL_BASELINE_OFFSET,
   FILL_FONT_STACK,
+  NOTE_COLOR,
   helveticaBoldTextWidth,
 } from '@/methods/iamsar/forms/styleGuide';
 import { cn } from '@/lib/utils';
@@ -63,13 +64,35 @@ interface LaidItem {
   key: string;
   cx: number;
   baselineSvgY: number;
+  /** Baseline entri kedua (secondary — ADW parachute) bila ada. */
+  baseline2SvgY?: number;
   text: string;
+  text2?: string;
+  label2?: string;
   box: AusSarBox;
   fitSize: number;
   request: WorksheetOverlayValue['request'];
   label: string;
   /** Nilai kosong — tidak digambar, hanya tooltip hover. */
   empty: boolean;
+  /** true = turun di bawah FILL_FONT_NORMAL agar muat — TIDAK menyeret ukuran seragam. */
+  subMin: boolean;
+}
+
+/** Lebar maksimum teks dalam kotak (aturan B.5 — margin kanan-kiri kecil). */
+function fillMaxWidth(boxW: number): number {
+  return Math.max(6, boxW - 5);
+}
+
+/** Fit gaya IAMSAR: mulai FILL_FONT_SIZE, kecilkan bertahap sampai muat
+ *  (floor FILL_FONT_ABS_MIN — tetap digambar meski sub-minimal). */
+function fitSizeFor(text: string, maxW: number): number {
+  let size = FILL_FONT_SIZE;
+  for (;;) {
+    if (helveticaBoldTextWidth(text || '0', size) <= maxW) return size;
+    if (size - FILL_FONT_STEP < FILL_FONT_ABS_MIN) return FILL_FONT_ABS_MIN;
+    size = Math.round((size - FILL_FONT_STEP) * 100) / 100;
+  }
 }
 
 export default function AusSarOriginalWorksheet({ docId, values }: Props) {
@@ -85,43 +108,60 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   // Ukuran font seragam tab ini — dihitung dari fit terkecil seluruh item.
-  const items = useMemo<LaidItem[]>(() => {
-    if (!def) return [];
-    const sheetBoxes = AUS_SAR_BOXES[docId] ?? {};
+  // PASS 1 — fit tiap nilai pada kotaknya (font DIMAKSIMAL: mulai dari
+  // FILL_FONT_SIZE dan hanya mengecil bila lebar teks melampaui kotak).
+  // PASS 2 — entri kedua (ADW parachute): digambar lebih kecil DI BAWAH
+  // entri utama pada kotak yang sama (lembar K-6 dipakai dua kali).
+  const { items, uniformSize } = useMemo(() => {
     const laid: LaidItem[] = [];
-    for (const v of values) {
-      const b = sheetBoxes[v.box ?? v.id];
-      if (!b) continue;
-      const text = (v.display ?? '').trim();
-      const empty = !text || text === '—';
-      // fit per kotak: kecilkan bertahap sampai muat (metrik Helvetica-Bold)
-      let size = FILL_FONT_SIZE;
-      const avail = Math.max(6, b.x1 - b.x0);
-      while (size > FILL_FONT_ABS_MIN && helveticaBoldTextWidth(text || '0', size) > avail) {
-        size -= FILL_FONT_STEP;
+    const secondaryOf = new Map<string, WorksheetOverlayValue>();
+    if (def) {
+      const sheetBoxes = AUS_SAR_BOXES[docId] ?? {};
+      for (const v of values) {
+        const b = sheetBoxes[v.box ?? v.id];
+        if (!b) continue;
+        if (v.secondary) {
+          secondaryOf.set(v.box ?? v.id, v);
+          continue;
+        }
+        const text = (v.display ?? '').trim();
+        const empty = !text || text === '—';
+        const fit = empty ? FILL_FONT_SIZE : fitSizeFor(text, fillMaxWidth(b.x1 - b.x0));
+        laid.push({
+          key: v.id,
+          cx: (b.x0 + b.x1) / 2,
+          baselineSvgY: pageSize.h - b.y - FILL_BASELINE_OFFSET,
+          text,
+          box: b,
+          fitSize: fit,
+          request: v.request,
+          label: v.label,
+          empty,
+          subMin: !empty && fit < FILL_FONT_MIN,
+        });
       }
-      laid.push({
-        key: v.id,
-        cx: (b.x0 + b.x1) / 2,
-        baselineSvgY: pageSize.h - b.y - FILL_BASELINE_OFFSET,
-        text,
-        box: b,
-        fitSize: empty ? FILL_FONT_SIZE : size,
-        request: v.request,
-        label: v.label,
-        empty,
-      });
     }
-    return laid;
+    // Semantik IAMSAR (kalibrasi B5-rev): ukuran seragam tab = TERKECIL hasil
+    // fit seluruh item bernilai NORMAL (≥ FILL_FONT_MIN). Item yang hanya
+    // muat di bawah ukuran normal dirender pada ukuran fit-nya sendiri dan
+    // TIDAK menyeret seluruh worksheet menjadi kecil.
+    const normal = laid.filter((it) => !it.empty && !it.subMin);
+    const uniform = normal.length
+      ? Math.min(FILL_FONT_SIZE, Math.min(...normal.map((it) => it.fitSize)))
+      : FILL_FONT_SIZE;
+    for (const [boxKey, sec] of secondaryOf) {
+      const secBox = AUS_SAR_BOXES[docId]?.[boxKey];
+      const prim = secBox
+        ? laid.find((it) => it.box.x0 === secBox.x0 && it.box.y === secBox.y)
+        : undefined;
+      if (!prim) continue;
+      const text2 = (sec.display ?? '').trim();
+      if (!text2 || text2 === '—') continue;
+      prim.text2 = text2;
+      prim.label2 = sec.label;
+    }
+    return { items: laid, uniformSize: uniform };
   }, [def, docId, values, pageSize.h]);
-
-  // Ukuran seragam tab ini = terkecil hasil fit seluruh item bernilai
-  // (semantik IAMSAR: satu form satu ukuran — acuan fit terkecil).
-  const uniformSize = useMemo(() => {
-    const filled = items.filter((it) => !it.empty);
-    if (!filled.length) return FILL_FONT_SIZE;
-    return Math.max(FILL_FONT_MIN, Math.min(FILL_FONT_SIZE, Math.min(...filled.map((it) => it.fitSize))));
-  }, [items]);
 
   // ukur lebar kontainer → skala fit (debounce 150 ms seperti IAMSAR)
   useEffect(() => {
@@ -242,7 +282,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                 aria-hidden="false"
               >
                 {items.map((it) => {
-                  if (it.empty) {
+                  if (it.empty && !it.text2) {
                     // Area hover field belum terisi — keterangan (aturan B.8 IAMSAR)
                     return (
                       <rect
@@ -259,6 +299,8 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                     );
                   }
                   const clickable = Boolean(it.request);
+                  const primarySize = it.subMin ? it.fitSize : uniformSize;
+                  const secondarySize = Math.max(FILL_FONT_ABS_MIN, primarySize * 0.62);
                   return (
                     <g
                       key={it.key}
@@ -269,12 +311,12 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                         if (it.request) openRef(it.request);
                       }}
                     >
-                      <title>{`${it.label}${clickable ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : ''}`}</title>
+                      <title>{`${it.label}${it.text2 ? ` — entri 2: ${it.label2}` : ''}${clickable ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : ''}`}</title>
                       <text
                         x={it.cx}
-                        y={it.baselineSvgY}
+                        y={it.baselineSvgY - (it.text2 ? primarySize * 0.35 : 0)}
                         textAnchor="middle"
-                        fontSize={uniformSize}
+                        fontSize={primarySize}
                         fontWeight={700}
                         fontFamily={FILL_FONT_STACK}
                         fill={it.request ? FILL_COLOR_DERIVED : FILL_COLOR}
@@ -282,12 +324,26 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       >
                         {it.text}
                       </text>
+                      {/* Entri kedua (ADW: parachute) — lebih kecil, di bawah garis */}
+                      {it.text2 && (
+                        <text
+                          x={it.cx}
+                          y={it.baselineSvgY + secondarySize * 0.95}
+                          textAnchor="middle"
+                          fontSize={secondarySize}
+                          fontWeight={700}
+                          fontFamily={FILL_FONT_STACK}
+                          fill={NOTE_COLOR}
+                        >
+                          {it.text2}
+                        </text>
+                      )}
                       {/* Area klik selebar kotak — menutupi teks */}
                       <rect
                         x={it.box.x0}
-                        y={it.baselineSvgY - uniformSize - 2}
+                        y={it.baselineSvgY - primarySize - 2}
                         width={Math.max(14, it.box.x1 - it.box.x0)}
-                        height={uniformSize + 6}
+                        height={primarySize + (it.text2 ? secondarySize * 1.9 : 6)}
                         fill="transparent"
                         className={clickable ? '' : 'pointer-events-none'}
                       />
