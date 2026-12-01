@@ -149,7 +149,10 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
     // fit seluruh item bernilai NORMAL (≥ FILL_FONT_MIN). Item yang hanya
     // muat di bawah ukuran normal dirender pada ukuran fit-nya sendiri dan
     // TIDAK menyeret seluruh worksheet menjadi kecil.
-    const normal = laid.filter((it) => !it.empty && !it.subMin);
+    // PENGECUALIAN ws1 (permintaan operator): SEMUA isian (termasuk yang sub-
+    // minimal) diikutkan memilih ukuran — satu ukuran dipilih dari hasil fit
+    // seluruh isian dan diseragamkan pada seluruh bagian isian worksheet 1.
+    const normal = laid.filter((it) => !it.empty && (docId === 'ws1' || !it.subMin));
     const uniform = normal.length
       ? Math.min(FILL_FONT_SIZE, Math.min(...normal.map((it) => it.fitSize)))
       : FILL_FONT_SIZE;
@@ -244,8 +247,8 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
   const pxH = pageSize.h * scale;
 
   return (
-    <section aria-label={`Worksheet asli — ${def.title}`} className="space-y-2 print:hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-label={`Worksheet asli — ${def.title}`} className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-1.5">
           <ScrollText className="h-4 w-4 text-slate-600" />
           <h3 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-700">
@@ -270,7 +273,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           <p className="mt-1 text-xs text-slate-700">Penyebab: {error}. Muat ulang halaman setelah koneksi stabil.</p>
         </div>
       ) : (
-        <div ref={containerRef} className="w-full overflow-x-auto rounded-lg">
+        <div ref={containerRef} className="aussar-original-holder w-full overflow-x-auto rounded-lg">
           <div className="relative bg-white" style={{ width: pxW || undefined, height: pxH || undefined, minWidth: pxW || undefined }}>
             <canvas
               ref={canvasRef}
@@ -303,7 +306,8 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                     );
                   }
                   const clickable = Boolean(it.request);
-                  const primarySize = it.subMin ? it.fitSize : uniformSize;
+                  // ws1: seluruh isian memakai ukuran seragam (tanpa pengecualian sub-min)
+                  const primarySize = docId === 'ws1' || !it.subMin ? uniformSize : it.fitSize;
                   const secondarySize = Math.max(FILL_FONT_ABS_MIN, primarySize * 0.62);
                   // Band tengah (kotak ber-`yt`): baseline = tengah band + 0.35×size
                   // (optikal) — teks persis di tengah vertikal baris tabel.
@@ -364,7 +368,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           </div>
         </div>
       )}
-      <p className="text-[10px] leading-relaxed text-slate-500">
+      <p className="text-[10px] leading-relaxed text-slate-500 print:hidden">
         Lembar kerja asli (IMO/ICAO — Appendix K IAMSAR Vol II 2022; lembar EST Basarnas)
         dirender dari PDF sumber dengan overlay nilai hasil hitung aplikasi pada pusat kotak
         isian terkalibrasi — gaya IAMSAR: teks Helvetica-Bold rata tengah, tanpa border. Ukuran

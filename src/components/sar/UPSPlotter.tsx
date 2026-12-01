@@ -621,7 +621,7 @@ export default function UPSPlotter({
             className={`screen-only relative bg-white overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center ${
               isFullscreen
                 ? 'w-full h-full flex-1 min-h-0 max-w-none rounded-none'
-                : 'rounded-xl border border-slate-400 shadow-inner w-full max-w-[620px]'
+                : 'rounded-xl border border-slate-400 shadow-inner w-full'
             }`}
             style={isFullscreen ? undefined : { aspectRatio: `${VB_WIDTH} / ${VB_HEIGHT}` }}
           >
@@ -706,9 +706,9 @@ export default function UPSPlotter({
             </div>
           </div>
 
-          {/* Positions List & Coordinates — disembunyikan saat layar penuh:
-              hanya lembar UPS beserta vektornya yang tampil. */}
-          <div className={`screen-only w-full xl:w-80 space-y-4 ${isFullscreen ? 'hidden' : ''}`}>
+          {/* Panel keterangan samping DIMATIKAN (permintaan operator): UPS tampil
+              full container tanpa keterangan apa pun di sampingnya. */}
+          <div className={`screen-only hidden w-full xl:w-80 space-y-4 ${isFullscreen ? 'hidden' : ''}`}>
             <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-3">
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Plot titik dan rute UPS</h4>
               <div className="rounded border border-slate-200 bg-slate-50 p-2">
@@ -858,14 +858,9 @@ export default function UPSPlotter({
             </div>
           </div>
 
-          {/* Blok cetak fluid (Ctrl+P bawaan): lembar + header ringkas */}
+          {/* Blok cetak fluid (Ctrl+P bawaan): HANYA lembar UPS full paper —
+              tanpa header/keterangan apa pun (permintaan operator). */}
           <div className="print-only print-companion-page w-full">
-            <UpsPrintHeader
-              title={title}
-              spanNm={UPS_ROSE_SPAN_MIN}
-              centerLat={centerLat}
-              centerLon={centerLon}
-            />
             <UpsSheetView
               centerLat={centerLat}
               centerLon={centerLon}

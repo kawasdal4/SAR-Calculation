@@ -688,6 +688,20 @@
     margin-top: 15mm !important;
   }
 
+  /* Profil AusSAR — cetak HANYA worksheet asli + overlay nilainya (permintaan
+     operator): seluruh saudara tab (worksheet interaktif, panel, MoBo)
+     disembunyikan; hanya container lembar asli yang dicetak full. */
+  .aussar-print-tab > *:not(:has(.aussar-original-holder)) {
+    display: none !important;
+  }
+  .aussar-print-tab .aussar-original-holder {
+    overflow: visible !important;
+  }
+  .aussar-print-tab .aussar-original-holder canvas {
+    border: none !important;
+    border-radius: 0 !important;
+  }
+
   /* Lampiran peta pendamping worksheet tidak ikut tercetak — cetak peta
      dilakukan khusus lewat "Cetak Peta A3" (PrintMapA3). */
   .print-companion-map {

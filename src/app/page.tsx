@@ -89,6 +89,7 @@ import {
   buildWs4Overlays,
   buildWs8Overlays,
   buildEstOverlays,
+  worksheetFilledDate,
 } from '@/methods/aussar/originalWorksheets';
 import IamsarManualDialog from '@/components/sar/IamsarManualDialog';
 import IamsarDecisionCenter from '@/components/sar/iamsarForm/IamsarDecisionCenter';
@@ -612,14 +613,21 @@ export default function Home() {
     return () => window.removeEventListener('sar:iamsar-goto-tab', goto);
   }, []);
 
-  // Role pengguna portal (dari cookie sesi, via /api/auth/me)
+  // Role + nama pengguna portal (dari cookie sesi, via /api/auth/me)
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
   useEffect(() => {
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setUserRole(d?.r ?? null))
+      .then((d) => {
+        setUserRole(d?.r ?? null);
+        setUserName(d?.name ?? d?.u ?? null);
+      })
       .catch(() => setUserRole(null));
   }, []);
+  // Tanggal worksheet diisi — stabil per sesi halaman.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const wsFillDate = useMemo(() => worksheetFilledDate(), []);
   const [aiInterceptInput, setAiInterceptInput] = useState<InterceptInput | null>(null);
   const [interceptCaseVersion, setInterceptCaseVersion] = useState(0);
 
@@ -3980,7 +3988,7 @@ export default function Home() {
             </TabsContent>
 
             {/* TAB 1: AWA + MANEUVERING BOARD */}
-            <TabsContent value="awa" key={`awa-tab-${caseVersion}-${tabClearVersions.awa ?? 0}`} className="mt-0 space-y-4">
+            <TabsContent value="awa" key={`awa-tab-${caseVersion}-${tabClearVersions.awa ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
               <AusSarOriginalWorksheet
                 docId="awa"
                 values={buildAwaOverlays({
@@ -3992,7 +4000,7 @@ export default function Home() {
                   caseTitle: awaContext.caseTitle,
                   caseNumber: awaContext.caseNumber,
                   date: aeroInputs?.date,
-                  plannerName: awaContext.plannerName,
+                  plannerName: awaContext.plannerName || userName || undefined,
                   datumNumber: awaContext.datumNumber,
                   searchPlan: searchPlanCase,
                 })}
@@ -4025,14 +4033,14 @@ export default function Home() {
             </TabsContent>
 
             {/* TAB 2: AERONAUTICAL DRIFT WORKSHEET (ADW) -> PRODUCES LKP */}
-            <TabsContent value="aero" key={`aero-tab-${caseVersion}-${tabClearVersions.aero ?? 0}`} className="mt-0 space-y-4">
+            <TabsContent value="aero" key={`aero-tab-${caseVersion}-${tabClearVersions.aero ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
               <AusSarOriginalWorksheet
                 docId="adw"
                 values={buildAdwOverlays({
                   caseTitle: aeroInputs?.caseTitle,
                   caseNumber: aeroInputs?.caseNumber,
                   date: aeroInputs?.date,
-                  plannerName: aeroInputs?.plannerName,
+                  plannerName: aeroInputs?.plannerName || userName || undefined,
                   datumNumber: undefined,
                   searchPlan: searchPlanCase,
                   searchObject: aeroInputs?.searchObject,
@@ -4179,7 +4187,7 @@ export default function Home() {
             </TabsContent>
 
             {/* TAB 3: ASW + VECTOR MANEUVERING BOARD */}
-            <TabsContent value="asw" key={`asw-tab-${caseVersion}-${tabClearVersions.asw ?? 0}`} className="mt-0 space-y-4">
+            <TabsContent value="asw" key={`asw-tab-${caseVersion}-${tabClearVersions.asw ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
               <AusSarOriginalWorksheet
                 docId="asw"
                 values={buildAswOverlays({
@@ -4192,7 +4200,7 @@ export default function Home() {
                   caseTitle: aswState.caseTitle,
                   caseNumber: aswState.caseNumber,
                   date: aeroInputs?.date,
-                  plannerName: aswState.plannerName,
+                  plannerName: aswState.plannerName || userName || undefined,
                   datumNumber: aswState.datumNumber,
                   searchPlan: searchPlanCase,
                 })}
@@ -4224,11 +4232,12 @@ export default function Home() {
             </TabsContent>
 
             {/* TAB 4: WORKSHEET 1 (MARINE DATUM & SEARCH AREA AO) */}
-            <TabsContent value="ws1" key={`ws1-tab-${caseVersion}-${tabClearVersions.ws1 ?? 0}`} className="mt-0 space-y-4">
+            <TabsContent value="ws1" key={`ws1-tab-${caseVersion}-${tabClearVersions.ws1 ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
               <AusSarOriginalWorksheet
                 docId="ws1"
                 values={buildWs1Overlays({
                   lkp,
+                  incidentTime: asw.distressTime ?? undefined,
                   totalHours: asw.totalHours,
                   seaCurrentDir: datumData?.seaCurrent?.dir ?? null,
                   seaCurrentSpeed: datumData?.seaCurrent?.mag ?? null,
@@ -4327,7 +4336,7 @@ export default function Home() {
             </TabsContent>
 
             {/* TAB 5: WORKSHEET 2 (LEEWAY DIVERGENCE & SUB-AREA DECISION USING AO) */}
-            <TabsContent value="ws2" key={`ws2-tab-${caseVersion}-${tabClearVersions.ws2 ?? 0}`} className="mt-0 space-y-4">
+            <TabsContent value="ws2" key={`ws2-tab-${caseVersion}-${tabClearVersions.ws2 ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
               <AusSarOriginalWorksheet
                 docId="ws2"
                 values={(() => {
@@ -4349,6 +4358,8 @@ export default function Home() {
                     fsOverride: activeWs2?.data.fsOverride,
                     wuOverrides: activeWs2?.data.wuOverrides,
                     selectedHeight: activeWs2?.data.selectedHeight,
+                    plannerName: userName || undefined,
+                    date: wsFillDate,
                   });
                 })()}
               />
@@ -4402,7 +4413,7 @@ export default function Home() {
             </TabsContent>
 
             {/* TAB 6: WORKSHEET 8 (CUMULATIVE POSC USING AO) */}
-            <TabsContent value="ws8" key={`ws8-tab-${caseVersion}-${tabClearVersions.ws8 ?? 0}`} className="mt-0 space-y-4">
+            <TabsContent value="ws8" key={`ws8-tab-${caseVersion}-${tabClearVersions.ws8 ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
               <AusSarOriginalWorksheet
                 docId="ws8"
                 values={(() => {
@@ -4421,6 +4432,8 @@ export default function Home() {
                     hoursAvailable: activeWs8?.data.hoursAvailable,
                     fwOverride: activeWs8?.data.fwOverride,
                     wuOverrides: activeWs8?.data.wuOverrides,
+                    plannerName: userName || undefined,
+                    date: wsFillDate,
                   });
                 })()}
               />
@@ -5037,7 +5050,7 @@ export default function Home() {
 
             {/* TAB: WORKSHEET 3 (LAND) — darat, berdiri sendiri dari WS 1 Datum:
                 input hanya dari data kasus (AI) / WS 4 / planner */}
-            <TabsContent value="ws3" key={`ws3-tab-${caseVersion}-${tabClearVersions.ws3 ?? 0}`} className="mt-0 space-y-4">
+            <TabsContent value="ws3" key={`ws3-tab-${caseVersion}-${tabClearVersions.ws3 ?? 0}`} className="aussar-print-tab mt-0 space-y-4">
               <AusSarOriginalWorksheet
                 docId="ws3"
                 values={(() => {
@@ -5054,6 +5067,8 @@ export default function Home() {
                     hoursAvailable: activeWs3?.data.hoursAvailable,
                     fvOverride: activeWs3?.data.fvOverride,
                     wuOverrides: activeWs3?.data.wuOverrides,
+                    plannerName: userName || undefined,
+                    date: wsFillDate,
                   });
                 })()}
               />
@@ -5089,7 +5104,7 @@ export default function Home() {
             {/* TAB: WORKSHEET 4 (SEARCH RADIUS — DARAT, STANDALONE) — input hanya
                 dari data kasus hasil analisa AI (set_fields "ws4") / planner;
                 tidak ada prop dari Worksheet 1 Datum */}
-            <TabsContent value="ws4" key={`ws4-tab-${caseVersion}-${tabClearVersions.ws4 ?? 0}`} className="mt-0">
+            <TabsContent value="ws4" key={`ws4-tab-${caseVersion}-${tabClearVersions.ws4 ?? 0}`} className="aussar-print-tab mt-0">
               <AusSarOriginalWorksheet
                 docId="ws4"
                 values={buildWs4Overlays({
@@ -5564,6 +5579,13 @@ export default function Home() {
         sruBase={primarySru.homeBasePos}
         sruName={primarySru.name}
         transitLines={assetTransitLines}
+        sruPoints={multiPatternActive
+          ? multiPatternResult.tracks.map((track) => ({
+              callsign: track.callsign,
+              csp: track.csp ?? null,
+              exitPoint: track.exitPoint ?? null,
+            }))
+          : [{ callsign: primarySru.name, csp, exitPoint }]}
       />
 
       {/* Manual SAR Australia (Combined + Appendix I/J/K) — referensi tabel worksheet */}

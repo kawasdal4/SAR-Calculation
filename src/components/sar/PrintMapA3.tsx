@@ -25,6 +25,8 @@ interface PrintMapA3Props {
   transitGoLine?: MapLine;
   transitBackLine?: MapLine;
   transitLines?: MapLine[];
+  /** CSP & exit point per SRU (multi-unit) — masuk kotak koordinat cetakan. */
+  sruPoints?: { callsign: string; csp?: LatLng | null; exitPoint?: LatLng | null }[];
   caseTitle?: string;
   caseNumber?: string;
 }
@@ -44,6 +46,7 @@ export default function PrintMapA3({
   transitGoLine,
   transitBackLine,
   transitLines,
+  sruPoints,
   caseTitle = 'OPERASI PENCARIAN DAN PERTOLONGAN (SAR)',
   caseNumber = 'SAR-INA-2026/01',
 }: PrintMapA3Props) {
@@ -289,6 +292,15 @@ export default function PrintMapA3({
   if (overlays.searchPattern && exitPoint && (exitPoint.lat !== 0 || exitPoint.lng !== 0)) {
     coordRows.push({ label: 'EXIT', value: `${formatDMS(exitPoint.lat, false)} ${formatDMS(exitPoint.lng, true)}` });
   }
+  // CSP & exit point masing-masing SRU (multi-unit)
+  (sruPoints ?? []).forEach((sru) => {
+    if (sru.csp && (sru.csp.lat !== 0 || sru.csp.lng !== 0)) {
+      coordRows.push({ label: `CSP ${sru.callsign}`, value: `${formatDMS(sru.csp.lat, false)} ${formatDMS(sru.csp.lng, true)}` });
+    }
+    if (sru.exitPoint && (sru.exitPoint.lat !== 0 || sru.exitPoint.lng !== 0)) {
+      coordRows.push({ label: `EXIT ${sru.callsign}`, value: `${formatDMS(sru.exitPoint.lat, false)} ${formatDMS(sru.exitPoint.lng, true)}` });
+    }
+  });
 
   const mapCenter: LatLng = datumResults
     ? {

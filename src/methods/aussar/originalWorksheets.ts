@@ -197,6 +197,22 @@ interface WsHeaderCtx {
 
 const txt = (v?: string | null): string => (v && v.trim() !== '' ? v.trim() : '—');
 
+/** Format tanggal isian worksheet: "11 Nov 2026" / "06 Mar 2026". */
+export function formatWorksheetDate(d: Date): string {
+  const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const hari = `${d.getDate()}`.padStart(2, '0');
+  return `${hari} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** Tanggal worksheet diisi — stabil per sesi halaman (sekali capture). */
+let _wsFilledDate: string | null = null;
+export function worksheetFilledDate(): string {
+  if (_wsFilledDate === null) _wsFilledDate = formatWorksheetDate(new Date());
+  return _wsFilledDate;
+}
+/** Uji/debug: reset cache tanggal isian. */
+export function resetWorksheetFilledDate(): void { _wsFilledDate = null; }
+
 function headerOverlays(sheet: string, h: WsHeaderCtx): WorksheetOverlayValue[] {
   return [
     { id: `${sheet}-hdr-title`, label: 'Case title', box: 'hdr-title', display: txt(h.caseTitle) },
@@ -449,6 +465,8 @@ export function buildAswOverlays(ctx: AswOverlayCtx): WorksheetOverlayValue[] {
 
 export interface Ws1OverlayCtx {
   lkp?: { lat: number; lng: number } | null;
+  /** @ Time (UTC) — waktu LKP / kejadian. */
+  incidentTime?: string | null;
   totalHours?: number;
   seaCurrentDir?: number | null;
   seaCurrentSpeed?: number | null;
@@ -483,6 +501,7 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
   return [
     { id: 'target', label: 'Search target (description)', x: 40, y: 13.7, box: 'target', display: ctx.leewayObjectLabel || '—' },
     { id: 'lkp', label: 'LKP (lat/long)', x: 47, y: 16.8, box: 'lkp', display: ctx.lkp ? `${ctx.lkp.lat.toFixed(4)}, ${ctx.lkp.lng.toFixed(4)}` : '—' },
+    { id: 'a-time', label: '@ Time (UTC)', x: 47, y: 20.0, box: 'a-time', display: txt(ctx.incidentTime) },
     { id: 'hours', label: 'Hours of drift (a) — jam', x: 46, y: 23.0, box: 'hours', display: fmt(hours, 2) },
     { id: 'sc-dir', label: 'Sea / tidal current — arah (°T)', x: 48.5, y: 27.7, box: 'sc-dir', display: deg(ctx.seaCurrentDir) },
     { id: 'sc-spd', label: 'Sea / tidal current — laju (knots)', x: 60, y: 27.7, box: 'sc-spd', display: fmt(ctx.seaCurrentSpeed, 2) },
@@ -538,6 +557,10 @@ export interface Ws2OverlayCtx {
   wuOverrides?: Record<string, number>;
   /** Ketinggian terpilih di worksheet (kolom aktif). */
   selectedHeight?: 500 | 1000 | 1500 | 2000;
+  /** Compiled By — nama akun login. */
+  plannerName?: string;
+  /** Date header — tanggal worksheet diisi. */
+  date?: string;
 }
 
 interface WsRowSpec {
@@ -629,6 +652,8 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM)', x: 16, y: 20.2, box: 'hdr-visibility', display: visLabel ?? '' });
   values.push({ id: 'hdr-wind', label: 'Wind (kts)', x: 33, y: 20.2, box: 'hdr-wind', display: ctx.windKts ? `${Math.round(ctx.windKts)}` : '' });
   values.push({ id: 'hdr-hours', label: 'Total Search Hours Available at 120 KTS (V)', x: 40, y: 59.8, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
+  values.push({ id: 'hdr-planner', label: 'Compiled By', x: 66, y: 7.4, box: 'hdr-planner', display: txt(ctx.plannerName) });
+  values.push({ id: 'hdr-date', label: 'Date', x: 60, y: 10.0, box: 'hdr-date', display: txt(ctx.date) });
   return values;
 }
 
@@ -648,6 +673,10 @@ export interface Ws3OverlayCtx {
   hoursAvailable?: number;
   fvOverride?: number;
   wuOverrides?: Record<string, number>;
+  /** Compiled By — nama akun login. */
+  plannerName?: string;
+  /** Date header — tanggal worksheet diisi. */
+  date?: string;
 }
 
 function normVegetation(v: Ws3OverlayCtx['vegetation']): LandVegetation | null {
@@ -701,6 +730,8 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-vis', label: 'MET Visibility (KM)', x: 20, y: 15.6, box: 'hdr-vis', display: vis ? `${vis}` : '' });
   values.push({ id: 'hdr-object', label: 'Search Object', x: 40, y: 14.2, box: 'hdr-object', display: ctx.target || '' });
   values.push({ id: 'hdr-spd', label: 'Total Search Hours Available at 120 KTS (dari Worksheet 4/6)', x: 55, y: 21.0, box: 'hdr-spd', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
+  values.push({ id: 'hdr-planner', label: 'Compiled By', x: 66, y: 7.4, box: 'hdr-planner', display: txt(ctx.plannerName) });
+  values.push({ id: 'hdr-date', label: 'Date', x: 60, y: 10.4, box: 'hdr-date', display: txt(ctx.date) });
   return values;
 }
 
@@ -779,6 +810,10 @@ export interface Ws8OverlayCtx {
   hoursAvailable?: number;
   fwOverride?: number;
   wuOverrides?: Record<string, number>;
+  /** Compiled By — nama akun login. */
+  plannerName?: string;
+  /** Date header — tanggal worksheet diisi. */
+  date?: string;
 }
 
 export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
@@ -830,6 +865,8 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-wind', label: 'Wind (kts) — header lembar', x: 44, y: 18.2, box: 'hdr-wind', display: ctx.windKts || ctx.caseWindKts ? `${Math.round(ctx.windKts || ctx.caseWindKts || 0)}` : '' });
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM) — header lembar', x: 30, y: 18.0, box: 'hdr-visibility', display: ctx.visibilityKm || '' });
   values.push({ id: 'hdr-hours', label: 'Total Search Hours Available — (dari Worksheet No.7)', x: 30, y: 46.0, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
+  values.push({ id: 'hdr-planner', label: 'Compiled By', x: 62, y: 8.0, box: 'hdr-planner', display: txt(ctx.plannerName) });
+  values.push({ id: 'hdr-date', label: 'Date', x: 56, y: 11.0, box: 'hdr-date', display: txt(ctx.date) });
   return values;
 }
 
