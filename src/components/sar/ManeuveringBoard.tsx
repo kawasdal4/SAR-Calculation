@@ -54,6 +54,7 @@ export interface ManeuveringBoardProps {
   defaultScale?: number; // kts/units per ring
   unitLabel?: string; // 'kts', 'NM', etc.
   chainVectors?: boolean; // If true, observations are drawn head-to-tail (saling nyambung)
+  highlightVectorId?: string | null;
   autoFitOrigin?: boolean; // Translate titik O to keep a long vector chain inside the plotting circle.
   /** ID target cetak (scope), unik per instance: 'mobo-awa' | 'mobo-asw' | ... */
   printTargetId?: string;
@@ -91,6 +92,7 @@ export default function ManeuveringBoard({
   defaultScale,
   unitLabel = 'kts',
   chainVectors = true,
+  highlightVectorId = null,
   autoFitOrigin = false,
   printTargetId = 'mobo',
   embedded = false,
@@ -717,6 +719,7 @@ interface MoboBoardViewProps {
   explicitSizeMm?: { width: number; height: number };
   /** Satuan magnitudo untuk badge vektor di papan ('kts' → 'kt', 'NM', dsb.). */
   unitLabel: string;
+  highlightVectorId?: string | null;
 }
 
 function MoboBoardView({
@@ -727,6 +730,7 @@ function MoboBoardView({
   fit,
   explicitSizeMm,
   unitLabel,
+  highlightVectorId = null,
 }: MoboBoardViewProps) {
   const isPrint = variant === 'print';
   const k = isPrint ? 2 : 1; // pengali ukuran cetak
@@ -883,9 +887,25 @@ function MoboBoardView({
         const isResultant = v.id.includes('result');
         const pl = labelPlacements.get(v.id);
         const labelLines = splitLabelLines(badgeOf(v));
+        const isHighlighted = Boolean(
+          highlightVectorId && (v.id === highlightVectorId || (highlightVectorId === 'result' && v.id.includes('result')))
+        );
 
         return (
             <g key={`plotted-${v.id}-${variant}`} filter={isPrint ? undefined : `url(#vector-glow-${variant})`}>
+              {isHighlighted && (
+                <line
+                  x1={v.startX}
+                  y1={v.startY}
+                  x2={v.endX}
+                  y2={v.endY}
+                  stroke="#f97316"
+                  strokeWidth={(isResultant ? 16 : 14) * k}
+                  strokeLinecap="round"
+                  opacity={0.85}
+                  className="animate-pulse"
+                />
+              )}
               {/* White border shadow for high contrast */}
               <line
                 x1={v.startX}

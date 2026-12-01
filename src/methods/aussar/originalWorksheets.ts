@@ -48,6 +48,12 @@ import { readFigureI12 } from './tables';
 /** Payload rujukan tabel (ringkas — currentValue opsional, chip overlay tidak override). */
 export type OverlayTableRef = Omit<TableRefRequest, 'currentValue'> & { currentValue?: number | null };
 
+export interface SourceNavTarget {
+  target: 'map' | 'mobo-awa' | 'mobo-asw' | 'ups';
+  vectorId: string;
+  label: string;
+}
+
 export interface WorksheetOverlayValue {
   /** Identitas stabil (key React). */
   id: string;
@@ -63,6 +69,8 @@ export interface WorksheetOverlayValue {
   display: string;
   /** Rujukan tabel/kurva/figure — bila ada, chip bisa diklik → dialog Manual. */
   request?: OverlayTableRef;
+  /** Navigasi ke sumber vektor (Peta / MOBO / UPS) dengan efek blinking mask orange. */
+  sourceNav?: SourceNavTarget;
   /** Gambar lingkaran mengelilingi kotak (fs — lingkari angka tercetak). */
   circle?: boolean;
   /** ENTRI KEDUA pada kotak yang sama (ADW: parachute glide setelah aircraft). */
@@ -308,6 +316,7 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
     y: 48.3,
     box: 'vector-sum-dir',
     display: deg(ctx.awaValid ? ctx.awaDirFrom : undefined),
+    sourceNav: { target: 'mobo-awa', vectorId: 'result', label: 'MOBO AWA — Resultant Vector' },
   });
   values.push({
     id: 'vector-sum-spd',
@@ -316,6 +325,7 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
     y: 48.3,
     box: 'vector-sum-spd',
     display: fmt(ctx.awaValid ? ctx.awaSpeed : undefined, 2),
+    sourceNav: { target: 'mobo-awa', vectorId: 'result', label: 'MOBO AWA — Resultant Vector' },
   });
   values.push({
     id: 'awa-dir',
@@ -324,6 +334,7 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
     y: 52.9,
     box: 'awa-dir',
     display: deg(ctx.awaValid ? ctx.awaDirFrom : undefined),
+    sourceNav: { target: 'mobo-awa', vectorId: 'result', label: 'MOBO AWA — Resultant Vector' },
   });
   values.push({
     id: 'awa-spd',
@@ -332,6 +343,7 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
     y: 52.9,
     box: 'awa-spd',
     display: fmt(ctx.awaValid ? ctx.awaSpeed : undefined, 2),
+    sourceNav: { target: 'mobo-awa', vectorId: 'result', label: 'MOBO AWA — Resultant Vector' },
   });
   return values;
 }
@@ -385,16 +397,16 @@ function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircra
     { id: `${side}-tas`, label: `${s} — B.5 Glide true air speed (TASg) kts`, box: 'B-tas', display: fmt(tas, 1), secondary },
     { id: `${side}-rod`, label: `${s} — B.6 Rate of descent (rate) ft/min`, box: 'B-rod', display: fmt(d.rateOfDescent, 0), secondary },
     { id: `${side}-td`, label: `${s} — B.7 Time of descent (td = Alt Loss / rate) min`, box: 'B-td', display: fmt(d.timeOfDescentMin, 1), secondary },
-    { id: `${side}-dg`, label: `${s} — B.8 Glide true distance (dg = TASg × td/60) NM`, box: 'B-dg', display: fmt(d.glideDistanceNm, 1), secondary },
+    { id: `${side}-dg`, label: `${s} — B.8 Glide true distance (dg = TASg × td/60) NM`, box: 'B-dg', display: fmt(d.glideDistanceNm, 1), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'aircraft' : 'parachute'}-glide`, label: `UPS — ${s} Glide Vector (dg)` } },
     { id: `${side}-hdg`, label: `${s} — B.9 Descent heading (if unknown, leave blank) °T`, box: 'B-hdg', display: deg(d.descentHeading), secondary },
     { id: `${side}-awa-dir`, label: `${s} — B.10 Average wind aloft during glide (AWAg) — arah °T`, box: 'B-awa-dir', display: deg(d.awaDir), secondary },
     { id: `${side}-awa-spd`, label: `${s} — B.10 AWAg — laju kts`, box: 'B-awa-spd', display: fmt(d.awaSpeed, 2), secondary },
-    { id: `${side}-dw-dir`, label: `${s} — B.11 Downwind displacement due to average wind (dw) — arah °T`, box: 'B-dw-dir', display: deg(d.windDir), secondary },
-    { id: `${side}-dw-nm`, label: `${s} — B.11 dw = td × AWA/60 NM`, box: 'B-dw-nm', display: fmt(d.windDisplacementNm, 1), secondary },
-    { id: `${side}-ag-dir`, label: `${s} — B.12 Aircraft/parachute glide displacement (ag) — arah °T`, box: 'B-ag-dir', display: deg(d.displacementDir), secondary },
-    { id: `${side}-ag-nm`, label: `${s} — B.12 ag = vector sum of dg and dw NM`, box: 'B-ag-nm', display: fmt(d.displacementNm, 1), secondary },
-    { id: `${side}-endll`, label: `${s} — B.14 Latitude at end of glide`, box: 'B-endll', display: d.landingPos ? d.landingPos.lat.toFixed(4) : '—', secondary },
-    { id: `${side}-endll-lng`, label: `${s} — B.14 Longitude at end of glide`, box: 'B-endll-lng', display: d.landingPos ? d.landingPos.lng.toFixed(4) : '—', secondary },
+    { id: `${side}-dw-dir`, label: `${s} — B.11 Downwind displacement due to average wind (dw) — arah °T`, box: 'B-dw-dir', display: deg(d.windDir), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'aircraft' : 'parachute'}-wind`, label: `UPS — ${s} Wind Vector (dw)` } },
+    { id: `${side}-dw-nm`, label: `${s} — B.11 dw = td × AWA/60 NM`, box: 'B-dw-nm', display: fmt(d.windDisplacementNm, 1), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'aircraft' : 'parachute'}-wind`, label: `UPS — ${s} Wind Vector (dw)` } },
+    { id: `${side}-ag-dir`, label: `${s} — B.12 Aircraft/parachute glide displacement (ag) — arah °T`, box: 'B-ag-dir', display: deg(d.displacementDir), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'aircraft' : 'parachute'}-result`, label: `UPS — ${s} Ground Track (ag)` } },
+    { id: `${side}-ag-nm`, label: `${s} — B.12 ag = vector sum of dg and dw NM`, box: 'B-ag-nm', display: fmt(d.displacementNm, 1), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'aircraft' : 'parachute'}-result`, label: `UPS — ${s} Ground Track (ag)` } },
+    { id: `${side}-endll`, label: `${s} — B.14 Latitude at end of glide`, box: 'B-endll', display: d.landingPos ? d.landingPos.lat.toFixed(4) : '—', secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'aircraft' : 'parachute'}-result`, label: `UPS — ${s} Landing Position` } },
+    { id: `${side}-endll-lng`, label: `${s} — B.14 Longitude at end of glide`, box: 'B-endll-lng', display: d.landingPos ? d.landingPos.lng.toFixed(4) : '—', secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'aircraft' : 'parachute'}-result`, label: `UPS — ${s} Landing Position` } },
   ];
   return v;
 }

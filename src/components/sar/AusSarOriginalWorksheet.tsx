@@ -30,7 +30,7 @@ import {
   PdfPageError,
   renderOriginalPage,
 } from '@/lib/pdf/originalPageLoader';
-import { useTableRef } from './TableRefContext';
+import { useSourceNav, useTableRef } from './TableRefContext';
 import {
   AUS_SAR_ORIGINAL_WORKSHEETS,
   type AusSarWsDocId,
@@ -79,6 +79,7 @@ interface LaidItem {
   /** Gambar lingkaran di sekeliling kotak (fs) — tanpa teks. */
   circle?: boolean;
   request: WorksheetOverlayValue['request'];
+  sourceNav?: WorksheetOverlayValue['sourceNav'];
   label: string;
   /** Nilai kosong — tidak digambar, hanya tooltip hover. */
   empty: boolean;
@@ -112,6 +113,7 @@ function fitSizeFor(text: string, maxW: number, startSize = FILL_FONT_SIZE): num
 export default function AusSarOriginalWorksheet({ docId, values }: Props) {
   const def = AUS_SAR_ORIGINAL_WORKSHEETS[docId];
   const openTableRef = useTableRef();
+  const openSourceNav = useSourceNav();
 
   const pageSize = AUS_SAR_PAGE_SIZE[docId] ?? { w: 595, h: 842 };
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -151,6 +153,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           box: b,
           fitSize: fit,
           request: v.request,
+        sourceNav: v.sourceNav,
           label: v.label,
           empty,
           subMin: !empty && fit < FILL_FONT_MIN,
@@ -262,7 +265,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
   );
 
   if (!def) return null;
-  const clickable = values.filter((v) => v.request).length;
+  const clickable = values.filter((v) => v.request || v.sourceNav).length;
   const pxW = pageSize.w * scale;
   const pxH = pageSize.h * scale;
 
@@ -325,7 +328,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       </rect>
                     );
                   }
-                  const clickable = Boolean(it.request);
+                  const clickable = Boolean(it.request || it.sourceNav);
                   // ws1: 4 isian awal pakai fit maksimal kotaknya; isian lain
                   // memakai ukuran seragam (tanpa pengecualian sub-min).
                   const primarySize = it.maxFit
@@ -347,9 +350,10 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                         e.preventDefault();
                         e.stopPropagation();
                         if (it.request) openRef(it.request);
+                        else if (it.sourceNav) openSourceNav(it.sourceNav);
                       }}
                     >
-                      <title>{`${it.label}${it.text2 ? ` — entri 2: ${it.label2}` : ''}${clickable ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : ''}`}</title>
+                      <title>{`${it.label}${it.text2 ? ` — entri 2: ${it.label2}` : ''}${it.request ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : it.sourceNav ? ` — klik untuk lihat vektor di ${it.sourceNav.label}` : ''}`}</title>
                       {it.circle ? (
                         // Lingkari opsi tercetak (fs) — gaya coretan tangan.
                         <ellipse

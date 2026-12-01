@@ -50,3 +50,17 @@ export const TableRefContext = createContext<OpenTableRef>(() => {});
 export function useTableRef(): OpenTableRef {
   return useContext(TableRefContext);
 }
+
+export interface SourceNavRequest {
+  target: 'map' | 'mobo-awa' | 'mobo-asw' | 'ups';
+  vectorId: string;
+  label: string;
+}
+
+export type OpenSourceNav = (request: SourceNavRequest) => void;
+
+export const SourceNavContext = createContext<OpenSourceNav>(() => {});
+
+export function useSourceNav(): OpenSourceNav {
+  return useContext(SourceNavContext);
+}

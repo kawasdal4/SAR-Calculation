@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ExternalLink, FileText, Table2, Crosshair, PencilLine, RotateCcw } from 'lucide-react';
 import {
   Dialog,
@@ -63,6 +63,7 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
   // diklik langsung terlihat sebagai nilai terpakai (bukan blink di sel lama).
   const [selectedCell, setSelectedCell] = useState<{ rowKey: string; colKey: string } | null>(null);
   const [panelHidden, setPanelHidden] = useState(false);
+  const blinkCellRef = useRef<HTMLTableCellElement | null>(null);
   // Browser tabel appendix M/N/O (referensi bebas — bukan rujukan worksheet):
   // pilih id tabel di panel kiri untuk menampilkan tabel read-only + lompat
   // halaman PDF, tanpa efek blinking/override.
@@ -118,6 +119,15 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
   const hasRefValue = activeRef !== null && (activeRef.currentValue !== null || !!activeRef.currentValueLabel);
   const blinkRowKey = selectedCell?.rowKey ?? activeRef?.rowKey;
   const blinkColKey = selectedCell?.colKey ?? activeRef?.colKey;
+
+  // Auto-scroll ke sel tabel yang sedang blinking saat dialog dibuka / rujukan berubah
+  useEffect(() => {
+    if (!open || panelHidden) return;
+    const timer = window.setTimeout(() => {
+      blinkCellRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [open, panelHidden, activeRef?.tableId, blinkRowKey, blinkColKey]);
   // Indeks baris blink dihitung per tabel (renderRefTable) karena mode stacked
   // menampilkan beberapa tabel sekaligus; yang global hanya indeks KOLOM.
   const colIndex = blinkColKey && def ? def.colKeys.indexOf(blinkColKey) : -1;
@@ -246,6 +256,7 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
                     return (
                       <td
                         key={`${row.key}-${def.colKeys[ci]}`}
+                        ref={isSelected ? blinkCellRef : undefined}
                         onClick={clickable ? () => handleApplyCell(row.key, def.colKeys[ci], cellText) : undefined}
                         title={clickable
                           ? (activeRef.applyRowKey

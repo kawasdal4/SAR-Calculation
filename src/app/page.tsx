@@ -95,7 +95,7 @@ import IamsarManualDialog from '@/components/sar/IamsarManualDialog';
 import IamsarDecisionCenter from '@/components/sar/iamsarForm/IamsarDecisionCenter';
 import IamsarErrorBoundary from '@/components/sar/iamsarForm/IamsarErrorBoundary';
 import IamsarMultiUnitPlanner from '@/components/sar/iamsar/IamsarMultiUnitPlanner';
-import { TableRefContext, type TableRefRequest } from '@/components/sar/TableRefContext';
+import { SourceNavContext, TableRefContext, type SourceNavRequest, type TableRefRequest } from '@/components/sar/TableRefContext';
 import ExportButtons from '@/components/sar/ExportButtons';
 import CopyrightFooter from '@/components/sar/CopyrightFooter';
 import WeatherPanel from '@/components/sar/WeatherPanel';
@@ -3528,8 +3528,33 @@ export default function Home() {
     assets,
   }), [lkp, isLkpSet, datumResults, searchResults, asw, awa, ws2TrackSpacing, ws3TrackSpacing, ws8TrackSpacing, patternLandHeight, patternType, patternOrientationText, patternEnvironment, patternWorksheetSource, trackLineLengthText, worksheet1Fs, assets]);
 
+  const [blinkSource, setBlinkSource] = useState<{ target: string; vectorId: string; ts: number } | null>(null);
+  useEffect(() => {
+    if (!blinkSource) return;
+    const t = window.setTimeout(() => setBlinkSource(null), 4500);
+    return () => window.clearTimeout(t);
+  }, [blinkSource]);
+
+  const handleNavigateSource = useCallback((req: SourceNavRequest) => {
+    setBlinkSource({ target: req.target, vectorId: req.vectorId, ts: Date.now() });
+    if (req.target === 'map' || req.target === 'ups') {
+      setActiveTab('peta-ups');
+    } else if (req.target === 'mobo-awa') {
+      setActiveTab('awa');
+      window.setTimeout(() => {
+        document.getElementById('mobo-awa')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    } else if (req.target === 'mobo-asw') {
+      setActiveTab('asw');
+      window.setTimeout(() => {
+        document.getElementById('mobo-asw')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    }
+  }, []);
+
   return (
     <TableRefContext.Provider value={openTableRef}>
+      <SourceNavContext.Provider value={handleNavigateSource}>
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900" data-sar-profile={activeProfile.id} data-profile-version={profileVersion}>
       {/* Top Header */}
       <header className="bg-slate-900 text-white shadow-md border-b border-slate-800">
@@ -4054,6 +4079,7 @@ export default function Home() {
                 <ManeuveringBoard
                   key={`awa-mobo-${caseVersion}`}
                   printTargetId="mobo-awa"
+                  highlightVectorId={blinkSource?.target === 'mobo-awa' ? blinkSource.vectorId : null}
                   title="Papan Manuver Angin Atas (AWA Maneuvering Board)"
                   subtitle="Plotting Vektor Angin pada Berbagai Ketinggian & Hasil Resultan AWA (Appendix K-10)"
                   vectors={awaBoardVectors}
@@ -4255,6 +4281,7 @@ export default function Home() {
                 <ManeuveringBoard
                   key={`asw-mobo-${caseVersion}`}
                   printTargetId="mobo-asw"
+                  highlightVectorId={blinkSource?.target === 'mobo-asw' ? blinkSource.vectorId : null}
                   title="Papan Manuver Vektor Permukaan (ASW & Water Current)"
                   subtitle="Plotting Vektor Angin Permukaan (ASW), Arus Laut (SC), dan Vektor Arus Total (TWC)"
                   vectors={aswBoardVectors}
@@ -5734,6 +5761,7 @@ export default function Home() {
         </div>
       </footer>
     </div>
+      </SourceNavContext.Provider>
     </TableRefContext.Provider>
   );
 }
