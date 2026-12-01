@@ -1,37 +1,57 @@
 'use client';
 
 /**
- * PANEL WORKSHEET ASLI (profil AusSAR) — merender lembar kerja ASLI (SVG vektor
- * hasil digitasi halaman Appendix K IAMSAR Vol II 2022 / lembar EST Basarnas di
- * public/worksheets/) di PALING ATAS panel tab, dengan OVERLAY NILAI hasil
- * hitung aplikasi pada posisi kotak isian lembar aslinya.
+ * PANEL WORKSHEET ASLI (profil AusSAR) — MEKANISME IAMSAR (bukan alur perhitungan
+ * IAMSAR — hanya mekanisme render + jenis font + cara memposisikan overlay):
  *
- * Nilai overlay BISA DIKLIK bila bersumber tabel/kurva appendix (Wu, Fw, Fs,
- * Fv, POD …) → membuka dialog Manual SAR AUS pada tabel/sel rujukan lewat
- * TableRefContext (infrastruktur klik-nilai yang sama dengan worksheet di
- * bawah panel). Chip tanpa rujukan tampil pasif (tooltip saja).
- *
- * ATURAN TIPOGRAFI (permintaan user):
- *  - Setiap chip harus FIT dulu di tempatnya: chip disusutkan bila lebarnya
- *    melebihi area kosong di sekitar titik isian (sampai chip terdekat pada
- *    baris yang sama, atau tepi lembar).
- *  - Ukuran font TERKECIL hasil penyusutan di worksheet tab INI dijadikan
- *    acuan SERAGAM untuk semua chip di tab tersebut (per-tab, bukan global —
- *    tiap tab boleh punya ukuran font berbeda sesuai worksheet-nya).
- *  - Chip selalu di-CENTER tepat di tengah area isian (translate -50%,-50%).
- *
- * Registry lembar + builder nilai: src/methods/aussar/originalWorksheets.ts.
+ *  - Halaman PDF ASLI (R2) dirender pdf.js ke canvas tajam 2–3× perangkat
+ *    (loader & cache bitmap yang sama dengan worksheet IAMSAR).
+ *  - Overlay = SVG satu sistem koordinat pt (viewBox = ukuran halaman): nilai
+ *    digambar sebagai teks Helvetica-Bold RATA TENGAH pada pusat KOTAK ISIAN
+ *    terkalibrasi (ausSarBoxes.ts — hasil kalibrasi geometri PDF asli), tanpa
+ *    chip/border/background (aturan gaya IAMSAR B.1).
+ *  - Ukuran font fit dulu per kotak (metrik Helvetica-Bold), lalu ukuran
+ *    TERKECIL hasil fit dijadikan ukuran SERAGAM seluruh teks overlay di tab
+ *    tersebut (persis semantik "ukuran terkecil per form" IAMSAR).
+ *  - Nilai yang bersumber tabel/kurva appendix BISA DIKLIK → dialog Manual SAR
+ *    AUS pada tabel/sel rujukan (Wu → I-5/I-6, Fw → I-7, Fs → I-8, Fv → I-10,
+ *    POD → Figure I-12 titik pulse orange, arus angin → Figure I-1, dst.).
+ *  - Field kosong tidak digambar teksnya (aturan B.8) — hover menampilkan
+ *    keterangan "Belum Terisi".
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollText, MousePointerClick } from 'lucide-react';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import {
+  isRenderCancelledException,
+  loadOriginalPdf,
+  peekOriginalPdf,
+  PdfPageError,
+  renderOriginalPage,
+} from '@/lib/pdf/originalPageLoader';
 import { useTableRef } from './TableRefContext';
 import {
   AUS_SAR_ORIGINAL_WORKSHEETS,
   type AusSarWsDocId,
   type WorksheetOverlayValue,
 } from '@/methods/aussar/originalWorksheets';
-import { OVERLAY_FONT_BASE } from '@/methods/aussar/overlayFont';
+import {
+  AUS_SAR_BOXES,
+  AUS_SAR_PAGE_SIZE,
+  type AusSarBox,
+} from '@/methods/aussar/ausSarBoxes';
+import {
+  FILL_COLOR,
+  FILL_COLOR_DERIVED,
+  FILL_FONT_SIZE,
+  FILL_FONT_MIN,
+  FILL_FONT_STEP,
+  FILL_FONT_ABS_MIN,
+  FILL_BASELINE_OFFSET,
+  FILL_FONT_STACK,
+  helveticaBoldTextWidth,
+} from '@/methods/iamsar/forms/styleGuide';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -39,87 +59,145 @@ interface Props {
   values: WorksheetOverlayValue[];
 }
 
-/** Toleransi jarak vertikal (persen tinggi lembar) untuk menganggap 2 chip sebaris. */
-const ROW_TOLERANCE = 1.6;
-/** MarginMinimum horizontal (persen lebar lembar) antara dua chip sebaris. */
-const GAP_MARGIN = 1.2;
-
-/**
- * Hitung ukuran font minimum (px) agar semua chip fit:
- * untuk tiap chip, batas kiri/kanan bebas = chip terdekat pada baris yang sama
- * (atau tepi lembar 0%/100%); lebar chip natural harus <= jarak bebas itu.
- */
-function computeRequiredFont(
-  values: WorksheetOverlayValue[],
-  widthsPx: number[],
-  containerWidthPx: number,
-): number {
-  if (!values.length || containerWidthPx <= 0) return OVERLAY_FONT_BASE;
-  const pxPerPct = containerWidthPx / 100;
-  let minFont = OVERLAY_FONT_BASE;
-
-  values.forEach((v, i) => {
-    const natural = widthsPx[i] ?? 0;
-    if (natural <= 0 || !Number.isFinite(v.x) || !Number.isFinite(v.y)) return;
-    // Batas bebas horizontal: chip sebaris terdekat kiri & kanan, atau tepi lembar.
-    let leftBound = 0;
-    let rightBound = 100;
-    values.forEach((o, j) => {
-      if (i === j || !Number.isFinite(o.x) || !Number.isFinite(o.y)) return;
-      if (Math.abs(o.y - v.y) > ROW_TOLERANCE) return;
-      if (o.x < v.x && o.x > leftBound) leftBound = o.x;
-      if (o.x > v.x && o.x < rightBound) rightBound = o.x;
-    });
-    // Jarak bebas dari titik tengah ke masing-masing batas (chip di-center).
-    const freeLeft = v.x - leftBound - GAP_MARGIN;
-    const freeRight = rightBound - v.x - GAP_MARGIN;
-    const freePct = Math.max(2.5, Math.min(freeLeft, freeRight));
-    const allowedPx = freePct * pxPerPct;
-    if (natural > allowedPx) {
-      minFont = Math.min(minFont, OVERLAY_FONT_BASE * (allowedPx / natural));
-    }
-  });
-  return Math.max(5.5, minFont);
+interface LaidItem {
+  key: string;
+  cx: number;
+  baselineSvgY: number;
+  text: string;
+  box: AusSarBox;
+  fitSize: number;
+  request: WorksheetOverlayValue['request'];
+  label: string;
+  /** Nilai kosong — tidak digambar, hanya tooltip hover. */
+  empty: boolean;
 }
 
 export default function AusSarOriginalWorksheet({ docId, values }: Props) {
   const def = AUS_SAR_ORIGINAL_WORKSHEETS[docId];
   const openTableRef = useTableRef();
 
-  // Ukuran font seragam TAB INI = ukuran terkecil yang dibutuhkan worksheet
-  // ini agar semua chip fit di tempatnya (per-tab, bukan global).
-  const [uniformFont, setUniformFont] = useState(OVERLAY_FONT_BASE);
-
+  const pageSize = AUS_SAR_PAGE_SIZE[docId] ?? { w: 595, h: 842 };
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const measureRef = useRef<HTMLDivElement | null>(null);
-  const signature = useMemo(() => values.map((v) => `${v.id}:${v.display}`).join('|'), [values]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [width, setWidth] = useState(0);
+  const initialDoc = def ? peekOriginalPdf(def.docUrl) : null;
+  const [doc, setDoc] = useState<PDFDocumentProxy | null>(initialDoc);
+  const [error, setError] = useState<string | null>(null);
 
+  // Ukuran font seragam tab ini — dihitung dari fit terkecil seluruh item.
+  const items = useMemo<LaidItem[]>(() => {
+    if (!def) return [];
+    const sheetBoxes = AUS_SAR_BOXES[docId] ?? {};
+    const laid: LaidItem[] = [];
+    for (const v of values) {
+      const b = sheetBoxes[v.box ?? v.id];
+      if (!b) continue;
+      const text = (v.display ?? '').trim();
+      const empty = !text || text === '—';
+      // fit per kotak: kecilkan bertahap sampai muat (metrik Helvetica-Bold)
+      let size = FILL_FONT_SIZE;
+      const avail = Math.max(6, b.x1 - b.x0);
+      while (size > FILL_FONT_ABS_MIN && helveticaBoldTextWidth(text || '0', size) > avail) {
+        size -= FILL_FONT_STEP;
+      }
+      laid.push({
+        key: v.id,
+        cx: (b.x0 + b.x1) / 2,
+        baselineSvgY: pageSize.h - b.y - FILL_BASELINE_OFFSET,
+        text,
+        box: b,
+        fitSize: empty ? FILL_FONT_SIZE : size,
+        request: v.request,
+        label: v.label,
+        empty,
+      });
+    }
+    return laid;
+  }, [def, docId, values, pageSize.h]);
+
+  // Ukuran seragam tab ini = terkecil hasil fit seluruh item bernilai
+  // (semantik IAMSAR: satu form satu ukuran — acuan fit terkecil).
+  const uniformSize = useMemo(() => {
+    const filled = items.filter((it) => !it.empty);
+    if (!filled.length) return FILL_FONT_SIZE;
+    return Math.max(FILL_FONT_MIN, Math.min(FILL_FONT_SIZE, Math.min(...filled.map((it) => it.fitSize))));
+  }, [items]);
+
+  // ukur lebar kontainer → skala fit (debounce 150 ms seperti IAMSAR)
   useEffect(() => {
-    // Ukur lebar natural tiap chip pada font dasar, lalu ambil ukuran font
-    // terkecil yang masih memuat semua chip worksheet ini → jadi acuan seragam
-    // seluruh chip di tab ini.
-    const container = containerRef.current;
-    const measure = measureRef.current;
-    if (!container || !measure) return;
-    const spans = Array.from(measure.querySelectorAll<HTMLElement>('[data-m]'));
-    const widths = spans.map((s) => s.offsetWidth + 10); // +padding & border chip
-    setUniformFont(computeRequiredFont(values, widths, container.offsetWidth));
-    // Dependensi: signature nilai (teks/urutan) — ukuran font sengaja tidak
-    // masuk dependensi agar tidak terjadi loop pengukuran.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, docId]);
+    const el = containerRef.current;
+    if (!el) return;
+    let measured = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const apply = (w: number) => {
+      if (w <= 0) return;
+      if (measured) {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => setWidth(w), 150);
+        return;
+      }
+      measured = true;
+      setWidth(w);
+    };
+    apply(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver((entries) => apply(entries[0]?.contentRect.width ?? 0));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
-  const chipStyle = useCallback(
-    (v: WorksheetOverlayValue): React.CSSProperties => ({
-      left: `${v.x}%`,
-      top: `${v.y}%`,
-      fontSize: `${uniformFont}px`,
-    }),
-    [uniformFont],
+  // muat dokumen pdf.js (cache dibagi semua tab — peekOriginalPdf sinkron)
+  useEffect(() => {
+    if (!def) return;
+    if (doc && doc === peekOriginalPdf(def.docUrl)) return;
+    let cancelled = false;
+    setError(null);
+    loadOriginalPdf(def.docUrl)
+      .then((d) => {
+        if (!cancelled) setDoc(d);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const pe = err instanceof PdfPageError ? err : new PdfPageError('parse', err instanceof Error ? err.message : String(err));
+        setError(`${pe.phase}: ${pe.message}`);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [def, doc]);
+
+  const scale = width > 0 ? width / pageSize.w : 0;
+
+  // render halaman ke canvas (bitmap cache per docUrl+page+scale)
+  useEffect(() => {
+    if (!doc || scale <= 0 || !canvasRef.current) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await renderOriginalPage(doc, def?.pdfPage ?? 1, canvasRef.current!, scale, def?.docUrl);
+      } catch (err) {
+        if (cancelled || isRenderCancelledException(err)) return;
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [doc, scale, def]);
+
+  const openRef = useCallback(
+    (req: NonNullable<WorksheetOverlayValue['request']>) => {
+      openTableRef(req as Parameters<typeof openTableRef>[0]);
+    },
+    [openTableRef],
   );
 
   if (!def) return null;
   const clickable = values.filter((v) => v.request).length;
+  const pxW = pageSize.w * scale;
+  const pxH = pageSize.h * scale;
 
   return (
     <section aria-label={`Worksheet asli — ${def.title}`} className="space-y-2 print:hidden">
@@ -130,79 +208,107 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
             Worksheet asli — {def.title}
           </h3>
           <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">
-            {def.source} · overlay nilai aplikasi
+            {def.source} · overlay nilai aplikasi (mekanisme IAMSAR — teks rata tengah kotak isian)
           </span>
           <span className="inline-flex items-center gap-1 rounded bg-orange-50 px-1.5 py-0.5 text-[9px] font-bold text-orange-700 border border-orange-200">
             <MousePointerClick className="h-3 w-3" />
             {clickable} nilai bisa diklik → tabel/kurva appendix
           </span>
           <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700 border border-sky-200">
-            font overlay tab ini: {uniformFont.toFixed(1)}px (seragam, acuan fit terkecil)
+            font overlay tab ini: {uniformSize.toFixed(2)} pt (seragam, acuan fit terkecil)
           </span>
         </div>
       </div>
 
-      <div className="relative w-full rounded-lg border border-slate-300 bg-white shadow-sm overflow-hidden">
-        <img
-          src={def.file}
-          alt={`Worksheet asli — ${def.title}`}
-          className="block w-full h-auto select-none pointer-events-none"
-          draggable={false}
-        />
-        {/* Pengukur lebar natural chip pada font dasar (tak terlihat). */}
-        <div
-          ref={measureRef}
-          aria-hidden
-          className="absolute -top-[9999px] -left-[9999px] opacity-0 pointer-events-none"
-        >
-          {values.map((v) => (
-            <span
-              key={`m-${v.id}`}
-              data-m
-              className="inline-block whitespace-nowrap rounded border px-1 py-[1px] font-mono font-bold"
-              style={{ fontSize: `${OVERLAY_FONT_BASE}px` }}
-            >
-              {v.display}
-            </span>
-          ))}
+      {error ? (
+        <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-6 text-center">
+          <div className="text-sm font-bold text-slate-900">Worksheet asli gagal dimuat — {def.title}</div>
+          <p className="mt-1 text-xs text-slate-700">Penyebab: {error}. Muat ulang halaman setelah koneksi stabil.</p>
         </div>
-        {/* Overlay nilai: koordinat persen = pusat area isian lembar asli.
-            Chip selalu di-center (translate -50%,-50%) dengan font seragam. */}
-        <div ref={containerRef} className="absolute inset-0">
-          {values.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              title={`${v.label}${v.request ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (v.request) openTableRef(v.request as Parameters<typeof openTableRef>[0]);
-              }}
-              className={cn(
-                'absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap',
-                'rounded border px-1 py-[1px] leading-tight font-mono font-bold',
-                v.request
-                  ? 'border-orange-400 bg-orange-50/95 text-orange-900 shadow-sm cursor-pointer hover:bg-orange-100 hover:shadow'
-                  : 'border-slate-300 bg-sky-50/90 text-sky-900 cursor-help',
-              )}
-              style={chipStyle(v)}
-            >
-              {v.display}
-            </button>
-          ))}
+      ) : (
+        <div ref={containerRef} className="w-full overflow-x-auto rounded-lg">
+          <div className="relative bg-white" style={{ width: pxW || undefined, height: pxH || undefined, minWidth: pxW || undefined }}>
+            <canvas
+              ref={canvasRef}
+              className="absolute left-0 top-0 h-full w-full rounded border border-slate-300 bg-white"
+            />
+            {/* Overlay SVG — viewBox pt halaman; teks rata tengah kotak isian */}
+            {scale > 0 && (
+              <svg
+                className="absolute left-0 top-0"
+                width={pxW}
+                height={pxH}
+                viewBox={`0 0 ${pageSize.w} ${pageSize.h}`}
+                aria-hidden="false"
+              >
+                {items.map((it) => {
+                  if (it.empty) {
+                    // Area hover field belum terisi — keterangan (aturan B.8 IAMSAR)
+                    return (
+                      <rect
+                        key={`empty-${it.key}`}
+                        x={it.box.x0}
+                        y={it.baselineSvgY - 9}
+                        width={Math.max(14, it.box.x1 - it.box.x0)}
+                        height={13}
+                        fill="transparent"
+                        className="cursor-help"
+                      >
+                        <title>{`⚠️ Belum Terisi — ${it.label}. Isi parameter pada worksheet interaktif di bawah agar nilai muncul.`}</title>
+                      </rect>
+                    );
+                  }
+                  const clickable = Boolean(it.request);
+                  return (
+                    <g
+                      key={it.key}
+                      className={clickable ? 'cursor-pointer' : 'cursor-help'}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (it.request) openRef(it.request);
+                      }}
+                    >
+                      <title>{`${it.label}${clickable ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : ''}`}</title>
+                      <text
+                        x={it.cx}
+                        y={it.baselineSvgY}
+                        textAnchor="middle"
+                        fontSize={uniformSize}
+                        fontWeight={700}
+                        fontFamily={FILL_FONT_STACK}
+                        fill={it.request ? FILL_COLOR_DERIVED : FILL_COLOR}
+                        style={clickable ? { pointerEvents: 'none' } : undefined}
+                      >
+                        {it.text}
+                      </text>
+                      {/* Area klik selebar kotak — menutupi teks */}
+                      <rect
+                        x={it.box.x0}
+                        y={it.baselineSvgY - uniformSize - 2}
+                        width={Math.max(14, it.box.x1 - it.box.x0)}
+                        height={uniformSize + 6}
+                        fill="transparent"
+                        className={clickable ? '' : 'pointer-events-none'}
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <p className="text-[10px] leading-relaxed text-slate-500">
-        Lembar kerja asli (hak cipta IMO/ICAO — Appendix K IAMSAR Vol II 2022; lembar EST
-        Basarnas) dirender dari PDF ter-digitasi, dengan overlay nilai hasil hitung aplikasi
-        tepat di tengah area isian masing-masing. Ukuran font overlay tiap tab{' '}
-        <span className="font-bold">diseragamkan di dalam tab tersebut</span> mengikuti
-        ukuran terkecil yang masih memuat semua nilai (auto-fit per chip). Chip{' '}
-        <span className="font-bold text-orange-700">oranye</span> = nilai bersumber tabel/kurva
-        appendix — klik untuk membuka panel verifikasi di Manual SAR AUS; chip{' '}
-        <span className="font-bold text-sky-700">biru</span> = nilai input/hasil hitungan
-        (arahkan kursor untuk keterangan).
+        Lembar kerja asli (IMO/ICAO — Appendix K IAMSAR Vol II 2022; lembar EST Basarnas)
+        dirender dari PDF sumber dengan overlay nilai hasil hitung aplikasi pada pusat kotak
+        isian terkalibrasi — gaya IAMSAR: teks Helvetica-Bold rata tengah, tanpa border. Ukuran
+        font overlay tiap tab <span className="font-bold">diseragamkan di dalam tab</span> dari
+        ukuran fit terkecil seluruh nilai. Nilai{' '}
+        <span className="font-bold text-indigo-700">biru</span> = bersumber tabel/kurva appendix —
+        klik untuk membuka panel verifikasi di Manual SAR AUS (POD membuka Figure I-12 dengan
+        titik pulse oranye); <span className="font-bold text-slate-700">biru tua</span> = input /
+        hasil hitungan lain.
       </p>
     </section>
   );

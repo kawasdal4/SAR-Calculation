@@ -20,6 +20,7 @@ import type { TableRefRequest } from '@/components/sar/TableRefContext';
 import {
   computeW2Row,
   computeW8Row,
+  W2_TARGET_OPTIONS,
   W2_VISIBILITY_LABELS,
   type SearchNumber,
   type W2Target,
@@ -49,10 +50,12 @@ export interface WorksheetOverlayValue {
   id: string;
   /** Tooltip / keterangan nilai (mis. 'Practical Track Spacing (S) — 1000 ft'). */
   label: string;
-  /** Pusat chip — persen lebar halaman asli. */
+  /** Pusat chip — persen lebar halaman asli (fallback tanpa kotak terkalibrasi). */
   x: number;
-  /** Pusat chip — persen tinggi halaman asli. */
+  /** Pusat chip — persen tinggi halaman asli (fallback tanpa kotak terkalibrasi). */
   y: number;
+  /** Kunci kotak isian terkalibrasi (ausSarBoxes.ts) — mekanisme IAMSAR (pt). */
+  box?: string;
   /** Teks pendek yang tampil di chip. */
   display: string;
   /** Rujukan tabel/kurva/figure — bila ada, chip bisa diklik → dialog Manual. */
@@ -65,6 +68,10 @@ export type AusSarWsDocId =
 
 export interface AusSarOriginalWorksheetDef {
   file: string;
+  /** URL PDF asli (R2) — dirender pdf.js seperti mekanisme IAMSAR. */
+  docUrl: string;
+  /** Nomor halaman PDF (1-based) lembar ini. */
+  pdfPage: number;
   title: string;
   source: string;
 }
@@ -73,54 +80,76 @@ export interface AusSarOriginalWorksheetDef {
 // Registry lembar asli (SVG di public/worksheets/)
 // ---------------------------------------------------------------------------
 
+const R2_BASE = 'https://pub-d8c83cfa4b484c65bc116392ce0fc1a0.r2.dev/SAR-Calc';
+
 export const AUS_SAR_ORIGINAL_WORKSHEETS: Record<AusSarWsDocId, AusSarOriginalWorksheetDef> = {
   awa: {
     file: '/worksheets/aussar-awa.svg',
+    docUrl: `${R2_BASE}/AWA%20Ws.pdf`,
+    pdfPage: 1,
     title: 'Average Wind Aloft (AWA) Worksheet',
     source: 'IAMSAR Vol II 2022 — Appendix K-10',
   },
   adw: {
     file: '/worksheets/aussar-adw.svg',
+    docUrl: `${R2_BASE}/Aeronautical%20Drift%20Ws.pdf`,
+    pdfPage: 1,
     title: 'Aeronautical Drift Worksheet',
     source: 'IAMSAR Vol II 2022 — Appendix K-6',
   },
   asw: {
     file: '/worksheets/aussar-asw.svg',
+    docUrl: `${R2_BASE}/ASW.pdf`,
+    pdfPage: 1,
     title: 'Average Surface Wind (ASW) Worksheet',
     source: 'IAMSAR Vol II 2022 — Appendix K-19',
   },
   ws1: {
     file: '/worksheets/aussar-ws1.svg',
+    docUrl: `${R2_BASE}/WORKSHEET.pdf`,
+    pdfPage: 1,
     title: 'Worksheet 1: Maritime Planning (Datum & Search Area)',
     source: 'IAMSAR Vol II 2022 — Appendix K-2',
   },
   ws2: {
     file: '/worksheets/aussar-ws2.svg',
+    docUrl: `${R2_BASE}/WORKSHEET.pdf`,
+    pdfPage: 2,
     title: 'Worksheet No. 2 (Maritime)',
     source: 'IAMSAR Vol II 2022 — Appendix K-3',
   },
   ws3: {
     file: '/worksheets/aussar-ws3.svg',
+    docUrl: `${R2_BASE}/WORKSHEET.pdf`,
+    pdfPage: 3,
     title: 'Worksheet No. 3 (Land)',
     source: 'IAMSAR Vol II 2022 — Appendix K-4',
   },
   ws4: {
     file: '/worksheets/aussar-ws4.svg',
+    docUrl: `${R2_BASE}/WORKSHEET.pdf`,
+    pdfPage: 4,
     title: 'Worksheet No. 4 (Search Radius)',
     source: 'IAMSAR Vol II 2022 — Appendix K-5',
   },
   ws8: {
     file: '/worksheets/aussar-ws8.svg',
+    docUrl: `${R2_BASE}/WORKSHEET.pdf`,
+    pdfPage: 5,
     title: 'Worksheet No. 8 (Cumulative POSC — Maritime)',
     source: 'IAMSAR Vol II 2022 — Appendix K-9',
   },
   'est-air': {
     file: '/worksheets/aussar-est-air.svg',
+    docUrl: `${R2_BASE}/EST%20Air%20Asset%20_color.pdf`,
+    pdfPage: 1,
     title: 'OSE & EST Worksheet for Air Asset',
     source: 'Lembar EST Aset Udara (Basarnas)',
   },
   'est-maritime': {
     file: '/worksheets/aussar-est-maritime.svg',
+    docUrl: `${R2_BASE}/EST%20Maritime%20Asset%20_color.pdf`,
+    pdfPage: 1,
     title: 'OSE & EST Worksheet for Maritime Asset',
     source: 'Lembar EST Aset Laut (Basarnas)',
   },
@@ -266,7 +295,8 @@ function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircra
     { id: `${side}-dw-nm`, label: `${side} — dwg = td × AWA/60 NM`, x: xBase + 7.5, y: adwRowY.dw, display: fmt(d.windDisplacementNm, 1, ' NM') },
     { id: `${side}-ag-dir`, label: `${side} — Aircraft/parachute displacement (ag = dg + dw) — arah`, x: xBase - 9, y: adwRowY.ag, display: deg(d.displacementDir) },
     { id: `${side}-ag-nm`, label: `${side} — ag = dg + dw NM`, x: xBase + 7.5, y: adwRowY.ag, display: fmt(d.displacementNm, 1, ' NM') },
-    { id: `${side}-endll`, label: `${side} — Latitude, longitude at end of glide (Total probable error of position → A.5)`, x: xBase + 2, y: adwRowY.endll, display: d.landingPos ? `${d.landingPos.lat.toFixed(4)}, ${d.landingPos.lng.toFixed(4)}` : '—' },
+    { id: `${side}-endll`, label: `${side} — Latitude at end of glide (Total probable error of position → A.5)`, x: xBase + 2, y: adwRowY.endll, box: `${side}-endll`, display: d.landingPos ? d.landingPos.lat.toFixed(4) : '—' },
+    { id: `${side}-endll-lng`, label: `${side} — Longitude at end of glide`, x: xBase + 8, y: adwRowY.endll, box: `${side}-endll-lng`, display: d.landingPos ? d.landingPos.lng.toFixed(4) : '—' },
   ];
   return v;
 }
@@ -277,7 +307,8 @@ export function buildAdwOverlays(ctx: AdwOverlayCtx): WorksheetOverlayValue[] {
   const ch = ctx.parachute ?? null;
   const pos = ac?.incidentPos ?? ch?.incidentPos ?? null;
   if (pos) {
-    values.push({ id: 'incident-ll', label: 'A.2 — Latitude, longitude (incident/bailout position)', x: 58, y: adwRowY.latlng, display: `${pos.lat.toFixed(4)}  ${pos.lng.toFixed(4)}` });
+    values.push({ id: 'incident-ll', label: 'A.2 — Latitude, longitude (incident/bailout position)', x: 58, y: adwRowY.latlng, box: 'incident-ll', display: pos.lat.toFixed(4) });
+    values.push({ id: 'incident-ll-lng', label: 'A.2 — Longitude (incident/bailout position)', x: 66, y: adwRowY.latlng, box: 'incident-ll-lng', display: pos.lng.toFixed(4) });
   }
   // Section B diisi dua kali (aircraft & parachute) — chip AC di kotak isian,
   // chip CH di margin kanan bila keduanya aktif.
@@ -486,7 +517,7 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
     const h = `${height}`;
     const sel = ctx.selectedHeight === height ? ' (aktif)' : '';
     const push = (spec: WsRowSpec, display: string, request?: OverlayTableRef) => {
-      values.push({ id: `${spec.id}-${h}`, label: `${spec.label} — ${h} ft${sel}`, x, y: spec.y, display, request });
+      values.push({ id: `${spec.id}-${h}`, label: `${spec.label} — ${h} ft${sel}`, x, y: spec.y, box: `${spec.id}-${ci}`, display, request });
     };
     const number = (v: number, digits = 1) => (ready && Number.isFinite(v) ? v.toFixed(digits) : '—');
     push(specs[0], number(row.Wu, 1), specs[0].ref?.(ci, h) ? { ...specs[0].ref!(ci, h)!, currentValue: row.Wu, currentValueLabel: `${row.Wu.toFixed(1)} NM` } : undefined);
@@ -499,8 +530,15 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
     push(specs[7], ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
     push(specs[8], number(row.T, 1));
   });
-  // Header worksheet 2
-  values.push({ id: 'hdr-tas', label: 'Search Platform TAS (kts)', x: 42, y: 14.6, display: fmt(ctx.tasKts, 0, ' kts') });
+  // Header worksheet 2 — kotak titik-titik terkalibrasi pada lembar asli
+  const platformLabel = ctx.platform === 'helicopter' ? 'Helicopter' : ctx.platform === 'fixed-wing' ? 'Fixed-wing aircraft' : null;
+  const targetMeta = ctx.target ? W2_TARGET_OPTIONS.find((t) => t.id === ctx.target) : undefined;
+  const visLabel = ctx.visibilityIndex != null && ctx.visibilityIndex >= 0 ? W2_VISIBILITY_LABELS[ctx.visibilityIndex] : null;
+  values.push({ id: 'hdr-platform', label: 'Search Platform', x: 20, y: 16.4, box: 'hdr-platform', display: platformLabel ?? '' });
+  values.push({ id: 'hdr-tas', label: 'Search Platform TAS (kts)', x: 42, y: 14.6, box: 'hdr-tas', display: ctx.tasKts ? `${ctx.tasKts}` : '' });
+  values.push({ id: 'hdr-object', label: 'Search Object', x: 80, y: 16.4, box: 'hdr-object', display: targetMeta?.label ?? '' });
+  values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM)', x: 16, y: 20.2, box: 'hdr-visibility', display: visLabel ?? '' });
+  values.push({ id: 'hdr-wind', label: 'Wind (kts)', x: 33, y: 20.2, box: 'hdr-wind', display: ctx.windKts ? `${Math.round(ctx.windKts)}` : '' });
   return values;
 }
 
@@ -547,7 +585,7 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
     const x = W2_COL_X[ci];
     const selSuffix = '';
     const push = (id: string, label: string, y: number, display: string, request?: OverlayTableRef) =>
-      values.push({ id: `${id}-${height}`, label: `${label} — ${height} ft${selSuffix}`, x, y, display, request });
+      values.push({ id: `${id}-${height}`, label: `${label} — ${height} ft${selSuffix}`, x, y, box: `${id}-${ci}`, display, request });
     push('wu', 'Uncorrected Sweep Width (Wu) — Table I-9', Y.wu, wu !== null ? wu.toFixed(1) : '—', {
       docId: 'appendix-i', page: 18, tableId: 'I-9', groupKey: `${height}`,
       sourceLabel: `Worksheet 3 — Wu (Table I-9 · ${height} ft)`,
@@ -570,8 +608,9 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
     const t = ctx.searchSpeedKts && s && ctx.areaA ? ctx.areaA / (ctx.searchSpeedKts * s) : null;
     push('t', 'Search Hours (T) Required at 120 KTS (V)', Y.t, t !== null ? t.toFixed(1) : '—');
   });
-  values.push({ id: 'hdr-vis', label: 'MET Visibility (KM)', x: 20, y: 15.6, display: fmt(vis || null, 0, ' km') });
-  values.push({ id: 'hdr-spd', label: 'Search Speed (V) kts', x: 55, y: 21.0, display: fmt(ctx.searchSpeedKts ?? null, 0, ' kts') });
+  values.push({ id: 'hdr-vis', label: 'MET Visibility (KM)', x: 20, y: 15.6, box: 'hdr-vis', display: vis ? `${vis}` : '' });
+  values.push({ id: 'hdr-object', label: 'Search Object', x: 40, y: 14.2, box: 'hdr-object', display: ctx.target || '' });
+  values.push({ id: 'hdr-spd', label: 'Total Search Hours Available at 120 KTS (dari Worksheet 4/6)', x: 55, y: 21.0, box: 'hdr-spd', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   return values;
 }
 
@@ -621,14 +660,14 @@ export function buildWs4Overlays(ctx: Ws4OverlayCtx): WorksheetOverlayValue[] {
       sourceLabel: `Worksheet 4 — ${label} (Table J-1)`,
       allowOverride: false,
     });
-    values.push({ id: `tr-${p}`, label: `Position ${p} — Track distance since last Positive Fix (Tr) nm`, x, y: W4_Y.tr, display: fmt(tr ?? null, 1, ' NM') });
-    values.push({ id: `x-${p}`, label: `Position ${p} — Distress Craft Position Error (Fix+10%Tr) (x) nm`, x, y: W4_Y.x, display: fmt(xErr, 1, ' NM'), request: xErr != null ? jRef('Distress craft position error (x)', 'x') : undefined });
-    values.push({ id: `y-${p}`, label: `Position ${p} — Search Draft Navigation Error (y) nm`, x, y: W4_Y.y, display: fmt(yErr ?? null, 1, ' NM'), request: yErr != null ? jRef('Search draft navigation error (y)', 'y') : undefined });
-    values.push({ id: `e-${p}`, label: `Position ${p} — Probable Error of Position (e) nm`, x, y: W4_Y.e, display: fmt(eList ?? null, 1, ' NM') });
-    values.push({ id: `r-${p}`, label: `Position ${p} — Search Radius (R) = (e) × (fs) nm`, x, y: W4_Y.r, display: fmt(rList ?? null, 1, ' NM') });
-    values.push({ id: `rr-${p}`, label: `Position ${p} — Rounded up of Radius nm`, x, y: W4_Y.rr, display: fmt(roundedList ?? null, 0, ' NM') });
+    values.push({ id: `tr-${p}`, label: `Position ${p} — Track distance since last Positive Fix (Tr) nm`, x, y: W4_Y.tr, box: `tr-${i}`, display: fmt(tr ?? null, 1, ' NM') });
+    values.push({ id: `x-${p}`, label: `Position ${p} — Distress Craft Position Error (Fix+10%Tr) (x) nm`, x, y: W4_Y.x, box: `x-${i}`, display: fmt(xErr, 1, ' NM'), request: xErr != null ? jRef('Distress craft position error (x)', 'x') : undefined });
+    values.push({ id: `y-${p}`, label: `Position ${p} — Search Draft Navigation Error (y) nm`, x, y: W4_Y.y, box: `y-${i}`, display: fmt(yErr ?? null, 1, ' NM'), request: yErr != null ? jRef('Search draft navigation error (y)', 'y') : undefined });
+    values.push({ id: `e-${p}`, label: `Position ${p} — Probable Error of Position (e) nm`, x, y: W4_Y.e, box: `e-${i}`, display: fmt(eList ?? null, 1, ' NM') });
+    values.push({ id: `r-${p}`, label: `Position ${p} — Search Radius (R) = (e) × (fs) nm`, x, y: W4_Y.r, box: `r-${i}`, display: fmt(rList ?? null, 1, ' NM') });
+    values.push({ id: `rr-${p}`, label: `Position ${p} — Rounded up of Radius nm`, x, y: W4_Y.rr, box: `rr-${i}`, display: fmt(roundedList ?? null, 0, ' NM') });
   });
-  values.push({ id: 'fs', label: 'Safety Factor for this search (fs) — 1.1 / 1.6 / 2.0 / 2.3 / 2.5', x: 30, y: W4_Y.fs, display: fmt(ctx.safetyFactor ?? null, 1) });
+  values.push({ id: 'fs', label: 'Safety Factor for this search (fs) — 1.1 / 1.6 / 2.0 / 2.3 / 2.5', x: 30, y: W4_Y.fs, box: 'fs-0', display: fmt(ctx.safetyFactor ?? null, 1) });
   return values;
 }
 
@@ -675,7 +714,7 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
     const number = (v: number, digits = 1) => (ready && Number.isFinite(v) ? v.toFixed(digits) : '—');
     const sel = ctx.eyeHeight === eye ? ' (aktif)' : '';
     const push = (id: string, label: string, y: number, display: string, request?: OverlayTableRef) =>
-      values.push({ id: `${id}-${eye}`, label: `${label} — ${eye} ft${sel}`, x, y, display, request });
+      values.push({ id: `${id}-${eye}`, label: `${label} — ${eye} ft${sel}`, x, y, box: `${id}-${ci}`, display, request });
     const wuTableId = eye === 'MERSHIP' ? 'I-4' : 'I-3';
     push('wu', `Uncorrected Sweep Width (Wu) — Table ${wuTableId}`, Y.wu, number(row.Wu, 1), {
       docId: 'appendix-i', page: eye === 'MERSHIP' ? 10 : 9, tableId: wuTableId, groupKey: eye === 'MERSHIP' ? 'MERSHIP' : eye,
@@ -698,8 +737,8 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
     push('a', 'Search Area A (SQ NM) — dari Worksheet 1', Y.a, ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
     push('t', 'Search Hours (T) Required', Y.t, number(row.T, 1));
   });
-  values.push({ id: 'hdr-wind', label: 'Wind (kts) — header lembar', x: 44, y: 18.2, display: fmt(ctx.windKts || ctx.caseWindKts || null, 1, ' kts') });
-  values.push({ id: 'hdr-vessel', label: 'Vessel search speed (kts)', x: 60, y: 18.2, display: fmt(ctx.vesselSpeedKts ?? null, 0, ' kts') });
+  values.push({ id: 'hdr-wind', label: 'Wind (kts) — header lembar', x: 44, y: 18.2, box: 'hdr-wind', display: ctx.windKts || ctx.caseWindKts ? `${Math.round(ctx.windKts || ctx.caseWindKts || 0)}` : '' });
+  values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM) — header lembar', x: 30, y: 18.0, box: 'hdr-visibility', display: ctx.visibilityKm || '' });
   return values;
 }
 
