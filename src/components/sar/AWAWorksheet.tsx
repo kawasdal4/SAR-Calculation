@@ -30,7 +30,12 @@ export interface AWAInitialState {
 interface AWAWorksheetProps {
   onDataChange: (data: AWAData) => void;
   onObservationsChange?: (observations: AWAObservation[]) => void;
-  onContextChange?: (context: Pick<AWAInitialState, 'distressAltFt' | 'forecastSource' | 'forecastValidTime'>) => void;
+  onContextChange?: (context: Pick<AWAInitialState, 'distressAltFt' | 'forecastSource' | 'forecastValidTime'> & {
+    caseTitle?: string;
+    caseNumber?: string;
+    plannerName?: string;
+    datumNumber?: string;
+  }) => void;
   initialState?: AWAInitialState | null;
   readOnly?: boolean;
   className?: string;
@@ -166,8 +171,16 @@ export default function AWAWorksheet({
   }, [summary, onDataChange]);
 
   useEffect(() => {
-    onContextChange?.({ distressAltFt, forecastSource, forecastValidTime });
-  }, [distressAltFt, forecastSource, forecastValidTime, onContextChange]);
+    onContextChange?.({
+      distressAltFt,
+      forecastSource,
+      forecastValidTime,
+      caseTitle,
+      caseNumber,
+      plannerName,
+      datumNumber,
+    });
+  }, [distressAltFt, forecastSource, forecastValidTime, caseTitle, caseNumber, plannerName, datumNumber, onContextChange]);
 
   const update = (idx: number, key: keyof AWAObservation, value: any) => {
     const next = observations.map((o, i) => (i === idx ? { ...o, [key]: value } : o));

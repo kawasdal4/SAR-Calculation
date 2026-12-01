@@ -359,6 +359,9 @@ export default function Home() {
     datumTime?: string;
     obsIntervalMode?: '6h' | '3h';
     caseTitle?: string;
+    caseNumber?: string;
+    plannerName?: string;
+    datumNumber?: string;
   }>({ observations: [], aswErr: 0 });
   const [datumState, setDatumState] = useState<DatumInitialState | null>(null);
   const [searchState, setSearchState] = useState<SearchPlanInitialState | null>(null);
@@ -376,6 +379,9 @@ export default function Home() {
     ws3?: Worksheet3InitialState;
     lkp?: LatLng;
   } | null>(null);
+
+  /** Input worksheet ADW (header lembar + B.1/B.2/B.4) — draf live atau kasus termuat. */
+  const aeroInputs = aeroDraft ?? loadedInitialState?.aero ?? null;
 
   // === Ringkasan ASW EFEKTIF (saling berkesinambungan antar worksheet) ===
   // TabsContent meng-unmount tab non-aktif: bila tab ASW belum pernah dibuka
@@ -673,7 +679,12 @@ export default function Home() {
 
   // Raw state snapshots for saving cases
   const [awaObservations, setAwaObservations] = useState<AWAObservation[]>([]);
-  const [awaContext, setAwaContext] = useState<Pick<AWAInitialState, 'distressAltFt' | 'forecastSource' | 'forecastValidTime'>>({ distressAltFt: 0 });
+  const [awaContext, setAwaContext] = useState<Pick<AWAInitialState, 'distressAltFt' | 'forecastSource' | 'forecastValidTime'> & {
+    caseTitle?: string;
+    caseNumber?: string;
+    plannerName?: string;
+    datumNumber?: string;
+  }>({ distressAltFt: 0 });
 
   // AWA hasil perhitungan langsung dari observasi. TabsContent meng-unmount tab non-aktif,
   // jadi pada alur AI beruntun (AWA → ADW → UPS) worksheet AWA bisa tidak sempat dirender;
@@ -2069,6 +2080,9 @@ export default function Home() {
     datumTime?: string;
     obsIntervalMode?: '6h' | '3h';
     caseTitle?: string;
+    caseNumber?: string;
+    plannerName?: string;
+    datumNumber?: string;
   }) => {
     setAswState((prev) => (deepEqualValue(prev as unknown as Record<string, unknown>, data as unknown as Record<string, unknown>)
       ? prev
@@ -2079,6 +2093,9 @@ export default function Home() {
         datumTime: data.datumTime,
         obsIntervalMode: data.obsIntervalMode,
         caseTitle: data.caseTitle,
+        caseNumber: data.caseNumber,
+        plannerName: data.plannerName,
+        datumNumber: data.datumNumber,
       }));
   }, []);
 
@@ -3968,9 +3985,16 @@ export default function Home() {
                 docId="awa"
                 values={buildAwaOverlays({
                   observations: awaObservations,
+                  rows: awa.rows,
                   awaDirFrom: awa.aswDirFrom,
                   awaSpeed: awa.aswSpeed,
                   awaValid: awa.isValid,
+                  caseTitle: awaContext.caseTitle,
+                  caseNumber: awaContext.caseNumber,
+                  date: aeroInputs?.date,
+                  plannerName: awaContext.plannerName,
+                  datumNumber: awaContext.datumNumber,
+                  searchPlan: searchPlanCase,
                 })}
               />
               <AWAWorksheet
@@ -4005,9 +4029,21 @@ export default function Home() {
               <AusSarOriginalWorksheet
                 docId="adw"
                 values={buildAdwOverlays({
+                  caseTitle: aeroInputs?.caseTitle,
+                  caseNumber: aeroInputs?.caseNumber,
+                  date: aeroInputs?.date,
+                  plannerName: aeroInputs?.plannerName,
+                  datumNumber: undefined,
+                  searchPlan: searchPlanCase,
+                  searchObject: aeroInputs?.searchObject,
+                  incidentTime: aeroInputs?.incidentTime,
+                  endOfGlideTime: adwDerivedDistressTime,
                   aircraft: aeroResults?.positionValid && aeroResults.aircraftActive
                     ? {
                       incidentPos: aeroResults.incidentPos,
+                      altMaxFt: aeroInputs?.aircraftAltMaxFt ?? null,
+                      altMinFt: aeroInputs?.aircraftAltMinFt ?? null,
+                      glideRatio: aeroInputs?.aircraftGlideRatio ?? null,
                       altLossFt: aeroResults.aircraftAltLossFt,
                       rateOfDescent: aeroResults.aircraftRateOfDescentFtMin,
                       timeOfDescentMin: aeroResults.aircraftTimeOfDescentMin,
@@ -4026,6 +4062,9 @@ export default function Home() {
                   parachute: aeroResults?.positionValid && aeroResults.parachuteActive
                     ? {
                       incidentPos: aeroResults.incidentPos,
+                      altMaxFt: aeroInputs?.parachuteAltMaxFt ?? null,
+                      altMinFt: aeroInputs?.parachuteTerrainAltFt ?? null,
+                      glideRatio: aeroInputs?.parachuteGlideRatio ?? null,
                       altLossFt: aeroResults.parachuteAltLossFt,
                       rateOfDescent: aeroResults.parachuteRateOfDescentFtMin,
                       timeOfDescentMin: aeroResults.parachuteTimeOfDescentMin,
@@ -4150,6 +4189,12 @@ export default function Home() {
                   aswErr: asw.aswErr,
                   aswdve: asw.aswdve,
                   totalHours: asw.totalHours,
+                  caseTitle: aswState.caseTitle,
+                  caseNumber: aswState.caseNumber,
+                  date: aeroInputs?.date,
+                  plannerName: aswState.plannerName,
+                  datumNumber: aswState.datumNumber,
+                  searchPlan: searchPlanCase,
                 })}
               />
               <ASWWorksheet

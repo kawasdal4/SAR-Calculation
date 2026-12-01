@@ -47,6 +47,9 @@ interface ASWWorksheetProps {
     datumTime?: string;
     obsIntervalMode?: '6h' | '3h';
     caseTitle?: string;
+    caseNumber?: string;
+    plannerName?: string;
+    datumNumber?: string;
   }) => void;
   windOverride?: { dirFrom: number; speed: number; hours: number; ts: number } | null;
   initialState?: ASWInitialState | null;
@@ -156,8 +159,8 @@ export default function ASWWorksheet({
   }, [windOverride]);
 
   useEffect(() => {
-    onStateChange?.({ observations, aswErr, distressTime, datumTime, obsIntervalMode, caseTitle });
-  }, [observations, aswErr, distressTime, datumTime, obsIntervalMode, caseTitle, onStateChange]);
+    onStateChange?.({ observations, aswErr, distressTime, datumTime, obsIntervalMode, caseTitle, caseNumber, plannerName, datumNumber });
+  }, [observations, aswErr, distressTime, datumTime, obsIntervalMode, caseTitle, caseNumber, plannerName, datumNumber, onStateChange]);
 
   // Compute mathematical vector components matching ASW dan POD.xls
   const detailedRows = useMemo(() => {

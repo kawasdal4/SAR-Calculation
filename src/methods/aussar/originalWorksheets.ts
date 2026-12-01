@@ -35,7 +35,7 @@ import {
   type LandSearchTarget,
   type LandVegetation,
 } from './landTables';
-import { computeAWA, computeASW, type AWAObservation, type ASWObservation } from '@/lib/sar/sarCalculations';
+import { computeAWA, computeASW, parseAltitudeFt, type AWAObservation, type AWAResult, type ASWObservation } from '@/lib/sar/sarCalculations';
 import { readFigureI12 } from './tables';
 
 // ---------------------------------------------------------------------------
@@ -182,36 +182,86 @@ function podRef(source: string, coverage: number, pod: number, searchNumber: num
 }
 
 // ---------------------------------------------------------------------------
+// Header lembar (Case title / number / Date / Planner / Datum / Search plan)
+// — kalibrasi garis isian header dari geometri PDF (y-UP).
+// ---------------------------------------------------------------------------
+
+interface WsHeaderCtx {
+  caseTitle?: string;
+  caseNumber?: string;
+  date?: string;
+  plannerName?: string;
+  datumNumber?: string;
+  searchPlan?: string;
+}
+
+const txt = (v?: string | null): string => (v && v.trim() !== '' ? v.trim() : '—');
+
+function headerOverlays(sheet: string, h: WsHeaderCtx): WorksheetOverlayValue[] {
+  return [
+    { id: `${sheet}-hdr-title`, label: 'Case title', box: 'hdr-title', display: txt(h.caseTitle) },
+    { id: `${sheet}-hdr-number`, label: 'Case number', box: 'hdr-number', display: txt(h.caseNumber) },
+    { id: `${sheet}-hdr-date`, label: 'Date', box: 'hdr-date', display: txt(h.date) },
+    { id: `${sheet}-hdr-planner`, label: 'Planner’s name', box: 'hdr-planner', display: txt(h.plannerName) },
+    { id: `${sheet}-hdr-datum`, label: 'Datum number', box: 'hdr-datum', display: txt(h.datumNumber) },
+    { id: `${sheet}-hdr-plan`, label: 'Search plan (circle one: A/B/C)', box: 'hdr-plan', display: txt(h.searchPlan) },
+  ];
+}
+
+// ---------------------------------------------------------------------------
 // AWA — Appendix K-10 (halaman 653.622 × 900.236 pt)
 // ---------------------------------------------------------------------------
 
-export interface AwaOverlayCtx {
+export interface AwaOverlayCtx extends WsHeaderCtx {
   observations?: AWAObservation[];
+  /** Baris terhitung worksheet interaktif (AWAData.rows) — sumber utama overlay. */
+  rows?: AWAResult['rows'];
   awaDirFrom?: number;
   awaSpeed?: number;
   awaValid?: boolean;
 }
 
 export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
-  const values: WorksheetOverlayValue[] = [];
+  const values: WorksheetOverlayValue[] = [...headerOverlays('awa', ctx)];
   const obs = ctx.observations ?? [];
   const rowY = [28.6, 30.6, 32.7, 34.8, 36.9, 38.9, 41.0, 43.1];
-  const result = obs.length > 0 ? computeAWA(obs, 0) : null;
+  // Utamakan baris terhitung worksheet interaktif (target ketinggian yang
+  // benar); fallback hitung sendiri dengan target = level pengamatan
+  // tertinggi agar kolom altitude/interval/kontribusi tetap terisi bila
+  // distressAltFt belum diisi.
+  const maxAlt = obs.reduce((m, o) => {
+    const a = o.altitudeFt ?? (o.altObs !== undefined ? parseAltitudeFt(o.altObs) : o.altLow);
+    return typeof a === 'number' && Number.isFinite(a) ? Math.max(m, a) : m;
+  }, 0);
+  const result = ctx.rows?.length
+    ? { rows: ctx.rows }
+    : obs.length > 0 && maxAlt > 0
+      ? computeAWA(obs, maxAlt)
+      : null;
+
+  const rowCalc = new Map<number, AWAResult['rows'][number]>();
+  for (const r of result?.rows ?? []) rowCalc.set(r.inputIndex, r);
 
   obs.slice(0, 8).forEach((o, i) => {
     const y = rowY[i];
-    const alt = o.altitudeFt ?? (o.altLow !== undefined ? o.altLow : undefined);
+    // Baris terhitung (computeAWA mem-parse altObs teks → ketinggian +
+    // interval + kontribusi) — sumber kebenaran yang sama dengan worksheet
+    // interaktif; fallback ke field observasi mentah bila baris tak valid.
+    const c = rowCalc.get(i);
+    const alt = c?.altitudeFt ?? o.altitudeFt ?? (o.altLow !== undefined ? o.altLow : undefined);
     values.push({ id: `obs-alt-${i}`, label: `Baris ${i + 1} — Altitude of observation (ft)`, x: 12, y, box: `obs-alt-${i}`, display: fmt(alt, 0) });
-    values.push({ id: `obs-kft-${i}`, label: `Baris ${i + 1} — Thousands of feet (A)`, x: 39, y, box: `obs-kft-${i}`, display: fmt(alt ? alt / 1000 : null, 1) });
-    values.push({ id: `obs-dir-${i}`, label: `Baris ${i + 1} — Wind direction (B) °T`, x: 49, y, box: `obs-dir-${i}`, display: deg(o.windDirFrom) });
-    values.push({ id: `obs-spd-${i}`, label: `Baris ${i + 1} — Wind speed (C) kts`, x: 60.5, y, box: `obs-spd-${i}`, display: fmt(o.windSpeed, 1) });
+    values.push({ id: `obs-low-${i}`, label: `Baris ${i + 1} — Altitude interval, batas bawah (ft)`, box: `obs-low-${i}`, display: fmt(c?.intervalLowFt ?? o.altLow, 0) });
+    values.push({ id: `obs-high-${i}`, label: `Baris ${i + 1} — Altitude interval, batas atas (ft)`, box: `obs-high-${i}`, display: fmt(c?.intervalHighFt ?? o.altHigh, 0) });
+    values.push({ id: `obs-kft-${i}`, label: `Baris ${i + 1} — Thousands of feet (A)`, x: 39, y, box: `obs-kft-${i}`, display: fmt(c?.altitudeKft ?? (alt ? alt / 1000 : null), 1) });
+    values.push({ id: `obs-dir-${i}`, label: `Baris ${i + 1} — Wind direction (B) °T`, x: 49, y, box: `obs-dir-${i}`, display: deg(c?.windDirFrom ?? o.windDirFrom) });
+    values.push({ id: `obs-spd-${i}`, label: `Baris ${i + 1} — Wind speed (C) kts`, x: 60.5, y, box: `obs-spd-${i}`, display: fmt(c?.windSpeed ?? o.windSpeed, 1) });
     values.push({
       id: `obs-con-${i}`,
       label: `Baris ${i + 1} — Wind contribution (A × C) kts`,
       x: 72.5,
       y,
       box: `obs-con-${i}`,
-      display: fmt(alt && o.windSpeed ? (alt / 1000) * o.windSpeed : null, 1),
+      display: fmt(c?.contributionKts ?? (alt && o.windSpeed ? (alt / 1000) * o.windSpeed : null), 1),
     });
   });
 
@@ -221,7 +271,14 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
     x: 39,
     y: 48.3,
     box: 'total-alt-loss',
-    display: fmt(result?.totalAltLossKft, 1),
+    display: fmt(
+      result
+        ? ('totalAltLossKft' in result
+          ? result.totalAltLossKft
+          : (result.rows ?? []).reduce((s, r) => s + r.altitudeKft, 0))
+        : null,
+      1,
+    ),
   });
   values.push({
     id: 'vector-sum-dir',
@@ -262,9 +319,16 @@ export function buildAwaOverlays(ctx: AwaOverlayCtx): WorksheetOverlayValue[] {
 // ADW — Aeronautical Drift (K-6, 653.622 × 900.236 pt)
 // ---------------------------------------------------------------------------
 
-export interface AdwOverlayCtx {
+export interface AdwOverlayCtx extends WsHeaderCtx {
+  searchObject?: string;
+  incidentTime?: string;
+  /** B.13 — Date/time at end of glide (A.1 + ΣB.7, format Basarnas). */
+  endOfGlideTime?: string | null;
   aircraft?: {
     incidentPos?: { lat: number; lng: number } | null;
+    altMaxFt?: number | null;
+    altMinFt?: number | null;
+    glideRatio?: number | null;
     altLossFt?: number | null;
     rateOfDescent?: number | null;
     timeOfDescentMin?: number | null;
@@ -293,7 +357,10 @@ function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircra
     ? d.glideDistanceNm / (d.timeOfDescentMin / 60) : null;
   const s = side === 'AC' ? 'Aircraft' : 'Parachute';
   const v: WorksheetOverlayValue[] = [
+    { id: `${side}-altmax`, label: `${s} — B.1 Incident/bailout (opening) altitude max ft`, box: 'B-altmax', display: fmt(d.altMaxFt, 0), secondary },
+    { id: `${side}-altmin`, label: `${s} — B.2 Terrain/bailout (opening) altitude min ft`, box: 'B-altmin', display: fmt(d.altMinFt, 0), secondary },
     { id: `${side}-altloss`, label: `${s} — B.3 Altitude loss (Alt loss = Alt max − Alt min) ft`, box: 'B-altloss', display: fmt(d.altLossFt, 0), secondary },
+    { id: `${side}-gr`, label: `${s} — B.4 Glide ratio (r = horizontal/vertical distance)`, box: 'B-gr', display: fmt(d.glideRatio, 1), secondary },
     { id: `${side}-tas`, label: `${s} — B.5 Glide true air speed (TASg) kts`, box: 'B-tas', display: fmt(tas, 1), secondary },
     { id: `${side}-rod`, label: `${s} — B.6 Rate of descent (rate) ft/min`, box: 'B-rod', display: fmt(d.rateOfDescent, 0), secondary },
     { id: `${side}-td`, label: `${s} — B.7 Time of descent (td = Alt Loss / rate) min`, box: 'B-td', display: fmt(d.timeOfDescentMin, 1), secondary },
@@ -312,10 +379,13 @@ function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircra
 }
 
 export function buildAdwOverlays(ctx: AdwOverlayCtx): WorksheetOverlayValue[] {
-  const values: WorksheetOverlayValue[] = [];
+  const values: WorksheetOverlayValue[] = [...headerOverlays('adw', ctx)];
+  values.push({ id: 'search-object', label: 'Search object', box: 'hdr-object', display: txt(ctx.searchObject) });
   const ac = ctx.aircraft ?? null;
   const ch = ctx.parachute ?? null;
   const pos = ac?.incidentPos ?? ch?.incidentPos ?? null;
+  values.push({ id: 'a-datetime', label: 'A.1 — Date/time Z (estimated incident/bailout)', box: 'A-datetime', display: txt(ctx.incidentTime) });
+  values.push({ id: 'b-endtime', label: 'B.13 — Date/time at end of glide (A.1 + Σ B.7)', box: 'B-endtime', display: txt(ctx.endOfGlideTime) });
   if (pos) {
     values.push({ id: 'incident-ll', label: 'A.2 — Latitude (incident/bailout position)', x: 58, y: 31, box: 'incident-ll', display: pos.lat.toFixed(4) });
     values.push({ id: 'incident-ll-lng', label: 'A.2 — Longitude (incident/bailout position)', x: 66, y: 31, box: 'incident-ll-lng', display: pos.lng.toFixed(4) });
@@ -330,7 +400,7 @@ export function buildAdwOverlays(ctx: AdwOverlayCtx): WorksheetOverlayValue[] {
 // ASW — Average Surface Wind (K-19, 651.968 × 898.583 pt)
 // ---------------------------------------------------------------------------
 
-export interface AswOverlayCtx {
+export interface AswOverlayCtx extends WsHeaderCtx {
   observations?: ASWObservation[];
   aswDirFrom?: number;
   aswSpeed?: number;
@@ -340,13 +410,16 @@ export interface AswOverlayCtx {
 }
 
 export function buildAswOverlays(ctx: AswOverlayCtx): WorksheetOverlayValue[] {
-  const values: WorksheetOverlayValue[] = [];
+  const values: WorksheetOverlayValue[] = [...headerOverlays('asw', ctx)];
   const obs = ctx.observations ?? [];
   const rowY = [31.6, 33.7, 35.7, 37.8, 40.0, 42.0, 44.1, 46.2];
   const result = obs.length > 0 ? computeASW(obs) : null;
 
   obs.slice(0, 8).forEach((o, i) => {
     const y = rowY[i];
+    values.push({ id: `obs-time-${i}`, label: `Baris ${i + 1} — Time of observation (Z)`, box: `obs-time-${i}`, display: txt(o.timeObs) });
+    values.push({ id: `obs-from-${i}`, label: `Baris ${i + 1} — Time of interval, dari (Z)`, box: `obs-from-${i}`, display: txt(o.timeStart) });
+    values.push({ id: `obs-to-${i}`, label: `Baris ${i + 1} — Time of interval, sampai (Z)`, box: `obs-to-${i}`, display: txt(o.timeEnd) });
     values.push({ id: `obs-hours-${i}`, label: `Baris ${i + 1} — Number of hours (A) jam`, x: 45.5, y, box: `obs-hours-${i}`, display: fmt(o.hours, 2) });
     values.push({ id: `obs-dir-${i}`, label: `Baris ${i + 1} — Wind direction (B) °T`, x: 57.5, y, box: `obs-dir-${i}`, display: deg(o.windDirFrom) });
     values.push({ id: `obs-spd-${i}`, label: `Baris ${i + 1} — Wind speed (C) kts`, x: 69, y, box: `obs-spd-${i}`, display: fmt(o.windSpeed, 1) });
