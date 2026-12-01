@@ -97,8 +97,11 @@ function fillMaxWidth(boxW: number): number {
  *  tidak ikut diseragamkan mengikuti ukuran terkecil worksheet. */
 const WS1_MAX_FIT_BOXES = new Set(['target', 'lkp', 'a-time', 'hours']);
 
-function fitSizeFor(text: string, maxW: number): number {
-  let size = FILL_FONT_SIZE;
+/** Cap ukuran font isian ws1 — diminta operator lebih besar (ruang masih lega). */
+const WS1_FILL_FONT_MAX = 14;
+
+function fitSizeFor(text: string, maxW: number, startSize = FILL_FONT_SIZE): number {
+  let size = startSize;
   for (;;) {
     if (helveticaBoldTextWidth(text || '0', size) <= maxW) return size;
     if (size - FILL_FONT_STEP < FILL_FONT_ABS_MIN) return FILL_FONT_ABS_MIN;
@@ -137,7 +140,8 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
         }
         const text = (v.display ?? '').trim();
         const empty = !v.circle && (!text || text === '—');
-        const fit = empty ? FILL_FONT_SIZE : fitSizeFor(text, fillMaxWidth(b.x1 - b.x0));
+        const fitStart = docId === 'ws1' ? WS1_FILL_FONT_MAX : FILL_FONT_SIZE;
+        const fit = empty ? fitStart : fitSizeFor(text, fillMaxWidth(b.x1 - b.x0), fitStart);
         laid.push({
           key: v.id,
           cx: (b.x0 + b.x1) / 2,
@@ -168,9 +172,10 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
     const normal = laid.filter(
       (it) => !it.empty && !it.maxFit && (docId === 'ws1' || !it.subMin),
     );
+    const capSize = docId === 'ws1' ? WS1_FILL_FONT_MAX : FILL_FONT_SIZE;
     const uniform = normal.length
-      ? Math.min(FILL_FONT_SIZE, Math.min(...normal.map((it) => it.fitSize)))
-      : FILL_FONT_SIZE;
+      ? Math.min(capSize, Math.min(...normal.map((it) => it.fitSize)))
+      : capSize;
     for (const [boxKey, sec] of secondaryOf) {
       const secBox = AUS_SAR_BOXES[docId]?.[boxKey];
       const prim = secBox

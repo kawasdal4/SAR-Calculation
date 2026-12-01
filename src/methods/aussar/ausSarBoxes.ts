@@ -208,7 +208,7 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     'wc': { x0: 496.4, x1: 555.2, y: 486.9, yt: 512.9 },
     'lw-l': { x0: 267.4, x1: 372.7, y: 420.9, yt: 445.4 },
     'lw-r': { x0: 448.7, x1: 527.4, y: 420.9, yt: 445.4 },
-    'lw-spd': { x0: 396.6, x1: 428.6, y: 388.3, yt: 420.9 },
+    'lw-spd': { x0: 393.0, x1: 432.0, y: 388.3, yt: 420.9 },
     'lw-dist': { x0: 440.2, x1: 503.3, y: 363.8, yt: 388.3 },
     'dl': { x0: 219.3, x1: 285.1, y: 321.9, yt: 346.3 },
     'dr': { x0: 480.5, x1: 555.4, y: 321.9, yt: 346.3 },
@@ -228,7 +228,8 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     'scv-hours': { x0: 373.5, x1: 438.9, y: 582.6, yt: 608.6 },
     // Baris Reciprocal of Surface Winds (b) & Reciprocal −30°T
     'recip-dir': { x0: 228.8, x1: 264.9, y: 512.4, yt: 538.4 },
-    'recip-spd': { x0: 289.2, x1: 321.3, y: 512.4, yt: 538.4 },
+    // Slot asli antara '(T)' (berakhir 285.2) dan 'knots' (mulai 325.3)
+    'recip-spd': { x0: 287.0, x1: 323.5, y: 512.4, yt: 538.4 },
     'recip30-dir': { x0: 392.3, x1: 446.6, y: 512.4, yt: 538.4 },
     'recip30-spd': { x0: 470.9, x1: 534.1, y: 512.4, yt: 538.4 },
     // Baris Wind current vector (a hours × knots, Figure I-1)
@@ -239,10 +240,12 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     'lw-recip-dir': { x0: 346.4, x1: 380.5, y: 445.4, yt: 469.9 },
     'lw-div': { x0: 420.8, x1: 528.1, y: 445.4, yt: 469.9 },
     // Baris Leeway speed: Multiplier × Wind Speed ± Modifier = LW
-    'lw-mult': { x0: 239.0, x1: 266.6, y: 388.3, yt: 420.9 },
+    'lw-mult': { x0: 236.0, x1: 270.0, y: 388.3, yt: 420.9 },
     'lw-windspd': { x0: 312.8, x1: 338.2, y: 388.3, yt: 420.9 },
-    'lw-mod': { x0: 457.5, x1: 483.3, y: 388.3, yt: 420.9 },
-    'lw-speed': { x0: 495.0, x1: 560.0, y: 388.3, yt: 420.9 },
+    'lw-mod': { x0: 455.0, x1: 486.0, y: 388.3, yt: 420.9 },
+    // Hasil LW di KANAN teks tercetak 'Modifier=' (x 487.3–520.4) — jangan
+    // melewati 523 agar tidak nempel '=' (umpan balik operator).
+    'lw-speed': { x0: 523.0, x1: 571.0, y: 388.3, yt: 420.9 },
     // Distance Left/Right (jarak L–R)
     'distLR': { x0: 147.5, x1: 195.1, y: 271.3, yt: 297.3 },
     // Baris Leeway distance: slot Leeway speed & (a) hrs (kalibrasi teks PDF)

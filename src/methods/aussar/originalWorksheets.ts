@@ -538,12 +538,14 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     // Sea current vector/distance — baris lengkap UI klasik (arah, laju, a hrs, jarak).
     { id: 'scv-dir', label: 'Sea current vector — arah (°T)', x: 48, y: 30.0, box: 'scv-dir', display: deg(ctx.seaVectorDir ?? ctx.seaCurrentDir) },
     { id: 'scv-spd', label: 'Sea current vector — laju (knots)', x: 60, y: 30.0, box: 'scv-spd', display: fmt(ctx.seaCurrentSpeed, 2) },
-    { id: 'scv-hours', label: 'Sea current vector — (a) hrs', x: 70, y: 30.0, box: 'scv-hours', display: `${formatHoursShort(hours)} (a)hrs` },
+    // Angka saja — teks "(a)hrs =" sudah tercetak di lembar (redundansi
+    // membuat font seragam worksheet terseret kecil).
+    { id: 'scv-hours', label: 'Sea current vector — (a) hrs', x: 70, y: 30.0, box: 'scv-hours', display: formatHoursShort(hours) },
     { id: 'sw-recip-dir', label: 'Reciprocal of Surface Winds (b) — arah (°T)', x: 44, y: 33.4, box: 'recip-dir', display: deg(ctx.windRecip) },
     { id: 'sw-recip-spd', label: 'Reciprocal of Surface Winds (b) — laju (knots)', x: 55, y: 33.4, box: 'recip-spd', display: fmt(ctx.aswSpeed, 2) },
     { id: 'recip30-dir', label: 'Reciprocal −30°T — arah (°T)', x: 66, y: 33.4, box: 'recip30-dir', display: deg(ctx.wcDirEff) },
     { id: 'recip30-spd', label: 'Reciprocal −30°T — laju (knots)', x: 78, y: 33.4, box: 'recip30-spd', display: fmt(ctx.wcSpeedEff, 2) },
-    { id: 'wc-hours', label: 'Wind current vector — (a) hours', x: 44, y: 37.8, box: 'wc-hours', display: `${formatHoursShort(hours)} (a) hours` },
+    { id: 'wc-hours', label: 'Wind current vector — (a) hours', x: 44, y: 37.8, box: 'wc-hours', display: formatHoursShort(hours) },
     { id: 'wc-spd', label: 'Wind current — laju (knots, Figure I-1)', x: 56, y: 37.8, box: 'wc-spd', display: fmt(ctx.wcSpeedEff, 2), request: figI1Ref('Worksheet 1 — Wind current laju (Figure I-1)') },
     { id: 'wc-dir', label: 'Wind current — arah hasil (°T)', x: 72, y: 37.8, box: 'wc-dir', display: deg(ctx.wcDirEff) },
     { id: 'wc', label: 'Wind current vector/distance (a hours × knots, Figure I-1) nm', x: 54, y: 42.1, box: 'wc', display: fmt(ctx.wcSpeedEff ? ctx.wcSpeedEff * hours : null, 1), request: figI1Ref('Worksheet 1 — Wind current vector (Figure I-1)') },
