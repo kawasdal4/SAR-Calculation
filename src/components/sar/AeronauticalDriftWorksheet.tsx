@@ -1,3 +1,4 @@
+import { worksheetFilledDate } from '@/methods/aussar/originalWorksheets';
 'use client';
 
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
@@ -243,7 +244,8 @@ export default function AeronauticalDriftWorksheet({
   const base: AeroDriftInput = {
     caseTitle: '-',
     caseNumber: '0',
-    date: '-',
+    // Tanggal worksheet diisi — default tanggal hari ini (format "19 Nov 2026").
+    date: worksheetFilledDate(),
     plannerName: '-',
     searchObject: '-',
 

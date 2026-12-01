@@ -507,6 +507,14 @@ export default function Home() {
       fs: worksheet1Fs,
     });
     const useWindCurrent = datumData?.useWindCurrent !== false;
+    // Field pendukung overlay Worksheet 1 cetak (baris reciprocal / WC / leeway).
+    const windRecip = asw.aswSpeed > 0 ? (asw.aswDirFrom + 180) % 360 : 0;
+    const wcSpeedEff = useWindCurrent ? (datumResults?.wc?.wcDrift ?? r.wcSpeed) : 0;
+    const wcDirEff = datumResults?.wc?.wcSet ?? r.wcVector.dir;
+    const lwMult = datumResults?.lw?.objectType?.leewayRate ?? 0;
+    const lwMod = datumResults?.lw?.objectType?.leewayModifier ?? 0;
+    const lwDivAngle = datumResults?.lw?.divergenceAngle ?? 0;
+    const lwProduct = lwMult * (asw.aswSpeed || 0);
     const extraWarnings: string[] = [];
     if (hours <= 0) {
       extraWarnings.push('Hours of drift (a) = 0 — isi Total Hours (D) di worksheet ASW atau Drift Interval di Worksheet Datum.');
@@ -537,6 +545,15 @@ export default function Home() {
       datumDtg: ws1DatumDtgUtc(asw.distressTime, hours),
       useWindCurrent,
       lwClampedToZero: r.lwClampedToZero,
+      seaVectorDir: r.seaVector.dir,
+      windRecip,
+      wcSpeedEff,
+      wcDirEff,
+      lwMult,
+      lwMod,
+      lwDivAngle,
+      lwProduct,
+      lwSpeedEff: r.lwSpeed,
       warnings: [...r.warnings.filter((w) => !w.startsWith('Jika lingkaran radius')), ...extraWarnings],
       assumptions: r.assumptions,
     };
@@ -4267,13 +4284,24 @@ export default function Home() {
                   dR: ws1Map?.dR ?? null,
                   deL: ws1Map?.deL ?? null,
                   deR: ws1Map?.deR ?? null,
-                  De: datumResults?.De ?? ws1Map?.De ?? null,
+                  De: ws1Map.De > 0 ? ws1Map.De : (datumResults?.De ?? null),
                   xErr: datumResults?.X ?? null,
                   yErr: datumResults?.Y ?? null,
-                  E: datumResults?.E ?? null,
+                  E: ws1Map.E > 0 ? ws1Map.E : (datumResults?.E ?? null),
                   fs: worksheet1Fs ?? null,
-                  R: datumResults?.E != null && worksheet1Fs ? Math.ceil(datumResults.E * worksheet1Fs) : null,
+                  // R exact = E × fs (pembulatan ke atas dilakukan pada baris R rounded).
+                  R: ws1Map.E > 0 && worksheet1Fs ? ws1Map.E * worksheet1Fs : null,
                   Ao: ws1Ao ?? null,
+                  seaVectorDir: ws1Map.seaVectorDir ?? null,
+                  windRecip: ws1Map.windRecip ?? null,
+                  wcSpeedEff: ws1Map.wcSpeedEff ?? null,
+                  wcDirEff: ws1Map.wcDirEff ?? null,
+                  lwMult: ws1Map.lwMult ?? null,
+                  lwMod: ws1Map.lwMod ?? null,
+                  lwDivAngle: ws1Map.lwDivAngle ?? null,
+                  lwProduct: ws1Map.lwProduct ?? null,
+                  lwSpeedFinal: ws1Map.lwSpeedEff ?? null,
+                  distLR: ws1Map.LR > 0 ? ws1Map.LR : null,
                 })}
               />
               <Worksheet1

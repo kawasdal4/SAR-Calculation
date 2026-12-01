@@ -222,6 +222,29 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     'r': { x0: 246.3, x1: 343.6, y: 102.3, yt: 125.7 },
     'r-round': { x0: 246.3, x1: 343.6, y: 78.7, yt: 102.3 },
     'ao': { x0: 246.3, x1: 343.6, y: 55.2, yt: 78.7 },
+    // Baris Sea current vector/distance (X = registry forms/ws1.ts)
+    'scv-dir': { x0: 228.8, x1: 268.2, y: 582.6, yt: 608.6 },
+    'scv-spd': { x0: 292.5, x1: 333.5, y: 582.6, yt: 608.6 },
+    'scv-hours': { x0: 373.5, x1: 438.9, y: 582.6, yt: 608.6 },
+    // Baris Reciprocal of Surface Winds (b) & Reciprocal −30°T
+    'recip-dir': { x0: 228.8, x1: 264.9, y: 512.4, yt: 538.4 },
+    'recip-spd': { x0: 289.2, x1: 321.3, y: 512.4, yt: 538.4 },
+    'recip30-dir': { x0: 392.3, x1: 446.6, y: 512.4, yt: 538.4 },
+    'recip30-spd': { x0: 470.9, x1: 534.1, y: 512.4, yt: 538.4 },
+    // Baris Wind current vector (a hours × knots, Figure I-1)
+    'wc-hours': { x0: 228.8, x1: 270.5, y: 486.9, yt: 512.9 },
+    'wc-spd': { x0: 319.0, x1: 357.8, y: 486.9, yt: 512.9 },
+    'wc-dir': { x0: 433.5, x1: 472.1, y: 486.9, yt: 512.9 },
+    // Baris Leeway angles (divergence): Reciprocal SW (b) & ± divergensi
+    'lw-recip-dir': { x0: 346.4, x1: 380.5, y: 445.4, yt: 469.9 },
+    'lw-div': { x0: 420.8, x1: 528.1, y: 445.4, yt: 469.9 },
+    // Baris Leeway speed: Multiplier × Wind Speed ± Modifier = LW
+    'lw-mult': { x0: 239.0, x1: 266.6, y: 388.3, yt: 420.9 },
+    'lw-windspd': { x0: 312.8, x1: 338.2, y: 388.3, yt: 420.9 },
+    'lw-mod': { x0: 457.5, x1: 483.3, y: 388.3, yt: 420.9 },
+    'lw-speed': { x0: 495.0, x1: 560.0, y: 388.3, yt: 420.9 },
+    // Distance Left/Right (jarak L–R)
+    'distLR': { x0: 147.5, x1: 195.1, y: 271.3, yt: 297.3 },
   },
   'ws2': {
     'wu-0': { x0: 165.0, x1: 249.3, y: 629.7, yt: 665.0 },

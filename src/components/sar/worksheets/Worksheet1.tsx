@@ -71,6 +71,16 @@ export interface Ws1Derived {
   lwClampedToZero: boolean;
   warnings: string[];
   assumptions: string[];
+  /** Field pendukung overlay Worksheet 1 cetak (opsional). */
+  seaVectorDir?: number;
+  windRecip?: number;
+  wcSpeedEff?: number;
+  wcDirEff?: number;
+  lwMult?: number;
+  lwMod?: number;
+  lwDivAngle?: number;
+  lwProduct?: number;
+  lwSpeedEff?: number;
 }
 
 interface Worksheet1Props {

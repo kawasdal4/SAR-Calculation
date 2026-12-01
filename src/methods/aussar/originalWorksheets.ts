@@ -490,6 +490,21 @@ export interface Ws1OverlayCtx {
   fs?: number | null;
   R?: number | null;
   Ao?: number | null;
+  /** Sea current vector — arah (°T, konvensi SET). */
+  seaVectorDir?: number | null;
+  /** Reciprocal of Surface Winds (b) — arah (°T). */
+  windRecip?: number | null;
+  /** Wind current efektif — laju (kn) & arah (°T) hasil (reciprocal −30°T). */
+  wcSpeedEff?: number | null;
+  wcDirEff?: number | null;
+  /** Leeway: multiplier, modifier, divergensi (±°), hasil kecepatan (kn). */
+  lwMult?: number | null;
+  lwMod?: number | null;
+  lwDivAngle?: number | null;
+  lwProduct?: number | null;
+  lwSpeedFinal?: number | null;
+  /** Distance Left/Right (jarak L–R, nm). */
+  distLR?: number | null;
 }
 
 /** Rujukan Figure I-1 (arus angin) — hanya gambar, tanpa override. */
@@ -512,11 +527,29 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     { id: 'sc-dist', label: 'Sea current vector/distance (a hrs × knots) nm', x: 55, y: 30.8, box: 'sc-dist', display: fmt(scDist, 1) },
     { id: 'sw-dir', label: 'Surface winds — arah (°T)', x: 42, y: 36.0, box: 'sw-dir', display: deg(ctx.aswDirFrom) },
     { id: 'sw-spd', label: 'Surface winds — laju (knots)', x: 53, y: 36.0, box: 'sw-spd', display: fmt(ctx.aswSpeed, 2) },
-    { id: 'wc', label: 'Wind current vector (a hours × knots, Figure I-1) nm', x: 54, y: 42.1, box: 'wc', display: fmt(ctx.aswSpeed ? 0.036 * ctx.aswSpeed * hours : null, 1), request: figI1Ref('Worksheet 1 — Wind current vector (Figure I-1)') },
+    // Sea current vector/distance — baris lengkap UI klasik (arah, laju, a hrs, jarak).
+    { id: 'scv-dir', label: 'Sea current vector — arah (°T)', x: 48, y: 30.0, box: 'scv-dir', display: deg(ctx.seaVectorDir ?? ctx.seaCurrentDir) },
+    { id: 'scv-spd', label: 'Sea current vector — laju (knots)', x: 60, y: 30.0, box: 'scv-spd', display: fmt(ctx.seaCurrentSpeed, 2) },
+    { id: 'scv-hours', label: 'Sea current vector — (a) hrs', x: 70, y: 30.0, box: 'scv-hours', display: `${formatHoursShort(hours)} (a)hrs` },
+    { id: 'sw-recip-dir', label: 'Reciprocal of Surface Winds (b) — arah (°T)', x: 44, y: 33.4, box: 'recip-dir', display: deg(ctx.windRecip) },
+    { id: 'sw-recip-spd', label: 'Reciprocal of Surface Winds (b) — laju (knots)', x: 55, y: 33.4, box: 'recip-spd', display: fmt(ctx.aswSpeed, 2) },
+    { id: 'recip30-dir', label: 'Reciprocal −30°T — arah (°T)', x: 66, y: 33.4, box: 'recip30-dir', display: deg(ctx.wcDirEff) },
+    { id: 'recip30-spd', label: 'Reciprocal −30°T — laju (knots)', x: 78, y: 33.4, box: 'recip30-spd', display: fmt(ctx.wcSpeedEff, 2) },
+    { id: 'wc-hours', label: 'Wind current vector — (a) hours', x: 44, y: 37.8, box: 'wc-hours', display: `${formatHoursShort(hours)} (a) hours` },
+    { id: 'wc-spd', label: 'Wind current — laju (knots, Figure I-1)', x: 56, y: 37.8, box: 'wc-spd', display: fmt(ctx.wcSpeedEff, 2), request: figI1Ref('Worksheet 1 — Wind current laju (Figure I-1)') },
+    { id: 'wc-dir', label: 'Wind current — arah hasil (°T)', x: 72, y: 37.8, box: 'wc-dir', display: deg(ctx.wcDirEff) },
+    { id: 'wc', label: 'Wind current vector/distance (a hours × knots, Figure I-1) nm', x: 54, y: 42.1, box: 'wc', display: fmt(ctx.wcSpeedEff ? ctx.wcSpeedEff * hours : null, 1), request: figI1Ref('Worksheet 1 — Wind current vector (Figure I-1)') },
+    { id: 'lw-recip-dir', label: 'Leeway angles — Reciprocal Surface Wind (b) (°T)', x: 52, y: 45.5, box: 'lw-recip-dir', display: deg(ctx.windRecip) },
+    { id: 'lw-div', label: 'Leeway angles divergence ± (°)', x: 62, y: 45.5, box: 'lw-div', display: ctx.lwDivAngle ? fmt(ctx.lwDivAngle, 0) : '—' },
+    { id: 'lw-mult', label: 'Leeway speed — Multiplier (Table I-1/I-2)', x: 40, y: 49.0, box: 'lw-mult', display: fmt(ctx.lwMult, 3) },
+    { id: 'lw-windspd', label: 'Leeway speed — Wind Speed (knots)', x: 52, y: 49.0, box: 'lw-windspd', display: formatHoursShort(ctx.aswSpeed ?? 0) },
+    { id: 'lw-spd', label: 'Leeway speed — Multiplier × Wind Speed — knots', x: 42, y: 53.7, box: 'lw-spd', display: fmt(ctx.lwProduct, 3) },
+    { id: 'lw-mod', label: 'Leeway speed — Modifier', x: 70, y: 49.0, box: 'lw-mod', display: fmt(ctx.lwMod, 2) },
+    { id: 'lw-speed', label: 'Leeway speed hasil (knots)', x: 80, y: 49.0, box: 'lw-speed', display: fmt(ctx.lwSpeedFinal, 3) },
+    { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 56.7, box: 'lw-dist', display: fmt(ctx.lwSpeedFinal ? ctx.lwSpeedFinal * hours : null, 1) },
+    { id: 'distLR', label: 'Distance Left/Right (jarak L–R) nm', x: 32, y: 67.0, box: 'distLR', display: fmt(ctx.distLR, 1) },
     { id: 'lw-l', label: 'Leeway vector LW (L) — arah (°T)', x: 47, y: 50.1, box: 'lw-l', display: deg(ctx.leewayDivLeft) },
     { id: 'lw-r', label: 'Leeway vector LW (R) — arah (°T)', x: 61, y: 50.1, box: 'lw-r', display: deg(ctx.leewayDivRight) },
-    { id: 'lw-spd', label: 'Leeway speed (Multiplier × Wind Speed) — knots', x: 42, y: 53.7, box: 'lw-spd', display: fmt(ctx.leewaySpeed, 2) },
-    { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 56.7, box: 'lw-dist', display: fmt(ctx.leewaySpeed ? ctx.leewaySpeed * hours : null, 1) },
     { id: 'dl', label: 'Distance (L) nm', x: 45, y: 61.7, box: 'dl', display: fmt(ctx.dL, 1) },
     { id: 'dr', label: 'Distance (R) nm', x: 74, y: 61.7, box: 'dr', display: fmt(ctx.dR, 1) },
     { id: 'del', label: 'd(L) → de (L) nm', x: 45, y: 64.6, box: 'del', display: fmt(ctx.deL, 1) },

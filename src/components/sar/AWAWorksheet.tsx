@@ -1,3 +1,4 @@
+import { worksheetFilledDate } from '@/methods/aussar/originalWorksheets';
 'use client';
 
 import { printActiveWorksheetFit } from '@/lib/sar/printFit';
@@ -121,7 +122,7 @@ export default function AWAWorksheet({
 
   const [caseTitle, setCaseTitle] = useState(initialState?.caseTitle ?? '-');
   const [caseNumber, setCaseNumber] = useState('0');
-  const [searchDate, setSearchDate] = useState(initialState?.date || '-');
+  const [searchDate, setSearchDate] = useState(initialState?.date || worksheetFilledDate());
   const [plannerName, setPlannerName] = useState(initialState?.plannerName || '-');
   // Planner's name default = nama akun yang login (arrive async — sinkronkan
   // hanya saat masih '-' agar nilai ekstraksi/isian manual tidak tertimpa).
