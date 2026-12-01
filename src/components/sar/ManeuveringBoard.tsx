@@ -524,6 +524,7 @@ export default function ManeuveringBoard({
                 variant="screen"
                 fit="fill"
                 unitLabel={unitLabel}
+                highlightVectorId={highlightVectorId}
               />
             </div>
 

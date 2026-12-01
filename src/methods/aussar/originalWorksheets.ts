@@ -467,10 +467,10 @@ export function buildAswOverlays(ctx: AswOverlayCtx): WorksheetOverlayValue[] {
   });
 
   values.push({ id: 'total-hours', label: 'Total hours (D) jam', x: 38, y: 51.6, box: 'total-hours', display: formatHoursShort(result?.totalHours ?? ctx.totalHours) });
-  values.push({ id: 'vector-dir', label: 'Vector sum of contributions — arah (E) °T', x: 63, y: 51.6, box: 'vector-dir', display: deg(ctx.aswDirFrom) });
-  values.push({ id: 'vector-nm', label: 'Vector sum of contributions — jarak (F) NM', x: 75.5, y: 51.6, box: 'vector-nm', display: fmt(result?.totalWindVector?.mag, 1) });
-  values.push({ id: 'asw-dir', label: 'Average surface wind (ASW) — arah (E) °T', x: 64, y: 55.9, box: 'asw-dir', display: deg(ctx.aswDirFrom) });
-  values.push({ id: 'asw-spd', label: 'Average surface wind (ASW) — laju (F/D) kts', x: 77, y: 55.9, box: 'asw-spd', display: fmt(ctx.aswSpeed, 2) });
+  values.push({ id: 'vector-dir', label: 'Vector sum of contributions — arah (E) °T', x: 63, y: 51.6, box: 'vector-dir', display: deg(ctx.aswDirFrom), sourceNav: { target: 'mobo-asw', vectorId: 'result', label: 'MOBO ASW — Resultant Vector' } });
+  values.push({ id: 'vector-nm', label: 'Vector sum of contributions — jarak (F) NM', x: 75.5, y: 51.6, box: 'vector-nm', display: fmt(result?.totalWindVector?.mag, 1), sourceNav: { target: 'mobo-asw', vectorId: 'result', label: 'MOBO ASW — Resultant Vector' } });
+  values.push({ id: 'asw-dir', label: 'Average surface wind (ASW) — arah (E) °T', x: 64, y: 55.9, box: 'asw-dir', display: deg(ctx.aswDirFrom), sourceNav: { target: 'mobo-asw', vectorId: 'result', label: 'MOBO ASW — Resultant Vector' } });
+  values.push({ id: 'asw-spd', label: 'Average surface wind (ASW) — laju (F/D) kts', x: 77, y: 55.9, box: 'asw-spd', display: fmt(ctx.aswSpeed, 2), sourceNav: { target: 'mobo-asw', vectorId: 'result', label: 'MOBO ASW — Resultant Vector' } });
   values.push({ id: 'aswv', label: 'B.1 — Probable error of the average surface wind (ASWv) kts', x: 79, y: 60.0, box: 'aswv', display: fmt(ctx.aswErr, 2) });
   values.push({ id: 'aswdve', label: 'B.2 — Probable error of drift velocity (ASWDVe) kts', x: 79, y: 62.3, box: 'aswdve', display: fmt(ctx.aswdve, 2) });
   return values;
@@ -604,15 +604,15 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     { id: 'lw-dist-spd', label: 'Leeway distance — Leeway speed (knots)', x: 58, y: 56.0, box: 'lw-spd2', display: fmt(ctx.lwSpeedFinal, 2) },
     { id: 'lw-dist-hours', label: 'Leeway distance — (a) hrs', x: 68, y: 56.0, box: 'lw-hours', display: formatHoursShort(hours) },
     { id: 'lw-dist', label: 'Leeway distance (Leeway speed × a hrs) nm', x: 55, y: 56.7, box: 'lw-dist', display: fmt(ctx.lwSpeedFinal ? ctx.lwSpeedFinal * hours : null, 2) },
-    { id: 'distLR', label: 'Distance Left/Right (jarak L–R) nm', x: 32, y: 67.0, box: 'distLR', display: fmt(ctx.distLR, 2) },
-    { id: 'lw-l', label: 'Leeway vector LW (L) — arah (°T)', x: 47, y: 50.1, box: 'lw-l', display: deg(ctx.leewayDivLeft) },
-    { id: 'lw-r', label: 'Leeway vector LW (R) — arah (°T)', x: 61, y: 50.1, box: 'lw-r', display: deg(ctx.leewayDivRight) },
-    { id: 'dl', label: 'Distance (L) nm', x: 45, y: 61.7, box: 'dl', display: fmt(ctx.dL, 2) },
-    { id: 'dr', label: 'Distance (R) nm', x: 74, y: 61.7, box: 'dr', display: fmt(ctx.dR, 2) },
-    { id: 'del', label: 'd(L) → de (L) nm', x: 45, y: 64.6, box: 'del', display: fmt(ctx.deL, 2) },
-    { id: 'der', label: 'd(R) → de (R) nm', x: 74, y: 64.6, box: 'der', display: fmt(ctx.deR, 2) },
+    { id: 'distLR', label: 'Distance Left/Right (jarak L–R) nm', x: 32, y: 67.0, box: 'distLR', display: fmt(ctx.distLR, 2), sourceNav: { target: 'map', vectorId: 'datum-sep', label: 'Peta — Jarak Antar Datum (L–R)' } },
+    { id: 'lw-l', label: 'Leeway vector LW (L) — arah (°T)', x: 47, y: 50.1, box: 'lw-l', display: deg(ctx.leewayDivLeft), sourceNav: { target: 'map', vectorId: 'drift-left', label: 'Peta — Vektor Drift Kiri (L)' } },
+    { id: 'lw-r', label: 'Leeway vector LW (R) — arah (°T)', x: 61, y: 50.1, box: 'lw-r', display: deg(ctx.leewayDivRight), sourceNav: { target: 'map', vectorId: 'drift-right', label: 'Peta — Vektor Drift Kanan (R)' } },
+    { id: 'dl', label: 'Distance (L) nm', x: 45, y: 61.7, box: 'dl', display: fmt(ctx.dL, 2), sourceNav: { target: 'map', vectorId: 'drift-left', label: 'Peta — Vektor Drift Kiri (L)' } },
+    { id: 'dr', label: 'Distance (R) nm', x: 74, y: 61.7, box: 'dr', display: fmt(ctx.dR, 2), sourceNav: { target: 'map', vectorId: 'drift-right', label: 'Peta — Vektor Drift Kanan (R)' } },
+    { id: 'del', label: 'd(L) → de (L) nm', x: 45, y: 64.6, box: 'del', display: fmt(ctx.deL, 2), sourceNav: { target: 'map', vectorId: 'drift-left', label: 'Peta — Vektor Drift Kiri (L)' } },
+    { id: 'der', label: 'd(R) → de (R) nm', x: 74, y: 64.6, box: 'der', display: fmt(ctx.deR, 2), sourceNav: { target: 'map', vectorId: 'drift-right', label: 'Peta — Vektor Drift Kanan (R)' } },
         // Jabarkan rumus De dengan angka (permintaan operator — ruang kotak lega).
-    { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.8, box: 'de', display: ctx.De != null ? `(${fmt(ctx.deL, 2)}+${fmt(ctx.deR, 2)}+${fmt(ctx.distLR, 2)})/2 = ${fmt(ctx.De, 2)}` : '—' },
+    { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.8, box: 'de', display: ctx.De != null ? `(${fmt(ctx.deL, 2)}+${fmt(ctx.deR, 2)}+${fmt(ctx.distLR, 2)})/2 = ${fmt(ctx.De, 2)}` : '—', sourceNav: { target: 'map', vectorId: 'datum-sep', label: 'Peta — Total Drift Error (De)' } },
     { id: 'x-err', label: 'Distress craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 72.9, box: 'x-err', display: fmt(ctx.xErr, 2), request: fixErrorRef('Worksheet 1 — Distress craft error (x) (Table J)', ctx.xErr, `${fmt(ctx.xErr, 2)} NM`) },
     { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 75.7, box: 'y-err', display: fmt(ctx.yErr, 2), request: fixErrorRef('Worksheet 1 — Search craft error (y) (Table J)', ctx.yErr, `${fmt(ctx.yErr, 2)} NM`) },
     // Jabarkan angka di rumus: √(De² + x² + y²) = hasil (permintaan operator).

@@ -145,6 +145,7 @@ interface UPSPlotterProps {
   width?: number;
   height?: number;
   className?: string;
+  highlightVectorId?: string | null;
 }
 
 export default function UPSPlotter({
@@ -165,6 +166,7 @@ export default function UPSPlotter({
   aeroParachuteWindVector,
   aeroParachuteResultVector,
   className = '',
+  highlightVectorId = null,
 }: UPSPlotterProps) {
   // Pusat koordinat = titik tengah posisi yang relevan
   const centerLat = useMemo(() => {
@@ -915,6 +917,7 @@ interface UpsSheetViewProps {
   fit: 'fill' | 'height' | 'auto' | 'explicit';
   /** Ukuran eksplisit (mm) saat fit='explicit' — anti-quirk sizing svg. */
   explicitSizeMm?: { width: number; height: number };
+  highlightVectorId?: string | null;
 }
 
 function UpsSheetView({
@@ -929,6 +932,7 @@ function UpsSheetView({
   fit,
   explicitSizeMm,
   spanNm,
+  highlightVectorId = null,
 }: UpsSheetViewProps) {
   const isPrint = variant === 'print';
   // Cetak selalu memakai skala asli lembar agar sesuai tick cetak VP-OS.
@@ -1189,6 +1193,19 @@ function UpsSheetView({
       <g filter={isPrint ? undefined : `url(#ups-glow-${variant})`}>
         {segPixels.map(({ seg, a, b }) => (
           <g key={seg.key}>
+            {highlightVectorId && seg.key.includes(highlightVectorId) && (
+              <line
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                stroke="#f97316"
+                strokeWidth={seg.width * k + 10}
+                strokeLinecap="round"
+                opacity={0.85}
+                className="animate-pulse"
+              />
+            )}
             {seg.halo && (
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ffffff" strokeWidth={seg.width * k + 4} opacity={0.9} />
             )}

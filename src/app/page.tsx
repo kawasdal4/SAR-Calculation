@@ -3529,16 +3529,13 @@ export default function Home() {
   }), [lkp, isLkpSet, datumResults, searchResults, asw, awa, ws2TrackSpacing, ws3TrackSpacing, ws8TrackSpacing, patternLandHeight, patternType, patternOrientationText, patternEnvironment, patternWorksheetSource, trackLineLengthText, worksheet1Fs, assets]);
 
   const [blinkSource, setBlinkSource] = useState<{ target: string; vectorId: string; ts: number } | null>(null);
-  useEffect(() => {
-    if (!blinkSource) return;
-    const t = window.setTimeout(() => setBlinkSource(null), 4500);
-    return () => window.clearTimeout(t);
-  }, [blinkSource]);
 
   const handleNavigateSource = useCallback((req: SourceNavRequest) => {
     setBlinkSource({ target: req.target, vectorId: req.vectorId, ts: Date.now() });
-    if (req.target === 'map' || req.target === 'ups') {
+    if (req.target === 'map') {
       setActiveTab('peta-ups');
+    } else if (req.target === 'ups') {
+      setActiveTab('ups');
     } else if (req.target === 'mobo-awa') {
       setActiveTab('awa');
       window.setTimeout(() => {
@@ -4226,6 +4223,7 @@ export default function Home() {
               )}
               <UPSPlotter
                 key={`ups-${caseVersion}`}
+                highlightVectorId={blinkSource?.target === 'ups' ? blinkSource.vectorId : null}
                 lkp={lkp}
                 aeroIncidentPos={aeroResults?.positionValid ? aeroResults.incidentPos : undefined}
                 aeroEndGlidePos={aeroResults?.positionValid && aeroResults.aircraftActive ? aeroResults.aircraftEndGlidePos : undefined}
