@@ -4185,10 +4185,11 @@ export default function Home() {
                 docId="adw"
                 values={buildAdwOverlays({
                   caseTitle: aeroInputs?.caseTitle,
-                  caseNumber: aeroInputs?.caseNumber,
+                  // Default "01" (editable di worksheet interaktif ADW).
+                  caseNumber: aeroInputs?.caseNumber || '01',
                   date: aeroInputs?.date,
                   plannerName: aeroInputs?.plannerName || userName || undefined,
-                  datumNumber: undefined,
+                  datumNumber: aeroInputs?.datumNumber || '01',
                   searchPlan: searchPlanCase,
                   searchObject: aeroInputs?.searchObject,
                   incidentTime: aeroInputs?.incidentTime,

@@ -469,3 +469,43 @@ Object.assign(AUS_SAR_BOXES['est-mar']!, {
   'note-a': { x0: 170.0, x1: 565.0, y: 326.7 },
   'note-area': { x0: 170.0, x1: 565.0, y: 296.7 },
 });
+
+// ---------------------------------------------------------------------------
+// TAMBAHAN MANUAL (2) — lembar AWA (K-10) / ADW (K-6) / ASW (K-19):
+//  - Huruf Search plan A/B/C per lembar (dilingkari overlay, circle-only;
+//    kalibrasi pdftotext -bbox; ASW huruf 'A' digabung kata 'plan' di PDF
+//    → diperkirakan 7pt setelah x517 — diverifikasi visual).
+//  - ADW: sel tanggal A.1 & B.13 (di KANAN huruf Z tercetak — sel waktu di
+//    kiri Z, tanggal di kanan Z); pembulatan menit B.7 (ruang kosong kanan);
+//    huruf hemisfer N/S & W/E baris A.2 dan B.14 (yang sesuai dilingkari).
+// ---------------------------------------------------------------------------
+Object.assign(AUS_SAR_BOXES['awa']!, {
+  'plan-a': { x0: 487.0, x1: 499.0, y: 731.9 },
+  'plan-b': { x0: 498.0, x1: 508.5, y: 731.9 },
+  'plan-c': { x0: 507.0, x1: 518.5, y: 731.9 },
+});
+Object.assign(AUS_SAR_BOXES['asw']!, {
+  'plan-a': { x0: 518.5, x1: 528.5, y: 719.1 },
+  'plan-b': { x0: 528.5, x1: 538.0, y: 719.1 },
+  'plan-c': { x0: 538.0, x1: 548.0, y: 719.1 },
+});
+Object.assign(AUS_SAR_BOXES['adw']!, {
+  'plan-a': { x0: 487.0, x1: 499.0, y: 722.2 },
+  'plan-b': { x0: 498.0, x1: 508.5, y: 722.2 },
+  'plan-c': { x0: 508.0, x1: 518.5, y: 722.2 },
+  // Sel tanggal — kanan huruf Z tercetak (A.1 Z x417-423; B.13 Z x422-429).
+  'A-date': { x0: 430.0, x1: 550.0, y: 637.2 },
+  'B-enddate': { x0: 435.0, x1: 550.0, y: 185.2 },
+  // B.7 pembulatan menit — ruang kosong kanan unit 'min' (x527-544).
+  'B-td-round': { x0: 548.0, x1: 615.0, y: 370.2 },
+  // Hemisfer A.2: N/S x417-433, W/E x525-543 (huruf kedua = S / E).
+  'hemi-lat-n': { x0: 415.0, x1: 425.0, y: 614.7 },
+  'hemi-lat-s': { x0: 425.0, x1: 436.0, y: 614.7 },
+  'hemi-lng-w': { x0: 522.0, x1: 534.0, y: 614.7 },
+  'hemi-lng-e': { x0: 534.0, x1: 545.0, y: 614.7 },
+  // Hemisfer B.14: N/S x416-433, W/E x527-545 (baris B-endll, y≈113.2).
+  'hemi-lat-n2': { x0: 414.0, x1: 425.0, y: 113.2 },
+  'hemi-lat-s2': { x0: 425.0, x1: 436.0, y: 113.2 },
+  'hemi-lng-w2': { x0: 524.0, x1: 535.0, y: 113.2 },
+  'hemi-lng-e2': { x0: 535.0, x1: 546.0, y: 113.2 },
+});

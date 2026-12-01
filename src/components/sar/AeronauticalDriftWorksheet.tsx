@@ -247,6 +247,8 @@ export default function AeronauticalDriftWorksheet({
     // EDITABLE; initialState (ekstraksi AI/kasus tersimpan) menimpa di bawah.
     caseTitle: 'PK-TAL Rusak Mesin',
     caseNumber: '01',
+    // Nomor datum — default "01", editable (header lembar ADW).
+    datumNumber: '01',
     // Tanggal worksheet diisi — default tanggal hari ini (format "19 Nov 2026").
     date: worksheetFilledDate(),
     plannerName: '-',
@@ -540,10 +542,11 @@ export default function AeronauticalDriftWorksheet({
               <span className="font-medium text-slate-700 shrink-0">Datum number</span>
               <input
                 type="text"
-                defaultValue="0"
+                value={formData.datumNumber ?? '01'}
                 suppressHydrationWarning
                 spellCheck={false}
                 data-ms-editor="true"
+                onChange={(e) => updateField('datumNumber', e.target.value)}
                 className="w-full font-bold text-blue-900 font-mono border-b border-dotted border-slate-700 bg-transparent px-1 focus:outline-none text-center"
               />
             </div>

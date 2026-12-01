@@ -13,6 +13,8 @@ export type EastWest = 'E' | 'W';
 export interface AeroDriftInput {
   caseTitle: string;
   caseNumber: string;
+  /** Nomor datum pada header lembar ADW (default "01", editable). */
+  datumNumber?: string;
   date: string;
   plannerName: string;
   searchObject: string;

@@ -228,6 +228,21 @@ export function worksheetFilledDate(): string {
 /** Uji/debug: reset cache tanggal isian. */
 export function resetWorksheetFilledDate(): void { _wsFilledDate = null; }
 
+/** Huruf Search plan dipilih (default A) — overlay MENGELILINGI huruf
+ *  tercetak pada lembar (circle-only, tanpa teks; pilihan editable via
+ *  tombol A/B/C pada worksheet interaktif yang tersinkron AWA/ADW/ASW). */
+function planOverlay(sheet: string, chosen?: string): WorksheetOverlayValue {
+  const plan = (chosen ?? 'A').toString().trim().toUpperCase().charAt(0);
+  const key = plan === 'B' ? 'b' : plan === 'C' ? 'c' : 'a';
+  return {
+    id: `${sheet}-hdr-plan`,
+    label: `Search plan (circle one) — ${key.toUpperCase()}`,
+    box: `plan-${key}`,
+    display: '',
+    circle: true,
+  };
+}
+
 function headerOverlays(sheet: string, h: WsHeaderCtx): WorksheetOverlayValue[] {
   return [
     { id: `${sheet}-hdr-title`, label: 'Case title', box: 'hdr-title', display: txt(h.caseTitle) },
@@ -235,7 +250,7 @@ function headerOverlays(sheet: string, h: WsHeaderCtx): WorksheetOverlayValue[] 
     { id: `${sheet}-hdr-date`, label: 'Date', box: 'hdr-date', display: txt(h.date) },
     { id: `${sheet}-hdr-planner`, label: 'Planner’s name', box: 'hdr-planner', display: txt(h.plannerName) },
     { id: `${sheet}-hdr-datum`, label: 'Datum number', box: 'hdr-datum', display: txt(h.datumNumber) },
-    { id: `${sheet}-hdr-plan`, label: 'Search plan (circle one: A/B/C)', box: 'hdr-plan', display: txt(h.searchPlan) },
+    planOverlay(sheet, h.searchPlan),
   ];
 }
 
@@ -381,6 +396,16 @@ export interface AdwOverlayCtx extends WsHeaderCtx {
   parachute?: AdwOverlayCtx['aircraft'];
 }
 
+/** "1115.0900" (Basarnas MMDD.HHMM, Z) → waktu "0900" tanpa zona + tanggal
+ *  "15 NOV" — sel A.1/B.13: sel di KIRI huruf Z = waktu, sel di KANAN Z =
+ *  tanggal. Bukan format Basarnas → null (fallback: tampil apa adanya). */
+function splitBasarnasDateTime(v?: string | null): { time: string; date: string } | null {
+  const m = /^(\d{2})(\d{2})\.(\d{2})(\d{2})/.exec((v ?? '').trim());
+  if (!m) return null;
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+  return { time: `${m[3]}${m[4]}`, date: `${m[2]} ${months[Number(m[1]) - 1] ?? ''}`.trim() };
+}
+
 /**
  * Worksheet K-6 punya SATU bagian B yang dipakai DUA kali — sekali untuk
  * aircraft glide, sekali lagi untuk parachute glide (petunjuk tercetak di
@@ -399,6 +424,9 @@ function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircra
     { id: `${side}-tas`, label: `${s} — B.5 Glide true air speed (TASg) kts`, box: 'B-tas', display: fmt(tas, 1), secondary },
     { id: `${side}-rod`, label: `${s} — B.6 Rate of descent (rate) ft/min`, box: 'B-rod', display: fmt(d.rateOfDescent, 0), secondary },
     { id: `${side}-td`, label: `${s} — B.7 Time of descent (td = Alt Loss / rate) min`, box: 'B-td', display: fmt(d.timeOfDescentMin, 1), secondary },
+    // Pembulatan B.7 (aturan pecahan ≥ 0,5 naik, < 0,5 turun) — ruang kosong
+    // di kanan unit 'min' pada lembar; dipakai penjumlahan B.13.
+    { id: `${side}-td-round`, label: `${s} — B.7 pembulatan menit (half-up)`, box: 'B-td-round', display: d.timeOfDescentMin && d.timeOfDescentMin > 0 ? String(Math.floor(d.timeOfDescentMin + 0.5)) : '', secondary },
     // vectorId = key segmen UPSPlotter ('air-glide'|'para-glide', dst.) —
     // klik overlay diarahkan ke vektor UPS yang bersangkutan (blink orange).
     { id: `${side}-dg`, label: `${s} — B.8 Glide true distance (dg = TASg × td/60) NM`, box: 'B-dg', display: fmt(d.glideDistanceNm, 1), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-glide`, label: `UPS — ${s} Glide Vector (dg)` } },
@@ -409,9 +437,17 @@ function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircra
     { id: `${side}-dw-nm`, label: `${s} — B.11 dw = td × AWA/60 NM`, box: 'B-dw-nm', display: fmt(d.windDisplacementNm, 1), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-wind`, label: `UPS — ${s} Wind Vector (dw)` } },
     { id: `${side}-ag-dir`, label: `${s} — B.12 Aircraft/parachute glide displacement (ag) — arah °T`, box: 'B-ag-dir', display: deg(d.displacementDir), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-result`, label: `UPS — ${s} Ground Track (ag)` } },
     { id: `${side}-ag-nm`, label: `${s} — B.12 ag = vector sum of dg and dw NM`, box: 'B-ag-nm', display: fmt(d.displacementNm, 1), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-result`, label: `UPS — ${s} Ground Track (ag)` } },
-    { id: `${side}-endll`, label: `${s} — B.14 Latitude at end of glide`, box: 'B-endll', display: d.landingPos ? d.landingPos.lat.toFixed(4) : '—', secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-result`, label: `UPS — ${s} Landing Position` } },
-    { id: `${side}-endll-lng`, label: `${s} — B.14 Longitude at end of glide`, box: 'B-endll-lng', display: d.landingPos ? d.landingPos.lng.toFixed(4) : '—', secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-result`, label: `UPS — ${s} Landing Position` } },
+    { id: `${side}-endll`, label: `${s} — B.14 Latitude at end of glide (DMS)`, box: 'B-endll', display: d.landingPos ? formatDMS(d.landingPos.lat, false) : '—', secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-result`, label: `UPS — ${s} Landing Position` } },
+    { id: `${side}-endll-lng`, label: `${s} — B.14 Longitude at end of glide (DMS)`, box: 'B-endll-lng', display: d.landingPos ? formatDMS(d.landingPos.lng, true) : '—', secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-result`, label: `UPS — ${s} Landing Position` } },
   ];
+  // B.14 — lingkari huruf hemisfer tercetak (N/S dan W/E) sesuai tanda
+  // koordinat akhir glide.
+  if (d.landingPos) {
+    v.push(
+      { id: `${side}-hemi-lat`, label: `${s} — B.14 hemisfer lintang (${d.landingPos.lat < 0 ? 'S' : 'N'})`, box: d.landingPos.lat < 0 ? 'hemi-lat-s2' : 'hemi-lat-n2', display: '', circle: true, secondary },
+      { id: `${side}-hemi-lng`, label: `${s} — B.14 hemisfer bujur (${d.landingPos.lng >= 0 ? 'E' : 'W'})`, box: d.landingPos.lng >= 0 ? 'hemi-lng-e2' : 'hemi-lng-w2', display: '', circle: true, secondary },
+    );
+  }
   return v;
 }
 
@@ -421,11 +457,22 @@ export function buildAdwOverlays(ctx: AdwOverlayCtx): WorksheetOverlayValue[] {
   const ac = ctx.aircraft ?? null;
   const ch = ctx.parachute ?? null;
   const pos = ac?.incidentPos ?? ch?.incidentPos ?? null;
-  values.push({ id: 'a-datetime', label: 'A.1 — Date/time Z (estimated incident/bailout)', box: 'A-datetime', display: txt(ctx.incidentTime) });
-  values.push({ id: 'b-endtime', label: 'B.13 — Date/time at end of glide (A.1 + Σ B.7)', box: 'B-endtime', display: txt(ctx.endOfGlideTime) });
+  // A.1 — Basarnas MMDD.HHMM Z: sel sebelum huruf Z tercetak = WAKTU saja
+  // (tanpa zona), sel sesudah Z = TANGGAL saja (tanpa waktu).
+  const aDt = splitBasarnasDateTime(ctx.incidentTime);
+  values.push({ id: 'a-time', label: 'A.1 — Time (Z) — waktu insiden/bailout tanpa zona', box: 'A-datetime', display: aDt?.time ?? '' });
+  values.push({ id: 'a-date', label: 'A.1 — Date — tanggal insiden/bailout tanpa waktu', box: 'A-date', display: aDt?.date ?? '' });
+  // B.13 — kondisi sama dengan A.1: waktu di sel kiri Z, tanggal di kanan Z.
+  const bDt = splitBasarnasDateTime(ctx.endOfGlideTime);
+  values.push({ id: 'b-endtime', label: 'B.13 — Time (Z) at end of glide (A.1 + Σ B.7)', box: 'B-endtime', display: bDt?.time ?? '' });
+  values.push({ id: 'b-enddate', label: 'B.13 — Date at end of glide', box: 'B-enddate', display: bDt?.date ?? '' });
   if (pos) {
-    values.push({ id: 'incident-ll', label: 'A.2 — Latitude (incident/bailout position)', x: 58, y: 31, box: 'incident-ll', display: pos.lat.toFixed(4) });
-    values.push({ id: 'incident-ll-lng', label: 'A.2 — Longitude (incident/bailout position)', x: 66, y: 31, box: 'incident-ll-lng', display: pos.lng.toFixed(4) });
+    // A.2 — koordinat DMS (derajat, menit, detik) + lingkari huruf hemisfer
+    // tercetak: S bila lintang selatan, E bila bujur timur.
+    values.push({ id: 'incident-ll', label: 'A.2 — Latitude (DMS)', x: 58, y: 31, box: 'incident-ll', display: formatDMS(pos.lat, false) });
+    values.push({ id: 'incident-ll-lng', label: 'A.2 — Longitude (DMS)', x: 66, y: 31, box: 'incident-ll-lng', display: formatDMS(pos.lng, true) });
+    values.push({ id: 'hemi-lat', label: `A.2 — hemisfer lintang (${pos.lat < 0 ? 'S' : 'N'})`, box: pos.lat < 0 ? 'hemi-lat-s' : 'hemi-lat-n', display: '', circle: true });
+    values.push({ id: 'hemi-lng', label: `A.2 — hemisfer bujur (${pos.lng >= 0 ? 'E' : 'W'})`, box: pos.lng >= 0 ? 'hemi-lng-e' : 'hemi-lng-w', display: '', circle: true });
   }
   // Bagian B — aircraft dulu, lalu parachute (entri kedua, kotak sama)
   if (ac) values.push(...adwSideOverlays('AC', ac, false));
