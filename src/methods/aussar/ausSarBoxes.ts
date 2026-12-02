@@ -174,7 +174,14 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     'hdr-planner': { x0: 142.1, x1: 323.7, y: 721.7 },
     'hdr-datum': { x0: 397.3, x1: 431.7, y: 721.7 },
     'hdr-plan': { x0: 518.7, x1: 553.6, y: 721.7 },
-    'hdr-object': { x0: 135.2, x1: 323.7, y: 688.7 },
+    // Permintaan operator: blank garis bawah Search object cuma sampai 323.7,
+    // tapi space di kanannya kosong (pdfplumber: label 'Search object'
+    // 71.7–132.2, TIDAK ada teks/garis lain di band y=688) — kotak DIPERLUAS
+    // sampai tepi kanan tabel header (553.6, sejajar hdr-date) walau tanpa
+    // garis bawah, supaya font Search object tidak terlalu kecil. RATA KIRI
+    // (align 'start') agar nilai tetap menempel labelnya, bukan melayang
+    // di tengah blank lebar.
+    'hdr-object': { x0: 135.2, x1: 553.6, y: 688.7, align: 'start' },
     'A-datetime': { x0: 341.7, x1: 411.7, y: 637.2 },
     'incident-ll': { x0: 341.7, x1: 411.7, y: 614.7 },
     'incident-ll-lng': { x0: 451.7, x1: 521.7, y: 614.7 },
@@ -311,8 +318,11 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     // 'Search Object' 358.2–415.4, titik 417.9–500.1. Kotak overlay = area
     // KOSONG antara ujung label dan label berikutnya (gap ±3 pt) — isi tak
     // lagi menabrak teks template (keluhan operator: overlay nabrak label).
-    'hdr-platform': { x0: 85.0, x1: 177.0, y: 711.0 },
-    'hdr-tas': { x0: 270.0, x1: 353.0, y: 711.0 },
+    // RATA KIRI (align 'start'): nilai mulai tepat setelah labelnya — platform
+    // (blank 84.6–161.6) & TAS (blank 268.6–298.1) sehingga isian pendek
+    // (mis. '90 knots') tetap menempel label, bukan melayang di tengah blank.
+    'hdr-platform': { x0: 85.0, x1: 177.0, y: 711.0, align: 'start' },
+    'hdr-tas': { x0: 270.0, x1: 353.0, y: 711.0, align: 'start' },
     // RATA KIRI (align 'start'): nilai mulai tepat setelah label 'Search
     // Object' (berakhir 415.4) — bukan di tengah blank 419–545 yang jauh.
     'hdr-object': { x0: 419.0, x1: 545.0, y: 711.0, align: 'start' },
@@ -415,11 +425,13 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     // label 'Search Object' 233.3–290.5, titik 293.0–375.5. Kotak DILEBARKAN
     // ke blank penuh di kanannya (keluhan operator: font platform kecil
     // padahal ruang kosong) — 'Kapal SAR KN SAR Drupada' kini muat utuh.
-    'hdr-platform': { x0: 82.0, x1: 228.0, y: 701.2, yt: 709.5 },
     // RATA KIRI (align 'start'): nilai Search Object mulai tepat setelah
     // labelnya (berakhir 290.5) — sebelumnya rata tengah blank 294–510
     // sehingga nilai 'melayang' jauh di kanan (keluhan operator).
     'hdr-object': { x0: 294.0, x1: 510.0, y: 701.2, yt: 709.5, align: 'start' },
+    // Platform juga rata kiri: blank titik-titik 81.4–158.4 — nilai pendek
+    // (mis. 'SRU 1') tetap menempel label, bukan melayang di kanan blank.
+    'hdr-platform': { x0: 82.0, x1: 228.0, y: 701.2, yt: 709.5, align: 'start' },
     'hdr-visibility': { x0: 73.0, x1: 111.0, y: 680.3 },
     // Angin: blank ganda "Wind ..... / ..... Kts" (hal. 5: arah titik 202.2–229.8,
     // laju titik 232.3–259.8, 'Kts' mulai 262.3) — dilebarkan agar '055°' muat.

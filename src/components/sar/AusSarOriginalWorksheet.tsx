@@ -65,6 +65,13 @@ import {
   helveticaBoldTextWidth,
 } from '@/methods/iamsar/forms/styleGuide';
 import { cn } from '@/lib/utils';
+import {
+  isHeaderPerBoxSheet,
+  isHeaderUniformSheet,
+  overlayItemFontSize,
+  overlayUniformSizes,
+  type OverlayFontItem,
+} from '@/methods/aussar/overlayFontSizing';
 
 interface Props {
   docId: AusSarWsDocId;
@@ -105,6 +112,9 @@ interface LaidItem {
   empty: boolean;
   /** true = turun di bawah FILL_FONT_NORMAL agar muat — TIDAK menyeret ukuran seragam. */
   subMin: boolean;
+  /** Anggota GRUP HEADER AWA/ADW/ASW (kunci 'hdr-*') — seragam antar header,
+   *  terpisah dari ukuran isian tabel (permintaan operator). */
+  headerGroup?: boolean;
 }
 
 /** Lebar maksimum teks dalam kotak (aturan B.5 — margin kanan-kiri kecil). */
@@ -170,9 +180,11 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
   // FILL_FONT_SIZE dan hanya mengecil bila lebar teks melampaui kotak).
   // PASS 2 — entri kedua (ADW parachute): digambar lebih kecil DI BAWAH
   // entri utama pada kotak yang sama (lembar K-6 dipakai dua kali).
-  const { items, uniformSize } = useMemo(() => {
+  const { items, uniformSize, headerUniformSize } = useMemo(() => {
     const laid: LaidItem[] = [];
     const secondaryOf = new Map<string, WorksheetOverlayValue>();
+    const headerUniformSheet = isHeaderUniformSheet(docId);
+    const headerPerBoxSheet = isHeaderPerBoxSheet(docId);
     if (def) {
       const sheetBoxes = AUS_SAR_BOXES[docId] ?? {};
       for (const v of values) {
@@ -213,7 +225,11 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
           // ws2/ws3/ws8: SEMUA field HEADER (hdr-*) juga fit per kotak — permintaan
           // operator: header tidak diseragamkan mengikuti isian tabel.
           maxFit: (docId === 'ws1' && WS1_MAX_FIT_BOXES.has(v.box ?? v.id))
-            || ((docId === 'ws2' || docId === 'ws3' || docId === 'ws8') && (v.box ?? v.id).startsWith('hdr-')),
+            || (headerPerBoxSheet && (v.box ?? v.id).startsWith('hdr-')),
+          // awa/adw/asw: header grup TERSEDIRI — fit maksimal per kotak dulu,
+          // lalu diseragamkan pada fit terkecil ANTAR HEADER (tidak tersedot
+          // ukuran terkecil isian tabel di bawah header — permintaan operator).
+          headerGroup: headerUniformSheet && (v.box ?? v.id).startsWith('hdr-'),
         });
       }
     }
@@ -225,13 +241,20 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
     // isian awal — target/LKP/time/hours yang MAKSIMAL per kotak) diikutkan
     // memilih ukuran — satu ukuran dipilih dari hasil fit terkecil seluruh
     // isian lainnya dan diseragamkan.
-    const normal = laid.filter(
-      (it) => !it.empty && !it.maxFit && (docId === 'ws1' || !it.subMin),
-    );
+    // PENGECUALIAN awa/adw/asw: grup header diseragamkan terpisah (lihat
+    // overlayFontSizing.ts) — isian tabel tidak ikut dikecilkan oleh header.
     const capSize = docId === 'ws1' ? WS1_FILL_FONT_MAX : FILL_FONT_SIZE;
-    const uniform = normal.length
-      ? Math.min(capSize, Math.min(...normal.map((it) => it.fitSize)))
-      : capSize;
+    const fontItems: OverlayFontItem[] = laid.map((it) => ({
+      empty: it.empty,
+      fitSize: it.fitSize,
+      subMin: it.subMin,
+      maxFit: it.maxFit === true,
+      headerGroup: it.headerGroup === true,
+    }));
+    const { uniformSize: uniform, headerUniformSize: headerUniform } = overlayUniformSizes(
+      fontItems,
+      { capSize, headerUniform: headerUniformSheet, includeSubMin: docId === 'ws1' },
+    );
     for (const [boxKey, sec] of secondaryOf) {
       const secBox = AUS_SAR_BOXES[docId]?.[boxKey];
       const prim = secBox
@@ -248,7 +271,7 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
         prim.label2 = sec.label;
       }
     }
-    return { items: laid, uniformSize: uniform };
+    return { items: laid, uniformSize: uniform, headerUniformSize: headerUniform };
   }, [def, docId, values, pageSize.h]);
 
   // ukur lebar kontainer → skala fit (debounce 150 ms seperti IAMSAR)
@@ -345,7 +368,9 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
           <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700 border border-sky-200">
             {docId === 'ws2' || docId === 'ws3' || docId === 'ws8'
               ? `font isian tabel: ${uniformSize.toFixed(2)} pt (seragam) · header fit per kotak`
-              : `font overlay tab ini: ${uniformSize.toFixed(2)} pt (seragam, acuan fit terkecil)`}
+              : docId === 'awa' || docId === 'adw' || docId === 'asw'
+                ? `font isian: ${uniformSize.toFixed(2)} pt · header: ${headerUniformSize.toFixed(2)} pt (seragam antar header, terpisah dari isian)`
+                : `font overlay tab ini: ${uniformSize.toFixed(2)} pt (seragam, acuan fit terkecil)`}
           </span>
           </div>
           <button
@@ -483,11 +508,11 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
                   const clickable = Boolean(it.request || it.sourceNav || (it.circle && onCircleToggle));
                   // ws1: 4 isian awal pakai fit maksimal kotaknya; isian lain
                   // memakai ukuran seragam (tanpa pengecualian sub-min).
-                  const primarySize = it.maxFit
-                    ? it.fitSize
-                    : docId === 'ws1' || !it.subMin
-                      ? uniformSize
-                      : it.fitSize;
+                  const primarySize = overlayItemFontSize(
+                    { fitSize: it.fitSize, subMin: it.subMin, maxFit: it.maxFit === true, headerGroup: it.headerGroup === true },
+                    { uniformSize, headerUniformSize },
+                    { isWs1: docId === 'ws1' },
+                  );
                   const secondarySize = Math.max(FILL_FONT_ABS_MIN, primarySize * 0.62);
                   // Band tengah (kotak ber-`yt`): baseline = tengah band + 0.35×size
                   // (optikal) — teks persis di tengah vertikal baris tabel.
@@ -587,7 +612,9 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
         isian terkalibrasi — gaya IAMSAR: teks Helvetica-Bold rata tengah, tanpa border. Ukuran
         font overlay tiap tab <span className="font-bold">diseragamkan di dalam tab</span> dari
         ukuran fit terkecil seluruh nilai (kecuali header Worksheet 2/3/8 — tiap
-        isian header fit maksimal pada kotaknya sendiri). Nilai{' '}
+        isian header fit maksimal pada kotaknya sendiri; header AWA/ADW/ASW —
+        fit maksimal per kotak lalu diseragamkan pada fit terkecil ANTAR HEADER,
+        terpisah dari ukuran isian tabel). Nilai{' '}
         <span className="font-bold text-indigo-700">biru</span> = bersumber tabel/kurva appendix —
         klik untuk membuka panel verifikasi di Manual SAR AUS (POD membuka Figure I-12 dengan
         titik pulse oranye); <span className="font-bold text-slate-700">biru tua</span> = input /
