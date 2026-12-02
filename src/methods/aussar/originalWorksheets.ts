@@ -23,6 +23,7 @@ import {
   computeW8Row,
   W2_TARGET_OPTIONS,
   W2_VISIBILITY_LABELS,
+  W8_TARGET_OPTIONS,
   type SearchNumber,
   type W2Target,
   type W8Target,
@@ -703,14 +704,53 @@ const W2_COL_X = [36, 49, 61, 75];
 const W8_COL_X = [38, 54, 68];
 const W8_EYES = ['8', '14', 'MERSHIP'] as const;
 
+// ---------------------------------------------------------------------------
+// Header Search Platform — format 'jenis SRU<spasi>Call Sign' (permintaan
+// operator, mis. 'Helikopter HR-3604'). Jenis dari aset terikat lembar
+// (assetType) atau enum platform worksheet; call sign dari nama aset /
+// sruName lembar (isian AI Asisten juga lewat jalur ini).
+// ---------------------------------------------------------------------------
+
+const SRU_JENIS_LABELS: Record<string, string> = {
+  helicopter: 'Helikopter',
+  'fixed-wing-aircraft': 'Pesawat fixed wing',
+  'fixed-wing': 'Pesawat fixed wing',
+  'rescue-vessel': 'Kapal SAR',
+  'patrol-boat': 'Kapal patroli',
+  rib: 'RIB',
+  'sea-rider': 'Sea Rider',
+};
+
+/** Gabungkan jenis SRU + call sign menjadi satu teks header (boleh kosong). */
+export function composeSruPlatformDisplay(assetType?: string, sruName?: string, platform?: string): string {
+  const jenis = SRU_JENIS_LABELS[assetType ?? ''] ?? SRU_JENIS_LABELS[platform ?? ''] ?? null;
+  const callsign = (sruName ?? '').trim();
+  if (jenis && callsign) return `${jenis} ${callsign}`;
+  return jenis ?? (callsign || '');
+}
+
+/** Arah angin header 3 digit (055) — kosong bila tidak ada. */
+function windDirHeaderText(dir?: number): string {
+  if (dir == null || !(dir > 0)) return '';
+  return `${Math.round(dir)}`.padStart(3, '0');
+}
+
 export interface Ws2OverlayCtx {
   platform?: 'fixed-wing' | 'helicopter' | '';
   tasKts?: number;
   target?: W2Target | '';
   targetLabel?: string | null;
+  /** Call sign / nama SRU pemilik lembar (header 'jenis + call sign'). */
+  sruName?: string;
+  /** Tipe aset terikat lembar ('helicopter' | 'fixed-wing-aircraft' | ...). */
+  assetType?: string;
   visibilityIndex?: number;
   windKts?: number;
+  /** Arah angin ASW (°T, DARI) — fallback header Wind bila angin kasus kosong. */
+  windDirFrom?: number;
   caseWindKts?: number;
+  /** Arah angin KASUS (°T, DARI) — sumber utama header Wind WS2 (soal AI Asisten). */
+  caseWindDirFrom?: number;
   caseWaveHeightM?: number;
   fatigue?: 'Yes' | 'No' | '';
   searchNumber?: SearchNumber | 0;
@@ -847,15 +887,23 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
     push(specs[8], ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
     push(specs[9], number(row.T, 1));
   });
-  // Header worksheet 2 — kotak titik-titik terkalibrasi pada lembar asli
-  const platformLabel = ctx.platform === 'helicopter' ? 'Helicopter' : ctx.platform === 'fixed-wing' ? 'Fixed-wing aircraft' : null;
+  // Header worksheet 2 — kotak titik-titik terkalibrasi pada lembar asli.
+  // Search Platform: format 'jenis SRU + Call Sign' (mis. 'Helikopter HR-3604').
+  const platformDisplay = composeSruPlatformDisplay(ctx.assetType, ctx.sruName, ctx.platform);
   const targetMeta = ctx.target ? W2_TARGET_OPTIONS.find((t) => t.id === ctx.target) : undefined;
   const visLabel = ctx.visibilityIndex != null && ctx.visibilityIndex >= 0 ? W2_VISIBILITY_LABELS[ctx.visibilityIndex] : null;
-  values.push({ id: 'hdr-platform', label: 'Search Platform', x: 20, y: 16.4, box: 'hdr-platform', display: platformLabel ?? '' });
-  values.push({ id: 'hdr-tas', label: 'Search Platform TAS (kts)', x: 42, y: 14.6, box: 'hdr-tas', display: ctx.tasKts ? `${ctx.tasKts}` : '' });
+  // Header Wind WS2 = angin SOAL KASUS yang di-upload AI Asisten
+  // (caseWindDirFrom/caseWindKts — permintaan operator, contoh kasus PK-TAL);
+  // fallback angin ASW bila kasus tidak mengisi angin.
+  const hasCaseWind = (ctx.caseWindKts ?? 0) > 0;
+  const windDir = hasCaseWind ? ctx.caseWindDirFrom : ctx.windDirFrom;
+  const windSpeed = hasCaseWind ? ctx.caseWindKts : ctx.windKts;
+  values.push({ id: 'hdr-platform', label: 'Search Platform', x: 20, y: 16.4, box: 'hdr-platform', display: platformDisplay });
+  values.push({ id: 'hdr-tas', label: 'Search Platform TAS', x: 42, y: 14.6, box: 'hdr-tas', display: ctx.tasKts ? `${ctx.tasKts} knots` : '' });
   values.push({ id: 'hdr-object', label: 'Search Object', x: 80, y: 16.4, box: 'hdr-object', display: targetMeta?.label ?? '' });
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM)', x: 16, y: 20.2, box: 'hdr-visibility', display: visLabel ?? '' });
-  values.push({ id: 'hdr-wind', label: 'Wind (kts)', x: 33, y: 20.2, box: 'hdr-wind', display: ctx.windKts ? `${Math.round(ctx.windKts)}` : '' });
+  values.push({ id: 'hdr-wind-dir', label: `Wind — arah (°T) ${hasCaseWind ? 'dari soal kasus' : 'dari ASW (fallback)'}`, x: 33, y: 20.2, box: 'hdr-wind-dir', display: windDirHeaderText(windDir) });
+  values.push({ id: 'hdr-wind', label: `Wind — laju (kts) ${hasCaseWind ? 'dari soal kasus' : 'dari ASW (fallback)'}`, x: 38, y: 20.2, box: 'hdr-wind', display: windSpeed ? `${Math.round(windSpeed)}` : '' });
   values.push({ id: 'hdr-hours', label: 'Total Search Hours Available at 120 KTS (V)', x: 40, y: 59.8, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 66, y: 7.4, box: 'hdr-planner', display: txt(ctx.plannerName) });
   values.push({ id: 'hdr-date', label: 'Date', x: 60, y: 10.0, box: 'hdr-date', display: txt(ctx.date) });
@@ -1013,8 +1061,16 @@ export interface Ws8OverlayCtx {
   target?: W8Target | '';
   eyeHeight?: '8' | '14' | 'MERSHIP' | '';
   visibilityKm?: string;
+  /** Call sign / nama SRU kapal pemilik lembar (header 'jenis + call sign'). */
+  sruName?: string;
+  /** Tipe aset terikat lembar ('rescue-vessel' | 'patrol-boat' | 'rib' | 'sea-rider'). */
+  assetType?: string;
   windKts?: number;
+  /** Arah angin hasil ASW (°T, DARI) — sumber utama header Wind WS8. */
+  windDirFrom?: number;
   caseWindKts?: number;
+  /** Arah angin kasus (°T, DARI) — fallback header bila ASW kosong. */
+  caseWindDirFrom?: number;
   caseWaveHeightM?: number;
   fatigue?: 'Yes' | 'No' | '';
   searchNumber?: SearchNumber | 0;
@@ -1079,7 +1135,19 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
     push('a', 'Search Area A (SQ NM) — dari Worksheet 1', Y.a, ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
     push('t', 'Search Hours (T) Required', Y.t, number(row.T, 1));
   });
-  values.push({ id: 'hdr-wind', label: 'Wind (kts) — header lembar', x: 44, y: 18.2, box: 'hdr-wind', display: ctx.windKts || ctx.caseWindKts ? `${Math.round(ctx.windKts || ctx.caseWindKts || 0)}` : '' });
+  // Header worksheet 8 — Search Platform 'jenis + call sign' (mekanisme sama
+  // dengan WS2), Search Object = label terbaca dari W8_TARGET_OPTIONS (mekanisme
+  // targetMeta WS2 — ikut pilihan kartu AI Asisten), Wind = HASIL ASW
+  // (arah + laju; fallback angin kasus bila ASW belum dihitung).
+  const platformDisplay = composeSruPlatformDisplay(ctx.assetType, ctx.sruName);
+  const objectLabel = ctx.target ? (W8_TARGET_OPTIONS.find((t) => t.id === ctx.target)?.label ?? ctx.target) : '';
+  const hasAswWind = (ctx.windKts ?? 0) > 0;
+  const windDir = hasAswWind ? ctx.windDirFrom : ctx.caseWindDirFrom;
+  const windSpeed = hasAswWind ? ctx.windKts : ctx.caseWindKts;
+  values.push({ id: 'hdr-platform', label: 'Search Platform', x: 18, y: 16.8, box: 'hdr-platform', display: platformDisplay });
+  values.push({ id: 'hdr-object', label: 'Search Object', x: 56, y: 16.8, box: 'hdr-object', display: objectLabel });
+  values.push({ id: 'hdr-wind-dir', label: `Wind — arah (°T) ${hasAswWind ? 'hasil ASW' : 'dari soal kasus (fallback)'}`, x: 36, y: 19.2, box: 'hdr-wind-dir', display: windDirHeaderText(windDir) });
+  values.push({ id: 'hdr-wind', label: `Wind — laju (kts) ${hasAswWind ? 'hasil ASW' : 'dari soal kasus (fallback)'}`, x: 41, y: 19.2, box: 'hdr-wind', display: windSpeed ? `${Math.round(windSpeed)}` : '' });
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM) — header lembar', x: 30, y: 18.0, box: 'hdr-visibility', display: ctx.visibilityKm || '' });
   values.push({ id: 'hdr-hours', label: 'Total Search Hours Available — (dari Worksheet No.7)', x: 30, y: 46.0, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 62, y: 8.0, box: 'hdr-planner', display: txt(ctx.plannerName) });

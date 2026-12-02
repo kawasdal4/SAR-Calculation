@@ -90,7 +90,7 @@ export const SET_FIELDS_REGISTRY: Record<SetFieldsWorksheet, Record<string, SetF
   },
   ws2: {
     searchEnvironment: { type: 'string', description: 'Lingkungan assignment WS2 (maritime atau land); wajib agar W masuk dari lembar yang benar.', enum: ['maritime', 'land'] },
-    sruName: { type: 'string', description: 'Nama SRU pemilik lembar (1 alut = 1 lembar).' },
+    sruName: { type: 'string', description: 'Call sign SRU pemilik lembar (1 alut = 1 lembar), mis. HR-3604. Header Search Platform lembar asli otomatis tampil "jenis + call sign" (mis. Helikopter HR-3604) — isi searchPlatform/assets.type untuk jenisnya.' },
     searchPlatform: { type: 'string', description: 'Platform pencari udara.', enum: ['fixed-wing', 'helicopter'] },
     searchTas: { type: 'number', description: 'TAS pencarian di area (knot).' },
     searchObject: { type: 'string', description: 'Id objek pencarian Tabel I-5/I-6 (mis. raft6, piw, ship27).' },
@@ -100,8 +100,8 @@ export const SET_FIELDS_REGISTRY: Record<SetFieldsWorksheet, Record<string, SetF
     searchNumber: { type: 'number', description: 'Nomor pencarian 1–5 (kurva POD & fs).' },
     selectedHeight: { type: 'number', description: 'Ketinggian terpilih (ft).', enum: ['500', '1000', '1500', '2000'] },
     hoursAvailable: { type: 'number', description: 'Jam pencarian tersedia.' },
-    caseWindDirFrom: { type: 'number', description: 'Angin kasus (°T, arah DARI) — penentu Fw header.' },
-    caseWindSpeed: { type: 'number', description: 'Angin kasus (knot).' },
+    caseWindDirFrom: { type: 'number', description: 'Angin kasus (°T, arah DARI) — penentu Fw dan TAMPIL di header Wind lembar asli (format arah/laju).' },
+    caseWindSpeed: { type: 'number', description: 'Angin kasus (knot) — tampil di header Wind lembar asli.' },
     caseWaveHeightM: { type: 'number', description: 'Tinggi gelombang kasus (meter).' },
     fwOverride: { type: 'number', description: 'Override faktor cuaca Fw (0 = kembali ke tabel).' },
     fsOverride: { type: 'number', description: 'Override faktor kecepatan Fs (0 = kembali ke tabel).' },
@@ -130,7 +130,7 @@ export const SET_FIELDS_REGISTRY: Record<SetFieldsWorksheet, Record<string, SetF
     fvOverride: { type: 'number', description: 'Override Fv vegetasi (0 = kembali ke tabel).' },
   },
   ws8: {
-    sruName: { type: 'string', description: 'Nama SRU kapal pemilik lembar.' },
+    sruName: { type: 'string', description: 'Call sign SRU kapal pemilik lembar, mis. KN SAR Drupada. Header Search Platform lembar asli otomatis tampil "jenis + call sign" (mis. Kapal SAR KN SAR Drupada) — isi sruType/assets.type untuk jenisnya.' },
     sruType: { type: 'string', description: 'Jenis kapal.', enum: ['rescue-vessel', 'patrol-boat', 'rib', 'sea-rider'] },
     eyeHeight: { type: 'string', description: 'Tinggi mata observer (ft) / MERSHIP.', enum: ['8', '14', 'MERSHIP'] },
     searchObject: { type: 'string', description: 'Id objek pencarian Tabel I-3/I-4 (mis. raft6, person, boat12to20).' },
@@ -160,7 +160,7 @@ export const SET_FIELDS_REGISTRY: Record<SetFieldsWorksheet, Record<string, SetF
     safetyFactor: { type: 'number', description: 'Safety factor darat (1.1/1.8/2/2.3/2.6).' },
   },
   assets: {
-    name: { type: 'string', description: 'Nama/callsign aset (kunci pencocokan sruName).' },
+    name: { type: 'string', description: 'Call sign aset (mis. HR-3604, KN SAR Drupada; kunci pencocokan sruName) — header Search Platform WS 2/8 otomatis "jenis + call sign".' },
     type: { type: 'string', description: 'Jenis aset.', enum: ['rescue-vessel', 'patrol-boat', 'rib', 'sea-rider', 'helicopter', 'fixed-wing-aircraft'] },
     homeBaseName: { type: 'string', description: 'Nama pangkalan asal.' },
     homeBasePos: { type: 'json', description: 'Koordinat pangkalan {lat, lng} desimal.' },

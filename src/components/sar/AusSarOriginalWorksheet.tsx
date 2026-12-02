@@ -111,12 +111,15 @@ function fillMaxWidth(boxW: number): number {
   return Math.max(6, boxW - 5);
 }
 
-/** Segmen catatan pembulatan B.7: teks " pembulatan" reguler sebelum angka tebal. */
-const NOTE_ROUND_LABEL = ' pembulatan';
+/** Segmen catatan pembulatan B.7 — permintaan operator format lengkap:
+ *  "→ Pembulatan = 10 menit". Label reguler sebelum angka tebal + satuan
+ *  " menit" reguler sesudahnya. */
+const NOTE_ROUND_LABEL = ' Pembulatan = ';
+const NOTE_ROUND_UNIT = ' menit';
 
-/** Lebar catatan pembulatan utuh (panah + "pembulatan" + angka) pada ukuran size. */
+/** Lebar catatan pembulatan utuh (panah + "Pembulatan = " + angka + " menit") pada ukuran size. */
 function noteRoundWidth(digits: string, size: number): number {
-  return NOTE_ARROW_W + noteSegmentWidth(NOTE_ROUND_LABEL, false, size) + helveticaBoldTextWidth(digits, size);
+  return NOTE_ARROW_W + noteSegmentWidth(NOTE_ROUND_LABEL, false, size) + helveticaBoldTextWidth(digits, size) + noteSegmentWidth(NOTE_ROUND_UNIT, false, size);
 }
 
 /** Muat catatan pembulatan pada lebar kotak — kecilkan NOTE_FONT_MAX → MIN. */
@@ -444,6 +447,21 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
                           fill={NOTE_COLOR}
                         >
                           {digits}
+                        </text>,
+                      );
+                      cx += helveticaBoldTextWidth(digits, sz);
+                      nodes.push(
+                        <text
+                          key={`${keypfx}-unit`}
+                          x={cx}
+                          y={base}
+                          textAnchor="start"
+                          fontSize={sz}
+                          fontWeight={400}
+                          fontFamily={FILL_FONT_STACK}
+                          fill={NOTE_COLOR}
+                        >
+                          {NOTE_ROUND_UNIT}
                         </text>,
                       );
                       return nodes;

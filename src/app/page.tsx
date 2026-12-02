@@ -4611,13 +4611,23 @@ export default function Home() {
                 }}
                 values={(() => {
                   const activeWs2 = ws2Sheets.find((s) => s.key === shownWs2Key) ?? ws2Sheets[0];
+                  const ws2BoundAsset = assets.find((a) => a.id === activeWs2?.assetId);
                   return buildWs2Overlays({
                     platform: activeWs2?.data.searchPlatform ?? '',
                     tasKts: activeWs2?.data.searchTas,
                     target: activeWs2?.data.searchObject ?? '',
+                    // Header Search Platform = 'jenis SRU + Call Sign' (mis.
+                    // 'Helikopter HR-3604'): jenis dari aset terikat / enum
+                    // platform lembar, call sign dari nama aset / sruName AI.
+                    sruName: ws2BoundAsset?.name || activeWs2?.data.sruName || activeWs2?.label,
+                    assetType: ws2BoundAsset?.type,
                     visibilityIndex: activeWs2?.data.visibilityIndex,
                     windKts: asw.aswSpeed,
+                    windDirFrom: asw.aswDirFrom,
                     caseWindKts: activeWs2?.data.caseWindSpeed,
+                    // Header Wind WS2 = angin SOAL KASUS dari AI Asisten
+                    // (contoh kasus PK-TAL); fallback ASW di builder.
+                    caseWindDirFrom: activeWs2?.data.caseWindDirFrom,
                     caseWaveHeightM: activeWs2?.data.caseWaveHeightM,
                     fatigue: activeWs2?.data.isFatigue ?? '',
                     searchNumber: activeWs2?.data.searchNumber ?? caseSearchNumber,
@@ -4696,12 +4706,20 @@ export default function Home() {
                 }}
                 values={(() => {
                   const activeWs8 = ws8Sheets.find((s) => s.key === shownWs8Key) ?? ws8Sheets[0];
+                  const ws8BoundAsset = assets.find((a) => a.id === activeWs8?.assetId);
                   return buildWs8Overlays({
                     target: activeWs8?.data.searchObject ?? '',
                     eyeHeight: activeWs8?.data.eyeHeight ?? '',
                     visibilityKm: activeWs8?.data.visibilityKm ?? '',
+                    // Header Search Platform WS8 = 'jenis + call sign' — mekanisme
+                    // sama dengan WS2 (aset terikat / sruName dari AI Asisten).
+                    sruName: ws8BoundAsset?.name || activeWs8?.data.sruName || activeWs8?.label,
+                    assetType: ws8BoundAsset?.type ?? activeWs8?.data.sruType,
                     windKts: asw.aswSpeed || (datumData?.aswSpeed ?? 0),
+                    // Header Wind WS8 = HASIL ASW (arah + laju).
+                    windDirFrom: asw.aswDirFrom || (datumData?.aswDirFrom ?? 0),
                     caseWindKts: activeWs8?.data.caseWindSpeed,
+                    caseWindDirFrom: activeWs8?.data.caseWindDirFrom,
                     caseWaveHeightM: activeWs8?.data.caseWaveHeightM,
                     fatigue: activeWs8?.data.isFatigue ?? '',
                     searchNumber: activeWs8?.data.searchNumber ?? caseSearchNumber,
