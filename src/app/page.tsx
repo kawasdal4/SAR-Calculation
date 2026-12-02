@@ -4293,12 +4293,18 @@ export default function Home() {
                 )}
                 <span className="hidden max-w-[140px] truncate sm:inline">{userName ?? 'Profil'}</span>
               </a>
-              {/* Badge role pengguna (portal login) */}
+              {/* Badge role pengguna (portal login) — mengikuti role akun:
+                  Developer atau Planner (bukan hardcode) */}
               <span
-                title="Masuk sebagai developer"
-                className="flex items-center gap-1.5 text-xs bg-emerald-500/10 text-emerald-300 font-bold px-2.5 py-1.5 rounded-lg border border-emerald-400/30"
+                title={`Masuk sebagai ${userRole === 'developer' ? 'developer' : 'planner'}`}
+                className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border ${
+                  userRole === 'developer'
+                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-400/30'
+                    : 'bg-sky-500/10 text-sky-300 border-sky-400/30'
+                }`}
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Developer
+                <span className={`h-1.5 w-1.5 rounded-full ${userRole === 'developer' ? 'bg-emerald-400' : 'bg-sky-400'}`} />
+                {userRole === 'developer' ? 'Developer' : 'Planner'}
               </span>
               {/* Tombol Keluar (logout) */}
               <button
