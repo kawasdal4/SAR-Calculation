@@ -159,6 +159,34 @@ export default function DatumWorksheet({
     if (externalSelection.Y !== undefined) setY(externalSelection.Y);
   }, [externalSelection]);
 
+  // Sinkronkan perubahan initialState SETELAH mount (apply kasus AI / set_fields
+  // / muat kasus tersimpan). useEffect initializer hanya jalan sekali — komponen
+  // yang SUDAH terpasang tidak membaca ulang initialState sehingga kategori
+  // leeway hasil kartu konfirmasi object AI Asisten (set_fields datum
+  // leewayObjectId) tidak pernah sampai ke sini dan "Search target (description)"
+  // Worksheet 1 tetap nilai lama. initialValue hanya berubah saat apply/muat —
+  // aman dari loop (edit manual lewat onStateChange → mirror datumState terpisah).
+  const appliedInitialRef = useRef<DatumInitialState | null | undefined>(undefined);
+  useEffect(() => {
+    if (initialState === appliedInitialRef.current) return;
+    appliedInitialRef.current = initialState;
+    if (!initialState) return;
+    if (
+      initialState.leewayObjectId !== undefined &&
+      LEEWAY_OBJECT_TYPES.some((t) => t.id === initialState.leewayObjectId)
+    ) {
+      setLeewayObjectId(initialState.leewayObjectId);
+    }
+    if (initialState.X !== undefined) setX(initialState.X);
+    if (initialState.Y !== undefined) setY(initialState.Y);
+    if (initialState.driftInterval !== undefined) setDriftInterval(initialState.driftInterval);
+    if (initialState.latitude !== undefined) setLatitude(initialState.latitude);
+    if (initialState.seaCurrentDir !== undefined) setSeaCurrentDir(initialState.seaCurrentDir);
+    if (initialState.seaCurrentSpeed !== undefined) setSeaCurrentSpeed(initialState.seaCurrentSpeed);
+    if (initialState.seaCurrentErr !== undefined) setSeaCurrentErr(initialState.seaCurrentErr);
+    if (initialState.useWindCurrent !== undefined) setUseWindCurrent(initialState.useWindCurrent);
+  }, [initialState]);
+
   // Keep |latitude| (used for wind current divergence) synced with startLat
   useEffect(() => {
     setLatitude(Math.abs(startLat));

@@ -68,6 +68,9 @@ import { cn } from '@/lib/utils';
 interface Props {
   docId: AusSarWsDocId;
   values: WorksheetOverlayValue[];
+  /** Klik lingkaran "circle one" (mis. Fatigue Factor Yes/No WS 2/3/8) —
+   *  toggle opsi lewat handler halaman (editable, sinkron nilai lembar). */
+  onCircleToggle?: (circleId: string) => void;
 }
 
 interface LaidItem {
@@ -144,7 +147,7 @@ function fitSizeFor(text: string, maxW: number, startSize = FILL_FONT_SIZE): num
   }
 }
 
-export default function AusSarOriginalWorksheet({ docId, values }: Props) {
+export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle }: Props) {
   const def = AUS_SAR_ORIGINAL_WORKSHEETS[docId];
   const openTableRef = useTableRef();
   const openSourceNav = useSourceNav();
@@ -453,7 +456,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       </g>
                     );
                   }
-                  const clickable = Boolean(it.request || it.sourceNav);
+                  const clickable = Boolean(it.request || it.sourceNav || (it.circle && onCircleToggle));
                   // ws1: 4 isian awal pakai fit maksimal kotaknya; isian lain
                   // memakai ukuran seragam (tanpa pengecualian sub-min).
                   const primarySize = it.maxFit
@@ -476,6 +479,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                         e.stopPropagation();
                         if (it.request) openRef(it.request);
                         else if (it.sourceNav) openSourceNav(it.sourceNav);
+                        else if (it.circle && onCircleToggle) onCircleToggle(it.key);
                       }}
                     >
                       <title>{`${it.label}${it.text2 ? ` — entri 2: ${it.label2}` : ''}${it.request ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : it.sourceNav ? ` — klik untuk lihat vektor di ${it.sourceNav.label}` : ''}`}</title>

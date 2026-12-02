@@ -23,6 +23,7 @@ import type { TableRefRequest } from './TableRefContext';
 import { R2_BASE, MANUAL_DOCS, WORKSHEET_REFS } from '@/methods/aussar/reference';
 import FigureI12Chart from './FigureI12Chart';
 import FigureI1Chart from './FigureI1Chart';
+import AusSarPdfViewer from './AusSarPdfViewer';
 
 /**
  * Penampil Australian SAR Manual (National Search and Rescue Manual — AMSA)
@@ -103,11 +104,15 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
   const browseVisible = !activeRef && browseDef && browseDef.docId === selectedDocId;
   const browseRows = browseDef && browseVisible ? manualTableRows(browseDef) : [];
 
-  const selectedUrl = refForDoc && pdfPage
-    ? `${R2_BASE}/${selectedDoc.file}#page=${pdfPage}`
+  // URL dasar dokumen (tanpa fragment #page — penampil PDF kustom menerima
+  // halaman sebagai prop, bukan fragment viewer browser).
+  const selectedUrl = `${R2_BASE}/${selectedDoc.file}`;
+  // Halaman aktif: lompatan rujukan worksheet → browse appendix → null (hal. 1).
+  const activePdfPage = refForDoc && pdfPage
+    ? pdfPage
     : browseVisible && browseDef
-      ? `${R2_BASE}/${selectedDoc.file}#page=${browseDef.page}`
-      : `${R2_BASE}/${selectedDoc.file}`;
+      ? browseDef.page
+      : null;
 
   // Sel yang dipilih pada tabel rujukan (satu-satunya yang blink) + label nilainya.
   // Blink mengikuti sel TERAKHIR yang diklik planner (selectedCell); sebelum ada
@@ -577,7 +582,7 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
                   {(() => { const page = pdfPage ?? (browseVisible && browseDef ? browseDef.page : null); return page ? <span className="ml-2 font-normal text-slate-300">hal. {page}</span> : null; })()}
                 </div>
                 <a
-                  href={selectedUrl}
+                  href={activePdfPage ? `${selectedUrl}#page=${activePdfPage}` : selectedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded transition-colors shrink-0"
@@ -585,12 +590,15 @@ export default function AusSarManualDialog({ open, onOpenChange, initialDocId, i
                   <ExternalLink className="h-3 w-3" /> Tab baru
                 </a>
               </div>
-              <iframe
-                key={`${selectedDoc.id}-${pdfPage ?? 0}`}
-                src={selectedUrl}
+              {/* PENAMPIL PDF KUSTOM (pdf.js) — permintaan operator: isi PDF
+                  FULL area TANPA thumbnail & TANPA toolbar viewer browser;
+                  zoom dengan scroll mouse dan digeser (drag). */}
+              <AusSarPdfViewer
+                key={`${selectedDoc.id}-${activePdfPage ?? 0}`}
+                url={selectedUrl}
+                page={activePdfPage}
                 title={selectedDoc.title}
-                className="flex-1 w-full min-h-0 bg-white"
-                loading="lazy"
+                pageLabel={activePdfPage ? String(activePdfPage) : undefined}
               />
             </div>
           </div>

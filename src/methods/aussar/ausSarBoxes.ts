@@ -308,6 +308,11 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     // Header Compiled By / Date — dari geometri WORKSHEET.pdf hal. 2
     'hdr-planner': { x0: 370.0, x1: 488.0, y: 780.1, yt: 790.5 },
     'hdr-date': { x0: 330.0, x1: 418.0, y: 748.1, yt: 758.5 },
+    // Header Fatigue Factor "Yes or No" — kalibrasi posisi kata tercetak
+    // WORKSHEET.pdf hal. 2 (Fitur 'Yes' 426.6–442.1, 'No' 460.2–471.7,
+    // ytop 141.7 / ybot 151.8; sistem kotak = origin bawah-kiri).
+    'fatigue-yes': { x0: 425.6, x1: 443.1, y: 689.2, yt: 701.3 },
+    'fatigue-no': { x0: 459.2, x1: 472.7, y: 689.2, yt: 701.3 },
   },
   'ws3': {
     'wu-0': { x0: 225.1, x1: 309.5, y: 631.9, yt: 662.7 },
@@ -352,6 +357,10 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     // Header Compiled By / Date — dari geometri WORKSHEET.pdf hal. 3
     'hdr-planner': { x0: 364.0, x1: 482.0, y: 780.1, yt: 790.5 },
     'hdr-date': { x0: 324.0, x1: 412.0, y: 754.1, yt: 764.5 },
+    // Header Fatigue Factor "Yes or No" — kalibrasi kata tercetak WORKSHEET.pdf
+    // hal. 3 ('Yes' 413.5–430.8, 'No' 450.7–463.5, ytop 111.6 / ybot 122.8).
+    'fatigue-yes': { x0: 412.5, x1: 431.8, y: 718.2, yt: 731.4 },
+    'fatigue-no': { x0: 449.7, x1: 464.5, y: 718.2, yt: 731.4 },
   },
   'ws8': {
     // Kalibrasi ulang dari garis baris WORKSHEET.pdf hal. 5 — grid digeser NAIK
@@ -389,6 +398,10 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     // Header Compiled By / Date — dari geometri WORKSHEET.pdf hal. 5
     'hdr-planner': { x0: 367.0, x1: 484.0, y: 770.1, yt: 780.5 },
     'hdr-date': { x0: 327.0, x1: 414.0, y: 738.2, yt: 748.6 },
+    // Header Fatigue Factor "Yes or No" — kalibrasi kata tercetak WORKSHEET.pdf
+    // hal. 5 ('Yes' 423.3–438.8, 'No' 456.9–468.4, ytop 151.7 / ybot 161.7).
+    'fatigue-yes': { x0: 422.3, x1: 439.8, y: 679.3, yt: 691.3 },
+    'fatigue-no': { x0: 455.9, x1: 469.4, y: 679.3, yt: 691.3 },
   },
   'ws4': {
     'tr-0': { x0: 296, x1: 355, y: 295.7, yt: 333.6 },

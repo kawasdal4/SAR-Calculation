@@ -317,7 +317,8 @@ describe('Registry K-3 (WS2) & K-9 (WS8) + adapter', () => {
       ws4AreaNm2: null,
     });
     const { items } = computeOverlayItems(AUSSAR_WS3_FORM, s, AUSSAR_FORM_REGISTRY[AUSSAR_TAB_FORM.ws3].resolve);
-    expect(items.filter((it) => it.kind === 'circle').map((c) => c.fieldId)).toEqual(['veg-85']);
+    // Fatigue default "No" ikut dilingkari (permintaan operator — sinkron Ff = 1.0).
+    expect(items.filter((it) => it.kind === 'circle').map((c) => c.fieldId).sort()).toEqual(['fatigue-no', 'veg-85']);
   });
 
   test('WS8: kolom mata 8/14/MERSHIP + pembulatan opsi khusus', () => {

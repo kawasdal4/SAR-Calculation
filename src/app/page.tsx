@@ -4601,6 +4601,14 @@ export default function Home() {
               />
               <AusSarOriginalWorksheet
                 docId="ws2"
+                onCircleToggle={(id) => {
+                  // Lingkaran header Fatigue Factor editable — toggle Yes/No ke
+                  // state lembar aktif (Ff baris & dropdown worksheet klasik ikut).
+                  if (id !== 'fatigue') return;
+                  const active = ws2Sheets.find((s) => s.key === shownWs2Key) ?? ws2Sheets[0];
+                  if (!active) return;
+                  handleWS2SheetData(active.key, { ...active.data, isFatigue: active.data.isFatigue === 'Yes' ? 'No' : 'Yes' });
+                }}
                 values={(() => {
                   const activeWs2 = ws2Sheets.find((s) => s.key === shownWs2Key) ?? ws2Sheets[0];
                   return buildWs2Overlays({
@@ -4678,6 +4686,14 @@ export default function Home() {
               />
               <AusSarOriginalWorksheet
                 docId="ws8"
+                onCircleToggle={(id) => {
+                  // Lingkaran header Fatigue Factor editable — toggle Yes/No ke
+                  // state lembar aktif (Ff baris & dropdown worksheet klasik ikut).
+                  if (id !== 'fatigue') return;
+                  const active = ws8Sheets.find((s) => s.key === shownWs8Key) ?? ws8Sheets[0];
+                  if (!active) return;
+                  handleWS8SheetData(active.key, { ...active.data, isFatigue: active.data.isFatigue === 'Yes' ? 'No' : 'Yes' });
+                }}
                 values={(() => {
                   const activeWs8 = ws8Sheets.find((s) => s.key === shownWs8Key) ?? ws8Sheets[0];
                   return buildWs8Overlays({
@@ -5349,6 +5365,14 @@ export default function Home() {
               />
               <AusSarOriginalWorksheet
                 docId="ws3"
+                onCircleToggle={(id) => {
+                  // Lingkaran header Fatigue Factor editable — toggle Yes/No ke
+                  // state lembar aktif (Ff baris & dropdown worksheet klasik ikut).
+                  if (id !== 'fatigue') return;
+                  const active = ws3Sheets.find((s) => s.key === shownWs3Key) ?? ws3Sheets[0];
+                  if (!active) return;
+                  handleWS3SheetData(active.key, { ...active.data, isFatigue: !(active.data.isFatigue === true) });
+                }}
                 values={(() => {
                   const activeWs3 = ws3Sheets.find((s) => s.key === shownWs3Key) ?? ws3Sheets[0];
                   return buildWs3Overlays({

@@ -681,8 +681,8 @@ export function buildWs1Overlays(ctx: Ws1OverlayCtx): WorksheetOverlayValue[] {
     { id: 'der', label: 'd(R) → de (R) nm', x: 74, y: 64.6, box: 'der', display: fmt(ctx.deR, 2), sourceNav: { target: 'map', vectorId: 'drift-right', label: 'Peta — Vektor Drift Kanan (R)' } },
         // Jabarkan rumus De dengan angka (permintaan operator — ruang kotak lega).
     { id: 'de', label: 'De — Total drift error (nm)', x: 60, y: 65.8, box: 'de', display: ctx.De != null ? `(${fmt(ctx.deL, 2)}+${fmt(ctx.deR, 2)}+${fmt(ctx.distLR, 2)})/2 = ${fmt(ctx.De, 2)}` : '—', sourceNav: { target: 'map', vectorId: 'datum-sep', label: 'Peta — Total Drift Error (De)' } },
-    { id: 'x-err', label: 'Distress craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 72.9, box: 'x-err', display: fmt(ctx.xErr, 2), request: fixErrorRef('Worksheet 1 — Distress craft error (x) (Table J)', ctx.xErr, `${fmt(ctx.xErr, 2)} NM`) },
-    { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 75.7, box: 'y-err', display: fmt(ctx.yErr, 2), request: fixErrorRef('Worksheet 1 — Search craft error (y) (Table J)', ctx.yErr, `${fmt(ctx.yErr, 2)} NM`) },
+    { id: 'x-err', label: 'Distress craft error (x) — Table J-1 [1, 2 atau 3] nm', x: 47, y: 72.9, box: 'x-err', display: fmt(ctx.xErr, 1), request: fixErrorRef('Worksheet 1 — Distress craft error (x) (Table J)', ctx.xErr, `${fmt(ctx.xErr, 1)} NM`) },
+    { id: 'y-err', label: 'Search craft error (y) — Table J-1 [1, 2 atau 3] nm', x: 76, y: 75.7, box: 'y-err', display: fmt(ctx.yErr, 1), request: fixErrorRef('Worksheet 1 — Search craft error (y) (Table J)', ctx.yErr, `${fmt(ctx.yErr, 1)} NM`) },
     // Jabarkan angka di rumus: √(De² + x² + y²) = hasil (permintaan operator).
     { id: 'e', label: 'Total probable error (E) = √(De² + x² + y²) nm', x: 46, y: 78.1, box: 'e', display: ctx.E != null ? `√(${fmt(ctx.De, 2)}² + ${fmt(ctx.xErr, 1)}² + ${fmt(ctx.yErr, 1)}²) = ${fmt(ctx.E, 2)}` : '—' },
     // Safety factor: JANGAN tulis angka — lingkari opsi tercetak di lembar.
@@ -806,6 +806,10 @@ function w2RowSpecs(ctx: Ws2OverlayCtx): WsRowSpec[] {
 export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
   const values: WorksheetOverlayValue[] = [];
   const specs = w2RowSpecs(ctx);
+  // Fatigue default "No" (permintaan operator: header Fatigue Factor lingkaran
+  // 'No' sejak awal, sinkron dengan Ff = 1.0 baris di bawahnya — editable via
+  // klik lingkaran / dropdown worksheet klasik).
+  const fatigue: 'Yes' | 'No' = ctx.fatigue === 'Yes' ? 'Yes' : 'No';
   W2_HEIGHTS.forEach((height, ci) => {
     const row = computeW2Row({
       platform: ctx.platform ?? '',
@@ -816,7 +820,7 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
       caseWindKts: ctx.caseWindKts,
       caseWaveHeightM: ctx.caseWaveHeightM,
       tasKts: ctx.tasKts ?? 0,
-      fatigue: ctx.fatigue ?? '',
+      fatigue,
       searchNumber: ctx.searchNumber ?? 0,
       piwFlotationKnown: ctx.piwFlotationKnown,
       areaAoNm2: ctx.areaAoNm2,
@@ -833,9 +837,9 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
     push(specs[0], number(row.Wu, 1), specs[0].ref?.(ci, h) ? { ...specs[0].ref!(ci, h)!, currentValue: row.Wu, currentValueLabel: `${row.Wu.toFixed(1)} NM` } : undefined);
     push(specs[1], number(row.fw, 2), { ...specs[1].ref!(ci, h)!, currentValue: row.fw, currentValueLabel: row.fw.toFixed(2) });
     push(specs[2], number(row.fs, 2), { ...specs[2].ref!(ci, h)!, currentValue: row.fs, currentValueLabel: row.fs.toFixed(2) });
-    // Baris Ff (fatigue) — nilai yang dipakai engine baris ini
-    const ffVal = ctx.fatigue === 'Yes' ? 0.9 : ctx.fatigue === 'No' ? 1.0 : null;
-    push(specs[3], ffVal !== null ? ffVal.toFixed(2) : '—');
+    // Baris Ff (fatigue) — nilai yang dipakai engine baris ini (default No → 1.0)
+    const ffVal = fatigue === 'Yes' ? 0.9 : 1.0;
+    push(specs[3], ffVal.toFixed(2));
     push(specs[4], number(row.W, 2));
     push(specs[5], number(row.S, 1));
     push(specs[6], number(row.C, 2));
@@ -855,6 +859,8 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-hours', label: 'Total Search Hours Available at 120 KTS (V)', x: 40, y: 59.8, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 66, y: 7.4, box: 'hdr-planner', display: txt(ctx.plannerName) });
   values.push({ id: 'hdr-date', label: 'Date', x: 60, y: 10.0, box: 'hdr-date', display: txt(ctx.date) });
+  // Lingkaran header Fatigue Factor — default "No", klik untuk mengganti Yes/No.
+  values.push({ id: 'fatigue', label: `Fatigue Factor — ${fatigue} (klik untuk mengganti Yes/No)`, box: fatigue === 'Yes' ? 'fatigue-yes' : 'fatigue-no', display: '', circle: true });
   return values;
 }
 
@@ -891,8 +897,10 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
   const heights = LAND_SEARCH_HEIGHTS;
   const vis = ctx.visibilityKm ?? 0;
   const veg = normVegetation(ctx.vegetation);
+  // Fatigue default "No" (sinkron lingkaran header & Ff = 1.0) — editable.
+  const fatigue: 'Yes' | 'No' = ctx.fatigue === 'Yes' ? 'Yes' : 'No';
   const fv = ctx.fvOverride !== undefined && ctx.fvOverride > 0 ? ctx.fvOverride : lookupLandFv(ctx.target || null, veg);
-  const ff = ctx.fatigue === null || ctx.fatigue === undefined ? null : ctx.fatigue === 'Yes' ? 0.9 : 1.0;
+  const ff = fatigue === 'Yes' ? 0.9 : 1.0;
   // Baris y lembar K-4 (persen): Wu 23.5, Fv 27.5, Ff 30.5, W 34.7, S 37.8, C 41.0, POD 44.1, A 47.2, T 49.6
   const Y = { wu: 23.5, fv: 27.5, ff: 30.5, w: 34.7, s: 37.8, c: 41.0, pod: 44.1, a: 47.2, t: 49.6 };
   heights.forEach((height, ci) => {
@@ -935,6 +943,8 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-spd', label: 'Total Search Hours Available at 120 KTS (dari Worksheet 4/6)', x: 55, y: 21.0, box: 'hdr-spd', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 66, y: 7.4, box: 'hdr-planner', display: txt(ctx.plannerName) });
   values.push({ id: 'hdr-date', label: 'Date', x: 60, y: 10.4, box: 'hdr-date', display: txt(ctx.date) });
+  // Lingkaran header Fatigue Factor — default "No", klik untuk mengganti Yes/No.
+  values.push({ id: 'fatigue', label: `Fatigue Factor — ${fatigue} (klik untuk mengganti Yes/No)`, box: fatigue === 'Yes' ? 'fatigue-yes' : 'fatigue-no', display: '', circle: true });
   return values;
 }
 
@@ -1021,6 +1031,8 @@ export interface Ws8OverlayCtx {
 
 export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
   const values: WorksheetOverlayValue[] = [];
+  // Fatigue default "No" (sinkron lingkaran header & Ff = 1.0) — editable.
+  const fatigue: 'Yes' | 'No' = ctx.fatigue === 'Yes' ? 'Yes' : 'No';
   // Baris y lembar K-9 (persen): Wu 23.7, Fw 27.1, Ff 30.0, W 34.4, S 37.5, C 40.6, POD 43.7, A 46.9, T 49.5
   const Y = { wu: 23.7, fw: 27.1, ff: 30.0, w: 34.4, s: 37.5, c: 40.6, pod: 43.7, a: 46.9, t: 49.5 };
   W8_EYES.forEach((eye, ci) => {
@@ -1031,7 +1043,7 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
       windKts: ctx.windKts ?? 0,
       caseWindKts: ctx.windKts && ctx.windKts > 0 ? undefined : ctx.caseWindKts,
       caseWaveHeightM: ctx.caseWaveHeightM,
-      fatigue: ctx.fatigue ?? '',
+      fatigue,
       searchNumber: ctx.searchNumber ?? 0,
       vesselSpeedKts: ctx.vesselSpeedKts ?? 0,
       areaAoNm2: ctx.areaAoNm2,
@@ -1072,6 +1084,8 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-hours', label: 'Total Search Hours Available — (dari Worksheet No.7)', x: 30, y: 46.0, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 62, y: 8.0, box: 'hdr-planner', display: txt(ctx.plannerName) });
   values.push({ id: 'hdr-date', label: 'Date', x: 56, y: 11.0, box: 'hdr-date', display: txt(ctx.date) });
+  // Lingkaran header Fatigue Factor — default "No", klik untuk mengganti Yes/No.
+  values.push({ id: 'fatigue', label: `Fatigue Factor — ${fatigue} (klik untuk mengganti Yes/No)`, box: fatigue === 'Yes' ? 'fatigue-yes' : 'fatigue-no', display: '', circle: true });
   return values;
 }
 
