@@ -869,7 +869,7 @@ export default function UPSPlotter({
               displayPoints={displayPoints}
               vectorSegs={vectorSegs}
               searchArea={searchArea}
-              spanNm={UPS_ROSE_SPAN_MIN}
+              spanNm={spanNm}
               variant="print"
               showLabels
               fit="auto"
@@ -890,6 +890,7 @@ export default function UPSPlotter({
           vectorSegs={vectorSegs}
           searchArea={searchArea}
           maxDistanceNm={maxDistanceNm}
+          spanNm={spanNm}
         />,
         document.body,
       )}
@@ -1115,6 +1116,26 @@ function UpsSheetView({
         preserveAspectRatio="none"
       />
 
+      {/* ===== Garis bujur (meridian) tambahan — melengkapi grid scan asli =====
+          Scan VP-OS hanya mencetak paralel; garis bujur lengkap digambar dari
+          skala aktif sehingga grid membentuk persegi 1 karva (1′ × 1′) seperti
+          UPS digital: 1′ lintang = 1 NM dan 1′ bujur = cos φ × 1 NM.
+          Garis menit bujur tiap lonMinor, lebih tebal tiap lonMajor. */}
+      <g aria-hidden="true">
+        {lonTicks.filter((t) => !inFanBox(t.x, 0)).map((t) => (
+          <line
+            key={`mer-${t.min}`}
+            x1={t.x}
+            y1={0}
+            x2={t.x}
+            y2={VB_HEIGHT}
+            stroke={SCALE_TICK}
+            strokeWidth={t.major ? 2.6 * k : 1.6 * k}
+            opacity={t.major ? 0.55 : 0.3}
+          />
+        ))}
+      </g>
+
       {/* ===== Tick skala adaptif (magenta) — mengikuti skala aktif, bukan skala cetak asli ===== */}
       <g aria-hidden="true">
         {/* Skala lintang: kolom tick di tepi kiri & kanan lembar */}
@@ -1308,7 +1329,24 @@ function UpsSheetView({
             >
               {p.short ?? p.label}
             </text>
-          ) : (
+          ) : null)}{showLabels && (
+            // Penulisan koordinat titik (format DMS, dari UPS versi non-scan)
+            <text
+              x={p.x}
+              y={p.y + (isPrint ? 36 : 0) + 26}
+              textAnchor="middle"
+              fontSize={isPrint ? 32 : 40}
+              fontWeight="600"
+              fill="#334155"
+              stroke="#ffffff"
+              strokeWidth={isPrint ? 7 : 8}
+              paintOrder="stroke"
+              style={{ paintOrder: 'stroke' }}
+            >
+              {`${formatDMS(p.pos.lat, false)} ${formatDMS(p.pos.lng, true)}`}
+            </text>
+          )}
+          {isPrint ? null : (
             <g transform={`translate(${p.x}, ${p.y - 18})`}>
               <rect
                 x={-Math.max(140, (p.short ?? p.label).length * 30 + 44) / 2}
@@ -1325,7 +1363,7 @@ function UpsSheetView({
                 {p.short ?? p.label}
               </text>
             </g>
-          ))}
+          )}
         </g>
       ))}
 
@@ -1350,6 +1388,8 @@ interface UpsPrintPortalProps {
   vectorSegs: UpsVectorSeg[];
   searchArea: UpsSearchArea | null;
   maxDistanceNm: number;
+  /** Skala aktif lembar (menit busur radius rose) — cetak ikut skala yang dipakai layar. */
+  spanNm: number;
 }
 
 function UpsPrintPortalBlock({
@@ -1359,12 +1399,13 @@ function UpsPrintPortalBlock({
   displayPoints,
   vectorSegs,
   searchArea,
+  spanNm,
 }: UpsPrintPortalProps) {
   const [wmm, hmm] = paperContentMm(paper);
   // Cetak HANYA satu lembar UPS penuh (permintaan pengguna): tanpa header,
   // tabel posisi terplot, atau keterangan lain. Lembar mengisi seluruh area
   // kertas landscape dengan proporsi asli (fit sisi terbatas).
-  const PAD_MM = 4;
+  const PAD_MM = 0;
   const innerW = wmm - PAD_MM * 2;
   const innerH = hmm - PAD_MM * 2;
   const aspect = VB_WIDTH / VB_HEIGHT;
@@ -1386,7 +1427,7 @@ function UpsPrintPortalBlock({
         displayPoints={displayPoints}
         vectorSegs={vectorSegs}
         searchArea={searchArea}
-        spanNm={UPS_ROSE_SPAN_MIN}
+        spanNm={spanNm}
         variant="print"
         showLabels
         fit="explicit"

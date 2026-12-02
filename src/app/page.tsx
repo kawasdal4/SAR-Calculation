@@ -3986,14 +3986,30 @@ export default function Home() {
       />
     );
     const adwUps = aeroResults?.positionValid && (aeroResults.aircraftActive || aeroResults.parachuteActive) ? (
-      <AdwUpsSheet
-        datum={aeroResults.incidentPos}
-        dg={aeroResults.aircraftActive ? aeroResults.aircraftGlideVector : undefined}
-        dd={aeroResults.aircraftActive ? aeroResults.aircraftWindVector : undefined}
-        pg={aeroResults.parachuteActive ? aeroResults.parachuteGlideVector : undefined}
-        pw={aeroResults.parachuteActive ? aeroResults.parachuteWindVector : undefined}
-        pp={aeroResults.parachuteActive ? aeroResults.parachuteDisplacementVector : undefined}
-      />
+      <div className="space-y-4">
+        <AdwUpsSheet
+          datum={aeroResults.incidentPos}
+          dg={aeroResults.aircraftActive ? aeroResults.aircraftGlideVector : undefined}
+          dd={aeroResults.aircraftActive ? aeroResults.aircraftWindVector : undefined}
+          pg={aeroResults.parachuteActive ? aeroResults.parachuteGlideVector : undefined}
+          pw={aeroResults.parachuteActive ? aeroResults.parachuteWindVector : undefined}
+          pp={aeroResults.parachuteActive ? aeroResults.parachuteDisplacementVector : undefined}
+        />
+        {/* UPS scan asli VP-OS — hasil ADW tergambar sama seperti UPS digital:
+            auto scale, pelabelan vektor, titik awal di mana saja & koordinat. */}
+        <UPSPlotter
+          title="Universal Plotting Sheet (Scan Asli VP-OS) — Hasil ADW"
+          lkp={lkp}
+          aeroIncidentPos={aeroResults.incidentPos}
+          aeroEndGlidePos={aeroResults.aircraftActive ? aeroResults.aircraftEndGlidePos : undefined}
+          aeroLandingPos={aeroResults.landingPos}
+          aeroAircraftGlideVector={aeroResults.aircraftActive ? aeroResults.aircraftGlideVector : undefined}
+          aeroAircraftWindVector={aeroResults.aircraftActive ? aeroResults.aircraftWindVector : undefined}
+          aeroParachuteGlideVector={aeroResults.parachuteActive ? aeroResults.parachuteGlideVector : undefined}
+          aeroParachuteWindVector={aeroResults.parachuteActive ? aeroResults.parachuteWindVector : undefined}
+          aeroParachuteResultVector={aeroResults.parachuteActive ? aeroResults.parachuteDisplacementVector : undefined}
+        />
+      </div>
     ) : null;
     const aswMobo = (
       <ManeuveringBoard

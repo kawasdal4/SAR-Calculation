@@ -662,7 +662,7 @@ export default function AdwUpsSheet({
     // Portal Print Mode: satu lembar UPS penuh mengisi kertas — tanpa header
     // dan tanpa panel samping (pola sama dengan UPS Datum worksheet).
     const [wmm, hmm] = paperContentMm(paper);
-    const PAD_MM = 4;
+    const PAD_MM = 0;
     const innerW = wmm - PAD_MM * 2;
     const innerH = hmm - PAD_MM * 2;
     const aspect = SHEET_W / SHEET_H;

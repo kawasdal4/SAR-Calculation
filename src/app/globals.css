@@ -846,6 +846,13 @@
     display: none !important;
   }
 
+  /* Lembar plotting (UPS/MoBo): TANPA keterangan apa pun di samping/atas/
+     bawah (permintaan operator) — footer stempel disembunyikan saat Print
+     Mode lembar aktif; lembar mengisi kertas penuh (@page margin 0). */
+  html[data-print-scope='sheet'] body .sar-print-footer {
+    display: none !important;
+  }
+
   /* Cegah terpotong antar halaman pada blok lembar */
   .portal-print-sheet,
   .print-only.print-companion-page {

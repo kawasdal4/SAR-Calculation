@@ -1102,7 +1102,7 @@ function MoboPrintPortalBlock({
   // Cetak HANYA lembar MOBO penuh beserta vektornya (permintaan pengguna):
   // tanpa header, tabel vektor, atau keterangan lain. Lembar mengisi seluruh
   // area kertas landscape dengan proporsi asli (fit sisi terbatas).
-  const PAD_MM = 4;
+  const PAD_MM = 0;
   const innerW = wmm - PAD_MM * 2;
   const innerH = hmm - PAD_MM * 2;
   const aspect = VB_WIDTH / VB_HEIGHT;

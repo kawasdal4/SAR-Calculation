@@ -68,7 +68,9 @@ function injectPageStyle(paper: PrintPaper) {
     document.head.appendChild(style);
   }
   // Ditulis paling akhir di <head> sehingga menimpa @page bawaan globals.css.
-  style.textContent = `@page { size: ${w}mm ${h}mm; margin: 8mm; }`;
+  // Margin 0 (permintaan operator: lembar full paper, fit to page, margin
+  // seminimal mungkin, tanpa keterangan di samping/atas/bawah).
+  style.textContent = `@page { size: ${w}mm ${h}mm; margin: 0; }`;
 }
 
 function removePageStyle() {
@@ -141,8 +143,7 @@ export function usePrintScope(targetId: string): PrintScopeState | null {
   return scope.active && scope.target === targetId ? scope : null;
 }
 
-/** Dimensi konten kertas (mm) setelah margin @page 8 mm di tiap sisi. */
+/** Dimensi kertas penuh (mm) — @page margin 0, lembar mengisi seluruh kertas. */
 export function paperContentMm(paper: PrintPaper): [number, number] {
-  const [w, h] = PAPER_LANDSCAPE_MM[paper];
-  return [w - 16, h - 16];
+  return PAPER_LANDSCAPE_MM[paper];
 }
