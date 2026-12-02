@@ -51,6 +51,7 @@ import {
   FILL_FONT_ABS_MIN,
   FILL_BASELINE_OFFSET,
   FILL_FONT_STACK,
+  FILL_PAD_LEFT,
   NOTE_COLOR,
   NOTE_FONT_MAX,
   NOTE_FONT_MIN,
@@ -493,6 +494,12 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
                   const baselineY = it.centerSvgY !== undefined
                     ? it.centerSvgY + primarySize * 0.35
                     : it.baselineSvgY - (it.text2 ? primarySize * 0.35 : 0);
+                  // Kotak align 'start' (hdr-object WS 2/WS 8 — blank sangat
+                  // lebar): teks RATA KIRI kotak (padding B.6) agar tetap dekat
+                  // labelnya, bukan melayang di tengah blank.
+                  const startAligned = it.box.align === 'start';
+                  const textX = startAligned ? it.box.x0 + FILL_PAD_LEFT : it.cx;
+                  const textAnchor: 'start' | 'middle' = startAligned ? 'start' : 'middle';
                   return (
                     <g
                       key={it.key}
@@ -531,9 +538,9 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
                         })()
                       ) : (
                         <text
-                          x={it.cx}
+                          x={textX}
                           y={baselineY}
-                          textAnchor="middle"
+                          textAnchor={textAnchor}
                           fontSize={primarySize}
                           fontWeight={700}
                           fontFamily={FILL_FONT_STACK}

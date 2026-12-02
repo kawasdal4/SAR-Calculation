@@ -196,11 +196,21 @@ function podRef(source: string, coverage: number, pod: number, searchNumber: num
     tableId: 'FIG-I-12',
     sourceLabel: source,
     currentValue: pod,
-    currentValueLabel: `${fmt(pod, 2)} %`,
+    currentValueLabel: `${fmt(pod, 2)}%`,
     allowOverride: false,
     curvePoint: { coverage, pod, searchNumber },
   };
 }
+
+/** Teks nilai POD lembar asli — 2 desimal + '%' (permintaan operator,
+ *  konsisten dengan worksheet klasik yang menampilkan "48.00%"). */
+const podText = (pod: number | null, ready: boolean): string =>
+  ready && pod !== null && Number.isFinite(pod) ? `${pod.toFixed(2)}%` : '—';
+
+/** Teks nilai Search Hours (T / Total Available) — angka + ' jam'
+ *  (permintaan operator WS 2/3/8; tanpa satuan bila belum terhitung). */
+const hoursText = (v: number | null | undefined, ready = true): string =>
+  ready && v !== null && v !== undefined && Number.isFinite(v) && v > 0 ? `${v.toFixed(1)} jam` : '—';
 
 // ---------------------------------------------------------------------------
 // Header lembar (Case title / number / Date / Planner / Datum / Search plan)
@@ -883,9 +893,9 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
     push(specs[4], number(row.W, 2));
     push(specs[5], number(row.S, 1));
     push(specs[6], number(row.C, 2));
-    push(specs[7], number(row.POD, 2), podRef(`Worksheet 2 — POD (Figure I-12, ${h} ft)`, row.C, row.POD, Number(ctx.searchNumber) || 1));
+    push(specs[7], podText(row.POD, ready), podRef(`Worksheet 2 — POD (Figure I-12, ${h} ft)`, row.C, row.POD, Number(ctx.searchNumber) || 1));
     push(specs[8], ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
-    push(specs[9], number(row.T, 1));
+    push(specs[9], hoursText(row.T, ready));
   });
   // Header worksheet 2 — kotak titik-titik terkalibrasi pada lembar asli.
   // Search Platform: format 'jenis SRU + Call Sign' (mis. 'Helikopter HR-3604').
@@ -904,7 +914,7 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM)', x: 16, y: 20.2, box: 'hdr-visibility', display: visLabel ?? '' });
   values.push({ id: 'hdr-wind-dir', label: `Wind — arah (°T) ${hasCaseWind ? 'dari soal kasus' : 'dari ASW (fallback)'}`, x: 33, y: 20.2, box: 'hdr-wind-dir', display: windDirHeaderText(windDir) });
   values.push({ id: 'hdr-wind', label: `Wind — laju (kts) ${hasCaseWind ? 'dari soal kasus' : 'dari ASW (fallback)'}`, x: 38, y: 20.2, box: 'hdr-wind', display: windSpeed ? `${Math.round(windSpeed)}` : '' });
-  values.push({ id: 'hdr-hours', label: 'Total Search Hours Available at 120 KTS (V)', x: 40, y: 59.8, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
+  values.push({ id: 'hdr-hours', label: 'Total Search Hours Available at 120 KTS (V)', x: 40, y: 59.8, box: 'hdr-hours', display: ctx.hoursAvailable ? `${fmt(ctx.hoursAvailable, 1)} jam` : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 66, y: 7.4, box: 'hdr-planner', display: txt(ctx.plannerName) });
   values.push({ id: 'hdr-date', label: 'Date', x: 60, y: 10.0, box: 'hdr-date', display: txt(ctx.date) });
   // Lingkaran header Fatigue Factor — default "No", klik untuk mengganti Yes/No.
@@ -980,15 +990,15 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
     push('w', 'Sweep Width Factor W = Wu·Fv·Ff', Y.w, w !== null ? w.toFixed(2) : '—');
     push('s', 'Practical Track Spacing S (NM)', Y.s, s !== null ? s.toFixed(1) : '—');
     push('c', 'Coverage Factor C = W/S', Y.c, c !== null ? c.toFixed(2) : '—');
-    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, pod !== null ? pod.toFixed(2) : '—',
+    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, podText(pod, pod !== null),
       c !== null && pod !== null ? podRef(`Worksheet 3 — POD (Figure I-12, ${height} ft)`, c, pod, Number(ctx.searchNumber) || 1) : undefined);
     push('a', 'Search Area A (SQ NM)', Y.a, ctx.areaA ? ctx.areaA.toFixed(1) : '—');
     const t = ctx.searchSpeedKts && s && ctx.areaA ? ctx.areaA / (ctx.searchSpeedKts * s) : null;
-    push('t', 'Search Hours (T) Required at 120 KTS (V)', Y.t, t !== null ? t.toFixed(1) : '—');
+    push('t', 'Search Hours (T) Required at 120 KTS (V)', Y.t, hoursText(t, t !== null));
   });
   values.push({ id: 'hdr-vis', label: 'MET Visibility (KM)', x: 20, y: 15.6, box: 'hdr-vis', display: vis ? `${vis}` : '' });
   values.push({ id: 'hdr-object', label: 'Search Object', x: 40, y: 14.2, box: 'hdr-object', display: ctx.target || '' });
-  values.push({ id: 'hdr-spd', label: 'Total Search Hours Available at 120 KTS (dari Worksheet 4/6)', x: 55, y: 21.0, box: 'hdr-spd', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
+  values.push({ id: 'hdr-spd', label: 'Total Search Hours Available at 120 KTS (dari Worksheet 4/6)', x: 55, y: 21.0, box: 'hdr-spd', display: ctx.hoursAvailable ? `${fmt(ctx.hoursAvailable, 1)} jam` : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 66, y: 7.4, box: 'hdr-planner', display: txt(ctx.plannerName) });
   values.push({ id: 'hdr-date', label: 'Date', x: 60, y: 10.4, box: 'hdr-date', display: txt(ctx.date) });
   // Lingkaran header Fatigue Factor — default "No", klik untuk mengganti Yes/No.
@@ -1112,9 +1122,16 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
     const push = (id: string, label: string, y: number, display: string, request?: OverlayTableRef) =>
       values.push({ id: `${id}-${eye}`, label: `${label} — ${eye} ft${sel}`, x, y, box: `${id}-${ci}`, display, request });
     const wuTableId = eye === 'MERSHIP' ? 'I-4' : 'I-3';
+    // KLIK NILAI → panel verifikasi + auto-scroll & blinking sel rujukan:
+    // colKey WAJIB identik kunci kolom tabel manual — Table I-3 memakai kunci
+    // komposit '<eye>:<vis>' ('8:20' / '14:20'), Table I-4 vis polos.
+    // Sebelumnya colKey vis polos sehingga kolom tidak ketemu: sel tidak
+    // di-blink dan panel tidak scroll ke nilai (keluhan operator WS 8).
+    const wuVisKey = ctx.visibilityKm || undefined;
+    const wuColKey = wuVisKey ? (eye === 'MERSHIP' ? wuVisKey : `${eye}:${wuVisKey}`) : undefined;
     push('wu', `Uncorrected Sweep Width (Wu) — Table ${wuTableId}`, Y.wu, number(row.Wu, 1), {
-      docId: 'appendix-i', page: eye === 'MERSHIP' ? 10 : 9, tableId: wuTableId, groupKey: eye === 'MERSHIP' ? 'MERSHIP' : eye,
-      rowKey: ctx.target || undefined, colKey: ctx.visibilityKm || undefined,
+      docId: 'appendix-i', page: 12, tableId: wuTableId, groupKey: eye === 'MERSHIP' ? 'MERSHIP' : eye,
+      rowKey: ctx.target || undefined, colKey: wuColKey,
       sourceLabel: `Worksheet 8 — Wu (Table ${wuTableId} · eye ${eye})`,
       currentValue: row.Wu, currentValueLabel: `${row.Wu.toFixed(1)} NM`,
       allowOverride: false,
@@ -1130,10 +1147,10 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
     push('w', 'Sweep Width Factor W = Wu·Fw·Ff', Y.w, number(row.W, 2));
     push('s', 'Practical Track Spacing S (NM)', Y.s, number(row.S, 1));
     push('c', 'Coverage Factor C = W/S', Y.c, number(row.C, 2));
-    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, number(row.POD, 2),
+    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, podText(row.POD, ready),
       podRef(`Worksheet 8 — POD (Figure I-12, eye ${eye})`, row.C, row.POD, Number(ctx.searchNumber) || 1));
     push('a', 'Search Area A (SQ NM) — dari Worksheet 1', Y.a, ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
-    push('t', 'Search Hours (T) Required', Y.t, number(row.T, 1));
+    push('t', 'Search Hours (T) Required', Y.t, hoursText(row.T, ready));
   });
   // Header worksheet 8 — Search Platform 'jenis + call sign' (mekanisme sama
   // dengan WS2), Search Object = label terbaca dari W8_TARGET_OPTIONS (mekanisme
@@ -1149,7 +1166,7 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
   values.push({ id: 'hdr-wind-dir', label: `Wind — arah (°T) ${hasAswWind ? 'hasil ASW' : 'dari soal kasus (fallback)'}`, x: 36, y: 19.2, box: 'hdr-wind-dir', display: windDirHeaderText(windDir) });
   values.push({ id: 'hdr-wind', label: `Wind — laju (kts) ${hasAswWind ? 'hasil ASW' : 'dari soal kasus (fallback)'}`, x: 41, y: 19.2, box: 'hdr-wind', display: windSpeed ? `${Math.round(windSpeed)}` : '' });
   values.push({ id: 'hdr-visibility', label: 'MET Visibility (KM) — header lembar', x: 30, y: 18.0, box: 'hdr-visibility', display: ctx.visibilityKm || '' });
-  values.push({ id: 'hdr-hours', label: 'Total Search Hours Available — (dari Worksheet No.7)', x: 30, y: 46.0, box: 'hdr-hours', display: ctx.hoursAvailable ? fmt(ctx.hoursAvailable, 1) : '' });
+  values.push({ id: 'hdr-hours', label: 'Total Search Hours Available — (dari Worksheet No.7)', x: 30, y: 46.0, box: 'hdr-hours', display: ctx.hoursAvailable ? `${fmt(ctx.hoursAvailable, 1)} jam` : '' });
   values.push({ id: 'hdr-planner', label: 'Compiled By', x: 62, y: 8.0, box: 'hdr-planner', display: txt(ctx.plannerName) });
   values.push({ id: 'hdr-date', label: 'Date', x: 56, y: 11.0, box: 'hdr-date', display: txt(ctx.date) });
   // Lingkaran header Fatigue Factor — default "No", klik untuk mengganti Yes/No.

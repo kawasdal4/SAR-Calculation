@@ -122,9 +122,13 @@ describe('buildFillFormPlan — BRIEFING', () => {
   const plan = buildFillFormPlan(doc);
 
   test('worksheet briefing; field READY dipetakan ke key BriefingForm', () => {
+    // Nama bulan BERJALAN (id-ID) — jangan hardcode (test time-bomb: gagal
+    // tiap ganti bulan, laporan operator 02 Des 2026).
+    const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const bulanKini = BULAN_ID[new Date().getMonth()];
     expect(plan.ok).toBe(true);
     expect(plan.worksheet).toBe('briefing');
-    expect(plan.values['date']).toContain('November'); // tanggal hari ini (id-ID)
+    expect(plan.values['date']).toContain(bulanKini); // tanggal hari ini (id-ID)
     expect(plan.values['sruName']).toContain('HR-3604');
     expect(plan.values['captainPilot']).toBe('Nakhoda A. Rahman');
     expect(plan.values['commsFreqs']).toBe('CH 16 / 2182 kHz');

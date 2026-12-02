@@ -4,8 +4,14 @@
  * membawa `yt` (batas atas band) agar overlay digambar di TENGAH vertikal
  * band baris. Koordinat PT halaman, y-NAIK; y = H − ytop GARIS ISIAN.
  * DIHASILKAN scripts/aussar_boxes_gen.py — jangan edit manual.
+ *
+ * `align: 'start'` (pengecualian manual, bukan hasil generator): teks isian
+ * digambar RATA KIRI kotak (padding B.6) alih-alih rata tengah — dipakai
+ * kotak header yang blank-nya sangat lebar (hdr-object WS 2/WS 8) agar
+ * nilai tetap dekat labelnya, bukan "melayang" di tengah blank (keluhan
+ * operator: Search Object WS8 jadi jauh setelah kotak dilebarkan).
  */
-export interface AusSarBox { x0: number; x1: number; y: number; yt?: number }
+export interface AusSarBox { x0: number; x1: number; y: number; yt?: number; align?: 'start' }
 
 export const AUS_SAR_PAGE_SIZE: Record<string, { w: number; h: number }> = {
   'awa': { w: 653.622, h: 900.236 },
@@ -307,7 +313,9 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     // lagi menabrak teks template (keluhan operator: overlay nabrak label).
     'hdr-platform': { x0: 85.0, x1: 177.0, y: 711.0 },
     'hdr-tas': { x0: 270.0, x1: 353.0, y: 711.0 },
-    'hdr-object': { x0: 419.0, x1: 545.0, y: 711.0 },
+    // RATA KIRI (align 'start'): nilai mulai tepat setelah label 'Search
+    // Object' (berakhir 415.4) — bukan di tengah blank 419–545 yang jauh.
+    'hdr-object': { x0: 419.0, x1: 545.0, y: 711.0, align: 'start' },
     'hdr-visibility': { x0: 76.0, x1: 114.0, y: 690.3 },
     // Angin: blank ganda "Wind ..... / ..... Kts" (hal. 2: arah titik 205.4–233.0,
     // laju titik 235.6–263.0, 'Kts' mulai 265.5). Dilebarkan sedikit agar
@@ -408,7 +416,10 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     // ke blank penuh di kanannya (keluhan operator: font platform kecil
     // padahal ruang kosong) — 'Kapal SAR KN SAR Drupada' kini muat utuh.
     'hdr-platform': { x0: 82.0, x1: 228.0, y: 701.2, yt: 709.5 },
-    'hdr-object': { x0: 294.0, x1: 510.0, y: 701.2, yt: 709.5 },
+    // RATA KIRI (align 'start'): nilai Search Object mulai tepat setelah
+    // labelnya (berakhir 290.5) — sebelumnya rata tengah blank 294–510
+    // sehingga nilai 'melayang' jauh di kanan (keluhan operator).
+    'hdr-object': { x0: 294.0, x1: 510.0, y: 701.2, yt: 709.5, align: 'start' },
     'hdr-visibility': { x0: 73.0, x1: 111.0, y: 680.3 },
     // Angin: blank ganda "Wind ..... / ..... Kts" (hal. 5: arah titik 202.2–229.8,
     // laju titik 232.3–259.8, 'Kts' mulai 262.3) — dilebarkan agar '055°' muat.

@@ -9,10 +9,14 @@
  *  - Header Search Object WS8 = label terbaca (mekanisme targetMeta WS2).
  */
 import { describe, expect, test } from 'bun:test';
-import { buildWs2Overlays, buildWs8Overlays, composeSruPlatformDisplay } from '../src/methods/aussar/originalWorksheets';
+import { buildWs2Overlays, buildWs3Overlays, buildWs8Overlays, composeSruPlatformDisplay } from '../src/methods/aussar/originalWorksheets';
+import { AUS_SAR_BOXES } from '../src/methods/aussar/ausSarBoxes';
 
 const displayOf = (values: ReturnType<typeof buildWs8Overlays>, box: string): string =>
   values.find((v) => v.box === box)?.display ?? '';
+
+const valueOf = (values: ReturnType<typeof buildWs8Overlays>, id: string) =>
+  values.find((v) => v.id === id);
 
 describe('Header Search Platform — jenis + call sign', () => {
   test('komposisi jenis SRU + call sign', () => {
@@ -69,5 +73,70 @@ describe('Header Wind blank ganda (arah/laju)', () => {
     const fallback = buildWs8Overlays({ target: 'raft6', caseWindKts: 20, caseWindDirFrom: 55 });
     expect(displayOf(fallback, 'hdr-wind-dir')).toBe('055°');
     expect(displayOf(fallback, 'hdr-wind')).toBe('20');
+  });
+});
+
+describe('Klik nilai overlay WS8 → panel verifikasi scroll + blink sel rujukan', () => {
+  test('colKey Wu WS8 = kunci komposit kolom Table I-3/I-4 (eye:vis)', () => {
+    const values = buildWs8Overlays({
+      target: 'raft6', eyeHeight: '14', visibilityKm: '10',
+      windKts: 10, fatigue: 'No', searchNumber: 1, vesselSpeedKts: 10, areaAoNm2: 50,
+    });
+    // Eye 8 ft → kolom '8:10' (Table I-3), eye 14 ft → '14:10', MERSHIP → vis
+    // polos '10' (Table I-4). Tanpa ini sel blink tidak ketemu → panel tidak
+    // scroll & tidak blink (keluhan operator).
+    expect(valueOf(values, 'wu-8')?.request?.colKey).toBe('8:10');
+    expect(valueOf(values, 'wu-14')?.request?.colKey).toBe('14:10');
+    expect(valueOf(values, 'wu-MERSHIP')?.request?.colKey).toBe('10');
+    // Row key tetap id target (baris Table I-3/I-4).
+    expect(valueOf(values, 'wu-14')?.request?.rowKey).toBe('raft6');
+  });
+});
+
+describe('Nilai POD ber-% dan Search Hours ber-jam (lembar asli WS 2/3/8)', () => {
+  test('WS2 — POD "xx.xx%" + T "x.x jam" + Total Search Hours Available "x.x jam"', () => {
+    const values = buildWs2Overlays({
+      platform: 'helicopter', tasKts: 90, target: 'raft6', visibilityIndex: 2,
+      windKts: 10, fatigue: 'No', searchNumber: 1, areaAoNm2: 120,
+      hoursAvailable: 4.5,
+    });
+    const pod = valueOf(values, 'pod-1000')?.display ?? '';
+    expect(pod).toMatch(/^\d+\.\d{2}%$/);
+    const t = valueOf(values, 't-1000')?.display ?? '';
+    expect(t).toMatch(/^\d+\.\d jam$/);
+    expect(displayOf(values, 'hdr-hours')).toBe('4.5 jam');
+  });
+
+  test('WS3 — POD "xx.xx%" + T "x.x jam" + hdr-spd "x.x jam"', () => {
+    const values = buildWs3Overlays({
+      platform: 'fixed-wing', target: 'person', visibilityKm: 20,
+      vegetation: '15-60', fatigue: 'No', searchNumber: 1,
+      searchSpeedKts: 100, areaA: 50, hoursAvailable: 2.2,
+    });
+    const pod = valueOf(values, 'pod-500')?.display ?? '';
+    expect(pod).toMatch(/^\d+\.\d{2}%$/);
+    const t = valueOf(values, 't-500')?.display ?? '';
+    expect(t).toMatch(/^\d+\.\d jam$/);
+    expect(displayOf(values, 'hdr-spd')).toBe('2.2 jam');
+  });
+
+  test('WS8 — POD "xx.xx%" + T "x.x jam" + hdr-hours "x.x jam"', () => {
+    const values = buildWs8Overlays({
+      target: 'raft6', eyeHeight: '14', visibilityKm: '10',
+      windKts: 10, fatigue: 'No', searchNumber: 1, vesselSpeedKts: 10,
+      areaAoNm2: 50, hoursAvailable: 6,
+    });
+    const pod = valueOf(values, 'pod-14')?.display ?? '';
+    expect(pod).toMatch(/^\d+\.\d{2}%$/);
+    const t = valueOf(values, 't-14')?.display ?? '';
+    expect(t).toMatch(/^\d+\.\d jam$/);
+    expect(displayOf(values, 'hdr-hours')).toBe('6.0 jam');
+  });
+});
+
+describe('Kotak header Search Object rata kiri (nilai dekat labelnya)', () => {
+  test('ws2 & ws8 hdr-object membawa align start', () => {
+    expect(AUS_SAR_BOXES.ws2['hdr-object']?.align).toBe('start');
+    expect(AUS_SAR_BOXES.ws8['hdr-object']?.align).toBe('start');
   });
 });
