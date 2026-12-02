@@ -11,7 +11,7 @@ import {
 } from '@/lib/sar/dataBank';
 import { getSession, unauthorized } from '@/lib/auth';
 
-export const maxDuration = 300;
+export const maxDuration = 60; // Hobby/Pro-safe: >60 menuntut plan Enterprise (deploy gagal "invalid maxDuration")
 
 const ANALYSIS_SYSTEM_PROMPT = `Kamu adalah analis kasus SAR Badan SAR Nasional. Tugasmu MENGANALISIS Soal Kasus dan mengubahnya menjadi Bank Data terstruktur (fakta per field dengan sumber).
 Aturan mutlak dari Panduan Agent RENOPS/Briefing/De-Briefing:

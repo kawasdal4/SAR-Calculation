@@ -40,7 +40,7 @@ import { enrichCaseFromSourceText, type TimeClarificationCard } from '@/lib/ai/c
 import { buildReferenceChoice, type ReferenceChoicePayload } from '@/lib/ai/tools/referenceChoice';
 import { getSession, unauthorized } from '@/lib/auth';
 
-export const maxDuration = 300;
+export const maxDuration = 60; // Hobby/Pro-safe: >60 menuntut plan Enterprise (deploy gagal "invalid maxDuration")
 
 /** Retry validasi per model (1 panggilan + 2 koreksi dengan pesan error). */
 const MAX_VALIDATION_RETRIES = 2;

@@ -1096,7 +1096,7 @@ async function runChainCompletionPass(
 
 // This Vercel project supports 300-second functions; complex SAR case analysis
 // and document understanding can exceed the shorter 60-second default.
-export const maxDuration = 300;
+export const maxDuration = 60; // Hobby/Pro-safe: >60 menuntut plan Enterprise (deploy gagal "invalid maxDuration")
 
 // Variabel yang perlu terlihat di catch untuk logging AiSessionLog.
 let hoistedSessionId: string | null = null;
