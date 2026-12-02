@@ -4206,7 +4206,9 @@ export default function Home() {
       {/* Top Header */}
       <header className="bg-slate-900 text-white shadow-md border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex flex-col gap-2.5">
+            {/* Baris 1: logo + judul (kiri) SEJAJAR dengan kesatuan akun (kanan atas) */}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
               <Image
                 src="/images/logo-sar-basarnas.png"
@@ -4226,6 +4228,63 @@ export default function Home() {
                 </p>
               </div>
             </div>
+            {/* Kesatuan akun pojok kanan atas — avatar + nama + role + tombol
+                Keluar dalam SATU container terpadu (kedua profil: AusSAR/IAMSAR) */}
+            <div
+              className={`flex items-center gap-1.5 rounded-lg border px-1.5 py-1 shadow ${
+                userRole === 'developer'
+                  ? 'bg-emerald-500/10 border-emerald-400/30'
+                  : 'bg-sky-500/10 border-sky-400/30'
+              }`}
+            >
+              <a
+                href="/profil"
+                title={`Masuk sebagai ${userName ?? 'Profil'} · ${userRole === 'developer' ? 'Developer' : 'Planner'}`}
+                className={`flex items-center gap-2 text-xs font-bold px-1.5 py-0.5 rounded-md transition-all ${
+                  userRole === 'developer'
+                    ? 'text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200'
+                    : 'text-sky-300 hover:bg-sky-500/20 hover:text-sky-200'
+                }`}
+              >
+                {userAvatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={userAvatar}
+                    alt="Avatar"
+                    className="h-5 w-5 rounded-full object-cover ring-1 ring-slate-400"
+                  />
+                ) : (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-[10px] text-white">
+                    {(userName ?? 'U').trim().charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="hidden max-w-[140px] truncate sm:inline">{userName ?? 'Profil'}</span>
+                <span
+                  className={`flex items-center gap-1.5 rounded-md px-1.5 py-0.5 border ${
+                    userRole === 'developer'
+                      ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400/30'
+                      : 'bg-sky-500/15 text-sky-200 border-sky-400/30'
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${userRole === 'developer' ? 'bg-emerald-400' : 'bg-sky-400'}`} />
+                  {userRole === 'developer' ? 'Developer' : 'Planner'}
+                </span>
+              </a>
+              {/* Tombol Keluar (logout) — bagian dari kesatuan akun */}
+              <button
+                type="button"
+                onClick={async () => {
+                  await fetch('/api/auth/logout', { method: 'POST' });
+                  window.location.href = '/login';
+                }}
+                title="Keluar dari portal"
+                className="flex items-center gap-1.5 text-xs bg-slate-700/60 hover:bg-red-600 text-slate-200 hover:text-white font-bold px-2.5 py-1.5 rounded-md shadow transition-all border border-slate-500/40"
+              >
+                <LogOut className="h-3.5 w-3.5" /> Keluar
+              </button>
+            </div>
+            </div>
+            {/* Baris 2: toggle profil + tombol aksi */}
             <div className="flex items-center gap-2 flex-wrap">
               {/* Toggle profil metode (TAHAP 4): AusSAR penuh / IAMSAR kerangka.
                   Pilihan dipersist di localStorage `sar.activeProfile`; profil
@@ -4273,51 +4332,6 @@ export default function Home() {
                   <Users className="h-3.5 w-3.5" /> Kelola Akun
                 </a>
               )}
-              {/* Tombol Profil Saya — avatar + nama, semua role */}
-              <a
-                href="/profil"
-                title="Profil saya — avatar, nama, WhatsApp, email"
-                className="flex items-center gap-2 text-xs bg-slate-700/60 hover:bg-slate-600 text-slate-100 hover:text-white font-bold px-2.5 py-1.5 rounded-lg shadow transition-all border border-slate-500/40"
-              >
-                {userAvatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={userAvatar}
-                    alt="Avatar"
-                    className="h-5 w-5 rounded-full object-cover ring-1 ring-slate-400"
-                  />
-                ) : (
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-[10px] text-white">
-                    {(userName ?? 'U').trim().charAt(0).toUpperCase()}
-                  </span>
-                )}
-                <span className="hidden max-w-[140px] truncate sm:inline">{userName ?? 'Profil'}</span>
-              </a>
-              {/* Badge role pengguna (portal login) — mengikuti role akun:
-                  Developer atau Planner (bukan hardcode) */}
-              <span
-                title={`Masuk sebagai ${userRole === 'developer' ? 'developer' : 'planner'}`}
-                className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border ${
-                  userRole === 'developer'
-                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-400/30'
-                    : 'bg-sky-500/10 text-sky-300 border-sky-400/30'
-                }`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${userRole === 'developer' ? 'bg-emerald-400' : 'bg-sky-400'}`} />
-                {userRole === 'developer' ? 'Developer' : 'Planner'}
-              </span>
-              {/* Tombol Keluar (logout) */}
-              <button
-                type="button"
-                onClick={async () => {
-                  await fetch('/api/auth/logout', { method: 'POST' });
-                  window.location.href = '/login';
-                }}
-                title="Keluar dari portal"
-                className="flex items-center gap-1.5 text-xs bg-slate-700/60 hover:bg-red-600 text-slate-200 hover:text-white font-bold px-3 py-1.5 rounded-lg shadow transition-all border border-slate-500/40"
-              >
-                <LogOut className="h-3.5 w-3.5" /> Keluar
-              </button>
               {/* Tombol AI Assistant */}
               <button
                 type="button"
@@ -4405,7 +4419,7 @@ export default function Home() {
               />
               <ExportButtons data={searchActionPlanData} caseTitle="SAR_Search_Action_Plan" />
               {/* Copyright pojok kanan bawah header (klik → modal hak cipta) */}
-              <CopyrightFooter align="right" className="ml-auto py-0" />
+              <CopyrightFooter align="right" className="py-0" />
             </div>
           </div>
         </div>
