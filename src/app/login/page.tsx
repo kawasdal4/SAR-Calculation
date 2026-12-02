@@ -209,7 +209,7 @@ export default function LoginPage() {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="Username / Email / NIP"
+                  placeholder="Username / Email"
                   autoComplete="username"
                   // Ekstensi browser (mis. Microsoft Editor) menyuntikkan
                   // spellcheck/data-ms-editor sebelum hydrate — aman diabaikan.
