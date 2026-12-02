@@ -127,7 +127,7 @@ async function main() {
   const accRes = await fetch(`${BASE}/api/accounts`, {
     method: 'POST',
     headers: auth(dev),
-    body: JSON.stringify({ identifier: PROBE_EMAIL, name: 'E2E Probe', role: 'operator' }),
+    body: JSON.stringify({ identifier: PROBE_EMAIL, name: 'E2E Probe', role: 'planner' }),
   });
   const accText = await accRes.text();
   check('POST akun probe = 201', accRes.status === 201, `status ${accRes.status} ${accText}`);

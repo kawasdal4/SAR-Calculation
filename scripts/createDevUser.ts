@@ -19,7 +19,7 @@ async function main() {
       data: {
         identifier: IDENTIFIER,
         name: 'Dev Visual',
-        role: 'operator',
+        role: 'planner',
         passwordHash: hashPassword(PASSWORD),
       },
     });

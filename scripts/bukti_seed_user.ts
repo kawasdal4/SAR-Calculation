@@ -20,7 +20,7 @@ await dbh.account.upsert({
   create: {
     identifier: 'bukti-iamsar@local.test',
     name: 'Akun Bukti Lokal',
-    role: 'operator',
+    role: 'planner',
     passwordHash: hashPassword(pw),
   },
 });

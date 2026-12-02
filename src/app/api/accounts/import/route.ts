@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
         name: nama || null,
         email,
         whatsapp,
-        role: 'operator',
+        role: 'planner',
         passwordHash: hashPassword(defaultPassword),
       },
     });

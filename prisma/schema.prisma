@@ -149,8 +149,9 @@ model Account {
   identifier   String   @unique
   /// Nama lengkap petugas (opsional).
   name         String?
-  /// Role akses: developer | operator. Akun baru default operator.
-  role         String   @default("operator")
+  /// Role akses: developer | planner. Akun baru default planner.
+  /// Nilai legacy "operator" masih valid (dinormalisasi tampilan jadi Planner).
+  role         String   @default("planner")
   /// Hash password (scrypt, format "salt:hash" hex).
   passwordHash String
   /// Email kontak akun — untuk lupa password & notifikasi. Terpisah dari

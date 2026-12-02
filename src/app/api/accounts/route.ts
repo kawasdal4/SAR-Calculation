@@ -17,7 +17,9 @@ import {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NIP_RE = /^\d{8,20}$/;
-const ROLES = new Set(['developer', 'operator']);
+const ROLES = new Set(['developer', 'planner', 'operator']);
+/** Normalisasi nilai legacy "operator" menjadi "planner". */
+const normalizeRole = (r: string) => (r === 'operator' ? 'planner' : r);
 
 export async function GET(req: NextRequest) {
   if (!getSession(req)) return unauthorized();
@@ -34,7 +36,9 @@ export async function GET(req: NextRequest) {
     },
     orderBy: { createdAt: 'desc' },
   });
-  return Response.json({ accounts });
+  return Response.json({
+    accounts: accounts.map((a) => ({ ...a, role: normalizeRole(a.role) })),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -51,7 +55,7 @@ export async function POST(req: NextRequest) {
 
   const identifier = (body.identifier ?? '').trim();
   const name = (body.name ?? '').trim() || null;
-  const role = body.role && ROLES.has(body.role) ? body.role : 'operator';
+  const role = body.role && ROLES.has(body.role) ? normalizeRole(body.role) : 'planner';
 
   if (!EMAIL_RE.test(identifier) && !NIP_RE.test(identifier)) {
     return Response.json(

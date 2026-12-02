@@ -38,7 +38,7 @@ export default function KelolaAkunPage() {
 
   const [identifier, setIdentifier] = useState('');
   const [name, setName] = useState('');
-  const [newRole, setNewRole] = useState('operator');
+  const [newRole, setNewRole] = useState('planner');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<
     { type: 'ok' | 'err'; text: string } | null
@@ -137,7 +137,7 @@ export default function KelolaAkunPage() {
         });
         setIdentifier('');
         setName('');
-        setNewRole('operator');
+        setNewRole('planner');
         await loadAccounts();
       } else {
         setNotice({ type: 'err', text: data.error ?? 'Gagal menambah akun.' });
@@ -251,7 +251,7 @@ export default function KelolaAkunPage() {
               onChange={(e) => setNewRole(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-10 text-sm text-slate-800 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200"
             >
-              <option value="operator">Role: Operator</option>
+              <option value="planner">Role: Planner</option>
               <option value="developer">Role: Developer</option>
             </select>
           </div>
@@ -299,7 +299,7 @@ export default function KelolaAkunPage() {
             <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-700">no. whatsapp</code>{' '}
             (baris pertama = header). Setiap akun baru mendapat password awal{' '}
             <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-700">SAR115</code>{' '}
-            dan role operator. Baris dengan email duplikat/tidak valid dilewati.
+            dan role Planner. Baris dengan email duplikat/tidak valid dilewati.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <input
@@ -431,7 +431,7 @@ export default function KelolaAkunPage() {
                               : 'bg-sky-100 text-sky-700'
                           }`}
                         >
-                          {a.role}
+                          {a.role === 'operator' ? 'Planner' : a.role}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-6 py-3.5 text-xs text-slate-400">
