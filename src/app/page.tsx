@@ -218,10 +218,8 @@ import {
 import { matchIamsarBaseLocation as matchIamsarBankLocation } from '@/lib/sar/iamsarAssetBank';
 import { IAMSAR_WS2_CASE_EVENT, iamsarLandWStoreKey, iamsarWs2MetaStoreKey, iamsarWs2WStoreKey } from '@/lib/sar/iamsarWs2State';
 import {
-  SAR_DOMAINS,
   type SarDomain,
   domainFromTabValue,
-  emptyDomainRecord,
 } from '@/lib/sar/sarDomains';
 import WorksheetMindMap, { type WorksheetDataFlow } from '@/components/sar/WorksheetMindMap';
 
@@ -271,12 +269,10 @@ const WORKSHEET_DATA_FLOWS: WorksheetDataFlow[] = [
   { from: 'ws1', to: 'search-pattern', tone: 'emerald', note: 'Bearing LKP→Datum → orientasi pola pencarian' },
   { from: 'asset-allocation-udara', to: 'search-pattern', tone: 'emerald', note: 'EST & S aset udara → rencana pencarian' },
   { from: 'asset-allocation-laut', to: 'search-pattern', tone: 'emerald', note: 'EST & S aset laut → rencana pencarian' },
-  // Dokumen komando: hasil rencana → briefing/de-briefing → RENOPS per domain
+  // Dokumen komando: hasil rencana → briefing/de-briefing → RENOPS
   { from: 'search-pattern', to: 'briefing-debrief', tone: 'emerald', note: 'Rencana pencarian → Briefing & De-briefing' },
   { from: 'ws1', to: 'briefing-debrief', tone: 'emerald', note: 'Hasil Datum WS 1 → Briefing & De-briefing' },
-  { from: 'briefing-debrief', to: 'renops-udara', tone: 'rose', note: 'Bank dokumen → RENOPS Udara' },
-  { from: 'briefing-debrief', to: 'renops-laut', tone: 'rose', note: 'Bank dokumen → RENOPS Laut' },
-  { from: 'briefing-debrief', to: 'renops-darat', tone: 'rose', note: 'Bank dokumen → RENOPS Darat' },
+  { from: 'briefing-debrief', to: 'renops', tone: 'rose', note: 'Bank dokumen → RENOPS' },
 ];
 
 // === Lembar worksheet per-SRU (WS 2/3/8): 1 alut/SRU = 1 lembar ===
@@ -817,27 +813,19 @@ export default function Home() {
   // caseVersion, load kasus) sehingga editan manual tidak pernah hilang dan
   // worksheet terkait selalu menghitung ulang dari nilai terbaru.
   const [ws4State, setWs4State] = useState<Worksheet4InitialState | null>(null);
-  // Intercept & RENOPS BER-DOMAIN (udara/laut/darat): setiap domain punya
-  // instansi worksheet + state mandiri. Briefing & De-briefing tetap satu
-  // dokumen komando bersama (tanpa kelompok) sesuai alur perban.
-  const [interceptStates, setInterceptStates] = useState<Record<SarDomain, InterceptInput | null>>(() => emptyDomainRecord(null));
+  // Intercept & RENOPS SATU INSTANSI KOMANDO (permintaan operator: tanpa
+  // pemisahan udara/laut/darat) — seperti Briefing & De-briefing yang memang
+  // sudah satu dokumen lintas domain.
+  const [interceptState, setInterceptState] = useState<InterceptInput | null>(null);
   const [briefingState, setBriefingState] = useState<Record<string, string> | null>(null);
-  const [renopsStates, setRenopsStates] = useState<Record<SarDomain, Record<string, string> | null>>(() => emptyDomainRecord(null));
+  const [renopsState, setRenopsState] = useState<Record<string, string> | null>(null);
 
-  // Handler onStateChange yang STABIL per domain — InterceptWorksheet dan
-  // RenopsForm memanggil onStateChange di dalam useEffect yang bergantung pada
-  // referensi handler; handler inline yang dibuat ulang tiap render akan
-  // memicu loop set-state → render tanpa henti.
-  const interceptChangeHandlers = useMemo(() => ({
-    udara: (input: InterceptInput) => setInterceptStates((prev) => ({ ...prev, udara: input })),
-    laut: (input: InterceptInput) => setInterceptStates((prev) => ({ ...prev, laut: input })),
-    darat: (input: InterceptInput) => setInterceptStates((prev) => ({ ...prev, darat: input })),
-  }), []);
-  const renopsChangeHandlers = useMemo(() => ({
-    udara: (data: Record<string, string>) => setRenopsStates((prev) => ({ ...prev, udara: data })),
-    laut: (data: Record<string, string>) => setRenopsStates((prev) => ({ ...prev, laut: data })),
-    darat: (data: Record<string, string>) => setRenopsStates((prev) => ({ ...prev, darat: data })),
-  }), []);
+  // Handler onStateChange yang STABIL — InterceptWorksheet dan RenopsForm
+  // memanggil onStateChange di dalam useEffect yang bergantung pada referensi
+  // handler; handler inline yang dibuat ulang tiap render akan memicu loop
+  // set-state → render tanpa henti.
+  const handleInterceptChange = useCallback((input: InterceptInput) => setInterceptState(input), []);
+  const handleRenopsChange = useCallback((data: Record<string, string>) => setRenopsState(data), []);
 
   // === SAR Workflow Memory & Context Manager ===
   // Workspace aktif = SarCase yang dimuat/di-save (CaseManager) — bukan entitas baru.
@@ -939,17 +927,14 @@ export default function Home() {
         ws8TrackSpacings,
         // Worksheet mandiri & dokumen: input lengkap ikut disimpan.
         ws4: ws4State ?? undefined,
-        // Intercept & RENOPS ber-domain. `intercept`/`renops` (domain udara)
-        // dipertahankan untuk kompatibilitas pembaca lama (AI/ekspor);
-        // snapshot baru menyimpan peta lengkap per domain.
-        intercept: interceptStates.udara ?? (aiInterceptInput ?? undefined),
-        interceptByDomain: interceptStates,
+        // Intercept & RENOPS satu instansi komando — field `intercept`/
+        // `renops` dipertahankan untuk kompatibilitas pembaca lama (AI/ekspor).
+        intercept: interceptState ?? (aiInterceptInput ?? undefined),
         briefing: briefingState ?? undefined,
-        renops: renopsStates.udara ?? undefined,
-        renopsByDomain: renopsStates,
+        renops: renopsState ?? undefined,
       },
     };
-  }, [awaObservations, awaContext, aswState, loadedInitialState, aeroDraft, datumState, searchState, worksheet1Fs, ws1Measured, lkp, assets, patternType, patternAssetId, patternTurn, tsReturn, patternOrientationText, patternEnvironment, patternWorksheetSource, patternLandHeight, multiPatternMode, multiSruRoles, multiOscAssetId, multiSruDisabled, sectorAngleText, sectorLegLengthText, sectorLegCountText, trackLineLengthText, tsReturnOffsetText, windOverride, seaCurrentOverride, visibilityOverride, driftIntervalForWeather, adwSyncLkp, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, ws4State, interceptStates, aiInterceptInput, briefingState, renopsStates, activeProfile.id]);
+  }, [awaObservations, awaContext, aswState, loadedInitialState, aeroDraft, datumState, searchState, worksheet1Fs, ws1Measured, lkp, assets, patternType, patternAssetId, patternTurn, tsReturn, patternOrientationText, patternEnvironment, patternWorksheetSource, patternLandHeight, multiPatternMode, multiSruRoles, multiOscAssetId, multiSruDisabled, sectorAngleText, sectorLegLengthText, sectorLegCountText, trackLineLengthText, tsReturnOffsetText, windOverride, seaCurrentOverride, visibilityOverride, driftIntervalForWeather, adwSyncLkp, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, ws4State, interceptState, aiInterceptInput, briefingState, renopsState, activeProfile.id]);
 
   // PEMISAHAN PROFIL Save/Load Case: payload buildState sesuai profil aktif —
   // AusSAR = snapshot worksheet (buildState); IAMSAR = store form asli
@@ -1107,10 +1092,10 @@ export default function Home() {
     ws1: ['datum'], ws2: ['ws2'], ws8: ['ws8'], 'search-pattern': ['pattern'],
     ws3: ['ws3'], ws4: ['ws4'],
     // Tab varian domain: badge AI sama dengan worksheet sumbernya.
-    'intercept-udara': ['intercept'], 'intercept-laut': ['intercept'], 'intercept-darat': ['intercept'],
+    intercept: ['intercept'],
     'asset-allocation-udara': ['assets'], 'asset-allocation-laut': ['assets'], 'asset-allocation-darat': ['assets'],
     'briefing-debrief': ['briefing'],
-    'renops-udara': ['renops'], 'renops-laut': ['renops'], 'renops-darat': ['renops'],
+    renops: ['renops'],
   };
   const aiBadgeDot = (tabValue: string) => {
     const keys = AI_BADGE_TAB_KEYS[tabValue] ?? [];
@@ -1239,39 +1224,28 @@ export default function Home() {
     // tidak memilikinya — hindari kebocoran data antarkasus).
     const ws4Saved = state.ws4 as Worksheet4InitialState | undefined;
     setWs4State(ws4Saved && typeof ws4Saved === 'object' ? ws4Saved : null);
-    // Intercept & RENOPS ber-domain: snapshot baru menyimpan peta per domain;
-    // kasus lama (single `intercept`/`renops`) dimuat ke domain UDARA.
+    // Intercept & RENOPS satu instansi komando — kasus lama (peta per domain)
+    // dimuat dari domain udara bila tersimpan.
     const isValidIntercept = (v: unknown): v is InterceptInput =>
       !!v && typeof v === 'object' && (v as InterceptInput).target !== undefined && (v as InterceptInput).sru !== undefined;
-    setInterceptStates(() => {
-      const next = emptyDomainRecord<InterceptInput | null>(null);
-      const byDomain = state.interceptByDomain as Record<string, unknown> | undefined;
-      if (byDomain && typeof byDomain === 'object') {
-        for (const domain of SAR_DOMAINS) {
-          const savedDomain = byDomain[domain];
-          if (isValidIntercept(savedDomain)) next[domain] = savedDomain;
-        }
-      } else if (isValidIntercept(state.intercept)) {
-        next.udara = state.intercept as InterceptInput;
-      }
-      return next;
-    });
+    const byDomainIntercept = state.interceptByDomain as Record<string, unknown> | undefined;
+    const savedIntercept = isValidIntercept(byDomainIntercept?.udara)
+      ? (byDomainIntercept?.udara as InterceptInput)
+      : isValidIntercept(state.intercept)
+        ? (state.intercept as InterceptInput)
+        : null;
+    setInterceptState(savedIntercept);
     setAiInterceptInput(null);
     const briefingSaved = state.briefing as Record<string, string> | undefined;
     setBriefingState(briefingSaved && typeof briefingSaved === 'object' ? briefingSaved : null);
-    setRenopsStates(() => {
-      const next = emptyDomainRecord<Record<string, string> | null>(null);
-      const byDomain = state.renopsByDomain as Record<string, unknown> | undefined;
-      if (byDomain && typeof byDomain === 'object') {
-        for (const domain of SAR_DOMAINS) {
-          const savedDomain = byDomain[domain];
-          if (savedDomain && typeof savedDomain === 'object') next[domain] = savedDomain as Record<string, string>;
-        }
-      } else if (state.renops && typeof state.renops === 'object') {
-        next.udara = state.renops as Record<string, string>;
-      }
-      return next;
-    });
+    const byDomainRenops = state.renopsByDomain as Record<string, unknown> | undefined;
+    const savedRenops =
+      byDomainRenops && typeof byDomainRenops.udara === 'object' && byDomainRenops.udara !== null
+        ? (byDomainRenops.udara as Record<string, string>)
+        : state.renops && typeof state.renops === 'object'
+          ? (state.renops as Record<string, string>)
+          : null;
+    setRenopsState(savedRenops);
 
     // Info kelengkapan kasus: kasus versi lama (sebelum save-case lengkap)
     // hanya menyimpan sebagian worksheet — beri tahu pengguna bagian mana
@@ -1423,9 +1397,9 @@ export default function Home() {
 
     // Reset persistence worksheet mandiri & dokumen (save case lengkap)
     setWs4State(null);
-    setInterceptStates(emptyDomainRecord(null));
+    setInterceptState(null);
     setBriefingState(null);
-    setRenopsStates(emptyDomainRecord(null));
+    setRenopsState(null);
     setLkp(DEFAULT_CENTER);
     setIsLkpSet(false);
     setAeroResults(null);
@@ -1611,15 +1585,11 @@ export default function Home() {
       case 'ws4':
         setWs4State({ caseTitle: '-', searchDate: '-', callsign: '-', searchNo: '0', commenceUtc: '-', latitude: 0, longitude: 0, distressTimeUtc: '-', trList: [0, 0, 0, 0], fixErrors: [0, 0, 0, 0], yNavError: 0 });
         break;
-      case 'intercept-udara':
-      case 'intercept-laut':
-      case 'intercept-darat': {
-        const domain = domainFromTabValue(activeTab, 'intercept');
+      case 'intercept':
         setAiInterceptInput(null);
-        setInterceptStates((prev) => ({ ...prev, [domain ?? 'udara']: null }));
+        setInterceptState(null);
         setInterceptCaseVersion((version) => version + 1);
         break;
-      }
       case 'asset-allocation-udara':
       case 'asset-allocation-laut': {
         const domain = domainFromTabValue(activeTab, 'asset-allocation');
@@ -1632,16 +1602,10 @@ export default function Home() {
       case 'briefing-debrief':
         setBriefingState(null);
         break;
-      case 'renops-udara':
-      case 'renops-laut':
-      case 'renops-darat': {
-        const domain = domainFromTabValue(activeTab, 'renops');
-        setRenopsStates((prev) => ({ ...prev, [domain ?? 'udara']: null }));
+      case 'renops':
+        setRenopsState(null);
         break;
-      }
-      case 'basic-calc-udara':
-      case 'basic-calc-laut':
-      case 'basic-calc-darat':
+      case 'basic-calc':
         // Kalkulator mandiri — remount via tabClearVersions mengosongkan state internal.
         break;
       default:
@@ -2279,11 +2243,10 @@ export default function Home() {
   const handleApplyIntercept = useCallback((data: InterceptInput) => {
     setAiInterceptInput(data);
     setInterceptCaseVersion((version) => version + 1);
-    // Kasus intercept dari AI menjadi seed: setiap tab intercept domain akan
-    // memakainya sebagai input awal selama domain itu belum punya state sendiri.
-    setActiveTab('intercept-udara');
+    // Kasus intercept dari AI menjadi seed worksheet Intercept komando.
+    setActiveTab('intercept');
     setIsAiChatOpen(false);
-    toast.success('Data kasus otomatis dimasukkan ke worksheet Intercept (domain udara — tab domain lain memakai seed yang sama selama belum diisi).');
+    toast.success('Data kasus otomatis dimasukkan ke worksheet Intercept (komando).');
     return true;
   }, []);
 
@@ -2555,11 +2518,10 @@ export default function Home() {
         break;
       }
       case 'intercept': {
-        // AI menulis ke domain tab intercept yang SEDANG dibuka (default udara).
-        const domain = domainFromTabValue(activeTab, 'intercept') ?? 'udara';
-        setInterceptStates((prev) => {
-          const merged = { ...(prev[domain] ?? {}), ...values } as InterceptInput;
-          return merged.target && merged.sru ? { ...prev, [domain]: merged } : prev;
+        // AI menulis ke worksheet Intercept komando (satu instansi).
+        setInterceptState((prev) => {
+          const merged = { ...(prev ?? {}), ...values } as InterceptInput;
+          return merged.target && merged.sru ? merged : prev;
         });
         setAiInterceptInput(null);
         break;
@@ -2577,9 +2539,8 @@ export default function Home() {
         break;
       }
       case 'renops': {
-        // AI menulis RENOPS ke domain tab yang sedang dibuka (default udara).
-        const domain = domainFromTabValue(activeTab, 'renops') ?? 'udara';
-        setRenopsStates((prev) => ({ ...prev, [domain]: { ...(prev[domain] ?? {}), ...values } as Record<string, string> }));
+        // AI menulis RENOPS ke dokumen komando (satu instansi).
+        setRenopsState((prev) => ({ ...(prev ?? {}), ...values } as Record<string, string>));
         break;
       }
       default:
@@ -6008,20 +5969,19 @@ export default function Home() {
               />
             </TabsContent>
 
-            {/* TAB: INTERCEPT CALCULATOR (per domain — state mandiri udara/laut/darat) */}
-            {SAR_DOMAINS.map((domain) => (
-              <TabsContent
-                key={`intercept-${domain}-tab-${caseVersion}-${tabClearVersions[`intercept-${domain}`] ?? 0}`}
-                value={`intercept-${domain}`}
-                className="mt-0"
-              >
-                <InterceptWorksheet
-                  key={`intercept-${domain}-${caseVersion}-${interceptCaseVersion}`}
-                  initialInput={aiInterceptInput ?? interceptStates[domain]}
-                  onStateChange={interceptChangeHandlers[domain]}
-                />
-              </TabsContent>
-            ))}
+            {/* TAB: INTERCEPT CALCULATOR — satu instansi komando (tanpa
+                pemisahan udara/laut/darat — permintaan operator) */}
+            <TabsContent
+              key={`intercept-tab-${caseVersion}-${tabClearVersions['intercept'] ?? 0}`}
+              value="intercept"
+              className="mt-0"
+            >
+              <InterceptWorksheet
+                key={`intercept-${caseVersion}-${interceptCaseVersion}`}
+                initialInput={aiInterceptInput ?? interceptState}
+                onStateChange={handleInterceptChange}
+              />
+            </TabsContent>
 
             {/* TAB: BRIEFING & DE-BRIEFING (PERBAN 3/2020) — tanpa kelompok domain
                 (dokumen komando lintas domain); cetak alami multi-halaman
@@ -6082,38 +6042,34 @@ export default function Home() {
               />
             </TabsContent>
 
-            {/* TAB: RENOPS per domain (udara/laut/darat) — dokumen Rencana Operasi
-                dengan isi mandiri per domain; RENOPS udara tidak menimpa laut, dst. */}
-            {SAR_DOMAINS.map((domain) => (
-              <TabsContent
-                key={`renops-${domain}-tab-${caseVersion}-${tabClearVersions[`renops-${domain}`] ?? 0}`}
-                value={`renops-${domain}`}
-                className="mt-0 space-y-6"
-                data-print-flow
-              >
-                <RenopsForm
-                  key={`renops-${domain}-${caseVersion}`}
-                  lkp={lkp}
-                  datumResults={datumResults}
-                  searchResults={searchResults}
-                  initialState={renopsStates[domain]}
-                  onStateChange={renopsChangeHandlers[domain]}
-                />
-              </TabsContent>
-            ))}
+            {/* TAB: RENOPS — satu instansi komando (tanpa pemisahan domain —
+                permintaan operator); dokumen Rencana Operasi bersama */}
+            <TabsContent
+              key={`renops-tab-${caseVersion}-${tabClearVersions['renops'] ?? 0}`}
+              value="renops"
+              className="mt-0 space-y-6"
+              data-print-flow
+            >
+              <RenopsForm
+                key={`renops-${caseVersion}`}
+                lkp={lkp}
+                datumResults={datumResults}
+                searchResults={searchResults}
+                initialState={renopsState}
+                onStateChange={handleRenopsChange}
+              />
+            </TabsContent>
 
-            {/* TAB: HITUNG DASAR (per domain — instansi mandiri per kelompok) */}
-            {SAR_DOMAINS.map((domain) => (
-              <TabsContent
-                key={`basic-${domain}-tab-${caseVersion}-${tabClearVersions[`basic-calc-${domain}`] ?? 0}`}
-                value={`basic-calc-${domain}`}
-                className="mt-0 space-y-4"
-              >
-                <BasicCalculation key={`calc-${domain}-${caseVersion}`} />
-                {/* PHASE 4: panduan + kalkulator jarak peta laut & peta udara (1 menit = 1 NM) */}
-                <ChartDistanceGuide key={`chart-dist-${domain}-${caseVersion}`} />
-              </TabsContent>
-            ))}
+            {/* TAB: HITUNG DASAR — satu instansi komando (alat bantu lintas domain) */}
+            <TabsContent
+              key={`basic-tab-${caseVersion}-${tabClearVersions['basic-calc'] ?? 0}`}
+              value="basic-calc"
+              className="mt-0 space-y-4"
+            >
+              <BasicCalculation key={`calc-${caseVersion}`} />
+              {/* PHASE 4: panduan + kalkulator jarak peta laut & peta udara (1 menit = 1 NM) */}
+              <ChartDistanceGuide key={`chart-dist-${caseVersion}`} />
+            </TabsContent>
 
             {/* TAB: GENERATOR SOAL (Fase 5a — parameter ber-seed + bank lokasi/aset) */}
             <TabsContent value="generator" className="mt-0 space-y-4" key="generator-tab">

@@ -50,10 +50,7 @@ const SKELETON_GROUPS: SkeletonGroup[] = [
       { value: 'awa', label: '1. AWA + MoBo' },
       { value: 'aero', label: '2. Aero Drift (ADW)' },
       { value: 'ups', label: 'UPS Plotter' },
-      { value: 'intercept-udara', label: 'Intercept' },
       { value: 'asset-allocation-udara', label: 'Alokasi Aset' },
-      { value: 'basic-calc-udara', label: 'Hitung Dasar' },
-      { value: 'renops-udara', label: 'Renops' },
     ],
   },
   {
@@ -72,10 +69,7 @@ const SKELETON_GROUPS: SkeletonGroup[] = [
       { value: 'sap', label: '11. Action Plan (L-23/24)' },
       { value: 'eval', label: '12. Evaluation (L-28)' },
       { value: 'mpm', label: '13. Initial Prob. Maps (M-1..M-21)' },
-      { value: 'intercept-laut', label: 'Intercept' },
       { value: 'asset-allocation-laut', label: 'Alokasi Aset' },
-      { value: 'basic-calc-laut', label: 'Hitung Dasar' },
-      { value: 'renops-laut', label: 'Renops' },
     ],
   },
   {
@@ -84,10 +78,7 @@ const SKELETON_GROUPS: SkeletonGroup[] = [
     tabs: [
       { value: 'ws3', label: 'WS 3 (Land)' },
       { value: 'ws4', label: 'WS 4 (Radius)' },
-      { value: 'intercept-darat', label: 'Intercept' },
       { value: 'asset-allocation-darat', label: 'Alokasi Aset' },
-      { value: 'basic-calc-darat', label: 'Hitung Dasar' },
-      { value: 'renops-darat', label: 'Renops' },
     ],
   },
 ];
