@@ -547,18 +547,21 @@ Object.assign(AUS_SAR_BOXES['adw']!, {
   'B-enddate': { x0: 435.0, x1: 550.0, y: 185.2 },
   // B.7 pembulatan menit — ruang kosong kanan unit 'min' (x527-544).
   'B-td-round': { x0: 548.0, x1: 615.0, y: 370.2 },
-  // Hemisfer A.2 — kalibrasi ulang pdftotext -bbox huruf "N/S" & "W/E"
-  // (A.2: N/S x416.96-433.41 ytop 274.83-287.32; W/E x524.64-543.09) —
-  // kotak membawa yt (band huruf) agar lingkaran TERKUNCI ke glyph dan tidak
-  // menutup huruf lagi (dulu tanpa yt → cy mengikuti font seragam tab, rx/ry
-  // melebar hingga huruf tertutup). Lebar tiap kotak = SATU huruf saja.
-  'hemi-lat-n': { x0: 416.0, x1: 424.9, y: 612.9, yt: 625.4 },
-  'hemi-lat-s': { x0: 426.0, x1: 434.2, y: 612.9, yt: 625.4 },
-  'hemi-lng-w': { x0: 523.8, x1: 534.7, y: 612.9, yt: 625.4 },
-  'hemi-lng-e': { x0: 535.8, x1: 543.9, y: 612.9, yt: 625.4 },
-  // Hemisfer B.14 (N/S x415.74-433.24, W/E x526.99-545.44; ytop 779.17-788.88).
-  'hemi-lat-n2': { x0: 414.9, x1: 423.7, y: 111.4, yt: 121.1 },
-  'hemi-lat-s2': { x0: 424.8, x1: 434.0, y: 111.4, yt: 121.1 },
-  'hemi-lng-w2': { x0: 526.2, x1: 537.0, y: 111.4, yt: 121.1 },
-  'hemi-lng-e2': { x0: 538.1, x1: 546.2, y: 111.4, yt: 121.1 },
+  // Hemisfer A.2 — kalibrasi ulang dari bbox glyph SANGATAN SVG lembar
+  // (glyph-1-41/35/26 dan glyph-1-42/35/9, baseline h = 284.23): N/S
+  // x417.64-432.65, W/E x524.43-542.21, band huruf y-up 616.01-623.32 —
+  // kotak = bbox SATU huruf persis (bukan perkiraan pdftotext) agar
+  // lingkaran TIDAK menutup huruf lagi.
+  'hemi-lat-n': { x0: 417.64, x1: 423.92, y: 616.01, yt: 623.32 },
+  'hemi-lat-s': { x0: 428.35, x1: 432.65, y: 616.01, yt: 623.32 },
+  'hemi-lng-w': { x0: 524.43, x1: 534.63, y: 616.01, yt: 623.32 },
+  'hemi-lng-e': { x0: 538.41, x1: 542.21, y: 616.01, yt: 623.32 },
+  // Hemisfer B.14 — kalibrasi bbox glyph SVG (glyph-14-0/1/2 baseline
+  // 786.04; glyph-1-42/35/9 baseline 785.79): N x416.27-422.24, S
+  // x426.46-432.48, W x526.78-536.98, E x540.76-544.56; band huruf y-up
+  // 114.20-121.97 (N/S) dan 114.45-121.64 (W/E).
+  'hemi-lat-n2': { x0: 416.27, x1: 422.24, y: 114.2, yt: 121.97 },
+  'hemi-lat-s2': { x0: 426.46, x1: 432.48, y: 114.2, yt: 121.97 },
+  'hemi-lng-w2': { x0: 526.78, x1: 536.98, y: 114.45, yt: 121.64 },
+  'hemi-lng-e2': { x0: 540.76, x1: 544.56, y: 114.45, yt: 121.64 },
 });

@@ -20,7 +20,7 @@
  *    keterangan "Belum Terisi".
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollText, MousePointerClick, Printer } from 'lucide-react';
 import { printOriginalWorksheet } from '@/lib/sar/printOriginalWorksheet';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -52,6 +52,15 @@ import {
   FILL_BASELINE_OFFSET,
   FILL_FONT_STACK,
   NOTE_COLOR,
+  NOTE_FONT_MAX,
+  NOTE_FONT_MIN,
+  NOTE_FONT_STEP,
+  NOTE_ARROW_W,
+  NOTE_ARROW_HEAD_FRAC,
+  NOTE_ARROW_HALF_FRAC,
+  NOTE_ARROW_RISE_FRAC,
+  NOTE_ARROW_STROKE,
+  noteSegmentWidth,
   helveticaBoldTextWidth,
 } from '@/methods/iamsar/forms/styleGuide';
 import { cn } from '@/lib/utils';
@@ -75,6 +84,12 @@ interface LaidItem {
   label2?: string;
   box: AusSarBox;
   fitSize: number;
+  /** CATATAN PENJABARAN (B.7 pembulatan ADW): panah → + "pembulatan" +
+   *  angka tebal pada ukuran note (NOTE_FONT_*) — bukan teks isian. */
+  note?: boolean;
+  noteSize?: number;
+  /** Catatan entri kedua (parachute) pada kotak sama — angka pembulatan. */
+  note2?: string;
   /** ws1 — 4 isian awal: font MAKSIMAL per kotak (tidak diseragamkan). */
   maxFit?: boolean;
   /** Gambar lingkaran di sekeliling kotak (fs) — tanpa teks. */
@@ -91,6 +106,24 @@ interface LaidItem {
 /** Lebar maksimum teks dalam kotak (aturan B.5 — margin kanan-kiri kecil). */
 function fillMaxWidth(boxW: number): number {
   return Math.max(6, boxW - 5);
+}
+
+/** Segmen catatan pembulatan B.7: teks " pembulatan" reguler sebelum angka tebal. */
+const NOTE_ROUND_LABEL = ' pembulatan';
+
+/** Lebar catatan pembulatan utuh (panah + "pembulatan" + angka) pada ukuran size. */
+function noteRoundWidth(digits: string, size: number): number {
+  return NOTE_ARROW_W + noteSegmentWidth(NOTE_ROUND_LABEL, false, size) + helveticaBoldTextWidth(digits, size);
+}
+
+/** Muat catatan pembulatan pada lebar kotak — kecilkan NOTE_FONT_MAX → MIN. */
+function fitNoteRound(digits: string, maxW: number): number {
+  let size = NOTE_FONT_MAX;
+  for (;;) {
+    if (noteRoundWidth(digits, size) <= maxW) return size;
+    if (size - NOTE_FONT_STEP < NOTE_FONT_MIN) return NOTE_FONT_MIN;
+    size = Math.round((size - NOTE_FONT_STEP) * 100) / 100;
+  }
 }
 
 /** Fit gaya IAMSAR: mulai FILL_FONT_SIZE, kecilkan bertahap sampai muat
@@ -143,9 +176,14 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           continue;
         }
         const text = (v.display ?? '').trim();
-        const empty = !v.circle && (!text || text === '—');
+        const noteItem = v.note === true;
+        const empty = !v.circle && !noteItem && (!text || text === '—');
         const fitStart = docId === 'ws1' ? WS1_FILL_FONT_MAX : FILL_FONT_SIZE;
-        const fit = empty ? fitStart : fitSizeFor(text, fillMaxWidth(b.x1 - b.x0), fitStart);
+        const fit = empty
+          ? fitStart
+          : noteItem
+            ? fitNoteRound(text, fillMaxWidth(b.x1 - b.x0))
+            : fitSizeFor(text, fillMaxWidth(b.x1 - b.x0), fitStart);
         laid.push({
           key: v.id,
           cx: (b.x0 + b.x1) / 2,
@@ -154,12 +192,14 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
           text,
           box: b,
           fitSize: fit,
+          note: noteItem,
+          noteSize: noteItem ? fit : undefined,
           request: v.request,
         sourceNav: v.sourceNav,
           label: v.label,
           empty,
-          // freeText (NOTES lembar EST) tidak menyeret ukuran seragam tab.
-          subMin: !empty && (fit < FILL_FONT_MIN || v.freeText === true),
+          // freeText (NOTES lembar EST) & catatan B.7 tidak menyeret ukuran seragam tab.
+          subMin: noteItem || (!empty && (fit < FILL_FONT_MIN || v.freeText === true)),
           circle: v.circle,
           // ws1: 4 isian awal (Search target, LKP, @ Time, Hours of drift)
           // dirender MAKSIMAL pada kotaknya masing-masing — tidak ikut ukuran seragam.
@@ -190,8 +230,13 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
       if (!prim) continue;
       const text2 = (sec.display ?? '').trim();
       if (!text2 || text2 === '—') continue;
-      prim.text2 = text2;
-      prim.label2 = sec.label;
+      if (sec.note === true) {
+        // Catatan entri kedua (parachute) — digambar gaya note di bawah catatan utama.
+        prim.note2 = text2;
+      } else {
+        prim.text2 = text2;
+        prim.label2 = sec.label;
+      }
     }
     return { items: laid, uniformSize: uniform };
   }, [def, docId, values, pageSize.h]);
@@ -328,7 +373,7 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                 aria-hidden="false"
               >
                 {items.map((it) => {
-                  if (it.empty && !it.text2) {
+                  if (it.empty && !it.text2 && !it.note2) {
                     // Area hover field belum terisi — keterangan (aturan B.8 IAMSAR)
                     return (
                       <rect
@@ -342,6 +387,70 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                       >
                         <title>{`⚠️ Belum Terisi — ${it.label}. Isi parameter pada worksheet interaktif di bawah agar nilai muncul.`}</title>
                       </rect>
+                    );
+                  }
+                  // CATATAN PENJABARAN (B.7 pembulatan ADW) — permintaan operator:
+                  // BUKAN angka polos — panah → (vektor, WinAnsi tak punya U+2192)
+                  // + teks "pembulatan" reguler + angka hasil TEBAL, gaya baris 7
+                  // worksheet ADW interaktif (AeronauticalDriftWorksheet). Ukuran
+                  // note (NOTE_FONT_*) — tidak ikut ukuran seragam tab.
+                  if (it.note) {
+                    const size = it.noteSize ?? NOTE_FONT_MAX;
+                    const size2 = Math.max(NOTE_FONT_MIN, size * 0.85);
+                    const noteBase = it.baselineSvgY;
+                    const drawOne = (digits: string, base: number, sz: number, keypfx: string): ReactNode[] => {
+                      const arrowMidY = base - sz * NOTE_ARROW_RISE_FRAC;
+                      const head = sz * NOTE_ARROW_HEAD_FRAC;
+                      const half = sz * NOTE_ARROW_HALF_FRAC;
+                      let cx = it.box.x0 + 2;
+                      const nodes: ReactNode[] = [];
+                      const tipX = cx + NOTE_ARROW_W;
+                      const shaftEnd = tipX - head;
+                      nodes.push(
+                        <g key={`${keypfx}-arrow`} stroke={NOTE_COLOR} strokeWidth={NOTE_ARROW_STROKE}>
+                          <line x1={cx + 0.4} y1={arrowMidY} x2={shaftEnd} y2={arrowMidY} />
+                          <line x1={shaftEnd} y1={arrowMidY + half} x2={tipX} y2={arrowMidY} />
+                          <line x1={shaftEnd} y1={arrowMidY - half} x2={tipX} y2={arrowMidY} />
+                        </g>,
+                      );
+                      cx += NOTE_ARROW_W;
+                      nodes.push(
+                        <text
+                          key={`${keypfx}-label`}
+                          x={cx}
+                          y={base}
+                          textAnchor="start"
+                          fontSize={sz}
+                          fontWeight={400}
+                          fontFamily={FILL_FONT_STACK}
+                          fill={NOTE_COLOR}
+                        >
+                          {NOTE_ROUND_LABEL}
+                        </text>,
+                      );
+                      cx += noteSegmentWidth(NOTE_ROUND_LABEL, false, sz);
+                      nodes.push(
+                        <text
+                          key={`${keypfx}-digits`}
+                          x={cx}
+                          y={base}
+                          textAnchor="start"
+                          fontSize={sz}
+                          fontWeight={700}
+                          fontFamily={FILL_FONT_STACK}
+                          fill={NOTE_COLOR}
+                        >
+                          {digits}
+                        </text>,
+                      );
+                      return nodes;
+                    };
+                    return (
+                      <g key={it.key} className="cursor-help">
+                        <title>{`${it.label} — pembulatan setengah-ke-atas ke menit utuh (dipakai penjumlahan B.13)`}</title>
+                        {it.text && drawOne(it.text, noteBase - (it.note2 ? 3.5 : 0), size, 'n1')}
+                        {it.note2 && drawOne(it.note2, noteBase + 5.5, size2, 'n2')}
+                      </g>
                     );
                   }
                   const clickable = Boolean(it.request || it.sourceNav);
@@ -371,16 +480,28 @@ export default function AusSarOriginalWorksheet({ docId, values }: Props) {
                     >
                       <title>{`${it.label}${it.text2 ? ` — entri 2: ${it.label2}` : ''}${it.request ? ' — klik untuk buka tabel/kurva di Manual SAR AUS' : it.sourceNav ? ` — klik untuk lihat vektor di ${it.sourceNav.label}` : ''}`}</title>
                       {it.circle ? (
-                        // Lingkari opsi tercetak (fs) — gaya coretan tangan.
-                        <ellipse
-                          cx={it.cx}
-                          cy={it.centerSvgY ?? baselineY - primarySize / 2}
-                          rx={(it.box.x1 - it.box.x0) / 2 + 1.5}
-                          ry={it.box.yt != null ? (it.box.yt - it.box.y) / 2 + 1.5 : primarySize * 0.7}
-                          fill="none"
-                          stroke={FILL_COLOR}
-                          strokeWidth={1.4}
-                        />
+                        // Lingkari opsi tercetak (fs / huruf hemisfer N-S, W-E) —
+                        // LINGKARAN SEMPURNA (bukan elips pipih): radius = setengah
+                        // diagonal bbox huruf + padding sehingga lintasan lingkaran
+                        // TIDAK memotong glyph di sudut atas/bawah (keluhan operator
+                        // "huruf ketutupan" — elips rx≠ry menjepit di ujung vertikal).
+                        (() => {
+                          const halfW = (it.box.x1 - it.box.x0) / 2;
+                          const halfH = it.box.yt != null
+                            ? (it.box.yt - it.box.y) / 2
+                            : primarySize * 0.7;
+                          const r = Math.hypot(halfW, halfH) + 1.2;
+                          return (
+                            <circle
+                              cx={it.cx}
+                              cy={it.centerSvgY ?? baselineY - primarySize / 2}
+                              r={r}
+                              fill="none"
+                              stroke={FILL_COLOR}
+                              strokeWidth={1.4}
+                            />
+                          );
+                        })()
                       ) : (
                         <text
                           x={it.cx}

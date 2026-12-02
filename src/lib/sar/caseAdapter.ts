@@ -327,7 +327,10 @@ export function buildCaseWorksheetSeeds(
     }
     seeds.aero = {
       caseTitle: sarCase.caseTitle ?? '',
-      caseNumber: sarCase.incident.callsign ?? '',
+      // Case number ADW: default "01" (nomor kasus) — BUKAN callsign korban.
+      // Dulu memakai incident.callsign sehingga header Case number terisi
+      // "PK-TAL" (registrasi pesawat) padahal kolom ini untuk nomor kasus.
+      caseNumber: '01',
       date: toShortMonthDate(sarCase.examHeader?.examDate ?? ''),
       plannerName: sarCase.examHeader?.plannerName ?? '',
       searchObject: [incident.craftType, incident.callsign].filter(Boolean).join(' '),

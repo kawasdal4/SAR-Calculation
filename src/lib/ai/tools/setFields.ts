@@ -53,7 +53,7 @@ export const SET_FIELDS_REGISTRY: Record<SetFieldsWorksheet, Record<string, SetF
   },
   aero: {
     caseTitle: { type: 'string', description: 'Judul kasus ADW.' },
-    caseNumber: { type: 'string', description: 'Callsign/nomor kasus ADW.' },
+    caseNumber: { type: 'string', description: "Nomor kasus ADW — default '01' (angka); JANGAN isi dengan callsign/registrasi pesawat korban (mis. 'PK-TAL' adalah search object, bukan case number)." },
     date: { type: 'string', description: 'Tanggal kasus.' },
     incidentPos: { type: 'json', description: 'Koordinat LKP/insiden {lat, lng} desimal bertanda (S/W negatif).' },
     incidentTime: { type: 'string', description: 'Waktu insiden/kontak terakhir (A.1).' },

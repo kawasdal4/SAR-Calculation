@@ -620,6 +620,42 @@ export default function Home() {
   const markLeewayUserPick = useCallback((id: string) => {
     leewayUserPickRef.current = { id, ts: Date.now() };
   }, []);
+  /** Search object yang DIPILIH USER secara EKSPLISIT — kartu konfirmasi object
+   *  chat AI (pilihan WS2/WS3/WS8 & kategori leeway Tabel I-1/I-2) atau suntingan
+   *  manual kotak "Search object" header ADW. Dipakai handleApplyAeroDrift &
+   *  apply set_fields 'aero' agar nilai derivasi soal milik model (mis.
+   *  "Cessna 208 Caravan PK-TAL" dari craftType+callsign) TIDAK menimpa pilihan
+   *  kartu — akar masalah "Search object ADW tidak sesuai pilihan kartu AI". */
+  const objectPickRef = useRef<{ label: string; ts: number } | null>(null);
+  const markObjectPick = useCallback((label: string) => {
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    objectPickRef.current = { label: trimmed, ts: Date.now() };
+  }, []);
+  /** Samakan pilihan Search object (kartu AI / pilihan object leeway) ke
+   *  worksheet ADW: catat sebagai pilihan eksplisit (anti-timpa) + tulis ke
+   *  mirror draf ADW dan initialState halaman sekaligus. */
+  const syncAeroSearchObject = useCallback((objectLabel: string) => {
+    const trimmed = objectLabel.trim();
+    if (!trimmed) return;
+    markObjectPick(trimmed);
+    setAeroDraft((prev) => ({ ...(prev ?? {}), searchObject: trimmed }));
+    setLoadedInitialState((prev) => ({
+      ...prev,
+      aero: { ...(prev?.aero ?? {}), searchObject: trimmed },
+    }));
+  }, [markObjectPick]);
+  /** Pilihan eksplisit menang atas derivasi model: bila user sudah memilih
+   *  object (kartu konfirmasi / suntingan manual) dan payload AI membawa nilai
+   *  BERBEDA, pakai pilihan user. Nilai AI identik / payload tanpa searchObject
+   *  lolos tanpa diubah. */
+  const resolveAeroSearchObject = useCallback((payloadObject: unknown): string | undefined => {
+    const pick = objectPickRef.current?.label;
+    if (typeof payloadObject !== 'string' || payloadObject.trim() === '' || payloadObject.trim() === pick) {
+      return typeof payloadObject === 'string' ? payloadObject : undefined;
+    }
+    return pick ?? payloadObject;
+  }, []);
   const handleAusSarManualOpenChange = useCallback((open: boolean) => {
     setIsAusSarManualOpen(open);
     if (!open) setTableRefRequest(null);
@@ -1401,6 +1437,7 @@ export default function Home() {
     setSelectedMainMapPointId(null);
     setDatumSelectionCmd(null);
     leewayUserPickRef.current = null;
+    objectPickRef.current = null;
 
     // Reset overrides
     setWindOverride(null);
@@ -1749,7 +1786,15 @@ export default function Home() {
     const mapped = typeof rawData.searchObject === 'string' && rawData.searchObject.trim() !== ''
       ? searchObjectLabel(rawData.searchObject)
       : rawData.searchObject;
-    const data: AeroDriftInitialState = mapped !== rawData.searchObject ? { ...rawData, searchObject: mapped } : rawData;
+    let data: AeroDriftInitialState = mapped !== rawData.searchObject ? { ...rawData, searchObject: mapped } : rawData;
+    // Pilihan Search object EKSPLISIT user (kartu konfirmasi object chat AI /
+    // suntingan manual) TIDAK boleh ditimpa derivasi soal milik model (mis.
+    // "Cessna 208 Caravan PK-TAL") yang selalu terbawa payload langkah ADW —
+    // pilihan kartu menang, model hanya mengisi bila user belum memilih.
+    const resolvedObject = resolveAeroSearchObject(data.searchObject);
+    if (typeof resolvedObject === 'string' && resolvedObject !== data.searchObject) {
+      data = { ...data, searchObject: resolvedObject };
+    }
     // MERGE (bukan replace): payload parsial (mis. langkah header tanpa data
     // glide, atau AI yang tidak mengirim searchObject) TIDAK BOLEH menghapus
     // nilai yang sudah diterapkan AI sebelumnya di header ADW.
@@ -1764,7 +1809,7 @@ export default function Home() {
     setFocusUpsOnAeroValid(true);
     setCaseVersion((v) => v + 1);
     setActiveTab('aero');
-  }, []);
+  }, [resolveAeroSearchObject]);
 
   const handleApplyDatum = useCallback((data: {
     latitude?: number;
@@ -2282,6 +2327,13 @@ export default function Home() {
         const aeroValues = { ...values } as Record<string, unknown>;
         if (typeof aeroValues['searchObject'] === 'string' && aeroValues['searchObject'].trim() !== '') {
           aeroValues['searchObject'] = searchObjectLabel(aeroValues['searchObject'] as string);
+          // Pilihan eksplisit user menang atas derivasi model (paritas
+          // handleApplyAeroDrift) — kartu konfirmasi object tidak boleh
+          // ditimpa nilai craftType+callsign dari payload AI.
+          const resolvedObject = resolveAeroSearchObject(aeroValues['searchObject'] as string);
+          if (typeof resolvedObject === 'string') {
+            aeroValues['searchObject'] = resolvedObject;
+          }
         }
         setAeroDraft((prev) => ({ ...(prev ?? {}), ...aeroValues } as AeroDriftInitialState));
         setLoadedInitialState((prev) => ({ ...prev, aero: { ...(prev?.aero ?? {}), ...aeroValues } } as typeof prev));
@@ -2299,6 +2351,13 @@ export default function Home() {
         const leewayPick = values['leewayObjectId'];
         if (typeof leewayPick === 'string' && LEEWAY_OBJECT_TYPES.some((t) => t.id === leewayPick)) {
           markLeewayUserPick(leewayPick);
+          // Kartu konfirmasi object (kategori leeway Tabel I-1/I-2) juga
+          // mengisi kotak "Search object" header ADW (permintaan operator:
+          // ADW mengikuti pilihan kartu, bukan derivasi craftType+callsign).
+          const leewayLabel = LEEWAY_OBJECT_TYPES.find((t) => t.id === leewayPick)?.label
+            .replace(/\s*\((?:Table I-1|Table I-2)\)\s*$/i, '')
+            .trim();
+          if (leewayLabel) syncAeroSearchObject(leewayLabel);
         }
         setDatumState((prev) => ({ ...(prev ?? {}), ...values } as DatumInitialState));
         setLoadedInitialState((prev) => ({ ...prev, datum: { ...(prev?.datum ?? {}), ...values } } as typeof prev));
@@ -2421,14 +2480,9 @@ export default function Home() {
           // Worksheet ADW SELALU mengikuti pilihan kartu AI Asisten (pilihan
           // operator eksplisit = otoritatif) — tidak hanya bila masih kosong,
           // agar nilai header Search object selalu sama dengan ekstraksi AI.
-          setAeroDraft((prev) => ({ ...(prev ?? {}), searchObject: objectLabel }));
-          setLoadedInitialState((prev) => ({
-            ...prev,
-            aero: {
-              ...(prev?.aero ?? {}),
-              searchObject: objectLabel,
-            },
-          }));
+          // syncAeroSearchObject juga mencatat pilihan eksplisit agar langkah
+          // ADW berikutnya (derivasi craftType+callsign) tidak menimpanya.
+          syncAeroSearchObject(objectLabel);
         }
         const setter = worksheet === 'ws2' ? setWs2Sheets : worksheet === 'ws3' ? setWs3Sheets : setWs8Sheets;
         setter((prev) => {
@@ -2531,7 +2585,7 @@ export default function Home() {
     setCaseVersion((v) => v + 1);
     toast.success(`AI mengisi ${count} field pada ${worksheet.toUpperCase()}${sruName ? ` (${sruName})` : ''}.`);
     return true;
-  }, [activeTab, markLeewayUserPick]);
+  }, [activeTab, markLeewayUserPick, syncAeroSearchObject]);
   // Latest-ref untuk undo batch AI (effect — ref tidak boleh ditulis saat render).
   useEffect(() => {
     handleApplySetFieldsRef.current = handleApplySetFields;
@@ -4301,7 +4355,15 @@ export default function Home() {
                 awaIsValid={awa.isValid}
                 initialState={aeroDraft ?? loadedInitialState?.aero}
                 onResults={setAeroResults}
-                onStateChange={(s) => setAeroDraft(s)}
+                onStateChange={(s) => {
+                  setAeroDraft(s);
+                  // Suntingan manual kotak "Search object" = keputusan terakhir
+                  // planner — catat agar apply AI berikutnya tidak menimpanya.
+                  if (typeof s.searchObject === 'string' && s.searchObject.trim() !== ''
+                    && s.searchObject !== (aeroDraft ?? loadedInitialState?.aero)?.searchObject) {
+                    markObjectPick(s.searchObject);
+                  }
+                }}
                 onDerivedDistressTime={setAdwDerivedDistressTime}
                 searchPlan={searchPlanCase}
                 onSearchPlanChange={setSearchPlanCase}

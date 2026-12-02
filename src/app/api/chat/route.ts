@@ -340,7 +340,7 @@ const tools: FunctionDeclaration[] = [
         },
         caseNumber: {
           type: SchemaType.STRING,
-          description: 'Nomor kasus bila ada di soal',
+          description: "Nomor kasus (angka, default '01') bila ada di soal — BUKAN callsign/registrasi pesawat korban",
         },
         date: {
           type: SchemaType.STRING,

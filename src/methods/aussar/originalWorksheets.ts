@@ -78,6 +78,10 @@ export interface WorksheetOverlayValue {
   /** Teks bebas panjang (baris NOTES lembar EST) — tidak menyeret ukuran
    *  font seragam tab dan selalu digambar pada ukuran fit kotaknya. */
   freeText?: boolean;
+  /** CATATAN PENJABARAN (B.7 pembulatan ADW) — digambar gaya khusus:
+   *  panah vektor → + teks "pembulatan" + angka tebal, ukuran font catatan
+   *  (NOTE_FONT_*), tidak menyeret ukuran seragam tab. display = angkanya. */
+  note?: boolean;
 }
 
 export type AusSarWsDocId =
@@ -436,8 +440,10 @@ function adwSideOverlays(side: 'AC' | 'CH', d: NonNullable<AdwOverlayCtx['aircra
     { id: `${side}-rod`, label: `${s} — B.6 Rate of descent (rate) ft/min`, box: 'B-rod', display: fmt(d.rateOfDescent, 0), secondary },
     { id: `${side}-td`, label: `${s} — B.7 Time of descent (td = Alt Loss / rate) min`, box: 'B-td', display: fmt(d.timeOfDescentMin, 1), secondary },
     // Pembulatan B.7 (aturan pecahan ≥ 0,5 naik, < 0,5 turun) — ruang kosong
-    // di kanan unit 'min' pada lembar; dipakai penjumlahan B.13.
-    { id: `${side}-td-round`, label: `${s} — B.7 pembulatan menit (half-up)`, box: 'B-td-round', display: d.timeOfDescentMin && d.timeOfDescentMin > 0 ? String(Math.floor(d.timeOfDescentMin + 0.5)) : '', secondary },
+    // di kanan unit 'min' pada lembar; dipakai penjumlahan B.13. Digambar
+    // sebagai CATATAN PENJABARAN (panah → + "pembulatan" + angka tebal,
+    // gaya baris 7 worksheet ADW interaktif) — bukan angka polos.
+    { id: `${side}-td-round`, label: `${s} — B.7 pembulatan menit (half-up)`, box: 'B-td-round', display: d.timeOfDescentMin && d.timeOfDescentMin > 0 ? String(Math.floor(d.timeOfDescentMin + 0.5)) : '', secondary, note: true },
     // vectorId = key segmen UPSPlotter ('air-glide'|'para-glide', dst.) —
     // klik overlay diarahkan ke vektor UPS yang bersangkutan (blink orange).
     { id: `${side}-dg`, label: `${s} — B.8 Glide true distance (dg = TASg × td/60) NM`, box: 'B-dg', display: fmt(d.glideDistanceNm, 1), secondary, sourceNav: { target: 'ups', vectorId: `${side === 'AC' ? 'air' : 'para'}-glide`, label: `UPS — ${s} Glide Vector (dg)` } },
