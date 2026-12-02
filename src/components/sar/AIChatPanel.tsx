@@ -21,6 +21,7 @@ import {
   UploadCloud,
   HelpCircle,
   ClipboardList,
+  History,
 } from 'lucide-react';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { toBasarnasTimeFormat } from '@/lib/sar/aswTime';
@@ -162,6 +163,11 @@ interface AIChatPanelProps {
   /** Profil aktif aplikasi — asisten TERPISAH per profil (AusSAR/IAMSAR):
    *  prompt, data konteks, dan fitur yang tersedia berbeda. */
   profileId?: 'aussar' | 'iamsar';
+  /** Identifier akun yang login — riwayat & sesi chat diisolasi PER AKUN:
+   *  akun lain tidak bisa melihat riwayat chat milik akun ini, dan kolom
+   *  chat selalu KOSONG saat login (riwayat sendiri dimuat lewat tombol
+   *  "Muat Riwayat"). Berlaku untuk profil AusSAR & IAMSAR. */
+  accountKey?: string;
   /** Profil IAMSAR: terapkan hasil ekstraksi AI ke form asli IAMSAR (bridge →
    *  IamsarFormStore). Return true = berhasil (laporan applied/failed chat). */
   onApplyIamsarFields?: (applied: { formId: string; values: Record<string, string> }) => boolean;
@@ -260,10 +266,12 @@ interface AIChatPanelProps {
 // terpisah total (toggle profil mengganti asisten beserta riwayatnya).
 // Kunci lama TANPA sufiks dipertahankan untuk profil AusSAR agar riwayat
 // pengguna lama tidak hilang (dianggap milik profil AusSAR).
-const sessionKeyFor = (profileId: 'aussar' | 'iamsar'): string =>
-  profileId === 'iamsar' ? 'sar-ai-chat-session-iamsar' : 'sar-ai-chat-session';
-const chatHistoryKeyFor = (profileId: 'aussar' | 'iamsar'): string =>
-  profileId === 'iamsar' ? 'sar-ai-chat-history-iamsar' : 'sar-ai-chat-history';
+const sessionKeyFor = (profileId: 'aussar' | 'iamsar', acct = ''): string =>
+  (profileId === 'iamsar' ? 'sar-ai-chat-session-iamsar' : 'sar-ai-chat-session') +
+  (acct ? `-${acct}` : '');
+const chatHistoryKeyFor = (profileId: 'aussar' | 'iamsar', acct = ''): string =>
+  (profileId === 'iamsar' ? 'sar-ai-chat-history-iamsar' : 'sar-ai-chat-history') +
+  (acct ? `-${acct}` : '');
 
 /** Fase 3: prompt review pasca-apply — AI menjalankan run_pipeline +
  *  validate_plan (tool server Fase 2) lalu MENYAMPAIKAN catatan/peringatan;
@@ -475,6 +483,7 @@ function DatumTimeClarifyCard({
 
 export default function AIChatPanel({
   profileId = 'aussar',
+  accountKey,
   onApplyASW,
   onApplyAWA,
   onApplyLKP,
@@ -1004,31 +1013,56 @@ export default function AIChatPanel({
     return { applied, invalidIntercept, attempted, appliedWorksheetNames: appliedWorksheets, failedWorksheets, incompleteWorksheetNames: incompleteWorksheets, preferredWorksheet, iamsarObjectProposal };
   }, [onApplyASW, onApplyAWA, onApplyLKP, onApplyAeroDrift, onApplyDatum, onApplyWS2, onApplyWS3, onApplyWS4, onApplyWS8, onApplyAssetAllocation, onApplyIamsarAssetAllocation, onApplySearchPattern, onApplyIntercept, onApplySetFields, onApplyIamsarFields, onFocusWorksheet]);
 
-  // Load session ID & chat history from localStorage — PER PROFIL (AusSAR dan
-  // IAMSAR masing-masing punya sesi & riwayat sendiri; kunci lama tanpa sufiks
-  // = milik profil AusSAR).
+  // Load session ID & chat history from localStorage — PER PROFIL + PER AKUN
+  // (AusSAR/IAMSAR terpisah, dan setiap akun hanya punya riwayatnya sendiri;
+  // akun lain TIDAK bisa melihat riwayat ini). Kolom chat selalu KOSONG saat
+  // login — riwayat sendiri hanya dimuat bila pengguna menekan "Muat Riwayat".
+  // Kunci lama tanpa sufiks akun dianggap milik profil AusSAR dan tidak lagi
+  // dipakai (isolasi akun — permintaan operator).
+  const chatAcct = (accountKey ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '-')
+    .slice(0, 64);
+  const savedHistoryRef = useRef<Record<'aussar' | 'iamsar', ChatMessage[]>>({ aussar: [], iamsar: [] });
+  const [hasSavedHistory, setHasSavedHistory] = useState(false);
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    setMessagesByProfile({ aussar: [], iamsar: [] });
     for (const pid of ['aussar', 'iamsar'] as const) {
-      const existing = localStorage.getItem(sessionKeyFor(pid));
+      const sKey = sessionKeyFor(pid, chatAcct);
+      const existing = localStorage.getItem(sKey);
       const sid = existing && /^[\w\-]{8,64}$/.test(existing)
         ? existing
         : ((typeof crypto !== 'undefined' && 'randomUUID' in crypto)
           ? crypto.randomUUID()
           : `ses-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
-      localStorage.setItem(sessionKeyFor(pid), sid);
+      localStorage.setItem(sKey, sid);
       setSessionIdByProfile((prev) => ({ ...prev, [pid]: sid }));
-      const history = localStorage.getItem(chatHistoryKeyFor(pid));
+      const history = localStorage.getItem(chatHistoryKeyFor(pid, chatAcct));
       if (history) {
         try {
           const parsed = JSON.parse(history) as ChatMessage[];
-          setMessagesByProfile((prev) => ({ ...prev, [pid]: parsed }));
+          savedHistoryRef.current[pid] = Array.isArray(parsed) ? parsed : [];
         } catch {
-          /* ignore */
+          savedHistoryRef.current[pid] = [];
         }
+      } else {
+        savedHistoryRef.current[pid] = [];
       }
     }
-  }, []);
+    setHasSavedHistory(
+      savedHistoryRef.current.aussar.length > 0 || savedHistoryRef.current.iamsar.length > 0,
+    );
+  }, [chatAcct]);
+
+  // "Muat Riwayat" — hanya memuat riwayat milik akun ini (per profil),
+  // diambil dari snapshot yang dibaca saat login (tidak pernah dari akun lain).
+  const loadSavedHistory = useCallback(() => {
+    const saved = savedHistoryRef.current[profileId];
+    if (!saved.length) return;
+    setMessages(saved);
+  }, [profileId]);
 
   // Toggle profil: draft input, lampiran, dan jawaban klarifikasi milik profil
   // lain tidak dibawa — setiap profil mulai dari keadaannya sendiri.
@@ -1058,9 +1092,9 @@ export default function AIChatPanel({
         ...(m.iamsarDatumTimeConfirmed ? { iamsarDatumTimeConfirmed: m.iamsarDatumTimeConfirmed } : {}),
         ...(m.iamsarDatumTimeSkipped ? { iamsarDatumTimeSkipped: m.iamsarDatumTimeSkipped } : {}),
       }));
-      localStorage.setItem(chatHistoryKeyFor(profileId), JSON.stringify(sanitized));
+      localStorage.setItem(chatHistoryKeyFor(profileId, chatAcct), JSON.stringify(sanitized));
     }
-  }, [messages, profileId]);
+  }, [messages, profileId, chatAcct]);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -1934,14 +1968,18 @@ export default function AIChatPanel({
     // boleh terbawa ke percakapan yang dihapus (mencegah konteks basi).
     // Per profil: hanya sesi & riwayat profil aktif yang dihapus.
     if (typeof window !== 'undefined') {
-      localStorage.removeItem(chatHistoryKeyFor(profileId));
+      localStorage.removeItem(chatHistoryKeyFor(profileId, chatAcct));
+      savedHistoryRef.current[profileId] = [];
+      setHasSavedHistory(
+        savedHistoryRef.current.aussar.length > 0 || savedHistoryRef.current.iamsar.length > 0,
+      );
       const fresh = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
         ? crypto.randomUUID()
         : `ses-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      localStorage.setItem(sessionKeyFor(profileId), fresh);
+      localStorage.setItem(sessionKeyFor(profileId, chatAcct), fresh);
       setSessionId(fresh);
     }
-  }, [profileId]);
+  }, [profileId, chatAcct]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -2130,6 +2168,15 @@ export default function AIChatPanel({
                 title="Info Koneksi AI"
               >
                 <Settings className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={loadSavedHistory}
+                disabled={!hasSavedHistory}
+                className="p-1.5 hover:bg-emerald-500 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Muat Riwayat — hanya riwayat milik akun ini"
+              >
+                <History className="h-4 w-4" />
               </button>
               <button
                 type="button"

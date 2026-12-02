@@ -682,6 +682,7 @@ export default function Home() {
   // Role + nama pengguna portal (dari cookie sesi, via /api/auth/me)
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
+  const [userAccount, setUserAccount] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   useEffect(() => {
     fetch('/api/auth/me')
@@ -689,6 +690,7 @@ export default function Home() {
       .then((d) => {
         setUserRole(d?.r ?? null);
         setUserName(d?.name ?? d?.u ?? null);
+        setUserAccount(d?.u ?? null);
         setUserAvatar(d?.avatarUrl ?? null);
       })
       .catch(() => setUserRole(null));
@@ -6475,6 +6477,7 @@ export default function Home() {
         isOpen={isAiChatOpen}
         onToggle={setIsAiChatOpen}
         profileId={activeProfile.id}
+        accountKey={userAccount ?? undefined}
         onApplyASW={handleApplyASW}
         onApplyAWA={handleApplyAWA}
         onApplyAeroDrift={handleApplyAeroDrift}
