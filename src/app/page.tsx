@@ -193,6 +193,7 @@ import {
   type MultiUnitPatternResult,
   type MultiUnitSruInput,
 } from '@/lib/sar/multiUnitPatterns';
+import { detectSeaLand, type SeaLandVerdict } from '@/lib/sar/seaLandDetection';
 import AssetAllocationWorksheet, {
   SRU_BASE_PRESETS,
 } from '@/components/sar/AssetAllocationWorksheet';
@@ -2961,6 +2962,64 @@ export default function Home() {
   const csp = searchPatternResult.csp;
   const exitPoint = searchPatternResult.exitPoint;
 
+  // === DETEKSI OTOMATIS LAUT/DARAT (permintaan operator: apabila SRU hanya
+  // mencari di area laut, Worksheet 3 darat tidak perlu diisi). Sampel
+  // koordinat SEARCH PATTERN — CSP, exit, waypoint, ujung + tengah tiap leg
+  // (pola tunggal & multi-SRU) — diuji ke polygon darat Natural Earth
+  // (seaLandDetection: "di cek di peta" tanpa server peta eksternal).
+  const seaLandSamplePoints = useMemo(() => {
+    const pts: Array<{ lat: number; lng: number }> = [];
+    const push = (p: { lat: number; lng: number } | null | undefined) => {
+      if (p && Number.isFinite(p.lat) && Number.isFinite(p.lng)) pts.push({ lat: p.lat, lng: p.lng });
+    };
+    const pushLeg = (from: { lat: number; lng: number }, to: { lat: number; lng: number }) => {
+      push(from);
+      push(to);
+      push({ lat: (from.lat + to.lat) / 2, lng: (from.lng + to.lng) / 2 });
+    };
+    for (const seg of searchPatternResult.segments) pushLeg(seg.from, seg.to);
+    searchPatternResult.waypoints.forEach(push);
+    push(searchPatternResult.csp);
+    push(searchPatternResult.exitPoint);
+    if (multiPatternActive && multiPatternResult) {
+      for (const track of multiPatternResult.tracks) {
+        track.legs.forEach((leg) => pushLeg(leg.from, leg.to));
+        track.waypoints.forEach(push);
+        push(track.csp);
+        push(track.exitPoint);
+      }
+    }
+    return pts;
+  }, [searchPatternResult, multiPatternResult, multiPatternActive]);
+
+  const [seaLandCheck, setSeaLandCheck] = useState<{ status: 'idle' | 'loading' | 'done' | 'error'; verdict: SeaLandVerdict | null }>({ status: 'idle', verdict: null });
+  useEffect(() => {
+    if (seaLandSamplePoints.length === 0) {
+      setSeaLandCheck((cur) => (cur.status === 'idle' && cur.verdict === null ? cur : { status: 'idle', verdict: null }));
+      return;
+    }
+    let cancelled = false;
+    setSeaLandCheck({ status: 'loading', verdict: null });
+    detectSeaLand(seaLandSamplePoints)
+      .then((verdict) => {
+        if (!cancelled) setSeaLandCheck(verdict ? { status: 'done', verdict } : { status: 'error', verdict: null });
+      })
+      .catch(() => {
+        if (!cancelled) setSeaLandCheck({ status: 'error', verdict: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [seaLandSamplePoints]);
+
+  // Konteks pencarian udara otomatis dari hasil deteksi peta — HANYA bila
+  // operator/AI belum memilih (state kosong); pilihan eksplisit tak ditimpa.
+  useEffect(() => {
+    const verdict = seaLandCheck.verdict;
+    if (seaLandCheck.status !== 'done' || !verdict) return;
+    setPatternEnvironment((cur) => (cur === '' ? verdict : cur));
+  }, [seaLandCheck]);
+
   // Complete Asset Allocation Summary
   const assetSummary = useMemo(() => {
     return calculateAssetAllocationSummary(assets, csp, exitPoint, ws1Ao);
@@ -5011,6 +5070,16 @@ export default function Home() {
                             <option value="water">Di laut — gunakan Worksheet 2</option>
                             <option value="land">Di darat — gunakan Worksheet 3</option>
                           </select>
+                          {/* Hasil deteksi otomatis peta dari koordinat search
+                              pattern — panduan operator memilih konteks. */}
+                          {seaLandCheck.status === 'loading' && (
+                            <div className="mt-1 text-[10px] font-semibold text-sky-700">Deteksi peta: sedang mengecek koordinat search pattern…</div>
+                          )}
+                          {seaLandCheck.status === 'done' && seaLandCheck.verdict && (
+                            <div className={`mt-1 text-[10px] font-bold ${seaLandCheck.verdict === 'water' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                              Deteksi peta (koordinat search pattern): {seaLandCheck.verdict === 'water' ? 'di laut — Worksheet 2, Worksheet 3 tidak perlu diisi' : 'menyentuh darat — Worksheet 3 perlu diisi'}
+                            </div>
+                          )}
                         </div>
                       )}
                       {primaryIsAir && patternEnvironment === 'land' && (
@@ -5381,6 +5450,29 @@ export default function Home() {
                 onAddAsset={(assetId) => addWs3Sheet(assetId)}
                 onRemove={removeWs3Sheet}
               />
+              {/* Deteksi otomatis laut/darat dari koordinat search pattern —
+                  permintaan operator: bila SRU hanya mencari di laut, WS 3
+                  tidak perlu diisi (hasil cek koordinat ke polygon darat). */}
+              {seaLandCheck.status === 'loading' && (
+                <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-800">
+                  Mengecek koordinat search pattern di peta (laut/darat)…
+                </div>
+              )}
+              {seaLandCheck.status === 'done' && seaLandCheck.verdict === 'water' && (
+                <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-900">
+                  Deteksi otomatis peta (koordinat search pattern): seluruh area pencarian berada DI LAUT — Worksheet 3 (darat) tidak perlu diisi.
+                </div>
+              )}
+              {seaLandCheck.status === 'done' && seaLandCheck.verdict === 'land' && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900">
+                  Deteksi otomatis peta (koordinat search pattern): area pencarian menyentuh DARAT — Worksheet 3 (darat) perlu diisi.
+                </div>
+              )}
+              {seaLandCheck.status === 'error' && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-600">
+                  Deteksi otomatis laut/darat belum dapat dijalankan (data polygon darat gagal dimuat) — isi Worksheet 3 manual bila area pencarian menyentuh darat.
+                </div>
+              )}
               <AusSarOriginalWorksheet
                 docId="ws3"
                 onCircleToggle={(id) => {

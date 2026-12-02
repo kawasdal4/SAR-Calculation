@@ -196,7 +196,7 @@ function podRef(source: string, coverage: number, pod: number, searchNumber: num
     tableId: 'FIG-I-12',
     sourceLabel: source,
     currentValue: pod,
-    currentValueLabel: `${fmt(pod, 1)} %`,
+    currentValueLabel: `${fmt(pod, 2)} %`,
     allowOverride: false,
     curvePoint: { coverage, pod, searchNumber },
   };
@@ -729,10 +729,10 @@ export function composeSruPlatformDisplay(assetType?: string, sruName?: string, 
   return jenis ?? (callsign || '');
 }
 
-/** Arah angin header 3 digit (055) — kosong bila tidak ada. */
+/** Arah angin header 3 digit + simbol derajat (055°) — kosong bila tidak ada. */
 function windDirHeaderText(dir?: number): string {
   if (dir == null || !(dir > 0)) return '';
-  return `${Math.round(dir)}`.padStart(3, '0');
+  return `${Math.round(dir)}`.padStart(3, '0') + '°';
 }
 
 export interface Ws2OverlayCtx {
@@ -883,7 +883,7 @@ export function buildWs2Overlays(ctx: Ws2OverlayCtx): WorksheetOverlayValue[] {
     push(specs[4], number(row.W, 2));
     push(specs[5], number(row.S, 1));
     push(specs[6], number(row.C, 2));
-    push(specs[7], number(row.POD, 1), podRef(`Worksheet 2 — POD (Figure I-12, ${h} ft)`, row.C, row.POD, Number(ctx.searchNumber) || 1));
+    push(specs[7], number(row.POD, 2), podRef(`Worksheet 2 — POD (Figure I-12, ${h} ft)`, row.C, row.POD, Number(ctx.searchNumber) || 1));
     push(specs[8], ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
     push(specs[9], number(row.T, 1));
   });
@@ -980,7 +980,7 @@ export function buildWs3Overlays(ctx: Ws3OverlayCtx): WorksheetOverlayValue[] {
     push('w', 'Sweep Width Factor W = Wu·Fv·Ff', Y.w, w !== null ? w.toFixed(2) : '—');
     push('s', 'Practical Track Spacing S (NM)', Y.s, s !== null ? s.toFixed(1) : '—');
     push('c', 'Coverage Factor C = W/S', Y.c, c !== null ? c.toFixed(2) : '—');
-    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, pod !== null ? pod.toFixed(1) : '—',
+    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, pod !== null ? pod.toFixed(2) : '—',
       c !== null && pod !== null ? podRef(`Worksheet 3 — POD (Figure I-12, ${height} ft)`, c, pod, Number(ctx.searchNumber) || 1) : undefined);
     push('a', 'Search Area A (SQ NM)', Y.a, ctx.areaA ? ctx.areaA.toFixed(1) : '—');
     const t = ctx.searchSpeedKts && s && ctx.areaA ? ctx.areaA / (ctx.searchSpeedKts * s) : null;
@@ -1130,7 +1130,7 @@ export function buildWs8Overlays(ctx: Ws8OverlayCtx): WorksheetOverlayValue[] {
     push('w', 'Sweep Width Factor W = Wu·Fw·Ff', Y.w, number(row.W, 2));
     push('s', 'Practical Track Spacing S (NM)', Y.s, number(row.S, 1));
     push('c', 'Coverage Factor C = W/S', Y.c, number(row.C, 2));
-    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, number(row.POD, 1),
+    push('pod', 'Probability of Detection (POD) — Figure I-12', Y.pod, number(row.POD, 2),
       podRef(`Worksheet 8 — POD (Figure I-12, eye ${eye})`, row.C, row.POD, Number(ctx.searchNumber) || 1));
     push('a', 'Search Area A (SQ NM) — dari Worksheet 1', Y.a, ctx.areaAoNm2 ? ctx.areaAoNm2.toFixed(1) : '—');
     push('t', 'Search Hours (T) Required', Y.t, number(row.T, 1));

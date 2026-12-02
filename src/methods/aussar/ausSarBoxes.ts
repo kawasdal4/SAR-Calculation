@@ -299,16 +299,21 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     't-1': { x0: 250.0, x1: 334.4, y: 360.0, yt: 395.4 },
     't-2': { x0: 335.2, x1: 419.5, y: 360.0, yt: 395.4 },
     't-3': { x0: 421.0, x1: 503.8, y: 360.0, yt: 395.4 },
-    // Header baris 1 — kalibrasi titik-titik WORKSHEET.pdf hal. 2:
-    // "Search Platform .....55–160.... | Search Platform TAS .....219–297.... | Search Object .....419–499...."
-    // Kotak platform & TAS DILEBARKAN ke blank penuh (isi kini 'Helikopter HR-3604' & '150 knots').
-    'hdr-platform': { x0: 56.5, x1: 160.0, y: 711.0 },
-    'hdr-tas': { x0: 221.0, x1: 296.0, y: 711.0 },
-    'hdr-object': { x0: 421.0, x1: 494.0, y: 711.0 },
+    // Header baris 1 — KALIBRASI ULANG pdfplumber WORKSHEET.pdf hal. 2 (row
+    // ytop 122 / ybot 131): label 'Search Platform' 17.5–82.0, titik 84.6–161.6,
+    // label 'Search Platform TAS' 181.7–266.1, titik TAS 268.6–298.1, label
+    // 'Search Object' 358.2–415.4, titik 417.9–500.1. Kotak overlay = area
+    // KOSONG antara ujung label dan label berikutnya (gap ±3 pt) — isi tak
+    // lagi menabrak teks template (keluhan operator: overlay nabrak label).
+    'hdr-platform': { x0: 85.0, x1: 177.0, y: 711.0 },
+    'hdr-tas': { x0: 270.0, x1: 353.0, y: 711.0 },
+    'hdr-object': { x0: 419.0, x1: 545.0, y: 711.0 },
     'hdr-visibility': { x0: 76.0, x1: 114.0, y: 690.3 },
-    // Angin: blank ganda "Wind ..... / ..... Kts" (hal. 2: arah 206–229, laju 241–262)
-    'hdr-wind-dir': { x0: 206.5, x1: 230.0, y: 690.3 },
-    'hdr-wind': { x0: 241.0, x1: 262.0, y: 690.3 },
+    // Angin: blank ganda "Wind ..... / ..... Kts" (hal. 2: arah titik 205.4–233.0,
+    // laju titik 235.6–263.0, 'Kts' mulai 265.5). Dilebarkan sedikit agar
+    // '055°' (dengan simbol derajat) tetap muat pada ukuran font penuh.
+    'hdr-wind-dir': { x0: 204.0, x1: 233.5, y: 690.3 },
+    'hdr-wind': { x0: 237.0, x1: 264.0, y: 690.3 },
     'hdr-hours': { x0: 194.0, x1: 262.0, y: 338.7 },
     // Header Compiled By / Date — dari geometri WORKSHEET.pdf hal. 2
     'hdr-planner': { x0: 370.0, x1: 488.0, y: 780.1, yt: 790.5 },
@@ -397,15 +402,18 @@ export const AUS_SAR_BOXES: Record<string, Record<string, AusSarBox>> = {
     't-0': { x0: 161.6, x1: 245.6, y: 405.9, yt: 436.8 },
     't-1': { x0: 246.4, x1: 330.4, y: 405.9, yt: 436.8 },
     't-2': { x0: 331.1, x1: 415.2, y: 405.9, yt: 436.8 },
-    // Header baris 1 — kalibrasi titik-titik WORKSHEET.pdf hal. 5 (row band
-    // pt-top 132.1–140.8 → origin bawah-kiri y 701.2 / yt 709.5):
-    // "Search Platform .....83–157.... | Search Object .....295–373...."
-    'hdr-platform': { x0: 83.0, x1: 157.0, y: 701.2, yt: 709.5 },
-    'hdr-object': { x0: 295.0, x1: 373.0, y: 701.2, yt: 709.5 },
+    // Header baris 1 — KALIBRASI ULANG pdfplumber WORKSHEET.pdf hal. 5 (row
+    // ytop 132 / ybot 141): label 'Search Platform' 14.2–78.9, titik 81.4–158.4,
+    // label 'Search Object' 233.3–290.5, titik 293.0–375.5. Kotak DILEBARKAN
+    // ke blank penuh di kanannya (keluhan operator: font platform kecil
+    // padahal ruang kosong) — 'Kapal SAR KN SAR Drupada' kini muat utuh.
+    'hdr-platform': { x0: 82.0, x1: 228.0, y: 701.2, yt: 709.5 },
+    'hdr-object': { x0: 294.0, x1: 510.0, y: 701.2, yt: 709.5 },
     'hdr-visibility': { x0: 73.0, x1: 111.0, y: 680.3 },
-    // Angin: blank ganda "Wind ..... / ..... Kts" (hal. 5: arah 203–229, laju 238–258)
-    'hdr-wind-dir': { x0: 203.5, x1: 228.5, y: 680.3 },
-    'hdr-wind': { x0: 238.5, x1: 258.5, y: 680.3 },
+    // Angin: blank ganda "Wind ..... / ..... Kts" (hal. 5: arah titik 202.2–229.8,
+    // laju titik 232.3–259.8, 'Kts' mulai 262.3) — dilebarkan agar '055°' muat.
+    'hdr-wind-dir': { x0: 201.0, x1: 231.0, y: 680.3 },
+    'hdr-wind': { x0: 234.0, x1: 261.0, y: 680.3 },
     'hdr-hours': { x0: 129.0, x1: 190.0, y: 386.4 },
     // Header Compiled By / Date — dari geometri WORKSHEET.pdf hal. 5
     'hdr-planner': { x0: 367.0, x1: 484.0, y: 770.1, yt: 780.5 },

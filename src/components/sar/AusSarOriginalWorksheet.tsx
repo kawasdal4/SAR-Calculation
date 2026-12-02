@@ -209,7 +209,10 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
           circle: v.circle,
           // ws1: 4 isian awal (Search target, LKP, @ Time, Hours of drift)
           // dirender MAKSIMAL pada kotaknya masing-masing — tidak ikut ukuran seragam.
-          maxFit: docId === 'ws1' && WS1_MAX_FIT_BOXES.has(v.box ?? v.id),
+          // ws2/ws3/ws8: SEMUA field HEADER (hdr-*) juga fit per kotak — permintaan
+          // operator: header tidak diseragamkan mengikuti isian tabel.
+          maxFit: (docId === 'ws1' && WS1_MAX_FIT_BOXES.has(v.box ?? v.id))
+            || ((docId === 'ws2' || docId === 'ws3' || docId === 'ws8') && (v.box ?? v.id).startsWith('hdr-')),
         });
       }
     }
@@ -339,7 +342,9 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
             {clickable} nilai bisa diklik → tabel/kurva appendix
           </span>
           <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700 border border-sky-200">
-            font overlay tab ini: {uniformSize.toFixed(2)} pt (seragam, acuan fit terkecil)
+            {docId === 'ws2' || docId === 'ws3' || docId === 'ws8'
+              ? `font isian tabel: ${uniformSize.toFixed(2)} pt (seragam) · header fit per kotak`
+              : `font overlay tab ini: ${uniformSize.toFixed(2)} pt (seragam, acuan fit terkecil)`}
           </span>
           </div>
           <button
@@ -574,7 +579,8 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
         dirender dari PDF sumber dengan overlay nilai hasil hitung aplikasi pada pusat kotak
         isian terkalibrasi — gaya IAMSAR: teks Helvetica-Bold rata tengah, tanpa border. Ukuran
         font overlay tiap tab <span className="font-bold">diseragamkan di dalam tab</span> dari
-        ukuran fit terkecil seluruh nilai. Nilai{' '}
+        ukuran fit terkecil seluruh nilai (kecuali header Worksheet 2/3/8 — tiap
+        isian header fit maksimal pada kotaknya sendiri). Nilai{' '}
         <span className="font-bold text-indigo-700">biru</span> = bersumber tabel/kurva appendix —
         klik untuk membuka panel verifikasi di Manual SAR AUS (POD membuka Figure I-12 dengan
         titik pulse oranye); <span className="font-bold text-slate-700">biru tua</span> = input /

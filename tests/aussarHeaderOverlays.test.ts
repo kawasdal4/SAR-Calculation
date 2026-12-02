@@ -50,11 +50,11 @@ describe('Header Wind blank ganda (arah/laju)', () => {
       windKts: 9.4, windDirFrom: 77,
       caseWindKts: 20, caseWindDirFrom: 55,
     });
-    expect(displayOf(kasus, 'hdr-wind-dir')).toBe('055');
+    expect(displayOf(kasus, 'hdr-wind-dir')).toBe('055°');
     expect(displayOf(kasus, 'hdr-wind')).toBe('20');
 
     const fallback = buildWs2Overlays({ platform: 'helicopter', tasKts: 90, windKts: 9.4, windDirFrom: 77 });
-    expect(displayOf(fallback, 'hdr-wind-dir')).toBe('077');
+    expect(displayOf(fallback, 'hdr-wind-dir')).toBe('077°');
     expect(displayOf(fallback, 'hdr-wind')).toBe('9');
   });
 
@@ -63,11 +63,11 @@ describe('Header Wind blank ganda (arah/laju)', () => {
       target: 'raft6',
       windKts: 9.4, windDirFrom: 77, caseWindKts: 20, caseWindDirFrom: 55,
     });
-    expect(displayOf(asw, 'hdr-wind-dir')).toBe('077');
+    expect(displayOf(asw, 'hdr-wind-dir')).toBe('077°');
     expect(displayOf(asw, 'hdr-wind')).toBe('9');
 
     const fallback = buildWs8Overlays({ target: 'raft6', caseWindKts: 20, caseWindDirFrom: 55 });
-    expect(displayOf(fallback, 'hdr-wind-dir')).toBe('055');
+    expect(displayOf(fallback, 'hdr-wind-dir')).toBe('055°');
     expect(displayOf(fallback, 'hdr-wind')).toBe('20');
   });
 });
