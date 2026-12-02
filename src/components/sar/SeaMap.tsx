@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { type LatLng, distanceNm, project } from '@/lib/sar/sarCalculations';
@@ -348,6 +348,48 @@ export default function SeaMap({
   // pemancing render ulang garis setelah label titik berpindah.
   const pointLabelRectsRef = useRef<Array<{ left: number; top: number; right: number; bottom: number }>>([]);
   const lineRedrawRef = useRef<(() => void) | null>(null);
+
+  // ---- Sembunyikan LABEL vektor (pilih label mana yang disembunyikan) ----
+  // Kunci stabil per label: `${kind}:${id ?? index}:${label}` — checkbox di
+  // menu Tampilan. Label titik/garis/poligon/lingkaran yang disembunyikan
+  // tidak digambar ulang pada pass label berikutnya.
+  const [hiddenVectorLabels, setHiddenVectorLabels] = useState<Set<string>>(new Set());
+  const toggleVectorLabel = useCallback((key: string) => {
+    setHiddenVectorLabels((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+  const vectorLabelKey = {
+    point: (index: number, label: string) => `pt:${index}:${label}`,
+    line: (id: string | undefined, index: number, label: string) => `ln:${id ?? index}:${label}`,
+    polygon: (index: number, label: string) => `pg:${index}:${label}`,
+    circle: (id: string | undefined, index: number, label: string) => `cr:${id ?? index}:${label}`,
+  };
+  /** Daftar label vektor yang tergambar — untuk panel pilihan di menu Tampilan. */
+  const vectorLabelItems = useMemo(() => {
+    const items: Array<{ key: string; label: string }> = [];
+    markers.forEach((m, i) => {
+      if (m.showLabel && m.label) items.push({ key: vectorLabelKey.point(i, m.label), label: m.label });
+    });
+    lines.forEach((l, i) => {
+      if (l.label) items.push({ key: vectorLabelKey.line(l.id, i, l.label), label: l.label });
+    });
+    polygons.forEach((p, i) => {
+      if (p.label) items.push({ key: vectorLabelKey.polygon(i, p.label), label: p.label });
+    });
+    circles.forEach((c, i) => {
+      if (c.label) items.push({ key: vectorLabelKey.circle(c.id, i, c.label), label: c.label });
+    });
+    return items;
+  }, [markers, lines, polygons, circles]);
+  const allVectorLabelsHidden = vectorLabelItems.length > 0
+    && vectorLabelItems.every((it) => hiddenVectorLabels.has(it.key));
+  const toggleAllVectorLabels = useCallback(() => {
+    setHiddenVectorLabels((prev) => (prev.size > 0 ? new Set() : new Set(vectorLabelItems.map((it) => it.key))));
+  }, [vectorLabelItems]);
   // Refs to read latest prop values inside the map's once-bound click handler
   const pickModeRef = useRef<boolean>(pickMode);
   const measureModeRef = useRef<boolean>(measureMode);
@@ -1745,7 +1787,7 @@ export default function SeaMap({
     const pointLabels: L.Tooltip[] = [];
     const labelCandidates: Array<{ marker: L.Marker; tooltip: L.Tooltip; lines: string[]; preferred?: MapMarker['labelDirection'] }> = [];
     layer.clearLayers();
-    markers.forEach((m) => {
+    markers.forEach((m, markerIdx) => {
       // Lewati marker dengan posisi tak valid — satu data rusak tidak boleh
       // mematikan seluruh peta (dulu: Leaflet lempar "reading 'lat'" di dalam
       // project() dan SeaMapErrorBoundary menampilkan "peta gagal dimuat").
@@ -1754,7 +1796,7 @@ export default function SeaMap({
       const marker = L.marker([m.position.lat, m.position.lng], {
         icon: makeColoredIcon(color, m.isStart, m.isDatum, m.sequence, m.cross),
       }).addTo(layer);
-      if (m.showLabel) {
+      if (m.showLabel && m.label && !hiddenVectorLabels.has(vectorLabelKey.point(markerIdx, m.label))) {
         // Label panjang → 2 baris (splitPointLabelLines): lencana titik tidak
         // melebar menutup vektor/pola (permintaan operator — label rapih &
         // tetap terbaca). Baris digabung <br> (nowrap CSS tetap berhenti di <br>).
@@ -1859,7 +1901,7 @@ export default function SeaMap({
       if (layersRef.current.pointLabels === pointLabels) layersRef.current.pointLabels = [];
       pointLabelRectsRef.current = [];
     };
-  }, [markers]);
+  }, [markers, hiddenVectorLabels]);
 
   // ---- Draw lines ----
   useEffect(() => {
@@ -1872,9 +1914,11 @@ export default function SeaMap({
     const drawLines = () => {
       layer.clearLayers();
       const pxSegs = lines
-        .filter((l) => Number.isFinite(l.from?.lat) && Number.isFinite(l.from?.lng) && Number.isFinite(l.to?.lat) && Number.isFinite(l.to?.lng))
-        .map((l) => ({
+        .map((l, li) => ({ l, li }))
+        .filter(({ l }) => Number.isFinite(l.from?.lat) && Number.isFinite(l.from?.lng) && Number.isFinite(l.to?.lat) && Number.isFinite(l.to?.lng))
+        .map(({ l, li }) => ({
           line: l,
+          li,
           a: map.latLngToLayerPoint([l.from.lat, l.from.lng]),
           b: map.latLngToLayerPoint([l.to.lat, l.to.lng]),
         }));
@@ -1911,7 +1955,8 @@ export default function SeaMap({
       const placements = new Map<number, LabelPlacement>();
       const labeled = pxSegs
         .map((s, idx) => ({ s, idx }))
-        .filter(({ s }) => !!s.line.label);
+        .filter(({ s }) => !!s.line.label
+          && !hiddenVectorLabels.has(vectorLabelKey.line(s.line.id, s.li, s.line.label as string)));
       if (labeled.length > 0) {
         // Label garis panjang → maks 2 baris (splitLabelLines) — lencana
         // rotasi tidak memanjang menutupi kaki pola lain.
@@ -2039,14 +2084,14 @@ export default function SeaMap({
       map.off('zoomend', drawLines);
       if (lineRedrawRef.current === drawLines) lineRedrawRef.current = null;
     };
-  }, [lines, markers, polygons, highlightId]);
+  }, [lines, markers, polygons, highlightId, hiddenVectorLabels]);
 
   // ---- Draw polygons (search areas) ----
   useEffect(() => {
     if (!mapRef.current || !layersRef.current.polygons) return;
     const layer = layersRef.current.polygons;
     layer.clearLayers();
-    polygons.forEach((p) => {
+    polygons.forEach((p, polyIdx) => {
       if (!p.points?.length || p.points.some((pt) => !Number.isFinite(pt?.lat) || !Number.isFinite(pt?.lng))) return;
       const latlngs = p.points.map((pt) => [pt.lat, pt.lng] as [number, number]);
       // Garis kotak search area digambar SOLID — putus-putus tidak sesuai
@@ -2057,7 +2102,7 @@ export default function SeaMap({
         fillColor: p.fillColor ?? p.color,
         fillOpacity: p.fillOpacity ?? 0.15,
       }).addTo(layer);
-      if (p.label) {
+      if (p.label && !hiddenVectorLabels.has(vectorLabelKey.polygon(polyIdx, p.label))) {
         const bounds = L.latLngBounds(latlngs);
         const c = bounds.getCenter();
         L.tooltip({ permanent: true, direction: 'center', className: 'sar-area-label' })
@@ -2066,14 +2111,14 @@ export default function SeaMap({
           .addTo(layer);
       }
     });
-  }, [polygons]);
+  }, [polygons, hiddenVectorLabels]);
 
   // ---- Draw circles (search radii, probable error circles) ----
   useEffect(() => {
     if (!mapRef.current || !layersRef.current.circles) return;
     const layer = layersRef.current.circles;
     layer.clearLayers();
-    circles.forEach((c) => {
+    circles.forEach((c, circleIdx) => {
       if (!Number.isFinite(c.center?.lat) || !Number.isFinite(c.center?.lng) || !Number.isFinite(c.radiusNm)) return;
       const radiusMeters = c.radiusNm * 1852;
       const isHighlighted = Boolean(highlightId && c.id && c.id === highlightId);
@@ -2098,14 +2143,14 @@ export default function SeaMap({
           interactive: false,
         }).addTo(layer);
       }
-      if (c.label) {
+      if (c.label && !hiddenVectorLabels.has(vectorLabelKey.circle(c.id, circleIdx, c.label))) {
         L.tooltip({ permanent: false, direction: 'top', className: 'sar-circle-label' })
           .setContent(c.label)
           .setLatLng([c.center.lat, c.center.lng])
           .addTo(layer);
       }
     });
-  }, [circles, highlightId]);
+  }, [circles, highlightId, hiddenVectorLabels]);
 
   // ---- Tampilan menu handlers ----
   const togglePref = (key: keyof ViewPrefs) => {
@@ -2242,6 +2287,41 @@ export default function SeaMap({
                   />
                   <span>Angka kedalaman</span>
                 </label>
+              )}
+              {/* Label vektor — pilih label mana yang disembunyikan (checkbox
+                  tercentang = label tampil). Vektor/garis/titiknya tetap
+                  digambar, hanya lencana teksnya yang hilang. */}
+              {vectorLabelItems.length > 0 && (
+                <div className="seamap-tampilan-labels">
+                  <div
+                    className="seamap-tampilan-row seamap-tampilan-row--head"
+                    style={{ fontWeight: 700, opacity: 0.85, cursor: 'default' }}
+                  >
+                    <span>Label vektor</span>
+                    <button
+                      type="button"
+                      onClick={toggleAllVectorLabels}
+                      className="seamap-tampilan-labels-all"
+                      style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, border: '1px solid currentColor', background: 'transparent', cursor: 'pointer' }}
+                    >
+                      {allVectorLabelsHidden ? 'Tampilkan semua' : 'Sembunyikan semua'}
+                    </button>
+                  </div>
+                  <div style={{ maxHeight: 180, overflowY: 'auto' }}>
+                    {vectorLabelItems.map((it) => (
+                      <label key={it.key} className="seamap-tampilan-row">
+                        <input
+                          type="checkbox"
+                          checked={!hiddenVectorLabels.has(it.key)}
+                          onChange={() => toggleVectorLabel(it.key)} suppressHydrationWarning
+                        />
+                        <span style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={it.label}>
+                          {it.label}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
               )}
               <button
                 type="button"

@@ -140,8 +140,15 @@ export function calculateSruAsset(
   exitPoint: LatLng
 ): SruAssetCalculation {
   const validTransitSpeed = input.transitSpeedKts > 0;
-  const transitGoDist = distanceNm(input.homeBasePos, csp);
-  const transitBackDist = distanceNm(exitPoint, input.homeBasePos);
+  // CSP / Exit Point belum ditetapkan (default {0,0}) → jarak TIDAK dihitung
+  // (dulu S go/S back menampilkan jarak nonsense pangkalan → titik 0,0 di
+  // Teluk Guinea — nilai "salah" pada overlay lembar EST).
+  const cspUnset = csp.lat === 0 && csp.lng === 0;
+  const exitUnset = exitPoint.lat === 0 && exitPoint.lng === 0;
+  // S go = jarak titik pangkalan (udara: homebase/bandara; laut: dermaga/
+  // pelabuhan) → titik CSP. S back = jarak titik Exit Point → pangkalan.
+  const transitGoDist = cspUnset ? 0 : distanceNm(input.homeBasePos, csp);
+  const transitBackDist = exitUnset ? 0 : distanceNm(exitPoint, input.homeBasePos);
   const transitGoHours = validTransitSpeed ? transitGoDist / input.transitSpeedKts : 0;
   const transitBackHours = validTransitSpeed ? transitBackDist / input.transitSpeedKts : 0;
   const totalTransitHours = transitGoHours + transitBackHours;

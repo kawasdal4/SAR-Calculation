@@ -544,6 +544,35 @@ Object.assign(AUS_SAR_BOXES['est-air']!, {
   'a-est': { x0: 296.0, x1: 328.0, y: 143.1 },
   'a-v': { x0: 337.0, x1: 383.0, y: 143.1 },
   'a-s': { x0: 392.0, x1: 422.0, y: 143.1 },
+  // PENJABARAN seksi A (kalibrasi pdftotext -bbox EST Air Asset _color.pdf —
+  // y overlay = 841.68 − yMax token, x antara token operator tercetak):
+  //  - Baris "Piston (15%) = 15% x Total Tr = 15% x [Total Tr] = [var] Mins"
+  //    (yMax 258.5) & "Turbin (10%) = 10% x Total Tr = 10% x [Total Tr] = [var]"
+  //    (yMax 276.5) — sel x antara 'x'(334.1) dan '='(424.4), hasil antara
+  //    '='(429.2) dan 'Mins'(468.7).
+  'trtot-piston': { x0: 338.0, x1: 420.0, y: 583.2 },
+  'var-piston': { x0: 433.0, x1: 464.0, y: 583.2 },
+  'trtot-turbin': { x0: 338.0, x1: 420.0, y: 565.2 },
+  'var-turbin': { x0: 433.0, x1: 464.0, y: 565.2 },
+  //  - Baris opsi Reserve: "Piston (45') = [45] Mins" (yMax 322.85),
+  //    "Turbin (30')" (yMax 340.85), "Helicopter (30')" (yMax 358.85) —
+  //    sel hasil antara '='(429.2) dan 'Mins'(468.7). Sel terisi HANYA pada
+  //    baris mesin aset (pemilihan nilai reserve tercetak lengkap).
+  'res-piston': { x0: 433.0, x1: 464.0, y: 518.8 },
+  'res-turbin': { x0: 433.0, x1: 464.0, y: 500.8 },
+  'res-heli': { x0: 433.0, x1: 464.0, y: 482.8 },
+  //  - Baris opsi TAF: "Cerah (0')" (yMax 405.17), "Inter (30')" (yMax 423.17),
+  //    "Tempo (60')" (yMax 441.19) — sel terisi HANYA pada kondisi TAF aset.
+  'taf-cerah': { x0: 433.0, x1: 464.0, y: 436.5 },
+  'taf-inter': { x0: 433.0, x1: 464.0, y: 418.5 },
+  'taf-tempo': { x0: 433.0, x1: 464.0, y: 400.5 },
+  //  - Baris "TOTAL SAFETY FUEL (TSF= 1+2+3+4) = [1: Total Tr] + [2: Variable]
+  //    + [3: Reserve] + [4: TAF] = [tsf] Mins" (yMax 487.51; '=' 196–240–288–
+  //    329.7–483.7, 'Mins' 526.4).
+  'tsf-1': { x0: 200.0, x1: 236.0, y: 354.2 },
+  'tsf-2': { x0: 246.0, x1: 284.0, y: 354.2 },
+  'tsf-3': { x0: 296.0, x1: 326.0, y: 354.2 },
+  'tsf-4': { x0: 338.0, x1: 478.0, y: 354.2 },
 });
 Object.assign(AUS_SAR_BOXES['est-mar']!, {
   // Garis isian NOTES lembar laut terukur: ytop 519.7 / 537.4 / 555.6.
@@ -565,6 +594,10 @@ Object.assign(AUS_SAR_BOXES['est-mar']!, {
   'a-est': { x0: 291.0, x1: 322.0, y: 366.1 },
   'a-v': { x0: 331.0, x1: 377.0, y: 366.1 },
   'a-s': { x0: 386.0, x1: 421.0, y: 366.1 },
+  // PENJABARAN baris "TOTAL SAFETY FUEL (TSF)" laut (kalibrasi pdftotext -bbox
+  // EST Maritime Asset _color.pdf, yMax 258.5): satu blank lebar antara '='(196)
+  // dan '='(477.9) — penjabaran TSF laut = Tr Go + Tr Back.
+  'tsf-sum': { x0: 200.0, x1: 470.0, y: 583.2 },
 });
 // Koreksi y kotak hasil Sweep Width Area lembar laut (dulu 371.7 — 5.6pt di
 // bawah garis baris "= EST x V search x S = [A] Nm2" tercetak).

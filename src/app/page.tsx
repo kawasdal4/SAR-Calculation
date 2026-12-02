@@ -2886,6 +2886,11 @@ export default function Home() {
   }, [multiPatternMode, multiPatternSruInputs, multiSruDisabled, searchAreaCenter, searchAreaLength, searchAreaWidth, patternOrientation, driftOrientationDeg, multiOscAssetId]);
   const multiPatternActive = !!multiPatternResult && multiPatternResult.tracks.length > 0;
 
+  // Sumber navigasi worksheet asli → vektor peta (blink oranye). DIDEKLARASI
+  // DI AWAL karena dipakai companion peta pada tab Semua Worksheet (memo
+  // allWsSections di bawah).
+  const [blinkSource, setBlinkSource] = useState<{ target: string; vectorId: string; ts: number } | null>(null);
+
   // Search Pattern generation
   const searchPatternResult: SearchPatternResult = useMemo(() => {
     if (!(searchSquareSide > 0)) {
@@ -3256,9 +3261,11 @@ export default function Home() {
       const hasCsp = csp.lat !== 0 || csp.lng !== 0;
       const hasExit = exitPoint.lat !== 0 || exitPoint.lng !== 0;
       const col = palette[idx % palette.length];
-      // Transit Go: Base -> CSP
+      // Transit Go: Base -> CSP — id dipakai SourceNav lembar EST
+      // (klik S go pada worksheet asli → blink vektor ini di peta).
       if (hasCsp) {
         list.push({
+          id: `transit-go-${calc.asset.id}`,
           from: calc.asset.homeBasePos,
           to: csp,
           color: col,
@@ -3268,6 +3275,7 @@ export default function Home() {
       // Transit Back: Exit Point -> Base
       if (hasExit) {
         list.push({
+          id: `transit-back-${calc.asset.id}`,
           from: exitPoint,
           to: calc.asset.homeBasePos,
           color: col,
@@ -3926,6 +3934,11 @@ export default function Home() {
           sweepWidthNm: sNm,
           sweepAreaNm2: calc.sweepAreaNm2,
           assignedAreaNm2: asset.assignedAreaNm2 ?? null,
+          airEngine: asset.type === 'helicopter' ? 'helicopter' : asset.airEngineType,
+          tafCondition: asset.tafCondition,
+          homeBaseLabel: asset.homeBaseName,
+          vectorIdGo: `transit-go-${asset.id}`,
+          vectorIdBack: `transit-back-${asset.id}`,
         }),
       };
     });
@@ -3953,6 +3966,9 @@ export default function Home() {
           sweepWidthNm: sNm,
           sweepAreaNm2: calc.sweepAreaNm2,
           assignedAreaNm2: asset.assignedAreaNm2 ?? null,
+          homeBaseLabel: asset.homeBaseName,
+          vectorIdGo: `transit-go-${asset.id}`,
+          vectorIdBack: `transit-back-${asset.id}`,
         }),
       };
     });
@@ -3991,21 +4007,40 @@ export default function Home() {
       />
     );
     const ws1SeaMap = (
-      <SeaMapMount
-        center={mapCenter}
-        zoom={8}
-        markers={mainMapMarkers}
-        lines={lines}
-        polygons={polygons}
-        circles={circles}
-        height="460px"
-        preferenceKey="worksheet-main"
-        autoFitTo={{
-          points: [lkp, ws1Map.datumB],
-          radiusNm: ws1Map.RUp,
-          key: `${ws1Map.datumB.lat.toFixed(5)},${ws1Map.datumB.lng.toFixed(5)},${ws1Map.RUp}`,
-        }}
-      />
+      <div>
+        {/* Tombol print DI ATAS PETA — mekanisme sama dengan halaman peta
+            sumbernya: membuka dialog Cetak A3 (PrintMapA3) yang mencetak peta
+            beserta overlay vektornya (fit kertas, checklist overlay). */}
+        <div className="flex items-center justify-between gap-2 mb-2 print:hidden">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800 bg-slate-100 border border-slate-200 px-2 py-1 rounded">
+            Peta Laut — vektor Worksheet 1 &amp; rute transit SRU
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsPrintA3Open(true)}
+            className="flex items-center gap-2 text-[11px] bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3 py-1.5 rounded-lg shadow-sm transition-colors"
+            title="Cetak peta (mekanisme Cetak A3 pada halaman peta sumbernya)"
+          >
+            <Printer className="h-3.5 w-3.5" /> Cetak Peta
+          </button>
+        </div>
+        <SeaMapMount
+          center={mapCenter}
+          zoom={8}
+          markers={mainMapMarkers}
+          lines={lines}
+          polygons={polygons}
+          circles={circles}
+          height="460px"
+          preferenceKey="worksheet-main"
+          highlightId={blinkSource?.target === 'map' ? blinkSource.vectorId : null}
+          autoFitTo={{
+            points: [lkp, ws1Map.datumB],
+            radiusNm: ws1Map.RUp,
+            key: `${ws1Map.datumB.lat.toFixed(5)},${ws1Map.datumB.lng.toFixed(5)},${ws1Map.RUp}`,
+          }}
+        />
+      </div>
     );
 
     // --- Flag "worksheet terpakai"
@@ -4015,7 +4050,9 @@ export default function Home() {
       asw: aswState.observations.length > 0,
       ws1: datumResults != null || datumData != null,
       ws2: ws2SheetsOverlay.length > 0 && ws1Ao > 0,
-      ws3: ws3SheetsOverlay.length > 0 || (ws4State?.searchAreaNm2 ?? 0) > 0,
+      // WS 3 (Land Search) HANYA untuk pencarian darat — kotak search area di
+      // laut tidak boleh memunculkan WS 3 (permintaan operator).
+      ws3: lkpOnLand === true && (ws3SheetsOverlay.length > 0 || (ws4State?.searchAreaNm2 ?? 0) > 0),
       ws8: ws8SheetsOverlay.length > 0 && ws1Ao > 0,
       ws4: (ws4State?.trList?.length ?? 0) > 0 || (ws4State?.searchAreaNm2 ?? 0) > 0,
       estAir: estAirSheets.length > 0,
@@ -4041,14 +4078,14 @@ export default function Home() {
     if (lkpOnLand === true) {
       return [secAwa, secAdw, secWs4, secWs3, secEstAir, secRenops, secBriefing];
     }
-    // Urutan LAUT (default):
-    return [secAwa, secAdw, secAsw, secWs1, secWs2, secWs3, secWs8, secEstAir, secEstMar, secRenops, secBriefing];
+    // Urutan LAUT (default) — TANPA WS 3 (Land Search hanya saat LKP di darat):
+    return [secAwa, secAdw, secAsw, secWs1, secWs2, secWs8, secEstAir, secEstMar, secRenops, secBriefing];
   }, [
     awaObservations, awa, awaContext, aeroInputs, searchPlanCase, userName, adwDerivedDistressTime,
     aeroResults, aswState, asw, datumData, datumResults, ws1Map, worksheet1Fs, ws1Ao, lkp,
     ws2Sheets, ws3Sheets, ws8Sheets, caseSearchNumber, wsFillDate, ws4State, assets,
     assetsByDomain, assetWorksheetSpacing, csp, exitPoint, awaBoardVectors, aswBoardVectors,
-    mapCenter, mainMapMarkers, lines, polygons, circles, lkpOnLand,
+    mapCenter, mainMapMarkers, lines, polygons, circles, lkpOnLand, blinkSource,
   ]);
 
 
@@ -4116,8 +4153,6 @@ export default function Home() {
     worksheet1Fs,
     assets,
   }), [lkp, isLkpSet, datumResults, searchResults, asw, awa, ws2TrackSpacing, ws3TrackSpacing, ws8TrackSpacing, patternLandHeight, patternType, patternOrientationText, patternEnvironment, patternWorksheetSource, trackLineLengthText, worksheet1Fs, assets]);
-
-  const [blinkSource, setBlinkSource] = useState<{ target: string; vectorId: string; ts: number } | null>(null);
 
   // Scroll ulang beberapa kali: konten tab tujuan baru di-mount TabsContent dan
   // layoutnya masih tumbuh (render PDF/worksheet/MOBO) — scroll tunggal di 120 ms
@@ -5203,6 +5238,11 @@ export default function Home() {
                     sweepWidthNm: sNm,
                     sweepAreaNm2: calc.sweepAreaNm2,
                     assignedAreaNm2: selAir.assignedAreaNm2 ?? null,
+                    airEngine: selAir.type === 'helicopter' ? 'helicopter' : selAir.airEngineType,
+                    tafCondition: selAir.tafCondition,
+                    homeBaseLabel: selAir.homeBaseName,
+                    vectorIdGo: `transit-go-${selAir.id}`,
+                    vectorIdBack: `transit-back-${selAir.id}`,
                   });
                 })()}
               />
@@ -5271,6 +5311,9 @@ export default function Home() {
                     sweepWidthNm: sNm,
                     sweepAreaNm2: calc.sweepAreaNm2,
                     assignedAreaNm2: selMar.assignedAreaNm2 ?? null,
+                    homeBaseLabel: selMar.homeBaseName,
+                    vectorIdGo: `transit-go-${selMar.id}`,
+                    vectorIdBack: `transit-back-${selMar.id}`,
                   });
                 })()}
               />

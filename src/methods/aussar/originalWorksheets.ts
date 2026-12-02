@@ -1206,6 +1206,19 @@ export interface EstOverlayCtx {
   tafMins?: number | null;
   /** Luas search area yang ditugaskan pada SRU ini (NM²) — baris NOTES. */
   assignedAreaNm2?: number | null;
+  /** Jenis mesin alut udara — penjabaran Variable (15%/10%) & Reserve
+   *  (Piston 45' / Turbin 30' / Helicopter 30') pada sel tercetak seksi A. */
+  airEngine?: 'piston' | 'turbine' | 'helicopter';
+  /** Kondisi TAF aset — penjabaran pemilihan nilai TAF
+   *  (Cerah 0' / Inter 30' / Tempo 60') pada sel tercetak seksi A. */
+  tafCondition?: 'cerah' | 'inter' | 'tempo';
+  /** Nama pangkalan aset — penjabaran asal S go / S back
+   *  (udara: homebase/bandara; laut: dermaga/pelabuhan). */
+  homeBaseLabel?: string;
+  /** ID vektor rute transit di peta — klik S go / S back pada lembar asli
+   *  mengarahkan (blink oranye) ke vektornya (mekanisme Worksheet 1). */
+  vectorIdGo?: string;
+  vectorIdBack?: string;
   /** true = lembar udara (y AIR), false = laut (y MAR). */
   air: boolean;
 }
@@ -1245,13 +1258,23 @@ export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
   }
   // Sel-dalam baris Section A/B/C/D — semua langkah rumus tercetak terisi
   // (referensi: worksheet alokasi aset interaktif di bawah lembar asli).
-  // Sel "S go / V TAS" & "S back / V" menampilkan V (kts) — PERSIS seperti
-  // header di atasnya (permintaan operator: dulu jam 0.06/0.66 tampil di
-  // sel itu padahal rumus tercetak "S go / V TAS × 60").
+  // S go & S back — jarak DARI PETA (geodesik):
+  //  - udara: S go = jarak Homebase/Bandara → CSP, S back = jarak Exit Point →
+  //    Homebase/Bandara.
+  //  - laut : S go = jarak Dermaga/Pelabuhan → CSP, S back = jarak Exit Point →
+  //    Dermaga/Pelabuhan.
+  // Klik nilai S go / S back → blink vektor rute transitnya di peta
+  // (mekanisme sama dengan Worksheet 1 — SourceNav → highlightId SeaMap).
+  const goNav = ctx.vectorIdGo && ctx.transitGoNm
+    ? { target: 'map' as const, vectorId: ctx.vectorIdGo, label: `peta (rute transit Go: ${ctx.homeBaseLabel ?? 'pangkalan'} → CSP)` }
+    : undefined;
+  const backNav = ctx.vectorIdBack && ctx.transitBackNm
+    ? { target: 'map' as const, vectorId: ctx.vectorIdBack, label: `peta (rute transit Back: Exit Point → ${ctx.homeBaseLabel ?? 'pangkalan'})` }
+    : undefined;
   values.push(
-    { id: 'trgo-s', label: 'S go — jarak transit berangkat (NM)', box: 'trgo-s', display: fmt(ctx.transitGoNm, 1) },
+    { id: 'trgo-s', label: `S go — jarak ${ctx.homeBaseLabel ?? 'pangkalan'} → CSP (NM)${goNav ? ' — klik untuk lihat vektornya di peta' : ''}`, box: 'trgo-s', display: ctx.transitGoNm ? fmt(ctx.transitGoNm, 1) : '', sourceNav: goNav },
     { id: 'trgo-h', label: 'V TAS — kecepatan transit (kts)', box: 'trgo-h', display: fmt(ctx.transitSpeedKts, 0) },
-    { id: 'trback-s', label: 'S back — jarak transit kembali (NM)', box: 'trback-s', display: fmt(ctx.transitBackNm, 1) },
+    { id: 'trback-s', label: `S back — jarak Exit Point → ${ctx.homeBaseLabel ?? 'pangkalan'} (NM)${backNav ? ' — klik untuk lihat vektornya di peta' : ''}`, box: 'trback-s', display: ctx.transitBackNm ? fmt(ctx.transitBackNm, 1) : '', sourceNav: backNav },
     { id: 'trback-h', label: 'V — kecepatan transit (kts)', box: 'trback-h', display: fmt(ctx.transitSpeedKts, 0) },
     { id: 'trtot-go', label: 'Total Transit — Tr Go (menit)', box: 'trtot-go', display: mins(ctx.transitGoMins) },
     { id: 'trtot-back', label: 'Total Transit — Tr Back (menit)', box: 'trtot-back', display: mins(ctx.transitBackMins) },
@@ -1263,14 +1286,58 @@ export function buildEstOverlays(ctx: EstOverlayCtx): WorksheetOverlayValue[] {
     { id: 'a-v', label: 'Sweep Width Area — V search (kts)', box: 'a-v', display: fmt(ctx.searchSpeedKts, 0) },
     { id: 'a-s', label: 'Sweep Width Area — S (NM)', box: 'a-s', display: fmt(ctx.sweepWidthNm, 1) },
   );
-  // Lembar udara: baris Variable Transit (10%/15% mesin), Reserve, dan TAF
-  // pada seksi A — TSF total = Tr + Var + Reserve + TAF (nilai tsf di atas).
+  // PENJABARAN seksi A lembar UDARA — sel langkah rumus tercetak terisi semua:
+  //  1. Total Tr   : (sudah — trtot-go/trtot-back/trtot)
+  //  2. Variable   : baris mesin terpilih "15%/10% x Total Tr = [Total Tr] = [var]"
+  //  3. Reserve    : baris mesin terpilih "Piston 45' / Turbin 30' / Helicopter 30'"
+  //  4. TAF        : baris kondisi terpilih "Cerah 0' / Inter 30' / Tempo 60'"
+  //  5. TSF = 1+2+3+4 : sel penjumlahan
   if (ctx.air) {
-    values.push(
-      { id: 'tr-var', label: 'Variable Transit (10%/15% × Total Tr) — menit', box: 'tr-var', display: mins(ctx.variableTransitMins) },
-      { id: 'reserve', label: 'Reserve — menit', box: 'reserve', display: mins(ctx.reserveMins) },
-      { id: 'taf', label: 'Terminal Aerodrome Forecast (TAF) — menit', box: 'taf', display: mins(ctx.tafMins) },
-    );
+    const engine = ctx.airEngine;
+    const tt = ctx.totalTransitMins;
+    if (engine && tt != null && tt > 0) {
+      // Penjabaran penghitungan VARIABLE — hanya baris mesin terpilih yang terisi.
+      const isPiston = engine === 'piston';
+      values.push(
+        { id: 'trtot-piston', label: `Variable — Total Tr pada baris Piston (15%) = ${fmt(tt, 1)} menit`, box: 'trtot-piston', display: fmt(tt, 1) },
+        { id: 'var-piston', label: `Variable Transit mesin PISTON = 15% × ${fmt(tt, 1)} = ${fmt(ctx.variableTransitMins, 1)} menit`, box: 'var-piston', display: isPiston ? mins(ctx.variableTransitMins) : '' },
+        { id: 'trtot-turbin', label: `Variable — Total Tr pada baris Turbin (10%) = ${fmt(tt, 1)} menit`, box: 'trtot-turbin', display: fmt(tt, 1) },
+        { id: 'var-turbin', label: `Variable Transit mesin TURBIN = 10% × ${fmt(tt, 1)} = ${fmt(ctx.variableTransitMins, 1)} menit`, box: 'var-turbin', display: !isPiston ? mins(ctx.variableTransitMins) : '' },
+      );
+    }
+    // Penjabaran PEMILIHAN NILAI RESERVE — hanya baris mesin terpilih.
+    if (engine === 'piston') {
+      values.push({ id: 'res-piston', label: 'Reserve mesin PISTON = 45 menit (baris Piston (45\') terisi)', box: 'res-piston', display: '45' });
+    } else if (engine === 'turbine') {
+      values.push({ id: 'res-turbin', label: 'Reserve mesin TURBIN = 30 menit (baris Turbin (30\') terisi)', box: 'res-turbin', display: '30' });
+    } else if (engine === 'helicopter') {
+      values.push({ id: 'res-heli', label: 'Reserve HELICOPTER = 30 menit (baris Helicopter (30\') terisi)', box: 'res-heli', display: '30' });
+    }
+    // Penjabaran PEMILIHAN NILAI TAF — hanya baris kondisi terpilih.
+    if (ctx.tafCondition === 'cerah') {
+      values.push({ id: 'taf-cerah', label: 'TAF kondisi CERAH = 0 menit (baris Cerah (0\') terisi)', box: 'taf-cerah', display: '0' });
+    } else if (ctx.tafCondition === 'inter') {
+      values.push({ id: 'taf-inter', label: 'TAF kondisi INTER = 30 menit (baris Inter (30\') terisi)', box: 'taf-inter', display: '30' });
+    } else if (ctx.tafCondition === 'tempo') {
+      values.push({ id: 'taf-tempo', label: 'TAF kondisi TEMPO = 60 menit (baris Tempo (60\') terisi)', box: 'taf-tempo', display: '60' });
+    }
+    // Penjabaran penghitungan TSF = 1 + 2 + 3 + 4.
+    if (ctx.tsfMins != null) {
+      values.push(
+        { id: 'tsf-1', label: `TSF komponen 1 — Total Tr = ${mins(ctx.totalTransitMins)}`, box: 'tsf-1', display: mins(ctx.totalTransitMins) },
+        { id: 'tsf-2', label: `TSF komponen 2 — Variable Transit = ${mins(ctx.variableTransitMins)}`, box: 'tsf-2', display: mins(ctx.variableTransitMins) },
+        { id: 'tsf-3', label: `TSF komponen 3 — Reserve = ${mins(ctx.reserveMins)}`, box: 'tsf-3', display: mins(ctx.reserveMins) },
+        { id: 'tsf-4', label: `TSF komponen 4 — TAF = ${mins(ctx.tafMins)}`, box: 'tsf-4', display: mins(ctx.tafMins) },
+      );
+    }
+  } else if (ctx.tsfMins != null && ctx.transitGoMins != null && ctx.transitBackMins != null) {
+    // Penjabaran penghitungan TSF lembar LAUT: TSF = Tr Go + Tr Back.
+    values.push({
+      id: 'tsf-sum',
+      label: `TSF laut = Tr Go + Tr Back = ${fmt(ctx.transitGoMins, 1)} + ${fmt(ctx.transitBackMins, 1)} = ${fmt(ctx.tsfMins, 1)} menit`,
+      box: 'tsf-sum',
+      display: `${fmt(ctx.transitGoMins, 1)} + ${fmt(ctx.transitBackMins, 1)}`,
+    });
   }
   // Baris NOTES — kapasitas sapuan A = (OSE/60) × V cari × S, dan kesimpulan
   // mampu/tidak terhadap luas search area yang ditugaskan BESERTA sisa
