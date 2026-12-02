@@ -5,7 +5,9 @@
  * `df81e87` (sebelum container terpadu 176d030).
  *
  * Kesepakatan pengguna: dua profil TERPISAH TOTAL tanpa wiring —
- *  - AusSAR  → bar ini (Komando/Udara/Laut/Darat versi lama, label WS 1 dst.)
+ *  - AusSAR  → bar ini (Komando/Udara/Laut/Darat versi lama, label WS 1 dst.);
+ *    Intercept / Hitung Dasar / Renops (semua domain) kini DI ATAS, sejajar
+ *    baris Komando.
  *  - IAMSAR  → TabsList container terpadu persis commit `5891951`
  * Nilai tab pada bar ini semua memiliki TabsContent di page.tsx (identik
  * dengan set konten versi df81e87), sehingga perilaku persis seperti dulu.
@@ -78,6 +80,36 @@ export default function AusSarTabsList({
         >
           <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-500" /> Generator Soal
         </TabsTrigger>
+        {/* Intercept / Hitung Dasar / Renops SEMUA DOMAIN — dipindah ke ATAS,
+            sejajar dengan baris Komando (permintaan operator). Satu instansi
+            per domain tetap ada (state mandiri udara/laut/darat). */}
+        <TabsTrigger value="intercept-udara" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-udara">
+          <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept Udara{dot('intercept-udara')}
+        </TabsTrigger>
+        <TabsTrigger value="intercept-laut" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-laut">
+          <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept Laut{dot('intercept-laut')}
+        </TabsTrigger>
+        <TabsTrigger value="intercept-darat" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-darat">
+          <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept Darat{dot('intercept-darat')}
+        </TabsTrigger>
+        <TabsTrigger value="basic-calc-udara" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-udara">
+          <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar Udara
+        </TabsTrigger>
+        <TabsTrigger value="basic-calc-laut" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-laut">
+          <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar Laut
+        </TabsTrigger>
+        <TabsTrigger value="basic-calc-darat" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-darat">
+          <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar Darat
+        </TabsTrigger>
+        <TabsTrigger value="renops-udara" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-udara">
+          <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops Udara{dot('renops-udara')}
+        </TabsTrigger>
+        <TabsTrigger value="renops-laut" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-laut">
+          <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops Laut{dot('renops-laut')}
+        </TabsTrigger>
+        <TabsTrigger value="renops-darat" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-darat">
+          <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops Darat{dot('renops-darat')}
+        </TabsTrigger>
       </div>
 
       {/* KELOMPOK 1 — DOMAIN UDARA */}
@@ -98,21 +130,12 @@ export default function AusSarTabsList({
         <TabsTrigger value="ups" className="text-xs px-2 py-1.5" data-tab-value="ups">
           <MapIcon className="h-3.5 w-3.5 mr-1" /> UPS Plotter{dot('ups')}
         </TabsTrigger>
-        <TabsTrigger value="intercept-udara" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-udara">
-          <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{dot('intercept-udara')}
-        </TabsTrigger>
         <TabsTrigger
           value="asset-allocation-udara"
           className="text-xs px-2 py-1.5 font-bold data-[state=active]:bg-purple-700 data-[state=active]:text-white"
           data-tab-value="asset-allocation-udara"
         >
           <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{dot('asset-allocation-udara')}
-        </TabsTrigger>
-        <TabsTrigger value="basic-calc-udara" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-udara">
-          <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
-        </TabsTrigger>
-        <TabsTrigger value="renops-udara" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-udara">
-          <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{dot('renops-udara')}
         </TabsTrigger>
       </div>
 
@@ -137,21 +160,12 @@ export default function AusSarTabsList({
         <TabsTrigger value="ws8" className="text-xs px-2 py-1.5" data-tab-value="ws8">
           <Layers className="h-3.5 w-3.5 mr-1" /> 6. WS 8 (Kapal){dot('ws8')}
         </TabsTrigger>
-        <TabsTrigger value="intercept-laut" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-laut">
-          <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{dot('intercept-laut')}
-        </TabsTrigger>
         <TabsTrigger
           value="asset-allocation-laut"
           className="text-xs px-2 py-1.5 font-bold data-[state=active]:bg-purple-700 data-[state=active]:text-white"
           data-tab-value="asset-allocation-laut"
         >
           <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{dot('asset-allocation-laut')}
-        </TabsTrigger>
-        <TabsTrigger value="basic-calc-laut" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-laut">
-          <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
-        </TabsTrigger>
-        <TabsTrigger value="renops-laut" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-laut">
-          <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{dot('renops-laut')}
         </TabsTrigger>
       </div>
 
@@ -170,21 +184,12 @@ export default function AusSarTabsList({
         <TabsTrigger value="ws4" className="text-xs px-2 py-1.5" data-tab-value="ws4">
           <Calculator className="h-3.5 w-3.5 mr-1" /> WS 4 (Radius){dot('ws4')}
         </TabsTrigger>
-        <TabsTrigger value="intercept-darat" className="text-xs px-2 py-1.5 data-[state=active]:bg-rose-600 data-[state=active]:text-white font-bold" data-tab-value="intercept-darat">
-          <Target className="h-3.5 w-3.5 mr-1 text-rose-500" /> Intercept{dot('intercept-darat')}
-        </TabsTrigger>
         <TabsTrigger
           value="asset-allocation-darat"
           className="text-xs px-2 py-1.5 font-bold data-[state=active]:bg-purple-700 data-[state=active]:text-white"
           data-tab-value="asset-allocation-darat"
         >
           <Anchor className="h-3.5 w-3.5 mr-1 text-purple-500" /> Alokasi Aset{dot('asset-allocation-darat')}
-        </TabsTrigger>
-        <TabsTrigger value="basic-calc-darat" className="text-xs px-2 py-1.5" data-tab-value="basic-calc-darat">
-          <Calculator className="h-3.5 w-3.5 mr-1" /> Hitung Dasar
-        </TabsTrigger>
-        <TabsTrigger value="renops-darat" className="text-xs px-2 py-1.5 font-semibold data-[state=active]:bg-indigo-600 data-[state=active]:text-white" data-tab-value="renops-darat">
-          <FileText className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Renops{dot('renops-darat')}
         </TabsTrigger>
       </div>
     </TabsList>

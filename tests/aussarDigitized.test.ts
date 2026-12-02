@@ -61,7 +61,7 @@ describe('AusSAR — koreksi verifikasi PDF', () => {
 
   test('Table I-3 Sail Boat 8m eye-8ft 20 km = 4.6 NM (PDF hal. I-11)', () => {
     // W8_I3.sail8: [eye8ft 2,5,10,20,30,>25],[eye14ft ...]
-    const { W8_I3 } = require('../src/methods/aussar/tables');
+    const { W8_I3 } = await import('../src/methods/aussar/tables');
     expect(W8_I3.sail8[0][4]).toBe(4.6);
     expect(W8_I3.sail8[0][3]).toBe(3.9);
   });
@@ -115,7 +115,7 @@ describe('AusSAR — digitize Appendix O (RAN response)', () => {
 
 describe('AusSAR — panel verifikasi MANUAL_TABLES (M/N/O)', () => {
   test('Registry manualTables memuat M-1/N-1/N-2/O-1 (docId combined, halaman PDF benar)', () => {
-    const { MANUAL_TABLES, manualTableCell } = require('../src/methods/aussar/manualTables');
+    const { MANUAL_TABLES, manualTableCell } = await import('../src/methods/aussar/manualTables');
     for (const [id, page, nRows] of [['M-1', 230, 5], ['N-1', 232, 9], ['N-2', 232, 4], ['O-1', 233, 4]] as const) {
       const def = MANUAL_TABLES[id];
       expect(def).toBeDefined();

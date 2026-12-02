@@ -134,7 +134,6 @@ export function splitIamsarSubAreas(input: IamsarSubAreaSplitInput): IamsarSubAr
 
   const parent = input.parentDesignation ?? 'A';
   const fwd = normalizeAngle(input.orientationDegT);
-  const left = normalizeAngle(fwd - 90);
 
   // ── Tahap 1: lebar strip per fasilitas (sekuensial dari tepi kiri) ────
   // Rencana lebar (NM) per strip; kemudian batas kanonik dibangun dari

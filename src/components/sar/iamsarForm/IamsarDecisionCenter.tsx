@@ -884,29 +884,10 @@ export default function IamsarDecisionCenter() {
     return null;
   }, [datumKind, store, results]);
   const formatDeg = (value: number) => value.toFixed(1).replace(/\.0$/, '');
-  // Orientasi efektif: hasil otomatis, atau koreksi manual ber-alasan.
-  const orientationDeg = orientationOverride
-    ? Number(draft['ea.orientation'])
-    : orientationAuto?.value ?? NaN;
   const sNm = Number(store.values['ea.c1.s']);
   const trackSpacingDisplay = Number(patternDraft.trackSpacingNm) > 0
     ? patternDraft.trackSpacingNm
     : (sNm > 0 ? store.values['ea.c1.s'] : '');
-  const areaRequiredMissing = !datumKind
-    || !draft['ea.fsMode']
-    || !(sNm > 0)
-    || !Number.isFinite(orientationDeg) || orientationDeg < 0 || orientationDeg >= 360
-    || (datumKind === 'leeway' && (!draft['ea.areaShape'] || draft['ea.areaShapeConfirmed'] !== 'ya'))
-    || (datumKind === 'line' && !draft['ea.ext']);
-  const patternMissing = !patternDraft.code
-    || !(Number(Number(patternDraft.trackSpacingNm) > 0 ? patternDraft.trackSpacingNm : store.values['ea.c1.s']) > 0)
-    || !(Number(patternDraft.speedKts) > 0)
-    || !assetSelection
-    || !Number.isFinite(Number(patternDraft.orientationDeg)) || Number(patternDraft.orientationDeg) < 0 || Number(patternDraft.orientationDeg) >= 360
-    || (['SS', 'VS'].includes(patternDraft.code) && !patternDraft.turnDirection)
-    || (patternDraft.code === 'VS'
-      ? !(Number(patternDraft.sectorAngleDeg) > 0) || Number(patternDraft.sectorAngleDeg) > 360 || !(Number(patternDraft.sectorLegLengthNm) > 0) || Number(patternDraft.sectorLegCount) < 3
-      : false);
   const pendingCount = useMemo(() => {
     const values = open ? draft : store.values;
     const selectedDatumKind = values['ea.datumKind'] ?? '';

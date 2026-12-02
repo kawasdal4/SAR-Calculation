@@ -11,7 +11,6 @@
  * Output: JSON localStorage (sar.iamsar.forms.v2 + assetAlloc udara/laut) ke
  * /tmp/pktal_seed.json untuk injeksi browser E2E.
  */
-/* eslint-disable no-console */
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // ---- shim localStorage browser (jalur persist aktual) ----
@@ -36,7 +35,6 @@ const { emitIamsarAiFieldUpdate } = await import('../src/lib/sar/iamsarAiBridge'
 const {
   mergeIamsarAssetAllocCase,
   writeIamsarAssetAllocPersist,
-  readIamsarAssetAllocPersist,
 } = await import('../src/lib/sar/iamsarAssetAllocStore');
 
 const text = readFileSync(process.argv[2] ?? '/tmp/case.txt', 'utf8');

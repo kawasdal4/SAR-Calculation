@@ -166,7 +166,7 @@ export default function UPSPlotter({
   aeroParachuteWindVector,
   aeroParachuteResultVector,
   className = '',
-  highlightVectorId = null,
+  highlightVectorId: _highlightVectorId = null,
 }: UPSPlotterProps) {
   // Pusat koordinat = titik tengah posisi yang relevan
   const centerLat = useMemo(() => {
@@ -1340,31 +1340,6 @@ function UpsSheetView({
 /* ==========================================================================
    Header & blok cetak UPS
    ========================================================================== */
-
-function UpsPrintHeader({
-  title,
-  centerLat,
-  centerLon,
-}: {
-  title: string;
-  spanNm: number;
-  centerLat: number;
-  centerLon: number;
-}) {
-  return (
-    <div className="mb-2 border-b-2 border-slate-800 pb-1.5 flex items-end justify-between gap-4">
-      <div>
-        <p className="text-[13pt] font-bold text-slate-900 leading-tight">{title}</p>
-        <p className="text-[8pt] text-slate-600 font-mono">
-          Mid-Latitude {formatDMS(centerLat, false)} · Central Meridian {formatDMS(centerLon, true)}
-        </p>
-      </div>
-      <p className="text-[8pt] font-mono text-slate-700 text-right">
-        Skala asli lembar: 1 tick = 1′ = 1 NM<br />Radius rose 60 NM · VP-OS Celestaire (scan asli)
-      </p>
-    </div>
-  );
-}
 
 interface UpsPrintPortalProps {
   paper: 'a3' | 'a4';

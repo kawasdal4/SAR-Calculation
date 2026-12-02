@@ -158,7 +158,7 @@ import WorksheetSheetBar, { type WorksheetSheet } from '@/components/sar/workshe
 import BriefingForm from '@/components/sar/BriefingForm';
 import RenopsForm from '@/components/sar/RenopsForm';
 import DocumentWorkbench from '@/components/sar/DocumentWorkbench';
-import AllWorksheetsView from '@/components/sar/AllWorksheetsView';
+import AllWorksheetsView, { type AllWsSection } from '@/components/sar/AllWorksheetsView';
 import PrintMapA3 from '@/components/sar/PrintMapA3';
 import PrintCompanionMap from '@/components/sar/PrintCompanionMap';
 import dynamic from 'next/dynamic';
@@ -193,7 +193,7 @@ import {
   type MultiUnitPatternResult,
   type MultiUnitSruInput,
 } from '@/lib/sar/multiUnitPatterns';
-import { detectSeaLand, type SeaLandVerdict } from '@/lib/sar/seaLandDetection';
+import { detectSeaLand, pointIsOnLand, preloadSeaLandData, type SeaLandVerdict } from '@/lib/sar/seaLandDetection';
 import AssetAllocationWorksheet, {
   SRU_BASE_PRESETS,
 } from '@/components/sar/AssetAllocationWorksheet';
@@ -698,7 +698,6 @@ export default function Home() {
   // Footer print memakai nama akun yang login (Printed by: ...).
   useEffect(() => setPrintFooterUser(userName), [userName]);
   // Tanggal worksheet diisi — stabil per sesi halaman.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const wsFillDate = useMemo(() => worksheetFilledDate(), []);
   const [aiInterceptInput, setAiInterceptInput] = useState<InterceptInput | null>(null);
   const [interceptCaseVersion, setInterceptCaseVersion] = useState(0);
@@ -2736,11 +2735,6 @@ export default function Home() {
   const shownWs2Key = ws2Sheets.some((sheet) => sheet.key === activeWs2Key) ? activeWs2Key : ws2Sheets[0]?.key ?? '';
   const shownWs3Key = ws3Sheets.some((sheet) => sheet.key === activeWs3Key) ? activeWs3Key : ws3Sheets[0]?.key ?? '';
   const shownWs8Key = ws8Sheets.some((sheet) => sheet.key === activeWs8Key) ? activeWs8Key : ws8Sheets[0]?.key ?? '';
-  // Data lembar aktif WS 2/3/8 untuk salinan read-only di AllWorksheetsView
-  // (tab default) — agar hasil apply AI terlihat sama dengan tab aslinya.
-  const activeWs2Data = ws2Sheets.find((sheet) => sheet.key === shownWs2Key)?.data ?? null;
-  const activeWs3Data = ws3Sheets.find((sheet) => sheet.key === shownWs3Key)?.data ?? null;
-  const activeWs8Data = ws8Sheets.find((sheet) => sheet.key === shownWs8Key)?.data ?? null;
   // === Resolusi lembar per-SRU untuk tab Search Pattern ===
   // Pilih lembar yang cocok dengan SRU terpilih: ikatan assetId langsung
   // terlebih dahulu, lalu kecocokan jenis/platform, lalu lembar pertama
@@ -3019,6 +3013,27 @@ export default function Home() {
     if (seaLandCheck.status !== 'done' || !verdict) return;
     setPatternEnvironment((cur) => (cur === '' ? verdict : cur));
   }, [seaLandCheck]);
+
+  // Deteksi otomatis peta: LKP (hasil ADW) di darat? — menentukan urutan
+  // tab "Semua Worksheet" versi DARAT (AWA → ADW → WS 4 → WS 3 → Alokasi
+  // Aset Udara → Renops → Briefing). Deteksi pakai polygon darat Natural
+  // Earth (seaLandDetection — mekanisme yang sama dengan banner WS 3).
+  const [lkpOnLand, setLkpOnLand] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    preloadSeaLandData()
+      .then((rings) => {
+        if (cancelled) return;
+        setLkpOnLand(rings ? pointIsOnLand(lkp.lat, lkp.lng, rings) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setLkpOnLand(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lkp.lat, lkp.lng]);
+
 
   // Complete Asset Allocation Summary
   const assetSummary = useMemo(() => {
@@ -3673,6 +3688,370 @@ export default function Home() {
     return list;
   }, [aswState.observations, asw, datumResults]);
 
+  // ---------------------------------------------------------------------------
+  // TAB "SEMUA WORKSHEET" — susunan seksi worksheet asli (versi LAUT vs DARAT).
+  // Darat: LKP hasil ADW terdeteksi di darat (deteksi peta otomatis) →
+  // AWA → ADW → WS 4 → WS 3 → Alokasi Aset Udara → Renops → Briefing.
+  // Laut : AWA → ADW → ASW → WS 1 → WS 2/3/8 (yang dipakai) → Alokasi Udara →
+  // Alokasi Laut → Renops → Briefing.
+  // ---------------------------------------------------------------------------
+  const allWsSections: AllWsSection[] = useMemo(() => {
+    // --- Overlay lembar asli (builder sama dengan tab interaktif masing-masing)
+    const awaValues = buildAwaOverlays({
+      observations: awaObservations,
+      rows: awa.rows,
+      awaDirFrom: awa.aswDirFrom,
+      awaSpeed: awa.aswSpeed,
+      awaValid: awa.isValid,
+      caseTitle: awaContext.caseTitle,
+      caseNumber: awaContext.caseNumber,
+      date: aeroInputs?.date,
+      plannerName: awaContext.plannerName || userName || undefined,
+      datumNumber: awaContext.datumNumber,
+      searchPlan: searchPlanCase,
+    });
+    const adwValues = buildAdwOverlays({
+      caseTitle: aeroInputs?.caseTitle,
+      caseNumber: aeroInputs?.caseNumber || '01',
+      date: aeroInputs?.date,
+      plannerName: aeroInputs?.plannerName || userName || undefined,
+      datumNumber: aeroInputs?.datumNumber || '01',
+      searchPlan: searchPlanCase,
+      searchObject: aeroInputs?.searchObject,
+      incidentTime: aeroInputs?.incidentTime,
+      endOfGlideTime: adwDerivedDistressTime,
+      aircraft: aeroResults?.positionValid && aeroResults.aircraftActive
+        ? {
+          incidentPos: aeroResults.incidentPos,
+          altMaxFt: aeroInputs?.aircraftAltMaxFt ?? null,
+          altMinFt: aeroInputs?.aircraftAltMinFt ?? null,
+          glideRatio: aeroInputs?.aircraftGlideRatio ?? null,
+          altLossFt: aeroResults.aircraftAltLossFt,
+          rateOfDescent: aeroResults.aircraftRateOfDescentFtMin,
+          timeOfDescentMin: aeroResults.aircraftTimeOfDescentMin,
+          glideDistanceNm: aeroResults.aircraftGlideDistanceNm,
+          glideDir: aeroResults.aircraftGlideVector?.dir ?? null,
+          windDir: aeroResults.aircraftWindVector?.dir ?? null,
+          windDisplacementNm: aeroResults.aircraftWindDisplacementNm,
+          displacementDir: aeroResults.aircraftGlideDisplacementVector?.dir ?? null,
+          displacementNm: aeroResults.aircraftGlideDisplacementVector?.mag ?? null,
+          descentHeading: aeroResults.aircraftDescentHeadingTrueDeg,
+          awaDir: awa.aswDirFrom,
+          awaSpeed: awa.aswSpeed,
+          landingPos: aeroResults.landingPos,
+        }
+        : null,
+      parachute: aeroResults?.positionValid && aeroResults.parachuteActive
+        ? {
+          incidentPos: aeroResults.incidentPos,
+          altMaxFt: aeroInputs?.parachuteAltMaxFt ?? null,
+          altMinFt: aeroInputs?.parachuteTerrainAltFt ?? null,
+          glideRatio: aeroInputs?.parachuteGlideRatio ?? null,
+          altLossFt: aeroResults.parachuteAltLossFt,
+          rateOfDescent: aeroResults.parachuteRateOfDescentFtMin,
+          timeOfDescentMin: aeroResults.parachuteTimeOfDescentMin,
+          glideDistanceNm: aeroResults.parachuteGlideDistanceNm,
+          glideDir: aeroResults.parachuteGlideVector?.dir ?? null,
+          windDir: aeroResults.parachuteWindVector?.dir ?? null,
+          windDisplacementNm: aeroResults.parachuteWindDisplacementNm,
+          displacementDir: aeroResults.parachuteDisplacementVector?.dir ?? null,
+          displacementNm: aeroResults.parachuteDisplacementVector?.mag ?? null,
+          descentHeading: aeroResults.parachuteDescentHeadingTrueDeg,
+          awaDir: awa.aswDirFrom,
+          awaSpeed: awa.aswSpeed,
+          landingPos: aeroResults.landingPos,
+        }
+        : null,
+    });
+    const aswValues = buildAswOverlays({
+      observations: aswState.observations,
+      aswDirFrom: asw.aswDirFrom,
+      aswSpeed: asw.aswSpeed,
+      aswErr: asw.aswErr,
+      aswdve: asw.aswdve,
+      totalHours: asw.totalHours,
+      caseTitle: aswState.caseTitle,
+      caseNumber: aswState.caseNumber,
+      date: aeroInputs?.date,
+      plannerName: aswState.plannerName || userName || undefined,
+      datumNumber: aswState.datumNumber,
+      searchPlan: searchPlanCase,
+    });
+    const ws1Values = buildWs1Overlays({
+      lkp,
+      incidentTime: asw.distressTime ?? undefined,
+      totalHours: asw.totalHours,
+      seaCurrentDir: datumData?.seaCurrent?.dir ?? null,
+      seaCurrentSpeed: datumData?.seaCurrent?.mag ?? null,
+      aswDirFrom: asw.aswDirFrom,
+      aswSpeed: asw.aswSpeed,
+      leewaySpeed: datumResults?.lw?.leewaySpeed ?? null,
+      leewayDivLeft: datumResults?.lw?.lwLeftDir ?? null,
+      leewayDivRight: datumResults?.lw?.lwRightDir ?? null,
+      leewayObjectLabel: datumResults?.lw?.objectType?.label ?? null,
+      dL: ws1Map?.dL ?? null,
+      dR: ws1Map?.dR ?? null,
+      deL: ws1Map?.deL ?? null,
+      deR: ws1Map?.deR ?? null,
+      De: ws1Map.De > 0 ? ws1Map.De : (datumResults?.De ?? null),
+      xErr: datumResults?.X ?? null,
+      yErr: datumResults?.Y ?? null,
+      E: ws1Map.E > 0 ? ws1Map.E : (datumResults?.E ?? null),
+      fs: worksheet1Fs ?? null,
+      R: ws1Map.E > 0 && worksheet1Fs ? ws1Map.E * worksheet1Fs : null,
+      Ao: ws1Ao ?? null,
+      seaVectorDir: ws1Map.seaVectorDir ?? null,
+      windRecip: ws1Map.windRecip ?? null,
+      wcSpeedEff: ws1Map.wcSpeedEff ?? null,
+      wcDirEff: ws1Map.wcDirEff ?? null,
+      lwMult: ws1Map.lwMult ?? null,
+      lwMod: ws1Map.lwMod ?? null,
+      lwDivAngle: ws1Map.lwDivAngle ?? null,
+      lwProduct: ws1Map.lwProduct ?? null,
+      lwSpeedFinal: ws1Map.lwSpeedEff ?? null,
+      distLR: ws1Map.LR > 0 ? ws1Map.LR : null,
+      leewayGroup: datumResults?.lw?.objectType ? leewayTableGroupKey(datumResults.lw.objectType) : undefined,
+      leewayRowId: datumResults?.lw?.objectType?.id,
+    });
+    // WS 2 / WS 3 / WS 8 — SEMUA lembar SRU (1 SRU = 1 lembar)
+    const ws2SheetsOverlay = ws2Sheets.map((sheet, index) => {
+      const boundAsset = assets.find((a) => a.id === sheet.assetId);
+      return {
+        key: sheet.key,
+        label: `Lembar SRU ${index + 1}: ${sheet.label || `SRU ${index + 1}`}`,
+        values: buildWs2Overlays({
+          platform: sheet.data.searchPlatform ?? '',
+          tasKts: sheet.data.searchTas,
+          target: sheet.data.searchObject ?? '',
+          sruName: boundAsset?.name || sheet.data.sruName || sheet.label,
+          assetType: boundAsset?.type,
+          visibilityIndex: sheet.data.visibilityIndex,
+          windKts: asw.aswSpeed,
+          windDirFrom: asw.aswDirFrom,
+          caseWindKts: sheet.data.caseWindSpeed,
+          caseWindDirFrom: sheet.data.caseWindDirFrom,
+          caseWaveHeightM: sheet.data.caseWaveHeightM,
+          fatigue: sheet.data.isFatigue ?? '',
+          searchNumber: sheet.data.searchNumber ?? caseSearchNumber,
+          piwFlotationKnown: sheet.data.piwFlotationKnown,
+          areaAoNm2: ws1Ao,
+          hoursAvailable: sheet.data.hoursAvailable,
+          fwOverride: sheet.data.fwOverride,
+          fsOverride: sheet.data.fsOverride,
+          wuOverrides: sheet.data.wuOverrides,
+          selectedHeight: sheet.data.selectedHeight,
+          plannerName: userName || undefined,
+          date: wsFillDate,
+        }),
+      };
+    });
+    const ws3SheetsOverlay = ws3Sheets.map((sheet, index) => ({
+      key: sheet.key,
+      label: `Lembar SRU ${index + 1}: ${sheet.label || `SRU ${index + 1}`}`,
+      values: buildWs3Overlays({
+        platform: sheet.data.searchPlatform ?? '',
+        target: (sheet.data.searchObject ?? '') as Parameters<typeof buildWs3Overlays>[0]['target'],
+        visibilityKm: sheet.data.visibilityKm,
+        vegetation: sheet.data.vegetationType,
+        fatigue: (sheet.data.isFatigue === true ? 'Yes' : sheet.data.isFatigue === false ? 'No' : null),
+        searchNumber: sheet.data.searchNumber ?? caseSearchNumber ?? null,
+        searchSpeedKts: sheet.data.searchSpeedKts,
+        areaA: ws4State?.searchAreaNm2 ?? sheet.data.searchAreaNm2 ?? null,
+        hoursAvailable: sheet.data.hoursAvailable,
+        fvOverride: sheet.data.fvOverride,
+        wuOverrides: sheet.data.wuOverrides,
+        plannerName: userName || undefined,
+        date: wsFillDate,
+      }),
+    }));
+    const ws8SheetsOverlay = ws8Sheets.map((sheet, index) => {
+      const boundAsset = assets.find((a) => a.id === sheet.assetId);
+      return {
+        key: sheet.key,
+        label: `Lembar SRU ${index + 1}: ${sheet.label || `SRU ${index + 1}`}`,
+        values: buildWs8Overlays({
+          target: sheet.data.searchObject ?? '',
+          eyeHeight: sheet.data.eyeHeight ?? '',
+          visibilityKm: sheet.data.visibilityKm ?? '',
+          sruName: boundAsset?.name || sheet.data.sruName || sheet.label,
+          assetType: boundAsset?.type ?? sheet.data.sruType,
+          windKts: asw.aswSpeed || (datumData?.aswSpeed ?? 0),
+          windDirFrom: asw.aswDirFrom || (datumData?.aswDirFrom ?? 0),
+          caseWindKts: sheet.data.caseWindSpeed,
+          caseWindDirFrom: sheet.data.caseWindDirFrom,
+          caseWaveHeightM: sheet.data.caseWaveHeightM,
+          fatigue: sheet.data.isFatigue ?? '',
+          searchNumber: sheet.data.searchNumber ?? caseSearchNumber,
+          vesselSpeedKts: sheet.data.vesselSpeedKts,
+          areaAoNm2: ws1Ao,
+          hoursAvailable: sheet.data.hoursAvailable,
+          fwOverride: sheet.data.fwOverride,
+          wuOverrides: sheet.data.wuOverrides,
+          plannerName: userName || undefined,
+          date: wsFillDate,
+        }),
+      };
+    });
+    const ws4Values = buildWs4Overlays({
+      trList: ws4State?.trList,
+      fixErrors: ws4State?.fixErrors,
+      yNavError: ws4State?.yNavError,
+      safetyFactor: ws4State?.safetyFactor,
+    });
+    // Alokasi aset — semua lembar SRU (udara & laut)
+    const estAirSheets = assetsByDomain.udara.map((asset, index) => {
+      const sNm = assetWorksheetSpacing[asset.id]?.spacingNm ?? asset.sweepWidthNm;
+      const calc = calculateSruAsset({ ...asset, sweepWidthNm: sNm }, csp, exitPoint);
+      return {
+        key: asset.id,
+        label: `Lembar SRU ${index + 1}: ${asset.name || 'SRU'}`,
+        values: buildEstOverlays({
+          air: true,
+          sruName: asset.name,
+          pic: asset.pic,
+          enduranceMins: asset.enduranceHours * 60,
+          transitSpeedKts: asset.transitSpeedKts,
+          searchSpeedKts: asset.searchSpeedKts,
+          transitGoMins: calc.transitGoHours * 60,
+          transitBackMins: calc.transitBackHours * 60,
+          transitGoNm: calc.transitGoDistanceNm,
+          transitBackNm: calc.transitBackDistanceNm,
+          totalTransitMins: calc.totalTransitHours * 60,
+          variableTransitMins: calc.variableTransitMinutes,
+          reserveMins: calc.reserveMinutes,
+          tafMins: calc.tafMinutes,
+          tsfMins: calc.totalSafetyFuelMinutes,
+          oseMins: calc.onSceneEnduranceMinutes,
+          estHours: calc.effectiveSearchHours,
+          sweepWidthNm: sNm,
+          sweepAreaNm2: calc.sweepAreaNm2,
+          assignedAreaNm2: asset.assignedAreaNm2 ?? null,
+        }),
+      };
+    });
+    const estMarSheets = assetsByDomain.laut.map((asset, index) => {
+      const sNm = assetWorksheetSpacing[asset.id]?.spacingNm ?? asset.sweepWidthNm;
+      const calc = calculateSruAsset({ ...asset, sweepWidthNm: sNm }, csp, exitPoint);
+      return {
+        key: asset.id,
+        label: `Lembar SRU ${index + 1}: ${asset.name || 'SRU'}`,
+        values: buildEstOverlays({
+          air: false,
+          sruName: asset.name,
+          pic: asset.pic,
+          enduranceMins: asset.enduranceHours * 60,
+          transitSpeedKts: asset.transitSpeedKts,
+          searchSpeedKts: asset.searchSpeedKts,
+          transitGoMins: calc.transitGoHours * 60,
+          transitBackMins: calc.transitBackHours * 60,
+          transitGoNm: calc.transitGoDistanceNm,
+          transitBackNm: calc.transitBackDistanceNm,
+          totalTransitMins: calc.totalTransitHours * 60,
+          tsfMins: calc.totalSafetyFuelMinutes,
+          oseMins: calc.onSceneEnduranceMinutes,
+          estHours: calc.effectiveSearchHours,
+          sweepWidthNm: sNm,
+          sweepAreaNm2: calc.sweepAreaNm2,
+          assignedAreaNm2: asset.assignedAreaNm2 ?? null,
+        }),
+      };
+    });
+
+    // --- Companion vektor (layar saja)
+    const awaMobo = (
+      <ManeuveringBoard
+        printTargetId="awv-mobo-awa"
+        title="Papan Manuver Angin Atas (AWA Maneuvering Board)"
+        subtitle="Plotting Vektor Angin pada Berbagai Ketinggian & Hasil Resultan AWA (Appendix K-10)"
+        vectors={awaBoardVectors}
+        unitLabel="kts"
+        autoFitOrigin
+        embedded
+      />
+    );
+    const adwUps = aeroResults?.positionValid && (aeroResults.aircraftActive || aeroResults.parachuteActive) ? (
+      <AdwUpsSheet
+        datum={aeroResults.incidentPos}
+        dg={aeroResults.aircraftActive ? aeroResults.aircraftGlideVector : undefined}
+        dd={aeroResults.aircraftActive ? aeroResults.aircraftWindVector : undefined}
+        pg={aeroResults.parachuteActive ? aeroResults.parachuteGlideVector : undefined}
+        pw={aeroResults.parachuteActive ? aeroResults.parachuteWindVector : undefined}
+        pp={aeroResults.parachuteActive ? aeroResults.parachuteDisplacementVector : undefined}
+      />
+    ) : null;
+    const aswMobo = (
+      <ManeuveringBoard
+        printTargetId="awv-mobo-asw"
+        title="Papan Manuver Vektor Permukaan (ASW & Water Current)"
+        subtitle="Plotting Vektor Angin Permukaan (ASW), Arus Laut (SC), dan Vektor Arus Total (TWC)"
+        vectors={aswBoardVectors}
+        unitLabel="NM"
+        autoFitOrigin
+        embedded
+      />
+    );
+    const ws1SeaMap = (
+      <SeaMapMount
+        center={mapCenter}
+        zoom={8}
+        markers={mainMapMarkers}
+        lines={lines}
+        polygons={polygons}
+        circles={circles}
+        height="460px"
+        preferenceKey="worksheet-main"
+        autoFitTo={{
+          points: [lkp, ws1Map.datumB],
+          radiusNm: ws1Map.RUp,
+          key: `${ws1Map.datumB.lat.toFixed(5)},${ws1Map.datumB.lng.toFixed(5)},${ws1Map.RUp}`,
+        }}
+      />
+    );
+
+    // --- Flag "worksheet terpakai"
+    const usedFlags = {
+      awa: awaObservations.length > 0,
+      adw: aeroResults?.positionValid === true,
+      asw: aswState.observations.length > 0,
+      ws1: datumResults != null || datumData != null,
+      ws2: ws2SheetsOverlay.length > 0 && ws1Ao > 0,
+      ws3: ws3SheetsOverlay.length > 0 || (ws4State?.searchAreaNm2 ?? 0) > 0,
+      ws8: ws8SheetsOverlay.length > 0 && ws1Ao > 0,
+      ws4: (ws4State?.trList?.length ?? 0) > 0 || (ws4State?.searchAreaNm2 ?? 0) > 0,
+      estAir: estAirSheets.length > 0,
+      estMar: estMarSheets.length > 0,
+      forms: datumResults != null || searchResults != null,
+    };
+
+    const secAwa: AllWsSection = { id: 'awa', docId: 'awa', used: usedFlags.awa, title: 'Worksheet AWA — Average Wind Aloft (Appendix K-10)', sheets: [{ key: 'awa', label: '', values: awaValues }], companion: awaMobo };
+    const secAdw: AllWsSection = { id: 'adw', docId: 'adw', used: usedFlags.adw, title: 'Worksheet ADW — Aeronautical Drift (Appendix K-6)', sheets: [{ key: 'adw', label: '', values: adwValues }], companion: adwUps ?? undefined };
+    const secAsw: AllWsSection = { id: 'asw', docId: 'asw', used: usedFlags.asw, title: 'Worksheet ASW — Average Surface Wind (Appendix K-19)', sheets: [{ key: 'asw', label: '', values: aswValues }], companion: aswMobo };
+    const secWs1: AllWsSection = { id: 'ws1', docId: 'ws1', used: usedFlags.ws1, title: 'Worksheet 1 — Maritime Planning: Datum & Search Area (Appendix K-2)', sheets: [{ key: 'ws1', label: '', values: ws1Values }], companion: ws1SeaMap };
+    const secWs2: AllWsSection = { id: 'ws2', docId: 'ws2', used: usedFlags.ws2, title: 'Worksheet 2 — Maritime Sweep Width & Sub-area (Appendix K-3)', sheets: ws2SheetsOverlay };
+    const secWs3: AllWsSection = { id: 'ws3', docId: 'ws3', used: usedFlags.ws3, title: 'Worksheet 3 — Land Search (Appendix K-4)', sheets: ws3SheetsOverlay };
+    const secWs8: AllWsSection = { id: 'ws8', docId: 'ws8', used: usedFlags.ws8, title: 'Worksheet 8 — Vessel Sweep Width (Appendix K-9)', sheets: ws8SheetsOverlay };
+    const secWs4: AllWsSection = { id: 'ws4', docId: 'ws4', used: usedFlags.ws4, title: 'Worksheet 4 — Search Radius (Appendix K-5)', sheets: [{ key: 'ws4', label: '', values: ws4Values }] };
+    const secEstAir: AllWsSection = { id: 'est-air', docId: 'est-air', used: usedFlags.estAir, title: 'Worksheet Alokasi Aset Udara — semua lembar SRU', sheets: estAirSheets };
+    const secEstMar: AllWsSection = { id: 'est-maritime', docId: 'est-maritime', used: usedFlags.estMar, title: 'Worksheet Alokasi Aset Laut — semua lembar SRU', sheets: estMarSheets };
+    const secRenops: AllWsSection = { id: 'renops', docId: null, used: usedFlags.forms, title: 'Form Renops (Rencana Operasi SAR)', sheets: [], form: 'renops' };
+    const secBriefing: AllWsSection = { id: 'briefing', docId: null, used: usedFlags.forms, title: 'Form Briefing & De-Briefing', sheets: [], form: 'briefing' };
+
+    // Urutan DARAT: LKP hasil ADW terdeteksi di darat (kasus ditching/jatuh/
+    // rusak mesin dengan lokasi ADW di darat) — deteksi peta otomatis.
+    if (lkpOnLand === true) {
+      return [secAwa, secAdw, secWs4, secWs3, secEstAir, secRenops, secBriefing];
+    }
+    // Urutan LAUT (default):
+    return [secAwa, secAdw, secAsw, secWs1, secWs2, secWs3, secWs8, secEstAir, secEstMar, secRenops, secBriefing];
+  }, [
+    awaObservations, awa, awaContext, aeroInputs, searchPlanCase, userName, adwDerivedDistressTime,
+    aeroResults, aswState, asw, datumData, datumResults, ws1Map, worksheet1Fs, ws1Ao, lkp,
+    ws2Sheets, ws3Sheets, ws8Sheets, caseSearchNumber, wsFillDate, ws4State, assets,
+    assetsByDomain, assetWorksheetSpacing, csp, exitPoint, awaBoardVectors, aswBoardVectors,
+    mapCenter, mainMapMarkers, lines, polygons, circles, lkpOnLand,
+  ]);
+
+
   // Search Action Plan payload
   const searchActionPlanData = useMemo(() => {
     if (!datumResults || !searchResults || !datumData) return null;
@@ -4224,45 +4603,12 @@ export default function Home() {
             <TabsContent value="all-worksheets" key={`all-tab-${caseVersion}-${tabClearVersions['all-worksheets'] ?? 0}`} className="mt-0">
               <AllWorksheetsView
                 key={`all-${caseVersion}`}
+                sections={allWsSections}
                 lkp={lkp}
-                datumData={datumData}
                 datumResults={datumResults}
                 searchResults={searchResults}
-                ws1Ao={ws1Ao}
-                onWorksheet1AoChange={setWorksheet1Ao}
-                selectedFs={worksheet1Fs}
                 aswDirFrom={asw.aswDirFrom}
                 aswSpeed={asw.aswSpeed}
-                aswDistressTime={asw.distressTime}
-                aswTotalHours={asw.totalHours}
-                awaDirFrom={awa.aswDirFrom}
-                awaSpeed={awa.aswSpeed}
-                csp={csp}
-                exitPoint={exitPoint}
-                assets={assets}
-                onAssetsChange={setAssets}
-                ws2Initial={activeWs2Data}
-                ws3Initial={activeWs3Data}
-                /* Semua lembar WS 2/3/8 (1 SRU = 1 lembar) — salinan read-only
-                   di summary merender SETIAP SRU (kasus 2 SRU udara → 2 lembar
-                   WS 2), bukan hanya lembar yang sedang aktif di tab. */
-                ws2SheetsAll={ws2Sheets}
-                ws3SheetsAll={ws3Sheets}
-                ws8SheetsAll={ws8Sheets}
-                ws4AreaNm2={ws4State?.searchAreaNm2 ?? null}
-                ws8Initial={activeWs8Data}
-                /* Data live untuk lembar AWA/ASW/ADW di summary view + deteksi
-                   "worksheet terpakai" agar cetak keseluruhan melewatkan lembar kosong. */
-                awaState={{
-                  observations: awaObservations,
-                  distressAltFt: awaContext.distressAltFt,
-                  forecastSource: awaContext.forecastSource,
-                  forecastValidTime: awaContext.forecastValidTime,
-                }}
-                aswState={{ observations: aswState.observations, aswErr: aswState.aswErr }}
-                aeroState={aeroDraft ?? loadedInitialState?.aero ?? null}
-                aeroHasResults={aeroResults != null}
-                ws1Measured={ws1Measured}
               />
             </TabsContent>
 

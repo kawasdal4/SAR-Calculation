@@ -1110,3 +1110,33 @@
     opacity: 0.35;
   }
 }
+
+/* ==========================================================================
+   CETAK SEMUA WORKSHEET ASLI — tab "Semua Worksheet" (AllWorksheetsView)
+   <html class="sar-aw-printing"> aktif hanya saat mencetak semua lembar asli:
+   selain portal .aw-print-root di-display:none (bukan visibility, agar tidak
+   menyisakan halaman kosong), tiap .aw-print-original = satu halaman, fit
+   kertas via zoom yang di-set JS (printOriginalWorksheet-style). Hasil cetak
+   hanya lembar asli + overlay nilai — TANPA keterangan apa pun.
+   ========================================================================== */
+.aw-print-root {
+  display: none;
+}
+
+@media print {
+  html.sar-aw-printing body > *:not(.aw-print-root) {
+    display: none !important;
+  }
+  html.sar-aw-printing .aw-print-root {
+    display: block !important;
+    position: static !important;
+    left: 0 !important;
+    width: auto !important;
+  }
+  html.sar-aw-printing .aw-print-original {
+    break-after: page;
+  }
+  html.sar-aw-printing .aw-print-original:last-child {
+    break-after: auto;
+  }
+}

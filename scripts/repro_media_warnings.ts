@@ -29,7 +29,7 @@ const storage = new MemoryStorage();
 };
 (globalThis as Record<string, unknown>).localStorage = storage;
 
-import { extractCaseFacts, classifySarCaseKind } from '../src/lib/ai/caseTextEnrich';
+import { extractCaseFacts } from '../src/lib/ai/caseTextEnrich';
 import { buildIamsarCasePlan } from '../src/lib/ai/iamsarCasePlan';
 import { remapIamsarAdwPassKeys } from '../src/lib/sar/iamsarAiBridge';
 import { buildIamsarMapOverlay } from '../src/lib/sar/iamsarMapOverlay';
@@ -47,7 +47,6 @@ import { emptyAssetPatternPlan, type IamsarAssetPatternPlan } from '../src/metho
 import {
   IAMSAR_OPERATION_GROUP_KEY,
   EMPTY_IAMSAR_OPERATION_GROUP,
-  sanitizeIamsarOperationGroup,
   type IamsarOperationGroup,
 } from '../src/methods/iamsar/multiUnit';
 import type { LatLng } from '../src/lib/sar/geo';
@@ -144,7 +143,7 @@ const datumMid: LatLng = results.datum?.datumLeft && results.datum?.datumRight
       lat: (results.datum.datumLeft.lat + results.datum.datumRight.lat) / 2,
       lng: (results.datum.datumLeft.lng + results.datum.datumRight.lng) / 2,
     }
-  : results.datum?.datumLeft ?? results.datum?.datumRight!;
+  : results.datum?.datumLeft ?? results.datum?.datumRight ?? null;
 console.log('datumMid:', datumMid.lat.toFixed(5), datumMid.lng.toFixed(5));
 
 const split = splitIamsarSubAreas({
