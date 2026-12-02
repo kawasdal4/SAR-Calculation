@@ -686,12 +686,14 @@ export default function Home() {
   // Role + nama pengguna portal (dari cookie sesi, via /api/auth/me)
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
+  const [userAvatar, setUserAvatar] = useState<string | null>(null);
   useEffect(() => {
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         setUserRole(d?.r ?? null);
         setUserName(d?.name ?? d?.u ?? null);
+        setUserAvatar(d?.avatarUrl ?? null);
       })
       .catch(() => setUserRole(null));
   }, []);
@@ -4308,6 +4310,26 @@ export default function Home() {
                   <Users className="h-3.5 w-3.5" /> Kelola Akun
                 </a>
               )}
+              {/* Tombol Profil Saya — avatar + nama, semua role */}
+              <a
+                href="/profil"
+                title="Profil saya — avatar, nama, WhatsApp, email"
+                className="flex items-center gap-2 text-xs bg-slate-700/60 hover:bg-slate-600 text-slate-100 hover:text-white font-bold px-2.5 py-1.5 rounded-lg shadow transition-all border border-slate-500/40"
+              >
+                {userAvatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={userAvatar}
+                    alt="Avatar"
+                    className="h-5 w-5 rounded-full object-cover ring-1 ring-slate-400"
+                  />
+                ) : (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-[10px] text-white">
+                    {(userName ?? 'U').trim().charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="hidden max-w-[140px] truncate sm:inline">{userName ?? 'Profil'}</span>
+              </a>
               {/* Badge role pengguna (portal login) */}
               <span
                 title="Masuk sebagai developer"

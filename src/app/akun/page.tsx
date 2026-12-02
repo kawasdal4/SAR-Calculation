@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   UserPlus,
@@ -12,7 +12,11 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  FileSpreadsheet,
+  Upload,
+  Download,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 /**
  * Halaman kelola akun (khusus role developer).
@@ -41,6 +45,56 @@ export default function KelolaAkunPage() {
   >(null);
 
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
+
+  // === Import akun dari Excel (Email, Nama, no. whatsapp) ===
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importSummary, setImportSummary] = useState<{
+    created: number;
+    total: number;
+    results: Array<{
+      row: number;
+      email: string;
+      status: 'created' | 'duplicate' | 'invalid';
+      message?: string;
+    }>;
+  } | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  function downloadTemplate() {
+    // Template .xlsx: baris pertama header yang dibaca API import.
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['Email', 'Nama', 'no. whatsapp'],
+      ['contoh@sar.local', 'Nama Petugas', '081234567890'],
+    ]);
+    ws['!cols'] = [{ wch: 32 }, { wch: 28 }, { wch: 18 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Akun');
+    XLSX.writeFile(wb, 'template-import-akun.xlsx');
+  }
+
+  async function handleImport(file: File) {
+    setImportError(null);
+    setImportSummary(null);
+    setImportBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/accounts/import', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setImportSummary(data);
+        await loadAccounts();
+      } else {
+        setImportError(data.error ?? 'Gagal mengimpor berkas.');
+      }
+    } catch {
+      setImportError('Tidak dapat menghubungi server.');
+    } finally {
+      setImportBusy(false);
+      if (importFileRef.current) importFileRef.current.value = '';
+    }
+  }
 
   const loadAccounts = useCallback(async () => {
     const res = await fetch('/api/accounts');
@@ -232,6 +286,108 @@ export default function KelolaAkunPage() {
             {busy ? 'Menyimpan...' : 'Tambah Akun'}
           </button>
         </form>
+
+        {/* Import dari Excel */}
+        <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-900/5">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-800">
+            <FileSpreadsheet className="h-5 w-5 text-emerald-600" /> Import Akun dari Excel
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            Unggah berkas <b>.xlsx / .xls / .csv</b> dengan kolom{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-700">Email</code>,{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-700">Nama</code>,{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-700">no. whatsapp</code>{' '}
+            (baris pertama = header). Setiap akun baru mendapat password awal{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-700">SAR115</code>{' '}
+            dan role operator. Baris dengan email duplikat/tidak valid dilewati.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImport(f);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => importFileRef.current?.click()}
+              disabled={importBusy}
+              className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-emerald-600 to-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/30 transition hover:from-emerald-500 hover:to-emerald-600 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {importBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              {importBusy ? 'Mengimpor...' : 'Pilih Berkas Excel'}
+            </button>
+            <button
+              type="button"
+              onClick={downloadTemplate}
+              className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+            >
+              <Download className="h-4 w-4" /> Unduh Template
+            </button>
+          </div>
+
+          {importError && (
+            <p className="mt-4 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600 ring-1 ring-red-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {importError}
+            </p>
+          )}
+
+          {importSummary && (
+            <div className="mt-4 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+              <p className="text-sm font-bold text-slate-700">
+                Selesai: {importSummary.created} akun dibuat dari{' '}
+                {importSummary.total} baris.
+              </p>
+              {importSummary.results.some(
+                (r) => r.status !== 'created',
+              ) && (
+                <div className="mt-3 max-h-48 overflow-y-auto rounded-lg border border-slate-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-100 text-[10px] uppercase text-slate-400">
+                      <tr>
+                        <th className="px-3 py-2">Baris</th>
+                        <th className="px-3 py-2">Email</th>
+                        <th className="px-3 py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {importSummary.results
+                        .filter((r) => r.status !== 'created')
+                        .map((r) => (
+                          <tr key={r.row}>
+                            <td className="px-3 py-1.5 text-slate-500">{r.row}</td>
+                            <td className="max-w-[220px] truncate px-3 py-1.5 text-slate-600">{r.email}</td>
+                            <td className="px-3 py-1.5">
+                              <span
+                                className={`rounded-full px-2 py-0.5 font-bold ${
+                                  r.status === 'duplicate'
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : 'bg-red-100 text-red-600'
+                                }`}
+                              >
+                                {r.status === 'duplicate' ? 'Duplikat' : 'Invalid'}
+                              </span>
+                              {r.message && (
+                                <span className="ml-2 text-slate-400">{r.message}</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Daftar akun */}
         <div className="overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-slate-900/5">

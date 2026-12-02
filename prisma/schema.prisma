@@ -153,8 +153,47 @@ model Account {
   role         String   @default("operator")
   /// Hash password (scrypt, format "salt:hash" hex).
   passwordHash String
+  /// Email kontak akun — untuk lupa password & notifikasi. Terpisah dari
+  /// identifier (yang bisa berisi NIP). Penggantian email WAJIB verifikasi.
+  email        String?  @unique
+  /// true bila email sudah diverifikasi (via kode/link verifikasi).
+  emailVerified Boolean @default(false)
+  /// Nomor WhatsApp aktif (format bebas, mis. 081234567890).
+  whatsapp     String?
+  /// Avatar profil: MIME (image/png | image/jpeg | image/webp) + isi bytes.
+  avatarMime   String?
+  avatarBytes  Bytes?
+  /// Waktu avatar terakhir diperbarui — cache-buster URL avatar.
+  avatarUpdatedAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+/// Token reset password (fitur lupa password). Token acak 48-hex disimpan
+/// apa adanya, kedaluwarsa 30 menit, sekali pakai.
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  accountId String
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([accountId])
+}
+
+/// Token verifikasi penggantian email — kode verifikasi dikirim/ditampilkan
+/// ke email baru pemilik akun; kedaluwarsa 30 menit, sekali pakai.
+model EmailChangeToken {
+  id        String   @id @default(cuid())
+  accountId String
+  newEmail  String
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([accountId])
 }
 
 /// Change-log perubahan state worksheet — dasar UNDO per-batch AI (keputusan
