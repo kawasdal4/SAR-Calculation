@@ -50,7 +50,7 @@ interface AssetAllocationWorksheetProps {
   ws1Ao: number;
   assets: SruAssetInput[];
   /** Spacing (S) per assetId dari worksheet sumbernya: udara → WS 2, laut → WS 8. */
-  worksheetSpacing?: Record<string, { spacingNm: number; source: 'ws2' | 'ws8' }>;
+  worksheetSpacing?: Record<string, { spacingNm: number; source: 'ws2' | 'ws3' | 'ws8' }>;
   onAssetsChange: (assets: SruAssetInput[]) => void;
   /** Domain tab pemanggil: membatasi tombol tambah aset & menegaskan judul
    *  (tab Alokasi Aset Udara hanya mengelola alut udara, dst.). */
@@ -406,16 +406,16 @@ export default function AssetAllocationWorksheet({
                             return next;
                           })}
                           className="text-[9px] font-semibold text-purple-700 hover:text-purple-900 hover:underline"
-                          title={`Ambil lagi S dari ${activeSpacingSource.source === 'ws2' ? 'Worksheet 2' : 'Worksheet 8'}`}
+                          title={`Ambil lagi S dari ${activeSpacingSource.source === 'ws2' ? 'Worksheet 2' : activeSpacingSource.source === 'ws3' ? 'Worksheet 3' : 'Worksheet 8'}`}
                         >
-                          pakai dari {activeSpacingSource.source === 'ws2' ? 'WS 2' : 'WS 8'}
+                          pakai dari {activeSpacingSource.source === 'ws2' ? 'WS 2' : activeSpacingSource.source === 'ws3' ? 'WS 3' : 'WS 8'}
                         </button>
                       ) : (
                         <span
                           className="text-[9px] font-bold text-emerald-700"
-                          title={`S otomatis dari ${activeSpacingSource.source === 'ws2' ? 'Worksheet 2 — Practical Track Spacing' : 'Worksheet 8 — Practical Track Spacing'} lembar SRU ini`}
+                          title={`S otomatis dari ${activeSpacingSource.source === 'ws2' ? 'Worksheet 2 — Practical Track Spacing' : activeSpacingSource.source === 'ws3' ? 'Worksheet 3 — Practical Track Spacing' : 'Worksheet 8 — Practical Track Spacing'} lembar SRU ini`}
                         >
-                          dari {activeSpacingSource.source === 'ws2' ? 'WS 2' : 'WS 8'}
+                          dari {activeSpacingSource.source === 'ws2' ? 'WS 2' : activeSpacingSource.source === 'ws3' ? 'WS 3' : 'WS 8'}
                         </span>
                       )
                     )}

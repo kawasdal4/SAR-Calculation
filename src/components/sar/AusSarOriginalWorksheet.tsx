@@ -431,7 +431,14 @@ export default function AusSarOriginalWorksheet({ docId, values, onCircleToggle 
                   // worksheet ADW interaktif (AeronauticalDriftWorksheet). Ukuran
                   // note (NOTE_FONT_*) — tidak ikut ukuran seragam tab.
                   if (it.note) {
-                    const size = it.noteSize ?? NOTE_FONT_MAX;
+                    // SAMAKAN ukuran font catatan pembulatan B.7 dengan angka
+                    // isian di sebelahnya (uniformSize) — permintaan operator.
+                    // Tetap di-cap oleh hasil fit lebar kotak (diberi toleransi
+                    // 35% karena kotak catatan berada di ruang kosong lembar).
+                    const size = Math.min(
+                      Math.max(uniformSize, it.noteSize ?? NOTE_FONT_MIN),
+                      fitNoteRound(it.text, fillMaxWidth((it.box.x1 - it.box.x0) * 1.35)),
+                    );
                     const size2 = Math.max(NOTE_FONT_MIN, size * 0.85);
                     const noteBase = it.baselineSvgY;
                     const drawOne = (digits: string, base: number, sz: number, keypfx: string): ReactNode[] => {

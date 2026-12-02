@@ -36,6 +36,7 @@ import CoordinateFieldPopup from './CoordinateFieldPopup';
 import { upsDirect, upsInverse } from '@/lib/sar/upsGeodesic';
 import {
   placeAlongLineLabels,
+  splitLabelLines,
   type BoxObstacle,
   type LabelPlacement,
 } from '@/lib/sar/labelPlacement';
@@ -81,13 +82,18 @@ function pickMajorStep(minorStep: number, pxPerMin: number, minGapPx: number): n
   return TICK_MAJOR_STEPS.find((step) => step > minorStep && step * pxPerMin >= minGapPx) ?? minorStep * 5;
 }
 
+/** Radius penuh lembar dalam radius rose: tinggi setengah lembar (1891 px) / 900 px. */
+const UPS_PAPER_HALF_ROSES = UPS_CY / UPS_ROSE_R;
+
 /**
  * Auto skala dari analisis soal kasus: preset terkecil yang memuat radius konten
- * pada ≤ UPS_FIT_TARGET radius rose — pas di lembar, tidak overflow, tidak terlalu kecil.
+ * pada ≤ 92% SETENGAH LEMBAR PAPER (bukan hanya radius rose) — permintaan
+ * operator: vektor bebas mulai dari titik mana pun, selama masih di dalam
+ * kertas tidak apa-apa; skala menyesuaikan ke full paper di luar rose.
  */
 function autoSpanNm(radiusNm: number): number {
   const ascending = [...UPS_SPAN_PRESETS].sort((a, b) => a - b);
-  const need = radiusNm / UPS_FIT_TARGET;
+  const need = radiusNm / (UPS_PAPER_HALF_ROSES * 0.92);
   return ascending.find((preset) => preset >= need) ?? ascending[ascending.length - 1];
 }
 
@@ -971,6 +977,9 @@ function UpsSheetView({
         x2: b.x,
         y2: b.y,
         label: text,
+        // Label panjang dipecah 2 baris ("Nama - arah/jarak") agar kotak label
+        // ramping dan tidak bertabrakan antar vektor (label rapih & teratur).
+        lines: splitLabelLines(text),
       };
     });
     const obstacleSegments = segPixels.map(({ seg, a, b }) => ({
@@ -1116,11 +1125,13 @@ function UpsSheetView({
         preserveAspectRatio="none"
       />
 
-      {/* ===== Garis bujur (meridian) tambahan — melengkapi grid scan asli =====
-          Scan VP-OS hanya mencetak paralel; garis bujur lengkap digambar dari
-          skala aktif sehingga grid membentuk persegi 1 karva (1′ × 1′) seperti
-          UPS digital: 1′ lintang = 1 NM dan 1′ bujur = cos φ × 1 NM.
-          Garis menit bujur tiap lonMinor, lebih tebal tiap lonMajor. */}
+      {/* ===== Garis bujur & lintang tambahan — melengkapi grid scan asli =====
+          Scan VP-OS hanya mencetak 5 paralel di sekitar rose; garis bujur DAN
+          lintang lengkap digambar dari skala aktif sehingga grid membentuk
+          persegi 1 karva (1′ × 1′) seperti UPS digital: 1′ lintang = 1 NM dan
+          1′ bujur = cos φ × 1 NM — sampai tepi kertas, bukan berhenti di rose.
+          Garis menit tiap minor, lebih tebal tiap major. Fan Longitude Scale
+          scan (pojok kanan bawah) dihindari agar tidak menimpa cetakan asli. */}
       <g aria-hidden="true">
         {lonTicks.filter((t) => !inFanBox(t.x, 0)).map((t) => (
           <line
@@ -1134,6 +1145,30 @@ function UpsSheetView({
             opacity={t.major ? 0.55 : 0.3}
           />
         ))}
+        {latTicks.map((t) => {
+          // Fan scan ada di kanan bawah (x > 2850, y > 2740) — baris di bawahnya
+          // dipotong agar cetakan asli tetap terbaca.
+          const y = t.y;
+          if (y > 2740) {
+            return (
+              <g key={`par-${t.min}`}>
+                <line x1={0} y1={y} x2={2850} y2={y} stroke={SCALE_TICK} strokeWidth={t.major ? 2.6 * k : 1.6 * k} opacity={t.major ? 0.55 : 0.3} />
+              </g>
+            );
+          }
+          return (
+            <line
+              key={`par-${t.min}`}
+              x1={0}
+              y1={y}
+              x2={VB_WIDTH}
+              y2={y}
+              stroke={SCALE_TICK}
+              strokeWidth={t.major ? 2.6 * k : 1.6 * k}
+              opacity={t.major ? 0.55 : 0.3}
+            />
+          );
+        })}
       </g>
 
       {/* ===== Tick skala adaptif (magenta) — mengikuti skala aktif, bukan skala cetak asli ===== */}
@@ -1263,16 +1298,19 @@ function UpsSheetView({
                 stroke={seg.color}
                 strokeWidth={2 * k}
               />
-              <text
-                x="0"
-                y={segLabelFont * 0.36}
-                textAnchor="middle"
-                fill="#ffffff"
-                fontSize={segLabelFont}
-                fontWeight="bold"
-              >
-                {segLabelText.get(seg.key) ?? ''}
-              </text>
+              {(splitLabelLines(segLabelText.get(seg.key) ?? '')).map((line, idx, arr) => (
+                <text
+                  key={`seglbl-${seg.key}-${idx}`}
+                  x="0"
+                  y={(idx - (arr.length - 1) / 2) * segLabelFont * 1.15 + segLabelFont * 0.36}
+                  textAnchor="middle"
+                  fill="#ffffff"
+                  fontSize={segLabelFont}
+                  fontWeight="bold"
+                >
+                  {line}
+                </text>
+              ))}
             </g>
           );
         })}

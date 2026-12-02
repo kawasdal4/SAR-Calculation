@@ -768,6 +768,7 @@ export default function Home() {
   const [patternEnvironment, setPatternEnvironment] = useState<'' | 'water' | 'land'>('');
   const [patternWorksheetSource, setPatternWorksheetSource] = useState<'' | 'ws2' | 'ws3' | 'ws8'>('');
   const [patternLandHeight, setPatternLandHeight] = useState<number | null>(null);
+  const [lkpOnLand, setLkpOnLand] = useState<boolean | null>(null);
   const [sectorAngleText, setSectorAngleText] = useState('');
   const [sectorLegLengthText, setSectorLegLengthText] = useState('');
   const [sectorLegCountText, setSectorLegCountText] = useState('');
@@ -2764,21 +2765,49 @@ export default function Home() {
   // Spacing S per SRU otomatis. Urutan pencocokan lembar: (1) terikat assetId,
   // (2) platform/jenis alut sama, (3) bila domain itu punya tepat 1 lembar dan
   // tepat 1 aset (kasus tunggal, lembar default "SRU 1" tak terikat).
-  const assetWorksheetSpacing = useMemo<Record<string, { spacingNm: number; source: 'ws2' | 'ws8'; sourceLabel: string }>>(() => {
-    const map: Record<string, { spacingNm: number; source: 'ws2' | 'ws8'; sourceLabel: string }> = {};
+  const assetWorksheetSpacing = useMemo<Record<string, { spacingNm: number; source: 'ws2' | 'ws3' | 'ws8'; sourceLabel: string }>>(() => {
+    const map: Record<string, { spacingNm: number; source: 'ws2' | 'ws3' | 'ws8'; sourceLabel: string }> = {};
     const countByDomain = (domain: 'udara' | 'laut') => assets.filter((a) => assetDomain(a.type) === domain).length;
     for (const asset of assets) {
       const isAir = assetDomain(asset.type) === 'udara';
-      // Cabang WS 2 (udara) dan WS 8 (laut) dipisah agar tipe data lembar tetap
-      // tepat (Worksheet2InitialState / Worksheet8InitialState).
-      const sheet = isAir
-        ? ws2Sheets.find((s) => s.assetId === asset.id)
-          ?? ws2Sheets.find((s) => (s.data.searchPlatform === 'helicopter' ? 'helicopter' : s.data.searchPlatform === 'fixed-wing' ? 'fixed-wing-aircraft' : undefined) === asset.type)
-          ?? (ws2Sheets.length === 1 && countByDomain('udara') === 1 ? ws2Sheets[0] : undefined)
-        : ws8Sheets.find((s) => s.assetId === asset.id)
+      // Routing S sesuai Panduan (permintaan operator): SRU udara pencarian di
+      // LAUT → Worksheet 2, SRU udara pencarian di DARAT → Worksheet 3,
+      // SRU laut → Worksheet 8.
+      const useWs3 = isAir && lkpOnLand === true;
+      // Cabang WS 2 (udara laut), WS 3 (udara darat) dan WS 8 (laut) dipisah
+      // agar tipe data lembar tetap tepat (Worksheet2/3/8InitialState).
+      const sheet = !isAir
+        ? ws8Sheets.find((s) => s.assetId === asset.id)
           ?? ws8Sheets.find((s) => s.data.sruType === asset.type)
-          ?? (ws8Sheets.length === 1 && countByDomain('laut') === 1 ? ws8Sheets[0] : undefined);
+          ?? (ws8Sheets.length === 1 && countByDomain('laut') === 1 ? ws8Sheets[0] : undefined)
+        : useWs3
+          ? ws3Sheets.find((s) => s.assetId === asset.id)
+            ?? ws3Sheets.find((s) => (s.data.searchPlatform === 'helicopter' ? 'helicopter' : s.data.searchPlatform === 'fixed-wing' ? 'fixed-wing-aircraft' : undefined) === asset.type)
+            ?? (ws3Sheets.length === 1 && countByDomain('udara') === 1 ? ws3Sheets[0] : undefined)
+          : ws2Sheets.find((s) => s.assetId === asset.id)
+            ?? ws2Sheets.find((s) => (s.data.searchPlatform === 'helicopter' ? 'helicopter' : s.data.searchPlatform === 'fixed-wing' ? 'fixed-wing-aircraft' : undefined) === asset.type)
+            ?? (ws2Sheets.length === 1 && countByDomain('udara') === 1 ? ws2Sheets[0] : undefined);
       if (!sheet) continue;
+      if (useWs3) {
+        // WS 3: S per ketinggian (spacingByHeight) — pakai ketinggian pola aktif
+        // (patternLandHeight); bila tidak ada, ketinggian pertama yang berisi S.
+        const ts3 = ws3TrackSpacings[sheet.key];
+        if (ts3) {
+          const idx = ts3.heights.indexOf(patternLandHeight ?? -1);
+          const candidate = idx >= 0 ? ts3.spacingByHeight[idx] ?? null : null;
+          const fallbackIdx = candidate == null ? ts3.spacingByHeight.findIndex((v) => typeof v === 'number' && v > 0) : -1;
+          const s3 = candidate ?? (fallbackIdx >= 0 ? ts3.spacingByHeight[fallbackIdx] : null);
+          if (typeof s3 === 'number' && s3 > 0) {
+            const heightFt = idx >= 0 ? ts3.heights[idx] : fallbackIdx >= 0 ? ts3.heights[fallbackIdx] : null;
+            map[asset.id] = {
+              spacingNm: s3,
+              source: 'ws3',
+              sourceLabel: `Worksheet 3${heightFt != null ? ` · ${heightFt.toLocaleString('id-ID')} ft` : ''}`,
+            };
+          }
+        }
+        continue;
+      }
       const ts = isAir ? ws2TrackSpacings[sheet.key] : ws8TrackSpacings[sheet.key];
       if (ts && ts.spacingNm > 0) {
         const source = isAir ? 'ws2' : 'ws8';
@@ -2791,7 +2820,7 @@ export default function Home() {
       }
     }
     return map;
-  }, [assets, ws2Sheets, ws8Sheets, ws2TrackSpacings, ws8TrackSpacings]);
+  }, [assets, ws2Sheets, ws3Sheets, ws8Sheets, ws2TrackSpacings, ws3TrackSpacings, ws8TrackSpacings, lkpOnLand, patternLandHeight]);
   const caseDerivedSruType = patternWorksheetSource === 'ws8'
     ? patternWs8Sheet?.data.sruType
     : patternWorksheetSource === 'ws2'
@@ -3023,7 +3052,6 @@ export default function Home() {
   // tab "Semua Worksheet" versi DARAT (AWA → ADW → WS 4 → WS 3 → Alokasi
   // Aset Udara → Renops → Briefing). Deteksi pakai polygon darat Natural
   // Earth (seaLandDetection — mekanisme yang sama dengan banner WS 3).
-  const [lkpOnLand, setLkpOnLand] = useState<boolean | null>(null);
   useEffect(() => {
     let cancelled = false;
     preloadSeaLandData()
