@@ -32,7 +32,9 @@ export const IAMSAR_REFERENCE_BASE_FALLBACK =
  * Tanpa env / kosong → bucket publik yang sudah diberikan dan diverifikasi.
  */
 export function iamsarReferenceBaseUrl(): string {
-  const raw = process.env[R2_IAMSAR_BASE_ENV_KEY];
+  // Akses LITERAL wajib: Next.js hanya menanamkan NEXT_PUBLIC_* ke bundle
+  // client bila ditulis process.env.NEXT_PUBLIC_X (akses dinamis = undefined).
+  const raw = process.env.NEXT_PUBLIC_R2_IAMSAR_BASE;
   if (typeof raw !== 'string' || raw.trim() === '') return IAMSAR_REFERENCE_BASE_FALLBACK;
   return raw.trim().replace(/\/+$/, '');
 }

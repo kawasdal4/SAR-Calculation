@@ -2,6 +2,9 @@
   "name": "nextjs_tailwind_shadcn_ts",
   "version": "0.2.1",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "prisma db push --schema prisma/schema.sqlite.prisma --accept-data-loss && next dev -p 3000",
     "build": "prisma db push --schema prisma/schema.prisma --accept-data-loss --skip-generate || echo '[build] db push:pg GAGAL — cek DATABASE_URL & DIRECT_URL; skema remote tidak tersinkron'; prisma generate --schema prisma/schema.prisma && next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",

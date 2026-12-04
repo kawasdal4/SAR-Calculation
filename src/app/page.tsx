@@ -4215,6 +4215,7 @@ export default function Home() {
                 alt="Logo SAR Calculator Basarnas"
                 width={72}
                 height={72}
+                loading="eager"
                 className="w-18 h-18 object-contain logo-glow-pulse"
               />
               <div>
@@ -4247,7 +4248,6 @@ export default function Home() {
                 }`}
               >
                 {userAvatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={userAvatar}
                     alt="Avatar"

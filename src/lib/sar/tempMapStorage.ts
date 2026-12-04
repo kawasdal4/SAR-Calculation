@@ -185,7 +185,7 @@ async function putObject(kind: 'r2' | 'local', key: string, bytes: Buffer, mimeT
     if (!res.ok) throw new Error(`R2 PUT gagal: ${res.status} ${await res.text().catch(() => '')}`.slice(0, 300));
     return;
   }
-  writeFileSync(path.join(localUploadDir(), key.replace(/\//g, '__')), bytes);
+  writeFileSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ localUploadDir(), key.replace(/\//g, '__')), bytes);
 }
 
 async function getObject(kind: 'r2' | 'local', key: string): Promise<Buffer | null> {
@@ -195,9 +195,9 @@ async function getObject(kind: 'r2' | 'local', key: string): Promise<Buffer | nu
     if (!res.ok) throw new Error(`R2 GET gagal: ${res.status}`);
     return Buffer.from(await res.arrayBuffer());
   }
-  const file = path.join(localUploadDir(), key.replace(/\//g, '__'));
-  if (!existsSync(file)) return null;
-  return readFileSync(file);
+  const file = path.join(/*turbopackIgnore: true*/ localUploadDir(), key.replace(/\//g, '__'));
+  if (!existsSync(/*turbopackIgnore: true*/ file)) return null;
+  return readFileSync(/*turbopackIgnore: true*/ file);
 }
 
 async function deleteObject(kind: 'r2' | 'local', key: string): Promise<void> {
@@ -205,8 +205,8 @@ async function deleteObject(kind: 'r2' | 'local', key: string): Promise<void> {
     await r2SignedFetch(r2ObjectUrl(key), 'DELETE', null);
     return;
   }
-  const file = path.join(localUploadDir(), key.replace(/\//g, '__'));
-  if (existsSync(file)) rmSync(file, { force: true });
+  const file = path.join(/*turbopackIgnore: true*/ localUploadDir(), key.replace(/\//g, '__'));
+  if (existsSync(/*turbopackIgnore: true*/ file)) rmSync(/*turbopackIgnore: true*/ file, { force: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -504,7 +504,7 @@ export function listLocalTempObjects(): string[] {
   if (isR2Configured()) return [];
   const dir = localUploadDir();
   try {
-    return readdirSync(dir).filter((name) => !name.startsWith('.'));
+    return readdirSync(/*turbopackIgnore: true*/ dir).filter((name) => !name.startsWith('.'));
   } catch {
     return [];
   }
