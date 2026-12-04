@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let account = null;
+  let account: Awaited<ReturnType<typeof db.account.findMany>>[number] | null = null;
   try {
     const all = await db.account.findMany();
     account =

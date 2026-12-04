@@ -65,8 +65,6 @@ const UPS_ZOOM_MIN = 0.5;
 const UPS_ZOOM_MAX = 6;
 const UPS_ZOOM_STEP_BUTTON = 0.25;
 const UPS_ZOOM_STEP_WHEEL = 0.15;
-/** Target isi rose pada auto skala: konten terjauh menempati ≤ 90% radius rose. */
-const UPS_FIT_TARGET = 0.9;
 
 /* ---- Tick skala adaptif: pilihan langkah menit agar tick selalu terbaca ---- */
 const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60];

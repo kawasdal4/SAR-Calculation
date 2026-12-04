@@ -94,7 +94,9 @@ export const R2_AUSSAR_WS_BASE_ENV_KEY = 'NEXT_PUBLIC_R2_AUSSAR_BASE';
  * slash. Tanpa env / kosong → null (panel error, tanpa default senyap).
  */
 export function aussarWorksheetBaseUrl(): string | null {
-  const raw = process.env[R2_AUSSAR_WS_BASE_ENV_KEY];
+  // Akses LITERAL wajib: Next.js hanya menanamkan NEXT_PUBLIC_* ke bundle
+  // client bila ditulis process.env.NEXT_PUBLIC_X (akses dinamis = undefined).
+  const raw = process.env.NEXT_PUBLIC_R2_AUSSAR_BASE;
   if (typeof raw !== 'string' || raw.trim() === '') return null;
   return raw.trim().replace(/\/+$/, '');
 }
