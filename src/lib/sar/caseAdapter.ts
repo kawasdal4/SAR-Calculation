@@ -630,8 +630,32 @@ export function isDownstreamFieldClaim(field: string): boolean {
  *  AWA via pencocokan substring "awa" pada kata "Pesawat"). */
 const TARGET_SIZE_FIELD_RE = /^target\.(?:lengthM|beamM|draftM|wingspanM|heightM|wingAreaM2|cabinHeightM|cabinWidthM|length)$/i;
 
+/** Jenis mesin hanya relevan untuk SRU pesawat sayap tetap (alokasi aset
+ *  udara: piston/turbine); kapal & helikopter tidak memakainya. */
+function isIrrelevantEngineClaim(field: string, sarCase: SarCaseSchema): boolean | null {
+  const match = /^sru(?:\[([^\]]*)\])?\.engine\b(?:\s*\(([^)]*)\))?/i.exec(field.trim());
+  if (!match) return null;
+  const srus = sarCase.sru ?? [];
+  const byIndex = match[1] && /^\d+$/.test(match[1]) ? srus[Number(match[1])] : undefined;
+  const name = (match[2] ?? '').trim().toLowerCase();
+  const byName = name
+    ? srus.find((sru) => sru.callsign.toLowerCase() === name || name.includes(sru.callsign.toLowerCase()) || sru.callsign.toLowerCase().includes(name))
+    : undefined;
+  const target = byIndex ?? byName;
+  if (target) return target.kind !== 'fixed-wing';
+  return !srus.some((sru) => sru.kind === 'fixed-wing');
+}
+
 export function isIrrelevantMissingClaim(field: string, sarCase: SarCaseSchema): boolean {
   if (isDownstreamFieldClaim(field)) return true;
+  // Identitas kop soal (Nama/Unit Kerja/PIN/planner) — bukan data perhitungan;
+  // Planner's Name worksheet diisi otomatis dari akun yang login.
+  if (/^examHeader\b/i.test(field) || /plannerName/i.test(field)) return true;
+  // Koordinat kantor SAR tidak dipakai perhitungan mana pun: jarak/transit
+  // memakai pangkalan SRU (bandara/dermaga) atau radial + waktu tempuh soal.
+  if (/^sarOffice\.coord/i.test(field)) return true;
+  const engine = isIrrelevantEngineClaim(field, sarCase);
+  if (engine !== null) return engine;
   if (!TARGET_SIZE_FIELD_RE.test(field)) return false;
   const category = String(sarCase.target?.category ?? '').toLowerCase();
   const type = String(sarCase.incident?.type ?? '').toLowerCase();
