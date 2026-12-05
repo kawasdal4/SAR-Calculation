@@ -1,83 +1,99 @@
 /**
- * KONFIGURASI GEMINI (Fase 2 AI Copilot) — SEMUA dari environment variable
- * server-side. Keputusan implementasi no. 1 & 2:
- * - API key HANYA via env `GEMINI_API_KEY` (server-only). Dilarang menerima
- *   key dari client, menaruhnya di NEXT_PUBLIC_*, log, atau response.
- * - Model default `gemini-3.8-flash` untuk agent & ekstraksi; overridable via
- *   `GEMINI_MODEL` / `GEMINI_MODEL_AGENT` / `GEMINI_MODEL_EXTRACTION`.
- *   `gemini-4-hydrogen` disediakan sebagai OPSI (via env) — bukan default.
+ * KONFIGURASI LLM (AI Copilot) — 9router (endpoint OpenAI-compatible) di VPS.
+ * SEMUA dari environment variable server-side:
+ * - Base URL & API key HANYA via env server (tidak pernah NEXT_PUBLIC_*, tidak
+ *   pernah dikirim ke client, tidak pernah masuk log/response).
+ * - Satu model ("Narasi") dipakai untuk chat agent, ekstraksi data, dan
+ *   generator narasi soal; bisa dipisah per fungsi lewat env.
+ *
+ * Env yang dibaca (nama pertama = utama; sisanya alias yang juga diterima):
+ *   NINEROUTER_BASE_URL  | NINE_ROUTER_BASE_URL | LLM_BASE_URL | OPENAI_BASE_URL
+ *   NINEROUTER_API_KEY   | NINE_ROUTER_API_KEY  | LLM_API_KEY  | OPENAI_API_KEY
+ *   NINEROUTER_MODEL     | NINE_ROUTER_MODEL    | LLM_MODEL                    (default "Narasi")
+ *   LLM_MODEL_AGENT / LLM_MODEL_EXTRACTION / LLM_MODEL_NARRATIVE              (opsional)
+ *   LLM_MODEL_FALLBACKS  (opsional, dipisah koma)
  */
 
-/** Model default sesuai keputusan no. 2 (layanan gratis prioritas). */
-export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+/** Model default 9router. */
+export const LLM_DEFAULT_MODEL = 'Narasi';
 
-/** Kandidat fallback bila env tidak mengatur — TANPA gemini-4-* (bukan default). */
-const GEMINI_FALLBACK_DEFAULTS = [
-  'gemini-3.8-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.6-flash',
-] as const;
+const BASE_URL_ENV = ['NINEROUTER_BASE_URL', 'NINE_ROUTER_BASE_URL', 'NINEROUTER_URL', 'LLM_BASE_URL', 'OPENAI_BASE_URL'] as const;
+const API_KEY_ENV = ['NINEROUTER_API_KEY', 'NINE_ROUTER_API_KEY', 'NINEROUTER_KEY', 'LLM_API_KEY', 'OPENAI_API_KEY'] as const;
+const MODEL_ENV = ['NINEROUTER_MODEL', 'NINE_ROUTER_MODEL', 'LLM_MODEL', 'OPENAI_MODEL'] as const;
 
-/** Ambil API key dari env server-side. Tidak pernah dicatat/log.
- *  Mengembalikan null (bukan melempar) agar caller bisa memilih respons. */
-export function getGeminiApiKey(): string | null {
-  const raw = process.env.GEMINI_API_KEY;
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
+function firstEnv(names: readonly string[]): string | null {
+  for (const name of names) {
+    const raw = process.env[name];
+    if (typeof raw === 'string' && raw.trim() !== '') return raw.trim();
+  }
+  return null;
 }
 
-/** Pesan error ramah untuk pengguna saat key belum dikonfigurasi di server.
- *  Tidak menyingkap nilai/key apa pun. */
-export function missingApiKeyMessage(): string {
-  return 'API key Gemini belum dikonfigurasi di server. Hubungi admin untuk mengisi environment variable GEMINI_API_KEY (server-side, tidak perlu memasukkan key di aplikasi).';
+/** Base URL OpenAI-compatible (mis. http://IP-VPS:20128/v1) tanpa garis miring akhir. */
+export function getLlmBaseUrl(): string | null {
+  const raw = firstEnv(BASE_URL_ENV);
+  if (!raw) return null;
+  return raw.replace(/\/+$/, '');
+}
+
+/** API key 9router. Tidak pernah dicatat/log. */
+export function getLlmApiKey(): string | null {
+  return firstEnv(API_KEY_ENV);
+}
+
+/** True bila base URL & API key tersedia. */
+export function isLlmConfigured(): boolean {
+  return getLlmBaseUrl() !== null && getLlmApiKey() !== null;
+}
+
+/** True bila base URL menunjuk localhost — tidak bisa dijangkau dari Vercel. */
+export function isLoopbackBaseUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host === '0.0.0.0';
+  } catch {
+    return false;
+  }
+}
+
+/** Pesan ramah bila konfigurasi belum lengkap (tanpa menyingkap nilai apa pun). */
+export function missingLlmConfigMessage(): string {
+  return 'Asisten AI (9router) belum dikonfigurasi di server. Isi environment variable NINEROUTER_BASE_URL (mis. http://IP-VPS:20128/v1), NINEROUTER_API_KEY, dan NINEROUTER_MODEL di Vercel, lalu redeploy.';
 }
 
 /** Nama model bersih (anti inject karakter aneh dari env). */
-function sanitizeModelName(value: string | undefined, fallback: string): string {
+function sanitizeModelName(value: string | null | undefined, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   const trimmed = value.trim();
-  return /^[\w.\-]+$/.test(trimmed) && trimmed.length <= 64 ? trimmed : fallback;
+  return /^[\w.\-/:]+$/.test(trimmed) && trimmed.length <= 128 ? trimmed : fallback;
 }
 
-/** Model untuk AI agent (tool loop /api/chat). Prioritas:
- *  GEMINI_MODEL_AGENT → GEMINI_MODEL → default. */
+function baseModel(): string {
+  return sanitizeModelName(firstEnv(MODEL_ENV), LLM_DEFAULT_MODEL);
+}
+
+/** Model untuk chat agent (/api/chat). */
 export function getAgentModel(): string {
-  return sanitizeModelName(process.env.GEMINI_MODEL_AGENT, sanitizeModelName(process.env.GEMINI_MODEL, GEMINI_DEFAULT_MODEL));
+  return sanitizeModelName(process.env.LLM_MODEL_AGENT, baseModel());
 }
 
-/** Model untuk mode ekstraksi (parse_case/data-bank). Prioritas:
- *  GEMINI_MODEL_EXTRACTION → GEMINI_MODEL → default. */
+/** Model untuk ekstraksi data (parse-case / data-bank). */
 export function getExtractionModel(): string {
-  return sanitizeModelName(process.env.GEMINI_MODEL_EXTRACTION, sanitizeModelName(process.env.GEMINI_MODEL, GEMINI_DEFAULT_MODEL));
+  return sanitizeModelName(process.env.LLM_MODEL_EXTRACTION, baseModel());
 }
 
-/** Daftar fallback model dari env GEMINI_MODEL_FALLBACKS (dipisah koma),
- *  divalidasi ^[\w.\-]+$. Tanpa env → daftar default tanpa model utama.
- *  `gemini-4-hydrogen` bisa diaktifkan pengguna lewat env ini setelah
- *  kompatibilitas/biaya diverifikasi (keputusan no. 2). */
+/** Model untuk generator narasi soal. */
+export function getNarrativeModel(): string {
+  return sanitizeModelName(process.env.LLM_MODEL_NARRATIVE, baseModel());
+}
+
+/** Fallback model opsional dari env LLM_MODEL_FALLBACKS (dipisah koma).
+ *  Tanpa env → tidak ada fallback (satu model 9router). */
 export function getModelFallbacks(primaryModel: string): string[] {
-  const raw = process.env.GEMINI_MODEL_FALLBACKS;
-  if (typeof raw === 'string' && raw.trim() !== '') {
-    return raw
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter((entry) => /^[\w.\-]+$/.test(entry) && entry.length <= 64 && entry !== primaryModel);
-  }
-  return GEMINI_FALLBACK_DEFAULTS.filter((entry) => entry !== primaryModel);
-}
-
-/** Level thinking per model (dokumentasi ai.google.dev, dicek 20 Nov 2026):
- *  minimal | low | medium | high | xhigh. Alur ekstraksi/pengisian = rendah;
- *  review/validasi boleh lebih tinggi (diatur per tool di fase berikutnya). */
-const MODEL_THINKING_LEVEL: Record<string, string> = {
-  'gemini-3.5-flash-lite': 'minimal',
-  'gemini-3.1-flash-lite': 'minimal',
-  'gemini-3.8-flash': 'low',
-  'gemini-3.6-flash': 'low',
-};
-
-export function getThinkingLevel(model: string): string | undefined {
-  return MODEL_THINKING_LEVEL[model];
+  const raw = process.env.LLM_MODEL_FALLBACKS;
+  if (typeof raw !== 'string' || raw.trim() === '') return [];
+  return raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => /^[\w.\-/:]+$/.test(entry) && entry.length <= 128 && entry !== primaryModel);
 }

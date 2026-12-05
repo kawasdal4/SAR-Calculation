@@ -10,7 +10,7 @@
  * Angka pratinjau 100% dari server (deterministik ber-seed, tanpa LLM).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -269,6 +269,16 @@ export default function ScenarioGeneratorPanel({ onApplyCaseSteps }: ScenarioGen
     }
   }, [result, style]);
 
+  // Narasi kasus LLM (9router) dibuat OTOMATIS setiap soal baru digenerate —
+  // naskah memakai cerita kasus, bukan template; gagal → narasi deterministik.
+  const autoNarrativeFor = useRef<GenerateResponse | null>(null);
+  useEffect(() => {
+    if (result && autoNarrativeFor.current !== result) {
+      autoNarrativeFor.current = result;
+      void handleLlmNarrative();
+    }
+  }, [result, handleLlmNarrative]);
+
   const handleApply = useCallback(() => {
     if (!result || !onApplyCaseSteps) return;
     const { applied, failed } = onApplyCaseSteps(result.applyPlan.steps);
@@ -490,10 +500,10 @@ export default function ScenarioGeneratorPanel({ onApplyCaseSteps }: ScenarioGen
                   className="h-8 text-xs border-amber-300 text-amber-800 hover:bg-amber-50"
                   onClick={handleLlmNarrative}
                   disabled={llmLoading}
-                  title="LLM menulis ulang paragraf narasi — nilai dikunci oleh guardrail (coverage + parse-back + daftar putih angka)"
+                  title="AI (9router) menulis cerita kasus dari data soal — nilai dikunci guardrail (coverage + parse-back + daftar putih angka)"
                 >
                   {llmLoading ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 mr-1" />}
-                  Variasi Narasi LLM
+                  {llmLoading ? 'Menyusun Narasi Kasus…' : 'Buat Ulang Narasi Kasus'}
                 </Button>
                 <Button
                   type="button"
@@ -583,6 +593,13 @@ export default function ScenarioGeneratorPanel({ onApplyCaseSteps }: ScenarioGen
             <CardContent>
               <div className="naskah-preview max-h-[520px] overflow-y-auto rounded border border-slate-200 bg-white p-6 space-y-4 text-slate-900">
                 {result.naskah.blocks.map((block, idx) => {
+                  // Paragraf narasi pertama diganti cerita kasus LLM yang lulus guardrail.
+                  const firstParagraphIdx = result.naskah.blocks.findIndex((b) => b.kind === 'paragraph');
+                  if (block.kind === 'paragraph' && idx === firstParagraphIdx && llmNarrative && !llmNarrative.fallback && llmNarrative.text) {
+                    return (
+                      <p key={idx} className="text-justify text-[13px] leading-relaxed whitespace-pre-line">{llmNarrative.text}</p>
+                    );
+                  }
                   switch (block.kind) {
                     case 'identity':
                       return (
@@ -673,10 +690,9 @@ export default function ScenarioGeneratorPanel({ onApplyCaseSteps }: ScenarioGen
                 <div className={`mt-3 rounded border p-3 text-sm leading-relaxed ${llmNarrative.fallback ? 'border-amber-300 bg-amber-50' : 'border-fuchsia-300 bg-fuchsia-50'}`}>
                   <div className="mb-1.5 text-xs font-semibold text-slate-700">
                     {llmNarrative.fallback
-                      ? `Narasi LLM ditolak guardrail — memakai narasi deterministik. ${llmNarrative.detail ?? ''}`
-                      : `Narasi LLM (gaya ${STYLE_LABELS[llmNarrative.style] ?? llmNarrative.style}) — lulus guardrail coverage + parse-back + daftar putih angka`}
+                      ? `Narasi kasus AI belum lolos pemeriksaan data — naskah memakai narasi standar. ${llmNarrative.detail ?? ''}`
+                      : `Narasi kasus AI (gaya ${STYLE_LABELS[llmNarrative.style] ?? llmNarrative.style}) — dipakai di naskah; lulus pemeriksaan data (coverage + parse-back + daftar putih angka)`}
                   </div>
-                  <p className="whitespace-pre-line">{llmNarrative.text}</p>
                 </div>
               )}
             </CardContent>

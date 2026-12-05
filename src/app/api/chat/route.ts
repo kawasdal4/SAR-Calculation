@@ -1,7 +1,6 @@
-// Fase 2: SDK deprecated `@google/generative-ai` DIHAPUS. Panggilan LLM kini
-// via SDK resmi `@google/genai` (src/lib/ai/geminiClient.ts); bentuk body
-// Interactions API TIDAK berubah. Deklarasi tool tetap subset OpenAPI dengan
-// tipe UPPERCASE, dinormalisasi ke lowercase oleh normalizeSchema.
+// Panggilan LLM via 9router (API OpenAI-compatible, src/lib/ai/llmClient.ts).
+// Deklarasi tool tetap subset OpenAPI dengan tipe UPPERCASE, dinormalisasi ke
+// lowercase oleh normalizeSchema sebelum dikirim.
 const SchemaType = {
   STRING: 'STRING',
   NUMBER: 'NUMBER',
@@ -17,8 +16,8 @@ interface FunctionDeclaration {
   parameters: Record<string, unknown>;
 }
 import { NextRequest, NextResponse } from 'next/server';
-import { getGeminiApiKey, missingApiKeyMessage, getAgentModel, getModelFallbacks, getThinkingLevel } from '@/lib/ai/config';
-import { callGeminiInteraction, isInteractionExpiredError, type InteractionUsage } from '@/lib/ai/geminiClient';
+import { isLlmConfigured, missingLlmConfigMessage, getAgentModel, getModelFallbacks } from '@/lib/ai/config';
+import { callLlm, isInteractionExpiredError, type InteractionUsage } from '@/lib/ai/llmClient';
 import { processUploadedFile } from '@/lib/sar/fileExtractor';
 import type { DataBankField, RawQuestion } from '@/lib/sar/dataBank';
 import { buildChainCompletionInstruction, computeMissingWorksheetTools, matchWorksheetToolNames, parseDeclaredWorksheetTools, type WorksheetToolName } from '@/lib/sar/caseChain';
@@ -848,91 +847,20 @@ const IAMSAR_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   ...tools.filter((tool) => tool.name === 'ask_for_case_data'),
 ];
 
-// Rantai fallback default (Nov 2026): urutan menurut ketersediaan kuota Free
-// Tier yang terverifikasi — gemini-4-hydrogen di depan karena dikonfirmasi
-// resmi tim Google (forum AI Dev, 18 Nov 2026) TETAP tersedia di Free Tier,
-// sementara gemini-4-argon/carbon/neon, omni, dan computer-use punya kuota
-// Free Tier 0 request/hari (kebijakan, bukan bug). gemini-3.8-flash menyusul
-// (pool utama), lalu model lite dengan pool Free terbesar, lalu 3.6-flash.
-// gemini-3.7-flash sengaja dibuang: Dev API kini mengalihkannya ke
-// gemini-3.8-flash, jadi mencobanya setelah 3.8 gagal hanya mengulang pool
-// yang sama. Override lewat env GEMINI_MODEL_FALLBACKS (dipisah koma; nama
-// divalidasi karakter aman; env kosong/tak valid kembali ke default).
-// Fase 2 (keputusan no.2): model utama dari env GEMINI_MODEL_AGENT → GEMINI_MODEL
-// → default 'gemini-3.8-flash'. gemini-4-hydrogen BUKAN default — hanya masuk
-// rantai bila diatur eksplisit lewat GEMINI_MODEL_FALLBACKS setelah
-// kompatibilitas endpoint, akses model, dan biaya diverifikasi.
-const GEMINI_PRIMARY_MODEL = getAgentModel();
-const GEMINI_MODELS: readonly string[] = [GEMINI_PRIMARY_MODEL, ...getModelFallbacks(GEMINI_PRIMARY_MODEL)];
-// thinking_level per model diambil dari src/lib/ai/config.ts (satu sumber;)
-// model tanpa level terdokumentasi memakai default model (tanpa field) agar
-// permintaan tidak ditolak (HTTP 400).
-// 2 retry per model (total 3 percobaan): 429 "high demand" kembali cepat
-// (~1–3 detik) dan Google menyertakan retryDelay yang dihormati backoff di
-// bawah — percobaan ketiga sering lolos begitu lonjakan mereda. Percobaan
-// berhenti sendiri saat anggaran waktu menipis, jadi tidak melampaui batas
-// function Vercel.
+// Model 9router: env LLM_MODEL_AGENT → NINEROUTER_MODEL → default "Narasi";
+// fallback opsional lewat env LLM_MODEL_FALLBACKS (dipisah koma).
+const LLM_PRIMARY_MODEL = getAgentModel();
+const LLM_MODELS: readonly string[] = [LLM_PRIMARY_MODEL, ...getModelFallbacks(LLM_PRIMARY_MODEL)];
+// 2 retry per model (total 3 percobaan) untuk error transien (429/5xx);
+// percobaan berhenti sendiri saat anggaran waktu menipis.
 const MAX_RETRIES_PER_MODEL = 2;
-// Timeout per percobaan dinaikkan: lampiran besar + prompt panjang dapat melewati 45s
-// (kasus nyata: "Gemini gemini-3.5-flash-lite tidak merespons dalam 45 detik").
-// Override lewat env GEMINI_REQUEST_TIMEOUT_MS (min 10s) untuk tuning di Vercel.
-const envTimeoutMs = Number(process.env.GEMINI_REQUEST_TIMEOUT_MS);
-const GEMINI_REQUEST_TIMEOUT_MS = Number.isFinite(envTimeoutMs) && envTimeoutMs >= 10_000 ? envTimeoutMs : 120_000;
-// Anggaran waktu total SEMUA percobaan (3 model × 3 percobaan) — di bawah batas Fluid
-// compute Vercel Hobby/Pro (default & maksimum 300s). Override: env GEMINI_TOTAL_BUDGET_MS (min 15s).
-const envBudgetMs = Number(process.env.GEMINI_TOTAL_BUDGET_MS);
-const GEMINI_TOTAL_BUDGET_MS = Number.isFinite(envBudgetMs) && envBudgetMs >= 15_000 ? envBudgetMs : 260_000;
+// Timeout per percobaan. Override lewat env LLM_REQUEST_TIMEOUT_MS (min 10s).
+const envTimeoutMs = Number(process.env.LLM_REQUEST_TIMEOUT_MS);
+const LLM_REQUEST_TIMEOUT_MS = Number.isFinite(envTimeoutMs) && envTimeoutMs >= 10_000 ? envTimeoutMs : 120_000;
+// Anggaran waktu total semua percobaan. Override: env LLM_TOTAL_BUDGET_MS (min 15s).
+const envBudgetMs = Number(process.env.LLM_TOTAL_BUDGET_MS);
+const LLM_TOTAL_BUDGET_MS = Number.isFinite(envBudgetMs) && envBudgetMs >= 15_000 ? envBudgetMs : 260_000;
 const WORKSHEET_TOOL_NAMES = ['set_asw_case', 'set_awa_case', 'set_aero_drift_case', 'set_lkp', 'set_datum_case', 'set_ws2_case', 'set_ws3_case', 'set_ws4_case', 'set_ws8_case', 'set_asset_allocation_case', 'set_search_pattern_case', 'set_intercept_case', 'set_fields', 'ask_for_case_data'];
-
-// Penemuan model dinamis: models.list memuat model yang bisa dilihat kunci —
-// sinyal kandidat saja (troubleshooting resmi: tidak menjamin inferensi aktif).
-// Cache 5 menit di level modul agar latensi request tidak bertambah; gagal =
-// rantai statis dipakai apa adanya. Model gambar/TTS/embedding/live dibuang
-// (bukan kandidat pemanggilan teks + function calling di Interactions API).
-let cachedAvailableGeminiModels: { names: string[]; fetchedAt: number } | null = null;
-async function fetchAvailableGeminiModels(apiKey: string): Promise<string[]> {
-  if (cachedAvailableGeminiModels && Date.now() - cachedAvailableGeminiModels.fetchedAt < 300_000) {
-    return cachedAvailableGeminiModels.names;
-  }
-  try {
-    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-      headers: { 'x-goog-api-key': apiKey },
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return [];
-    const payload = await response.json().catch(() => ({}));
-    const rawModels = Array.isArray((payload as { models?: unknown })?.models)
-      ? (payload as { models: Array<{ name?: unknown }> }).models
-      : [];
-    const names = rawModels
-      .map((m) => (typeof m?.name === 'string' ? m.name.replace(/^models\//, '') : ''))
-      .filter((name) => /^gemini[\w.\-]*$/.test(name)
-        && !/(embedding|imagen|veo|tts|image|live|native-audio|aqa|robotics|computer-use|omni|transcribe|banana|decision)/i.test(name)
-        // Keluarga 2.x ditutup Google untuk pengguna baru ("no longer
-        // available to new users") — kunci AQ. baru pasti ditolak; kunci lama
-        // masih bisa pakai env GEMINI_MODEL_FALLBACKS. Alias flash-latest/
-        // flash-lite-latest mengarah ke pool yang sama dengan rantai kurasi,
-        // jadi mencobanya hanya mengulang kegagalan yang sama.
-        && !/^gemini-2\./.test(name)
-        && !/^gemini-(flash|flash-lite)-latest$/.test(name));
-    cachedAvailableGeminiModels = { names, fetchedAt: Date.now() };
-    console.info(`[AI chat] models.list: ${names.length} model gemini tersedia (cache 5 menit).`);
-    return names;
-  } catch {
-    return [];
-  }
-}
-
-// Rantai efektif = rantai terkurasi dulu (urutan dirancang manual), lalu model
-// gemini lain yang tersedia di akun sebagai kandidat tambahan (versi terbaru
-// dulu) — model baru yang Google rilis ke depan otomatis masuk fallback tanpa
-// perlu deploy ulang.
-function buildModelChain(availableModels: string[]): readonly string[] {
-  const extras = availableModels
-    .filter((name) => !GEMINI_MODELS.includes(name))
-    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
-  return extras.length > 0 ? [...GEMINI_MODELS, ...extras] : GEMINI_MODELS;
-}
 
 /**
  * Instruksi tambahan yang disuntikkan pada pass paksa agar model tidak
@@ -963,22 +891,20 @@ async function runForcedWorksheetRetry(
     // Timeout dinamis: jangan mulai percobaan yang bisa berjalan melewati
     // anggaran total (Vercel mematikan function pada 300s).
     const attemptTimeoutMs = deadlineMs
-      ? Math.min(GEMINI_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 5_000)
-      : GEMINI_REQUEST_TIMEOUT_MS;
+      ? Math.min(LLM_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 5_000)
+      : LLM_REQUEST_TIMEOUT_MS;
     if (attemptTimeoutMs < 20_000) {
       console.warn(`[AI chat] Forced worksheet retry dihentikan: anggaran waktu hampir habis (model berikutnya=${model}).`);
       break;
     }
     try {
       console.info(`[AI chat] Kasus tanpa panggilan worksheet; ulangi dengan tool_choice paksa (model=${model}, timeoutMs=${Math.round(attemptTimeoutMs / 1000)}s).`);
-      // Fase 2: transport SDK @google/genai (bentuk body tidak berubah).
-      const callResult = await callGeminiInteraction({
+            const callResult = await callLlm({
         model,
         input: [...input, { type: 'text', text: retryConfig?.instruction ?? FORCED_RETRY_INSTRUCTION }],
         systemInstruction: systemPrompt,
         generationConfig: {
           max_output_tokens: 32768,
-          ...(getThinkingLevel(model) ? { thinking_level: getThinkingLevel(model) } : {}),
           // Paksa function call dengan bentuk TERDOKUMENTASI Interactions API:
           // string "any". Pembatasan tool dilakukan lewat array tools di bawah
           // (bentuk lama { allowed_tools: { mode, tools } } hanya terdokumentasi
@@ -1041,22 +967,20 @@ async function runChainCompletionPass(
     // anggaran total (Vercel mematikan function pada 300s) — lebih baik kembali
     // dengan hasil parsial daripada function-nya dimatikan platform.
     const attemptTimeoutMs = deadlineMs
-      ? Math.min(GEMINI_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 5_000)
-      : GEMINI_REQUEST_TIMEOUT_MS;
+      ? Math.min(LLM_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 5_000)
+      : LLM_REQUEST_TIMEOUT_MS;
     if (attemptTimeoutMs < 20_000) {
       console.warn(`[AI chat] Chain completion dihentikan: anggaran waktu hampir habis (sisa=${deadlineMs ? Math.round((deadlineMs - Date.now()) / 1000) : '?'}s, model berikutnya=${model}).`);
       break;
     }
     try {
       console.info(`[AI chat] Worksheet kasus belum lengkap; jalankan pass penyambung (model=${model}, timeoutMs=${Math.round(attemptTimeoutMs / 1000)}s).`);
-      // Fase 2: transport SDK @google/genai (bentuk body tidak berubah).
-      const callResult = await callGeminiInteraction({
+            const callResult = await callLlm({
         model,
         input: [...input, { type: 'text', text: instruction }],
         systemInstruction: systemPrompt,
         generationConfig: {
           max_output_tokens: 32768,
-          ...(getThinkingLevel(model) ? { thinking_level: getThinkingLevel(model) } : {}),
           // Paksa panggilan tool dengan bentuk terdokumentasi "any"
           // (pembatasan tool lewat array tools di bawah — bentuk
           // { allowed_tools: {...} } top-level bisa ditolak/diabaikan API):
@@ -1179,10 +1103,9 @@ export async function POST(req: NextRequest) {
     // AusSAR (perilaku lama, tak berubah).
     const isIamsarProfile = body.profileId === 'iamsar';
 
-    const apiKey = getGeminiApiKey();
-    if (!apiKey) {
+    if (!isLlmConfigured()) {
       return NextResponse.json(
-        { error: missingApiKeyMessage() },
+        { error: missingLlmConfigMessage() },
         { status: 503 }
       );
     }
@@ -1258,8 +1181,8 @@ ATURAN MEMORI WORKSPACE:
 
 ${describeDependencyGraph()}`;
 
-    // Interactions API accepts multimodal content directly and is the supported
-    // API for current Gemini models.
+    // Lampiran: gambar dikirim sebagai image_url; PDF dikirim sebagai teks
+    // hasil ekstraksi (unpdf) — lihat jangkar teks soal di bawah.
     const lastMessage = messages[messages.length - 1];
     const incomingFiles: { name: string; type: string; base64: string }[] = [
       ...(files ?? []),
@@ -1279,12 +1202,13 @@ ${describeDependencyGraph()}`;
         const processed = await processUploadedFile(file);
         if (processed.type === 'inlineData' && processed.inlineData) {
           const mimeType = processed.inlineData.mimeType;
-          input.push({
-            type: mimeType === 'application/pdf' ? 'document' : 'image',
-            data: processed.inlineData.data,
-            mime_type: mimeType,
-          });
-          if (mimeType === 'application/pdf') pdfBase64Parts.push(processed.inlineData.data);
+          // PDF: isi dikirim sebagai teks hasil ekstraksi (blok TEKS LENGKAP
+          // SOAL di bawah); gambar dikirim apa adanya (image_url).
+          if (mimeType === 'application/pdf') {
+            pdfBase64Parts.push(processed.inlineData.data);
+          } else {
+            input.push({ type: 'image', data: processed.inlineData.data, mime_type: mimeType });
+          }
         } else if (processed.text) {
           input.push({ type: 'text', text: `Isi lampiran ${file.name}:\n${processed.text}` });
         }
@@ -1318,6 +1242,11 @@ ${describeDependencyGraph()}`;
           input.push({
             type: 'text',
             text: `📄 TEKS LENGKAP SOAL (ekstraksi teks PDF — angka di teks ini adalah sumber kebenaran; tabel/kalimat di sini MENANG atas bacaan visual):\n${pdfText}`,
+          });
+        } else {
+          input.push({
+            type: 'text',
+            text: 'Lampiran PDF tidak memiliki lapisan teks (kemungkinan hasil scan) sehingga isinya tidak dapat dibaca. Sampaikan ke pengguna dan minta teks soal ditempel langsung atau PDF berteks dilampirkan.',
           });
         }
       } catch (anchorErr) {
@@ -1445,20 +1374,10 @@ ${describeDependencyGraph()}`;
     // Fallback bila interaction ID kedaluwarsa: pakai full input (riwayat dari
     // client) — konteks dibangun ulang dari "database sendiri" + client.
     const chainedInput = historyPrefix ? input.slice(1) : input;
-    let prevInteractionId: string | null = null;
-    if (hoistedSessionId && messages.length > 1) {
-      try {
-        const { db } = await import('@/lib/db');
-        const lastLog = await db.aiSessionLog.findFirst({
-          where: { sessionId: hoistedSessionId, interactionId: { not: null }, status: { in: ['ok', 'interaction-expired-fallback'] } },
-          orderBy: { createdAt: 'desc' },
-          select: { interactionId: true },
-        });
-        prevInteractionId = lastLog?.interactionId ?? null;
-      } catch (dbErr) {
-        console.warn('[AI chat] Gagal membaca AiSessionLog (fallback: riwayat dari client):', dbErr instanceof Error ? dbErr.message : dbErr);
-      }
-    }
+    // Riwayat percakapan antar-pesan selalu dikirim ulang dari client (9router
+    // stateless; penyimpanan percakapan llmClient hanya untuk putaran tool
+    // dalam satu permintaan).
+    const prevInteractionId: string | null = null;
     let usedPrevInteractionId: string | null = null;
     let interactionExpiredFallback = false;
 
@@ -1517,10 +1436,10 @@ ${describeDependencyGraph()}`;
     // Rantai model efektif untuk permintaan ini: rantai terkurasi + model gemini
     // lain yang tersedia di akun (penemuan dinamis, cache 5 menit). Digabung
     // SEBELUM loop agar model yang baru dirilis Google langsung ikut dicoba.
-    const modelChain = buildModelChain(await fetchAvailableGeminiModels(apiKey));
-    const geminiStartedAt = Date.now();
+    const modelChain = LLM_MODELS;
+    const llmStartedAt = Date.now();
     // Anggaran waktu total: semua model × semua percobaan dihentikan bila tercapai.
-    const geminiDeadlineMs = geminiStartedAt + GEMINI_TOTAL_BUDGET_MS;
+    const llmDeadlineMs = llmStartedAt + LLM_TOTAL_BUDGET_MS;
     const triedModels: string[] = [];
     let result: Record<string, unknown> | undefined;
     let resultInteractionId: string | null = null;
@@ -1556,19 +1475,17 @@ ${describeDependencyGraph()}`;
         // membuat percobaan pertama langsung ditolak (< 25s).
         const reserveMs = Math.min(modelsLeftAfter * 50_000, 100_000);
         const attemptTimeoutMs = Math.min(
-          GEMINI_REQUEST_TIMEOUT_MS,
-          geminiDeadlineMs - Date.now() - reserveMs - safetyNetReserveMs - 8_000,
+          LLM_REQUEST_TIMEOUT_MS,
+          llmDeadlineMs - Date.now() - reserveMs - safetyNetReserveMs - 8_000,
         );
         if (attemptTimeoutMs < 25_000) {
-          lastError = lastError ?? new Error(`Anggaran waktu permintaan Gemini (${GEMINI_TOTAL_BUDGET_MS / 1000} detik) tercapai.`);
-          console.warn(`[AI chat] Anggaran waktu Gemini habis (budgetMs=${GEMINI_TOTAL_BUDGET_MS}, sisa=${geminiDeadlineMs - Date.now()}ms); percobaan dihentikan.`);
+          lastError = lastError ?? new Error(`Anggaran waktu permintaan AI (${LLM_TOTAL_BUDGET_MS / 1000} detik) tercapai.`);
+          console.warn(`[AI chat] Anggaran waktu LLM habis (budgetMs=${LLM_TOTAL_BUDGET_MS}, sisa=${llmDeadlineMs - Date.now()}ms); percobaan dihentikan.`);
           break;
         }
-        console.info(`[AI chat] Gemini request started (model=${model}, attempt=${attempt + 1}, timeoutMs=${Math.round(attemptTimeoutMs / 1000)}s, files=${incomingFiles.length}).`);
+        console.info(`[AI chat] LLM request started (model=${model}, attempt=${attempt + 1}, timeoutMs=${Math.round(attemptTimeoutMs / 1000)}s, files=${incomingFiles.length}).`);
         let suggestedRetryDelayMs: number | null = null;
         try {
-          // Fase 2: transport SDK @google/genai. Bila interaction sebelumnya
-          // bisa di-chain → kirim input ringkas tanpa blok riwayat.
           const useChain = Boolean(prevInteractionId) && messages.length > 1;
           const buildCallArgs = (callInput: Array<Record<string, string>> | string) => ({
             model,
@@ -1576,7 +1493,6 @@ ${describeDependencyGraph()}`;
             systemInstruction: effectiveSystemPrompt,
             generationConfig: {
               max_output_tokens: 32768,
-              ...(getThinkingLevel(model) ? { thinking_level: getThinkingLevel(model) } : {}),
               // Kasus Intercept: paksa function call dengan bentuk
               // terdokumentasi "any"; pembatasan ke satu tool lewat array
               // tools di bawah (bentuk { allowed_tools: {...} } top-level
@@ -1603,7 +1519,7 @@ ${describeDependencyGraph()}`;
           // server-side (function_result) membutuhkan interaction tersimpan.
           // Keputusan no.4 sudah menyetujui chaining server-side.
           const shouldStore = useChain || appState !== undefined;
-          let callResult = await callGeminiInteraction({
+          let callResult = await callLlm({
             ...buildCallArgs(useChain ? chainedInput : input),
             previousInteractionId: useChain ? (prevInteractionId ?? undefined) : undefined,
             store: shouldStore,
@@ -1615,9 +1531,9 @@ ${describeDependencyGraph()}`;
             console.warn(`[AI chat] Interaction ID kedaluwarsa/invalid (HTTP ${callResult.status}); rebuild konteks dari riwayat lokal.`);
             interactionExpiredFallback = true;
             usedPrevInteractionId = null;
-            callResult = await callGeminiInteraction(buildCallArgs(input));
+            callResult = await callLlm(buildCallArgs(input));
           }
-          console.info(`[AI chat] Gemini response received (model=${model}, ok=${callResult.ok}, status=${callResult.status}, durationMs=${Date.now() - geminiStartedAt}).`);
+          console.info(`[AI chat] LLM response received (model=${model}, ok=${callResult.ok}, status=${callResult.status}, durationMs=${Date.now() - llmStartedAt}).`);
           if (callResult.ok) {
             result = { steps: callResult.steps } as Record<string, unknown>;
             resultInteractionId = callResult.interactionId;
@@ -1629,12 +1545,12 @@ ${describeDependencyGraph()}`;
           // Timeout SDK (AbortSignal) — perlakukan seperti era fetch: model ini
           // lambat untuk payload ini; langsung coba model berikutnya.
           if (callResult.errorName === 'TimeoutError' || callResult.errorName === 'AbortError') {
-            lastError = new Error(`Gemini ${model} tidak merespons dalam ${Math.round(attemptTimeoutMs / 1000)} detik.`);
-            console.warn(`[AI chat] Gemini request timed out (model=${model}, attempt=${attempt + 1}, timeoutMs=${Math.round(attemptTimeoutMs)}).`);
+            lastError = new Error(`9router (${model}) tidak merespons dalam ${Math.round(attemptTimeoutMs / 1000)} detik.`);
+            console.warn(`[AI chat] LLM request timed out (model=${model}, attempt=${attempt + 1}, timeoutMs=${Math.round(attemptTimeoutMs)}).`);
             break;
           }
 
-          const detail = callResult.errorMessage || `Gemini API returned HTTP ${callResult.status}`;
+          const detail = callResult.errorMessage || `9router mengembalikan HTTP ${callResult.status}`;
           lastError = new Error(`${detail} (model: ${model}, Interactions API)`);
           // Kuota harian (RPD) habis/0 atau kuota TPM: retry cepat tak akan
           // berhasil — RPD reset tengah malam Pasifik, TPM gagal lagi dengan
@@ -1664,9 +1580,9 @@ ${describeDependencyGraph()}`;
             break;
           }
         } catch (requestError) {
-          if (requestError instanceof Error && requestError.name === 'GeminiApiKeyMissingError') throw requestError;
+          if (requestError instanceof Error && requestError.name === 'LlmConfigMissingError') throw requestError;
           if (requestError instanceof Error && requestError.message.includes('(model:')) throw requestError;
-          lastError = requestError instanceof Error ? requestError : new Error('Koneksi ke Gemini gagal.');
+          lastError = requestError instanceof Error ? requestError : new Error('Koneksi ke 9router gagal.');
         }
 
         if (attempt < maxRetriesPerModel) {
@@ -1674,7 +1590,7 @@ ${describeDependencyGraph()}`;
           // eksponensial. Jitter ±15% (panduan resmi: hindari banyak klien
           // mengulang serempak). Dibatasi 45s dan sisa anggaran waktu total.
           const wantedMs = Math.round((suggestedRetryDelayMs ?? 1000 * (2 ** attempt)) * (0.85 + Math.random() * 0.3));
-          const remainingBudgetMs = geminiDeadlineMs - Date.now();
+          const remainingBudgetMs = llmDeadlineMs - Date.now();
           const waitMs = Math.max(0, Math.min(wantedMs, 45_000, remainingBudgetMs - 1000));
           if (waitMs > 0) {
             console.info(`[AI chat] Backoff ${waitMs}ms sebelum percobaan berikutnya (retryDelay Google: ${suggestedRetryDelayMs ?? 'tidak ada'}).`);
@@ -1684,13 +1600,13 @@ ${describeDependencyGraph()}`;
       }
       if (modelIdx === 0 && !result && lastError) primaryError = lastError;
       if (result) break;
-      if (Date.now() >= geminiDeadlineMs) break;
+      if (Date.now() >= llmDeadlineMs) break;
       console.warn(`[AI chat] Model ${model} gagal; mencoba fallback berikutnya jika tersedia.`);
     }
     if (!result) {
       // Error model PERTAMA (utama) lebih mewakili akar masalah daripada error
       // model terakhir yang sering hanya cadangan usang di dasar rantai.
-      const base = primaryError?.message || lastError?.message || 'Gemini sedang sibuk. Silakan coba lagi beberapa saat lagi.';
+      const base = primaryError?.message || lastError?.message || 'Asisten AI sedang sibuk. Silakan coba lagi beberapa saat lagi.';
       const lastNote = primaryError && lastError && lastError.message !== primaryError.message
         ? ` Error model terakhir yang dicoba: ${lastError.message}.`
         : '';
@@ -1698,32 +1614,27 @@ ${describeDependencyGraph()}`;
       const triedNote = triedModels.length > 1
         ? ` Model yang sudah dicoba: ${triedModels.slice(0, 4).join(', ')}${triedModels.length > 4 ? ` … +${triedModels.length - 4} lainnya` : ''}.`
         : '';
-      // "High demand" adalah lonjakan kapasitas di sisi Google, bukan masalah
-      // koneksi pengguna — saran akhir disesuaikan agar tidak menyesatkan.
-      const highDemand = /high demand|resource exhausted|overloaded|unavailable/i.test(base);
-      // Urutan prioritas saran: kuota harian → kuota TPM → model usang untuk
-      // kunci ini → lonjakan kapasitas → saran umum.
-      const advice = dailyQuotaSeen || /requests?\s+per\s+day/i.test(base)
-        ? 'Kuota harian Free Tier Gemini untuk model-model ini sudah habis atau 0 (kuota per model; reset tengah malam Waktu Pasifik, ±15:00 WIB). Solusi: coba lagi setelah reset kuota, aktifkan billing pada project Google AI Studio Anda (Tier 1 — berlaku instan), atau set env GEMINI_MODEL_FALLBACKS hanya ke model berkuota Free Tier (mis. gemini-4-hydrogen,gemini-3.5-flash-lite).'
-        : tpmQuotaSeen || /tokens?\s+per\s+minute/i.test(base)
-          ? 'Ukuran permintaan (lampiran + prompt + skema tool) melebihi limit token-per-menit Free Tier. Solusi: lampirkan berkas lebih kecil atau pecah soal, beri jeda ±1 menit sebelum mencoba lagi, atau aktifkan billing (Tier 1).'
-          : deprecatedSeen
-            ? 'Sebagian model yang dicoba tidak tersedia untuk kunci API Anda (model lama ditutup untuk pengguna baru). Cek kuota aktif tiap model di aistudio.google.com/rate-limit, lalu set env GEMINI_MODEL_FALLBACKS di Vercel ke model yang masih berkuota — atau aktifkan billing (Tier 1, berlaku instan).'
-            : highDemand
-              ? 'Semua model Google sedang mengalami lonjakan permintaan; biasanya pulih dalam beberapa menit — tunggu sebentar lalu kirim ulang pesan Anda.'
-              : 'Coba kirim ulang pesan Anda; bila terus gagal, periksa koneksi internet atau lampirkan berkas yang lebih kecil.';
+      const unreachable = /fetch failed|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT|Koneksi ke 9router gagal/i.test(base);
+      const authError = /HTTP 401|HTTP 403/.test(base);
+      const advice = authError
+        ? 'API key 9router ditolak — periksa NINEROUTER_API_KEY di environment Vercel.'
+        : unreachable
+          ? 'Server 9router di VPS tidak dapat dijangkau dari server aplikasi — pastikan 9router berjalan, port terbuka di firewall VPS, dan NINEROUTER_BASE_URL memakai alamat publik (bukan localhost).'
+          : dailyQuotaSeen || tpmQuotaSeen || deprecatedSeen
+            ? 'Kuota/limit provider di balik 9router tercapai — tunggu sebentar atau atur ulang kombinasi model di dashboard 9router.'
+            : 'Coba kirim ulang pesan Anda; bila terus gagal, periksa status 9router di VPS atau lampirkan berkas yang lebih kecil.';
       throw new Error(`${base}${lastNote}${triedNote} ${advice}`);
     }
 
     if (!Array.isArray(result.steps)) {
-      throw new Error('Format respons Gemini tidak berisi langkah jawaban yang dapat diproses.');
+      throw new Error('Format respons AI tidak berisi langkah jawaban yang dapat diproses.');
     }
 
-    type RawGeminiStep = { type?: string; name?: string; arguments?: unknown; call_id?: string; id?: string; content?: Array<{ type?: string; text?: string }> };
-    type GeminiFunctionCallStep = RawGeminiStep & { name: string };
-    const stepsRaw = Array.isArray(result.steps) ? result.steps as RawGeminiStep[] : [];
-    let steps: RawGeminiStep[] = stepsRaw;
-    let functionCalls: GeminiFunctionCallStep[] = steps.filter((step): step is GeminiFunctionCallStep =>
+    type RawLlmStep = { type?: string; name?: string; arguments?: unknown; call_id?: string; id?: string; content?: Array<{ type?: string; text?: string }> };
+    type LlmFunctionCallStep = RawLlmStep & { name: string };
+    const stepsRaw = Array.isArray(result.steps) ? result.steps as RawLlmStep[] : [];
+    let steps: RawLlmStep[] = stepsRaw;
+    let functionCalls: LlmFunctionCallStep[] = steps.filter((step): step is LlmFunctionCallStep =>
       step.type === 'function_call' && typeof step.name === 'string'
     );
 
@@ -1746,7 +1657,7 @@ ${describeDependencyGraph()}`;
         const serverCalls = functionCalls.filter((fc) =>
           (SERVER_EXECUTABLE_TOOL_NAMES as readonly string[]).includes(fc.name));
         if (serverCalls.length === 0) break;
-        const remainingMs = geminiDeadlineMs - Date.now();
+        const remainingMs = llmDeadlineMs - Date.now();
         if (remainingMs < 45_000) {
           console.warn('[AI chat] Putaran tool server dihentikan: anggaran waktu menipis.');
           break;
@@ -1788,13 +1699,12 @@ ${describeDependencyGraph()}`;
           };
         });
         console.info(`[AI chat] Putaran tool server ${serverRound}: ${serverCalls.map((fc) => fc.name).join(', ')}.`);
-        const contResult = await callGeminiInteraction({
+        const contResult = await callLlm({
           model: usedModel,
           input: functionResultInput as Array<Record<string, unknown>>,
           systemInstruction: effectiveSystemPrompt,
           generationConfig: {
             max_output_tokens: 32768,
-            ...(getThinkingLevel(usedModel) ? { thinking_level: getThinkingLevel(usedModel) } : {}),
           },
           tools: tools.map((tool) => ({
             type: 'function',
@@ -1804,13 +1714,13 @@ ${describeDependencyGraph()}`;
           })),
           previousInteractionId: resultInteractionId ?? undefined,
           store: true,
-          timeoutMs: Math.min(GEMINI_REQUEST_TIMEOUT_MS, remainingMs - 8_000),
+          timeoutMs: Math.min(LLM_REQUEST_TIMEOUT_MS, remainingMs - 8_000),
         });
         if (!contResult.ok) {
           console.warn(`[AI chat] Lanjutan function_result gagal (HTTP ${contResult.status}); pakai hasil yang sudah terkumpul.`);
           break;
         }
-        steps = steps.concat(contResult.steps as RawGeminiStep[]);
+        steps = steps.concat(contResult.steps as RawLlmStep[]);
         resultInteractionId = contResult.interactionId ?? resultInteractionId;
         resultUsage = mergeInteractionUsage(resultUsage, contResult.usage);
         // Panggilan baru dari putaran lanjutan: dedupe per nama+argumen
@@ -1830,7 +1740,7 @@ ${describeDependencyGraph()}`;
               : `${fc.name}::${JSON.stringify(fc.arguments ?? {})}`;
             return fcKey === dedupeKey;
           });
-          if (!duplicate) functionCalls.push(call as GeminiFunctionCallStep);
+          if (!duplicate) functionCalls.push(call as LlmFunctionCallStep);
         }
       }
     }
@@ -1853,7 +1763,7 @@ ${describeDependencyGraph()}`;
         modelChain,
         normalizeSchema,
         effectiveSystemPrompt,
-        geminiDeadlineMs,
+        llmDeadlineMs,
         // Profil IAMSAR: instruksi + tool IAMSAR (set_iamsar_fields +
         // set_iamsar_asset_allocation_case + ask_for_case_data) — bukan
         // worksheet AusSAR; deklarasi dikirim eksplisit karena array modul
@@ -1865,7 +1775,7 @@ ${describeDependencyGraph()}`;
       if (retryWorksheet.length > 0) {
         console.info(`[AI chat] Forced worksheet retry menghasilkan ${retryWorksheet.length} panggilan worksheet.`);
         steps = forcedRetrySteps!;
-        functionCalls = forcedRetrySteps!.filter((step): step is GeminiFunctionCallStep =>
+        functionCalls = forcedRetrySteps!.filter((step): step is LlmFunctionCallStep =>
           step.type === 'function_call' && typeof step.name === 'string'
         );
       }
@@ -1957,7 +1867,7 @@ ${describeDependencyGraph()}`;
           // tool_choice paksa: model harus memanggil tool yang hilang (atau
           // ask_for_case_data bila memang ada fakta wajib yang tak ada di soal).
           [...missingTools, 'ask_for_case_data'],
-          geminiDeadlineMs,
+          llmDeadlineMs,
         );
         if (!completionSteps) break;
         let addedWorksheet = 0;
@@ -1977,7 +1887,7 @@ ${describeDependencyGraph()}`;
           if (step.type === 'function_call' && stepName !== ''
             && !alreadyAccepted
             && ((missingTools as readonly string[]).includes(stepName) || stepName === 'ask_for_case_data')) {
-            functionCalls.push(step as GeminiFunctionCallStep);
+            functionCalls.push(step as LlmFunctionCallStep);
             firstPassNames.add(stepName);
             if (isSheetTool) acceptedSheetKeys.add(sheetKey);
             if (stepName !== 'ask_for_case_data') addedWorksheet += 1;
@@ -2002,7 +1912,7 @@ ${describeDependencyGraph()}`;
     if (isIamsarProfile) {
       const { splitIamsarFieldsCall, IAMSAR_SET_FIELDS_TOOL_NAME } = await import('@/lib/ai/tools/iamsarFields');
       const splitPerForm = new Map<string, Record<string, string>>();
-      const keepOriginal: GeminiFunctionCallStep[] = [];
+      const keepOriginal: LlmFunctionCallStep[] = [];
       for (const fc of functionCalls) {
         if (fc.name !== IAMSAR_SET_FIELDS_TOOL_NAME) continue;
         const parts = splitIamsarFieldsCall(fc.arguments);
@@ -2020,7 +1930,7 @@ ${describeDependencyGraph()}`;
           type: 'function_call',
           name: IAMSAR_SET_FIELDS_TOOL_NAME,
           arguments: { formId, values },
-        } as GeminiFunctionCallStep));
+        } as LlmFunctionCallStep));
         functionCalls = [...others, ...keepOriginal, ...splitCalls];
         console.info(
           `[AI chat] set_iamsar_fields dipecah/digabung per form: ${splitPerForm.size} panggilan `
@@ -2072,7 +1982,7 @@ ${describeDependencyGraph()}`;
                 type: 'function_call',
                 name: 'clarify_datum_time',
                 arguments: gate.datumTime as unknown as Record<string, unknown>,
-              } as GeminiFunctionCallStep);
+              } as LlmFunctionCallStep);
             }
             for (const fc of functionCalls) {
               if (fc.name === 'set_asw_case' && fc.arguments && typeof fc.arguments === 'object') {
@@ -2098,7 +2008,7 @@ ${describeDependencyGraph()}`;
                 type: 'function_call',
                 name: 'clarify_incident_time',
                 arguments: gate.incidentTime as unknown as Record<string, unknown>,
-              } as GeminiFunctionCallStep);
+              } as LlmFunctionCallStep);
             }
             for (const fc of functionCalls) {
               if (fc.name === 'set_aero_drift_case' && fc.arguments && typeof fc.arguments === 'object') {
@@ -2177,7 +2087,7 @@ ${describeDependencyGraph()}`;
                 formId: entry.formId,
                 values: entry.values,
               },
-            } as GeminiFunctionCallStep);
+            } as LlmFunctionCallStep);
           }
         }
         if (plan.entries.length > 0) {
@@ -2277,7 +2187,7 @@ ${describeDependencyGraph()}`;
               type: 'function_call',
               name: 'set_iamsar_asset_allocation_case',
               arguments: { ...assetCall.payload },
-            } as GeminiFunctionCallStep);
+            } as LlmFunctionCallStep);
           }
           if (assetCalls.length > 0) {
             console.info(
@@ -2338,7 +2248,7 @@ ${describeDependencyGraph()}`;
                   windSpeed: row.windSpeedKts,
                 })),
               },
-            } as GeminiFunctionCallStep);
+            } as LlmFunctionCallStep);
             console.info('[AI chat] Kasus pesawat: set_awa_case disintesis dari fakta soal (model tidak memanggil).');
           }
           // (3) Sintesis ADW bila model tidak memanggil padahal data lengkap
@@ -2379,7 +2289,7 @@ ${describeDependencyGraph()}`;
               type: 'function_call',
               name: 'set_aero_drift_case',
               arguments: aeroArgs,
-            } as GeminiFunctionCallStep);
+            } as LlmFunctionCallStep);
             console.info('[AI chat] Kasus pesawat: set_aero_drift_case disintesis dari fakta soal (model tidak memanggil).');
           }
         } else {
@@ -2412,7 +2322,7 @@ ${describeDependencyGraph()}`;
                 type: 'function_call',
                 name: 'set_lkp',
                 arguments: { lat: lkpCoord.lat, lng: lkpCoord.lng },
-              } as GeminiFunctionCallStep);
+              } as LlmFunctionCallStep);
               console.info('[AI chat] Kasus kapal: set_lkp disintesis dari fakta soal (model tidak memanggil).');
             }
           }
@@ -2549,7 +2459,7 @@ ${describeDependencyGraph()}`;
       durationMs: Date.now() - hoistedStartedAt,
     });
     return NextResponse.json({
-      text: `${usedModel !== modelChain[0] ? 'Model utama sedang sibuk; jawaban diproses dengan model cadangan.\n\n' : ''}${responseText || 'Model Gemini tidak mengembalikan teks jawaban.'}${bankSavedText}`,
+      text: `${usedModel !== modelChain[0] ? 'Model utama sedang sibuk; jawaban diproses dengan model cadangan.\n\n' : ''}${responseText || 'Model AI tidak mengembalikan teks jawaban.'}${bankSavedText}`,
       functionCalls: null,
       ...(bankFallback ? { bankFallback } : {}),
     });
@@ -2570,7 +2480,7 @@ ${describeDependencyGraph()}`;
       assistantText: '',
       durationMs: Date.now() - hoistedStartedAt,
     });
-    return NextResponse.json({ error: `Gagal menghubungi Gemini: ${message}` }, { status: 500 });
+    return NextResponse.json({ error: `Gagal menghubungi asisten AI (9router): ${message}` }, { status: 500 });
   }
 }
 

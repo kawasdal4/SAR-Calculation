@@ -1,6 +1,6 @@
 /**
  * REGRESI FASE A–H (AI SAR Copilot):
- * - Fase A: builder interaction request (type:'function' + normalisasi schema
+ * - Fase A: builder tool OpenAI (type:'function' + normalisasi schema
  *   + validator), ekstraksi JSON tahan respons non-JSON.
  * - Fase B: klasifikasi 8 status field (fieldStatus).
  * - Fase C: normalisasi PK-TAL golden (glideRatio "6:1" → 6 + raw, koordinat,
@@ -11,10 +11,10 @@
  */
 import { describe, expect, it } from 'bun:test';
 import {
-  buildInteractionRequest,
+  buildOpenAiTools,
   normalizeJsonSchemaTypes,
-  validateInteractionTools,
-} from '../src/lib/ai/geminiClient';
+  validateToolDeclarations,
+} from '../src/lib/ai/llmClient';
 import {
   extractJsonCandidate,
   normalizeCaseJson,
@@ -29,25 +29,20 @@ import { LEEWAY_OBJECT_TYPES } from '../src/lib/sar/sarCalculations';
 
 // ── Fase A: builder + validator + JSON guard ────────────────────────────────
 
-describe('Fase A — buildInteractionRequest (tools)', () => {
+describe('Fase A — buildOpenAiTools (tools)', () => {
   const APP_TOOLS = Array.from({ length: 17 }, (_, index) => ({
     name: index === 15 ? 'set_lkp' : `tool_${index}`,
     description: `Tool uji index ${index}.`,
     parameters: { type: 'OBJECT', properties: { lat: { type: 'NUMBER' } }, required: ['lat'] },
-    // TANPA type — builder wajib menambahkan type:'function'.
   }));
 
-  it('tools[15] membawa type:"function" di payload final (akar error tools[15])', () => {
-    const payload = buildInteractionRequest({
-      model: 'gemini-3.8-flash',
-      input: [{ type: 'text', text: 'uji' }],
-      tools: APP_TOOLS,
-      timeoutMs: 10,
-    });
-    const tools = payload['tools'] as Array<Record<string, unknown>>;
-    expect(tools[15]['name']).toBe('set_lkp');
-    expect(tools[15]['type']).toBe('function');
-    for (const tool of tools) expect(tool['type']).toBe('function');
+  it('setiap tool dibungkus {type:"function", function:{...}} (format OpenAI)', () => {
+    const tools = buildOpenAiTools(APP_TOOLS) as Array<{ type: string; function: { name: string; parameters: { type: string } } }>;
+    expect(tools[15].function.name).toBe('set_lkp');
+    for (const tool of tools) {
+      expect(tool.type).toBe('function');
+      expect(tool.function.parameters.type).toBe('object');
+    }
   });
 
   it('schema parameter UPPERCASE (SchemaType) dinormalisasi ke JSON Schema lowercase', () => {
@@ -62,7 +57,7 @@ describe('Fase A — buildInteractionRequest (tools)', () => {
   });
 
   it('validator menolak tool tanpa description / nama tak valid / enum kosong dengan pesan bernomor index', () => {
-    const issues = validateInteractionTools([
+    const issues = validateToolDeclarations([
       { name: 'bad name!', description: '', parameters: { type: 'object', properties: { x: { type: 'string', enum: [] } } } },
     ]);
     expect(issues.length).toBeGreaterThanOrEqual(2);
@@ -70,25 +65,10 @@ describe('Fase A — buildInteractionRequest (tools)', () => {
   });
 
   it('builder melempar Error jelas (tolak dini) untuk deklarasi cacat', () => {
-    expect(() => buildInteractionRequest({
-      model: 'm',
-      input: 'x',
-      tools: [{ name: 'dup', description: 'a', parameters: {} }, { name: 'dup', description: 'b', parameters: {} }],
-      timeoutMs: 10,
-    })).toThrow(/duplikat|tidak valid/i);
-  });
-
-  it('response_format tetap TOP-LEVEL dan tidak masuk generation_config', () => {
-    const payload = buildInteractionRequest({
-      model: 'm',
-      input: 'x',
-      responseFormat: { type: 'text', mime_type: 'application/json', schema: { type: 'object' } },
-      generationConfig: { temperature: 0.1, response_format: { type: 'text' } } as Record<string, unknown>,
-      timeoutMs: 10,
-    });
-    expect(payload['response_format']).toBeDefined();
-    const gc = payload['generation_config'] as Record<string, unknown>;
-    expect(gc['response_format']).toBeUndefined();
+    expect(() => buildOpenAiTools([
+      { name: 'dup', description: 'a', parameters: {} },
+      { name: 'dup', description: 'b', parameters: {} },
+    ])).toThrow(/duplikat|tidak valid/i);
   });
 });
 

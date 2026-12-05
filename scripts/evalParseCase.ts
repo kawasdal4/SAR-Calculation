@@ -12,12 +12,12 @@
  *    expected yang dikarang; eval ini mengukur KETEPATAN EKSTRAKSI soal.
  *
  * Pakai:
- *   GEMINI_API_KEY=... bun run eval:ai                      # PK-TAL, laporan ke console + JSON
+ *   NINEROUTER_BASE_URL=... NINEROUTER_API_KEY=... bun run eval:ai                      # PK-TAL, laporan ke console + JSON
  *   bun run eval:ai -- --fixture <path> --source <pdf>      # golden set lain
  *   bun run eval:ai -- --strict                             # exit 1 bila akurasi < min
  *   bun run eval:ai -- --min-accuracy 90
  *
- * Tanpa GEMINI_API_KEY → SKIP (exit 0, atau exit 1 bila --strict).
+ * Tanpa konfigurasi 9router → SKIP (exit 0, atau exit 1 bila --strict).
  * Laporan JSON ditulis ke tests/golden/eval-report.json (di-gitignore).
  */
 
@@ -29,7 +29,8 @@ import {
   extractJsonCandidate,
   buildCaseExtractionResult,
 } from '../src/lib/ai/parseCase';
-import { callGeminiInteraction } from '../src/lib/ai/geminiClient';
+import { callLlm } from '../src/lib/ai/llmClient';
+import { getExtractionModel, getModelFallbacks, isLlmConfigured } from '../src/lib/ai/config';
 import {
   compareGoldenCases,
   formatGoldenEvalReport,
@@ -69,10 +70,7 @@ function parseArgs(argv: string[]): Args {
 }
 
 function getApiKey(): string | null {
-  const raw = process.env.GEMINI_API_KEY;
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return isLlmConfigured() ? 'configured' : null;
 }
 
 function validationFeedback(detail: string[]): string {
@@ -83,19 +81,15 @@ function validationFeedback(detail: string[]): string {
   ].join('\n');
 }
 
-/** Model chain — identik dengan /api/ai/parse-case (config Fase 2). */
+/** Model chain — identik dengan /api/ai/parse-case. */
 function modelChain(primary: string): string[] {
-  const envFallbacks = (process.env.GEMINI_MODEL_FALLBACKS ?? '')
-    .split(',').map((s) => s.trim())
-    .filter((s) => /^[\w.\-]+$/.test(s) && s.length <= 64 && s !== primary);
-  const defaults = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'].filter((m) => m !== primary);
-  return [primary, ...(envFallbacks.length > 0 ? envFallbacks : defaults)];
+  return [primary, ...getModelFallbacks(primary)];
 }
 
 async function runExtraction(apiKey: string, input: Array<Record<string, string>>) {
-  const primaryModel = sanitizeEnv(process.env.GEMINI_MODEL_EXTRACTION) ?? sanitizeEnv(process.env.GEMINI_MODEL) ?? 'gemini-3.8-flash';
+  const primaryModel = getExtractionModel();
   const chain = modelChain(primaryModel);
-  const responseFormat = { type: 'text', mime_type: 'application/json', schema: CASE_EXTRACTION_JSON_SCHEMA };
+  const responseFormat = { type: 'json', schema: CASE_EXTRACTION_JSON_SCHEMA };
   let lastError = 'Ekstraksi gagal.';
   let totalAttempts = 0;
 
@@ -105,21 +99,17 @@ async function runExtraction(apiKey: string, input: Array<Record<string, string>
     for (let attempt = 0; attempt <= MAX_VALIDATION_RETRIES; attempt += 1) {
       if (totalAttempts >= MAX_TOTAL_ATTEMPTS) break;
       totalAttempts += 1;
-      const result = await callGeminiInteraction({
+      const result = await callLlm({
         model,
         input: feedback ? [...input, { type: 'text', text: feedback }] : input,
         systemInstruction: EXTRACTION_SYSTEM_INSTRUCTION,
-        generationConfig: {
-          temperature: 0.1,
-          max_output_tokens: 32768,
-          response_format: responseFormat,
-          ...(model === 'gemini-3.8-flash' ? { thinking_level: 'low' } : {}),
-        },
+        responseFormat,
+        generationConfig: { temperature: 0.1, max_output_tokens: 32768 },
         store: false,
         timeoutMs: REQUEST_TIMEOUT_MS,
       });
       if (!result.ok) {
-        lastError = result.errorMessage || `Gemini API HTTP ${result.status}`;
+        lastError = result.errorMessage || `9router HTTP ${result.status}`;
         console.warn(`[eval:ai] Panggilan gagal (model=${model}, attempt=${attempt + 1}): ${lastError.slice(0, 200)}`);
         break;
       }
@@ -152,8 +142,7 @@ async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
   const apiKey = getApiKey();
   if (!apiKey) {
-    console.log('SKIP: GEMINI_API_KEY belum diset di environment.');
-    console.log('Atur dulu:  export GEMINI_API_KEY=...  lalu jalankan ulang  bun run eval:ai');
+    console.log('SKIP: NINEROUTER_BASE_URL / NINEROUTER_API_KEY belum diset di environment.');
     return args.strict ? 1 : 0;
   }
 
@@ -169,7 +158,7 @@ async function main(): Promise<number> {
 
   console.log(`Fixture : ${args.fixture}`);
   console.log(`Sumber  : ${args.source}`);
-  console.log('Menjalankan parse_case (Interactions API, store:false)…');
+  console.log('Menjalankan parse_case (9router)…');
   const started = Date.now();
   const extraction = await runExtraction(apiKey, input);
   const durationMs = Date.now() - started;

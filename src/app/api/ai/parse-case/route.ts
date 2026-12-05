@@ -3,18 +3,16 @@
  * Terapkan → Hitung → Review" untuk soal kasus SAR.
  *
  * DESAIN (rencana Fase 0 §5 Fase 3 + keputusan implementasi):
- * - SATU panggilan LLM TANPA tools; keluaran dipaksa JSON via `response_format`
- *   TOP-LEVEL request Interactions API (sejajar model/input/generation_config —
- *   BUKAN di dalam generation_config, dan BUKAN responseMimeType/responseSchema
- *   gaya GenerateContent) + schema dari `sarCaseSchema` (temperature 0.1).
+ * - SATU panggilan LLM (9router, OpenAI-compatible) TANPA tools; keluaran
+ *   diminta JSON (response_format json_object + JSON Schema `sarCaseSchema`
+ *   di instruksi sistem), temperature 0.1.
  * - Revalidasi ZOD (`sarCaseSchema.safeParse`) SETIAP respons; bila tidak
  *   valid → kirim ulang PESAN ERROR VALIDASI ke model (maks 2 retry per
  *   model) sehingga model memperbaiki JSON-nya sendiri, bukan diubah diam-diam.
- * - API key server-only (keputusan no.1); model dari
- *   GEMINI_MODEL_EXTRACTION → GEMINI_MODEL → default gemini-3.8-flash
- *   (keputusan no.2) + fallback chain (getModelFallbacks).
- * - PDF/gambar: inline part (soal umumnya kecil; Files API untuk >20MB
- *   tidak perlu — client sudah membatasi 20MB).
+ * - Base URL & API key 9router server-only; model dari LLM_MODEL_EXTRACTION
+ *   → NINEROUTER_MODEL → default "Narasi" (+ LLM_MODEL_FALLBACKS opsional).
+ * - PDF dikonversi ke teks server-side (unpdf) sebelum dikirim; gambar
+ *   dikirim sebagai image_url (butuh model yang mendukung vision).
  * - store:false (stateless) — privasi soal ujian (catatan Fase 0 §6.4).
  * - Audit: AiSessionLog best-effort (keputusan no.4 & 9) — metadata saja,
  *   tanpa isi prompt dan tanpa secret.
@@ -25,8 +23,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getGeminiApiKey, missingApiKeyMessage, getExtractionModel, getModelFallbacks, getThinkingLevel } from '@/lib/ai/config';
-import { callGeminiInteraction } from '@/lib/ai/geminiClient';
+import { isLlmConfigured, missingLlmConfigMessage, getExtractionModel, getModelFallbacks } from '@/lib/ai/config';
+import { callLlm } from '@/lib/ai/llmClient';
 import { processUploadedFile } from '@/lib/sar/fileExtractor';
 import {
   CASE_EXTRACTION_JSON_SCHEMA,
@@ -106,9 +104,8 @@ export async function POST(req: NextRequest) {
   if (!getSession(req)) return unauthorized();
   const startedAt = Date.now();
   try {
-    const apiKey = getGeminiApiKey();
-    if (!apiKey) {
-      return NextResponse.json({ error: missingApiKeyMessage() }, { status: 503 });
+    if (!isLlmConfigured()) {
+      return NextResponse.json({ error: missingLlmConfigMessage() }, { status: 503 });
     }
 
     const body = await req.json().catch(() => null) as {
@@ -196,19 +193,15 @@ export async function POST(req: NextRequest) {
       attemptLoop: for (let attempt = 0; attempt <= MAX_VALIDATION_RETRIES; attempt += 1) {
         if (totalAttempts >= MAX_TOTAL_ATTEMPTS) break;
         totalAttempts += 1;
-        const result = await callGeminiInteraction({
+        const result = await callLlm({
           model,
           input: feedback ? [...input, { type: 'text', text: feedback }] : input,
           systemInstruction: EXTRACTION_SYSTEM_INSTRUCTION,
-          // Structured output TOP-LEVEL Interactions API — sejajar model/input/
-          // generation_config. Bukan di dalam generation_config (→ HTTP 400
-          // "Unknown parameter 'response_format' at 'generation_config'") dan
-          // bukan responseMimeType/responseSchema gaya GenerateContent.
+          // Keluaran JSON: schema disertakan di instruksi sistem + response_format json_object.
           responseFormat,
           generationConfig: {
             temperature: 0.1,
             max_output_tokens: 32768,
-            ...(getThinkingLevel(model) ? { thinking_level: getThinkingLevel(model) } : {}),
           },
           store: false,
           timeoutMs: REQUEST_TIMEOUT_MS,
@@ -216,9 +209,9 @@ export async function POST(req: NextRequest) {
         if (!result.ok) {
           // Timeout/error API: model ini bermasalah → coba model berikutnya.
           if (result.errorName === 'TimeoutError' || result.errorName === 'AbortError') {
-            lastError = `Gemini ${model} tidak merespons dalam ${Math.round(REQUEST_TIMEOUT_MS / 1000)} detik.`;
+            lastError = `9router (${model}) tidak merespons dalam ${Math.round(REQUEST_TIMEOUT_MS / 1000)} detik.`;
           } else {
-            lastError = result.errorMessage || `Gemini API mengembalikan HTTP ${result.status}`;
+            lastError = result.errorMessage || `9router mengembalikan HTTP ${result.status}`;
           }
           console.warn(`[parse-case] Panggilan gagal (model=${model}, attempt=${attempt + 1}): ${lastError.slice(0, 200)}`);
           // HTTP 400 = struktur request salah (parameter tidak dikenal, schema
@@ -342,6 +335,9 @@ export async function POST(req: NextRequest) {
     }, { status: 502 });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
+    if (error instanceof Error && error.name === 'LlmConfigMissingError') {
+      return NextResponse.json({ error: message }, { status: 503 });
+    }
     console.error('[parse-case] Fatal:', message);
     await logParseCaseTurn({
       sessionId: null, caseId: null, model: null, status: 'error',

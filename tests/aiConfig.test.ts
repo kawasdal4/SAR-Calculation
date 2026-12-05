@@ -1,132 +1,226 @@
 /**
- * Test konfigurasi & client Gemini (Fase 2 AI Copilot).
- * Keputusan yang diuji:
- * - no.1: API key hanya dari env server-side; tidak ada di log/pesan error.
- * - no.2: model default gemini-3.8-flash; gemini-4-hydrogen bukan default;
- *   overridable via env; fallback divalidasi karakter aman.
+ * Test konfigurasi & client LLM 9router (OpenAI-compatible).
+ * - Base URL & API key hanya dari env server-side; tidak bocor di pesan error.
+ * - Model default "Narasi"; overridable via env; nama model divalidasi.
+ * - Panggilan /chat/completions: konversi tool, function_call, JSON, chaining.
  * Jalankan: bun test tests/aiConfig.test.ts
  */
 import { describe, expect, it, afterEach } from 'bun:test';
 import {
-  getGeminiApiKey,
-  missingApiKeyMessage,
+  getLlmApiKey,
+  getLlmBaseUrl,
+  isLlmConfigured,
+  isLoopbackBaseUrl,
+  missingLlmConfigMessage,
   getAgentModel,
   getExtractionModel,
+  getNarrativeModel,
   getModelFallbacks,
-  getThinkingLevel,
-  GEMINI_DEFAULT_MODEL,
+  LLM_DEFAULT_MODEL,
 } from '../src/lib/ai/config';
 import {
-  GeminiApiKeyMissingError,
-  getGeminiClient,
+  LlmConfigMissingError,
+  callLlm,
   isInteractionExpiredError,
-} from '../src/lib/ai/geminiClient';
+} from '../src/lib/ai/llmClient';
 
-const ENV_KEYS = ['GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_MODEL_AGENT', 'GEMINI_MODEL_EXTRACTION', 'GEMINI_MODEL_FALLBACKS'] as const;
+const ENV_KEYS = [
+  'NINEROUTER_BASE_URL', 'NINEROUTER_API_KEY', 'NINEROUTER_MODEL', 'LLM_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL',
+  'LLM_MODEL_AGENT', 'LLM_MODEL_EXTRACTION', 'LLM_MODEL_NARRATIVE', 'LLM_MODEL_FALLBACKS', 'OPENAI_BASE_URL', 'OPENAI_API_KEY',
+  'NINE_ROUTER_BASE_URL', 'NINE_ROUTER_API_KEY', 'NINE_ROUTER_MODEL', 'NINEROUTER_URL', 'NINEROUTER_KEY', 'OPENAI_MODEL', 'VERCEL',
+] as const;
 const savedEnv: Record<string, string | undefined> = {};
 for (const key of ENV_KEYS) savedEnv[key] = process.env[key];
+const clearEnv = () => { for (const key of ENV_KEYS) delete process.env[key]; };
+const realFetch = globalThis.fetch;
 afterEach(() => {
   for (const key of ENV_KEYS) {
     if (savedEnv[key] === undefined) delete process.env[key];
     else process.env[key] = savedEnv[key];
   }
+  globalThis.fetch = realFetch;
 });
 
-describe('Konfigurasi API key (keputusan no.1)', () => {
-  it('key kosong/tidak ada → null + pesan jelas menyebut GEMINI_API_KEY', () => {
-    delete process.env.GEMINI_API_KEY;
-    expect(getGeminiApiKey()).toBeNull();
-    expect(missingApiKeyMessage()).toContain('GEMINI_API_KEY');
-    process.env.GEMINI_API_KEY = '   ';
-    expect(getGeminiApiKey()).toBeNull();
+describe('Konfigurasi koneksi 9router', () => {
+  it('env kosong → tidak terkonfigurasi + pesan menyebut NINEROUTER_*', () => {
+    clearEnv();
+    expect(getLlmBaseUrl()).toBeNull();
+    expect(getLlmApiKey()).toBeNull();
+    expect(isLlmConfigured()).toBe(false);
+    expect(missingLlmConfigMessage()).toContain('NINEROUTER_BASE_URL');
   });
 
-  it('key terisi → dikembalikan apa adanya (trim)', () => {
-    process.env.GEMINI_API_KEY = ' test-key-123 ';
-    expect(getGeminiApiKey()).toBe('test-key-123');
+  it('base URL di-trim & tanpa garis miring akhir; alias LLM_* diterima', () => {
+    clearEnv();
+    process.env.LLM_BASE_URL = ' http://10.0.0.1:20128/v1/ ';
+    process.env.LLM_API_KEY = ' kunci-uji ';
+    expect(getLlmBaseUrl()).toBe('http://10.0.0.1:20128/v1');
+    expect(getLlmApiKey()).toBe('kunci-uji');
+    expect(isLlmConfigured()).toBe(true);
   });
 
-  it('getGeminiClient tanpa key melempar GeminiApiKeyMissingError (bukan isi key)', () => {
-    delete process.env.GEMINI_API_KEY;
+  it('deteksi localhost (tak terjangkau dari Vercel)', () => {
+    expect(isLoopbackBaseUrl('http://localhost:20128/v1')).toBe(true);
+    expect(isLoopbackBaseUrl('http://127.0.0.1:20128/v1')).toBe(true);
+    expect(isLoopbackBaseUrl('http://10.0.0.1:20128/v1')).toBe(false);
+  });
+
+  it('callLlm tanpa konfigurasi melempar LlmConfigMissingError', async () => {
+    clearEnv();
     let thrown: unknown = null;
     try {
-      getGeminiClient();
+      await callLlm({ model: 'Narasi', input: 'halo', timeoutMs: 1000 });
     } catch (err) {
       thrown = err;
     }
-    expect(thrown).toBeInstanceOf(GeminiApiKeyMissingError);
-    const message = thrown instanceof Error ? thrown.message : '';
-    expect(message).toContain('GEMINI_API_KEY');
-    // Tidak ada key yang bocor di pesan error.
-    expect(message.toLowerCase()).not.toContain('aiza');
+    expect(thrown).toBeInstanceOf(LlmConfigMissingError);
+  });
+
+  it('di Vercel, base URL localhost ditolak dengan pesan jelas', async () => {
+    clearEnv();
+    process.env.NINEROUTER_BASE_URL = 'http://localhost:20128/v1';
+    process.env.NINEROUTER_API_KEY = 'kunci-uji';
+    process.env.VERCEL = '1';
+    let thrown: unknown = null;
+    try {
+      await callLlm({ model: 'Narasi', input: 'halo', timeoutMs: 1000 });
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(LlmConfigMissingError);
+    expect((thrown as Error).message).toContain('localhost');
   });
 });
 
-describe('Konfigurasi model (keputusan no.2)', () => {
-  it('default = gemini-3.8-flash untuk agent & ekstraksi', () => {
-    delete process.env.GEMINI_MODEL;
-    delete process.env.GEMINI_MODEL_AGENT;
-    delete process.env.GEMINI_MODEL_EXTRACTION;
-    expect(GEMINI_DEFAULT_MODEL).toBe('gemini-3.8-flash');
-    expect(getAgentModel()).toBe('gemini-3.8-flash');
-    expect(getExtractionModel()).toBe('gemini-3.8-flash');
+describe('Konfigurasi model', () => {
+  it('default = "Narasi" untuk agent, ekstraksi, dan narasi', () => {
+    clearEnv();
+    expect(LLM_DEFAULT_MODEL).toBe('Narasi');
+    expect(getAgentModel()).toBe('Narasi');
+    expect(getExtractionModel()).toBe('Narasi');
+    expect(getNarrativeModel()).toBe('Narasi');
   });
 
-  it('env GEMINI_MODEL mengoverride keduanya', () => {
-    process.env.GEMINI_MODEL = 'gemini-3.1-flash-lite';
-    expect(getAgentModel()).toBe('gemini-3.1-flash-lite');
-    expect(getExtractionModel()).toBe('gemini-3.1-flash-lite');
+  it('NINEROUTER_MODEL mengoverride semua; override spesifik menang', () => {
+    clearEnv();
+    process.env.NINEROUTER_MODEL = 'combo-utama';
+    expect(getAgentModel()).toBe('combo-utama');
+    process.env.LLM_MODEL_EXTRACTION = 'combo-ekstraksi';
+    expect(getExtractionModel()).toBe('combo-ekstraksi');
+    expect(getNarrativeModel()).toBe('combo-utama');
   });
 
-  it('override spesifik menang di atas GEMINI_MODEL', () => {
-    process.env.GEMINI_MODEL = 'gemini-3.8-flash';
-    process.env.GEMINI_MODEL_AGENT = 'gemini-3.6-flash';
-    process.env.GEMINI_MODEL_EXTRACTION = 'gemini-3.5-flash-lite';
-    expect(getAgentModel()).toBe('gemini-3.6-flash');
-    expect(getExtractionModel()).toBe('gemini-3.5-flash-lite');
+  it('nama model tidak aman ditolak (kembali ke default)', () => {
+    clearEnv();
+    process.env.NINEROUTER_MODEL = 'Narasi; rm -rf /';
+    expect(getAgentModel()).toBe('Narasi');
   });
 
-  it('nama model dari env divalidasi (karakter aman, tidak boleh injection)', () => {
-    process.env.GEMINI_MODEL = 'gemini-3.8-flash; rm -rf /';
-    expect(getAgentModel()).toBe('gemini-3.8-flash'); // fallback ke default
-    process.env.GEMINI_MODEL = 'gemini-4-hydrogen';
-    expect(getAgentModel()).toBe('gemini-4-hydrogen'); // opsi sah bila diatur eksplisit
-  });
-
-  it('fallback default TIDAK memuat gemini-4-* (bukan default)', () => {
-    delete process.env.GEMINI_MODEL_FALLBACKS;
-    const fallbacks = getModelFallbacks('gemini-3.8-flash');
-    expect(fallbacks).not.toContain('gemini-4-hydrogen');
-    expect(fallbacks).not.toContain('gemini-3.8-flash');
-    expect(fallbacks.every((name) => /^[\w.\-]+$/.test(name))).toBe(true);
-  });
-
-  it('fallback dari env tervalidasi & primary tidak duplikat', () => {
-    process.env.GEMINI_MODEL_FALLBACKS = 'gemini-4-hydrogen, gemini-3.5-flash-lite, bad name!, gemini-3.8-flash';
-    const fallbacks = getModelFallbacks('gemini-3.8-flash');
-    expect(fallbacks).toContain('gemini-4-hydrogen'); // opsi user
-    expect(fallbacks).toContain('gemini-3.5-flash-lite');
-    expect(fallbacks).not.toContain('bad name!');
-    expect(fallbacks).not.toContain('gemini-3.8-flash'); // primary tak diulang
-  });
-
-  it('thinking level: lite=minimal, 3.8-flash=low, model tak dikenal=undefined', () => {
-    expect(getThinkingLevel('gemini-3.5-flash-lite')).toBe('minimal');
-    expect(getThinkingLevel('gemini-3.8-flash')).toBe('low');
-    expect(getThinkingLevel('gemini-9.9-unknown')).toBeUndefined();
+  it('tanpa LLM_MODEL_FALLBACKS → tidak ada fallback; env tervalidasi', () => {
+    clearEnv();
+    expect(getModelFallbacks('Narasi')).toEqual([]);
+    process.env.LLM_MODEL_FALLBACKS = 'cadangan-1, bad name!, Narasi';
+    expect(getModelFallbacks('Narasi')).toEqual(['cadangan-1']);
   });
 });
 
-describe('Deteksi interaction ID kedaluwarsa (keputusan no.4)', () => {
-  it('HTTP 404 → expired; pesan expired/not found → expired', () => {
+describe('callLlm — /chat/completions', () => {
+  const setup = () => {
+    clearEnv();
+    process.env.NINEROUTER_BASE_URL = 'http://10.0.0.1:20128/v1';
+    process.env.NINEROUTER_API_KEY = 'sk-rahasia-uji-123456';
+  };
+
+  it('mengirim tool format OpenAI + tool_choice required, mem-parse function_call', async () => {
+    setup();
+    let sentUrl = '';
+    let sentBody: Record<string, unknown> = {};
+    let sentAuth = '';
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      sentUrl = url;
+      sentBody = JSON.parse(String(init.body));
+      sentAuth = String((init.headers as Record<string, string>)['Authorization']);
+      return new Response(JSON.stringify({
+        model: 'Narasi',
+        choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'set_lkp', arguments: '{"lat":-6.1}' } }] } }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const result = await callLlm({
+      model: 'Narasi',
+      input: [{ type: 'text', text: 'isi lkp' }],
+      systemInstruction: 'sistem',
+      tools: [{ type: 'function', name: 'set_lkp', description: 'Set LKP', parameters: { type: 'OBJECT', properties: { lat: { type: 'NUMBER' } } } }],
+      generationConfig: { tool_choice: 'any', max_output_tokens: 100 },
+      timeoutMs: 5000,
+    });
+    expect(sentUrl).toBe('http://10.0.0.1:20128/v1/chat/completions');
+    expect(sentAuth).toBe('Bearer sk-rahasia-uji-123456');
+    expect(sentBody['tool_choice']).toBe('required');
+    expect(sentBody['max_tokens']).toBe(100);
+    const tools = sentBody['tools'] as Array<{ type: string; function: { name: string; parameters: { type: string } } }>;
+    expect(tools[0].type).toBe('function');
+    expect(tools[0].function.parameters.type).toBe('object');
+    expect(result.ok).toBe(true);
+    expect(result.steps[0]).toMatchObject({ type: 'function_call', name: 'set_lkp', arguments: { lat: -6.1 }, call_id: 'c1' });
+    expect(result.usage?.totalTokens).toBe(15);
+    expect(result.interactionId).toBeString();
+
+    // Putaran lanjutan: function_result → pesan role tool dengan riwayat tersimpan.
+    let secondBody: Record<string, unknown> = {};
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      secondBody = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '<think>x</think>Selesai.' } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const cont = await callLlm({
+      model: 'Narasi',
+      input: [{ type: 'function_result', name: 'set_lkp', call_id: 'c1', result: [{ type: 'text', text: '{"ok":true}' }] }],
+      previousInteractionId: result.interactionId ?? undefined,
+      timeoutMs: 5000,
+    });
+    const messages = secondBody['messages'] as Array<{ role: string; tool_call_id?: string }>;
+    expect(messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
+    expect(messages[3].tool_call_id).toBe('c1');
+    expect(cont.text).toBe('Selesai.');
+  });
+
+  it('ID percakapan tak dikenal → 404 (pemicu rebuild konteks)', async () => {
+    setup();
+    const result = await callLlm({ model: 'Narasi', input: 'x', previousInteractionId: 'ix_tidak-ada', timeoutMs: 1000 });
+    expect(result.ok).toBe(false);
+    expect(isInteractionExpiredError(result.status, result.errorMessage ?? '')).toBe(true);
+  });
+
+  it('error HTTP → hasil terstruktur tanpa membocorkan API key', async () => {
+    setup();
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: { message: 'invalid key sk-rahasia-uji-123456' } }), { status: 401 })) as unknown as typeof fetch;
+    const result = await callLlm({ model: 'Narasi', input: 'x', timeoutMs: 1000 });
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe(401);
+    expect(result.errorMessage).not.toContain('sk-rahasia-uji-123456');
+  });
+
+  it('responseFormat → response_format json_object + schema di prompt sistem', async () => {
+    setup();
+    let body: Record<string, unknown> = {};
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"a":1}' } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const result = await callLlm({ model: 'Narasi', input: 'x', responseFormat: { type: 'json', schema: { type: 'object', properties: { a: { type: 'number' } } } }, timeoutMs: 1000 });
+    expect(body['response_format']).toEqual({ type: 'json_object' });
+    const system = (body['messages'] as Array<{ role: string; content: string }>)[0];
+    expect(system.role).toBe('system');
+    expect(system.content).toContain('JSON Schema');
+    expect(result.text).toBe('{"a":1}');
+  });
+});
+
+describe('Deteksi ID percakapan kedaluwarsa', () => {
+  it('HTTP 404 / pesan not found → expired; error lain tidak', () => {
     expect(isInteractionExpiredError(404, '')).toBe(true);
     expect(isInteractionExpiredError(400, 'Interaction abc123 not found or expired')).toBe(true);
-    expect(isInteractionExpiredError(400, 'Interaction expired')).toBe(true);
-  });
-
-  it('error lain tidak dianggap expired', () => {
-    expect(isInteractionExpiredError(429, 'Resource exhausted, please retry in 30s')).toBe(false);
+    expect(isInteractionExpiredError(429, 'rate limited')).toBe(false);
     expect(isInteractionExpiredError(500, 'Internal error')).toBe(false);
-    expect(isInteractionExpiredError(400, 'Model gemini-3.8-flash not found')).toBe(false);
   });
 });

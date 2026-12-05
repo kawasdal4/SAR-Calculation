@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import ZAI from 'z-ai-web-dev-sdk';
 import { db } from '@/lib/db';
-import { getGeminiApiKey, missingApiKeyMessage, getExtractionModel, getModelFallbacks, getThinkingLevel } from '@/lib/ai/config';
-import { callGeminiInteraction } from '@/lib/ai/geminiClient';
+import { isLlmConfigured, missingLlmConfigMessage, getExtractionModel, getModelFallbacks } from '@/lib/ai/config';
+import { callLlm } from '@/lib/ai/llmClient';
 import {
   type DataBankField,
   CASE_FACT_MAP,
@@ -55,38 +54,27 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// Fase 2 (keputusan no.1 & 2): model ekstraksi dari env (default gemini-3.8-flash);
-// fallback hanya bila env GEMINI_MODEL_FALLBACKS mengaturnya. Key dari env server-side.
-function geminiModelChain(): string[] {
+/** Analisis Soal Kasus via 9router (model ekstraksi dari env). */
+async function llmExtract(prompt: string): Promise<string> {
   const primary = getExtractionModel();
-  return [primary, ...getModelFallbacks(primary).slice(0, 2)];
-}
-
-/** Analisis via Gemini Interactions API memakai key server (env GEMINI_API_KEY). */
-async function geminiExtract(prompt: string): Promise<string> {
   let lastError: Error | undefined;
-  for (const model of geminiModelChain()) {
-    try {
-      const callResult = await callGeminiInteraction({
-        model,
-        input: [{ type: 'text', text: prompt }],
-        systemInstruction: ANALYSIS_SYSTEM_PROMPT,
-        generationConfig: { max_output_tokens: 8192, ...(getThinkingLevel(model) ? { thinking_level: getThinkingLevel(model) } : {}) },
-        store: false,
-        timeoutMs: 120_000,
-      });
-      if (callResult.ok) {
-        if (callResult.text.trim()) return callResult.text;
-        lastError = new Error('Gemini mengembalikan teks kosong.');
-      } else {
-        lastError = new Error(callResult.errorMessage || `Gemini HTTP ${callResult.status}`);
-        if (callResult.status !== 429 && callResult.status < 500) throw lastError;
-      }
-    } catch (e) {
-      lastError = e instanceof Error ? e : new Error('Koneksi Gemini gagal.');
+  for (const model of [primary, ...getModelFallbacks(primary).slice(0, 2)]) {
+    const callResult = await callLlm({
+      model,
+      input: [{ type: 'text', text: prompt }],
+      systemInstruction: ANALYSIS_SYSTEM_PROMPT,
+      generationConfig: { temperature: 0.1, max_output_tokens: 8192 },
+      responseFormat: { type: 'json' },
+      timeoutMs: 55_000,
+    });
+    if (callResult.ok) {
+      if (callResult.text.trim()) return callResult.text;
+      lastError = new Error('9router mengembalikan teks kosong.');
+    } else {
+      lastError = new Error(callResult.errorMessage || `9router HTTP ${callResult.status}`);
     }
   }
-  throw lastError ?? new Error('Gemini tidak merespons.');
+  throw lastError ?? new Error('9router tidak merespons.');
 }
 
 /** POST /api/data-bank — analisis Soal Kasus dengan AI lalu simpan sebagai Bank Data. */
@@ -103,30 +91,10 @@ export async function POST(req: NextRequest) {
     }
     const caseId: string | null = body.caseId ?? null;
     const bankId: string | null = body.bankId ?? null; // re-analisis bank yang sama
-    // Fase 2 (keputusan no.1): key dari client DIABAIKAN — hanya env server-side.
-    const hasServerKey = getGeminiApiKey() !== null;
-
-    let content = '';
-    try {
-      const zai = await ZAI.create();
-      const completion = await zai.chat.completions.create({
-        messages: [
-          { role: 'assistant', content: ANALYSIS_SYSTEM_PROMPT },
-          { role: 'user', content: buildExtractionPrompt(rawText) },
-        ],
-        thinking: { type: 'disabled' },
-      });
-      content = completion.choices[0]?.message?.content ?? '';
-    } catch (zaiErr) {
-      // SDK sandbox tidak tersedia (mis. deployment Vercel) → Gemini dengan key server.
-      if (!hasServerKey) {
-        return NextResponse.json({
-          error: missingApiKeyMessage(),
-        }, { status: 503 });
-      }
-      console.warn('[data-bank] SDK sandbox gagal, memakai Gemini (key server):', (zaiErr as Error).message);
-      content = await geminiExtract(buildExtractionPrompt(rawText));
+    if (!isLlmConfigured()) {
+      return NextResponse.json({ error: missingLlmConfigMessage() }, { status: 503 });
     }
+    const content = await llmExtract(buildExtractionPrompt(rawText));
     const parsed = extractJsonObject(content);
     if (!parsed) {
       return NextResponse.json(

@@ -1358,7 +1358,7 @@ export default function AIChatPanel({
             }
             // Jeda berhitung mundur; catatan tampil di indikator loading.
             for (let remainS = 20; remainS > 0; remainS -= 1) {
-              setAutoRetryNote(`Gemini sedang sibuk — mencoba ulang otomatis dalam ${remainS} detik (percobaan ${chatAttempt + 1}/${MAX_CHAT_ATTEMPTS})…`);
+              setAutoRetryNote(`Asisten AI sedang sibuk — mencoba ulang otomatis dalam ${remainS} detik (percobaan ${chatAttempt + 1}/${MAX_CHAT_ATTEMPTS})…`);
               await new Promise((resolve) => setTimeout(resolve, 1000));
             }
             setAutoRetryNote(null);
@@ -2156,7 +2156,7 @@ export default function AIChatPanel({
                 <p className="text-[10px] text-emerald-100">
                   {profileId === 'iamsar'
                     ? 'Profil IAMSAR: analisis metode IAMSAR — form App. K/L/M diisi manual'
-                    : 'Multimodal: PDF • Office • Gambar • Gemini AI'}
+                    : 'Multimodal: PDF • Office • Gambar • AI 9router'}
                 </p>
               </div>
             </div>
@@ -2202,8 +2202,8 @@ export default function AIChatPanel({
             <div className="p-3 bg-slate-50 border-b border-slate-200 space-y-1.5 shrink-0">
               <label className="text-xs font-bold text-slate-700 block">Koneksi AI</label>
               <p className="text-[10px] text-slate-500">
-                Gemini dipanggil lewat server aplikasi dengan API key yang dikonfigurasi admin
-                (environment variable <span className="font-mono">GEMINI_API_KEY</span>). Anda tidak perlu
+                Model AI (9router) dipanggil lewat server aplikasi dengan API key yang dikonfigurasi admin
+                (environment variable <span className="font-mono">NINEROUTER_API_KEY</span>). Anda tidak perlu
                 memasukkan atau menyimpan API key di browser.
               </p>
               {sessionId && (
