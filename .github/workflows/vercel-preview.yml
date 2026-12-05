@@ -1,6 +1,8 @@
-# Auto deploy ke Vercel pada setiap push ke GitHub (semua branch).
-# - Push (branch apa pun, termasuk main)  -> PREVIEW deployment (bukan production).
-# - Manual (tab Actions -> Run workflow)  -> pilih target preview/production.
+# Deploy MANUAL ke Vercel (tab Actions -> Run workflow -> pilih preview/production).
+#
+# Deploy otomatis TIDAK lewat workflow ini: push ke `main` sudah otomatis
+# di-deploy ke PRODUCTION oleh integrasi Git Vercel. Pemicu `push` dihapus agar
+# setiap push tidak menghasilkan deployment ganda (1 production + 1 preview).
 #
 # Catatan: author commit deploy ditulis ulang di CI ke email anggota team
 # Vercel (arie.reksa07@gmail.com) agar lolos proteksi TEAM_ACCESS_REQUIRED.
@@ -9,7 +11,6 @@
 name: Vercel Deploy
 
 on:
-  push:
   workflow_dispatch:
     inputs:
       target:
