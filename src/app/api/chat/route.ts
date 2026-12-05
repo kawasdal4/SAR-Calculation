@@ -866,12 +866,18 @@ const LLM_MODELS: readonly string[] = [LLM_PRIMARY_MODEL, ...getModelFallbacks(L
 // 2 retry per model (total 3 percobaan) untuk error transien (429/5xx);
 // percobaan berhenti sendiri saat anggaran waktu menipis.
 const MAX_RETRIES_PER_MODEL = 2;
+// BATAS KERAS: function Vercel dimatikan pada maxDuration = 60 detik (nilai
+// >60 membuat deploy gagal di plan ini). Semua anggaran waktu LLM harus muat
+// di dalamnya agar pengguna mendapat pesan error yang jelas, bukan 504.
 // Timeout per percobaan. Override lewat env LLM_REQUEST_TIMEOUT_MS (min 10s).
 const envTimeoutMs = Number(process.env.LLM_REQUEST_TIMEOUT_MS);
-const LLM_REQUEST_TIMEOUT_MS = Number.isFinite(envTimeoutMs) && envTimeoutMs >= 10_000 ? envTimeoutMs : 120_000;
-// Anggaran waktu total semua percobaan. Override: env LLM_TOTAL_BUDGET_MS (min 15s).
+const LLM_REQUEST_TIMEOUT_MS = Number.isFinite(envTimeoutMs) && envTimeoutMs >= 10_000 ? envTimeoutMs : 45_000;
+// Anggaran waktu total semua panggilan LLM satu permintaan (≤ 52s agar sisa
+// waktu cukup untuk menyusun respons). Override: env LLM_TOTAL_BUDGET_MS.
 const envBudgetMs = Number(process.env.LLM_TOTAL_BUDGET_MS);
-const LLM_TOTAL_BUDGET_MS = Number.isFinite(envBudgetMs) && envBudgetMs >= 15_000 ? envBudgetMs : 260_000;
+const LLM_TOTAL_BUDGET_MS = Math.min(52_000, Number.isFinite(envBudgetMs) && envBudgetMs >= 15_000 ? envBudgetMs : 52_000);
+/** Suhu chat agent: rendah agar pemanggilan tool & angka konsisten. */
+const CHAT_TEMPERATURE = 0.3;
 const WORKSHEET_TOOL_NAMES = ['set_asw_case', 'set_awa_case', 'set_aero_drift_case', 'set_lkp', 'set_datum_case', 'set_ws2_case', 'set_ws3_case', 'set_ws4_case', 'set_ws8_case', 'set_asset_allocation_case', 'set_search_pattern_case', 'set_intercept_case', 'set_fields', 'ask_for_case_data'];
 
 /**
@@ -903,9 +909,9 @@ async function runForcedWorksheetRetry(
     // Timeout dinamis: jangan mulai percobaan yang bisa berjalan melewati
     // anggaran total (Vercel mematikan function pada 300s).
     const attemptTimeoutMs = deadlineMs
-      ? Math.min(LLM_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 5_000)
+      ? Math.min(LLM_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 3_000)
       : LLM_REQUEST_TIMEOUT_MS;
-    if (attemptTimeoutMs < 20_000) {
+    if (attemptTimeoutMs < 10_000) {
       console.warn(`[AI chat] Forced worksheet retry dihentikan: anggaran waktu hampir habis (model berikutnya=${model}).`);
       break;
     }
@@ -917,6 +923,7 @@ async function runForcedWorksheetRetry(
         systemInstruction: systemPrompt,
         generationConfig: {
           max_output_tokens: 32768,
+          temperature: CHAT_TEMPERATURE,
           // Paksa function call dengan bentuk TERDOKUMENTASI Interactions API:
           // string "any". Pembatasan tool dilakukan lewat array tools di bawah
           // (bentuk lama { allowed_tools: { mode, tools } } hanya terdokumentasi
@@ -979,9 +986,9 @@ async function runChainCompletionPass(
     // anggaran total (Vercel mematikan function pada 300s) — lebih baik kembali
     // dengan hasil parsial daripada function-nya dimatikan platform.
     const attemptTimeoutMs = deadlineMs
-      ? Math.min(LLM_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 5_000)
+      ? Math.min(LLM_REQUEST_TIMEOUT_MS, deadlineMs - Date.now() - 3_000)
       : LLM_REQUEST_TIMEOUT_MS;
-    if (attemptTimeoutMs < 20_000) {
+    if (attemptTimeoutMs < 10_000) {
       console.warn(`[AI chat] Chain completion dihentikan: anggaran waktu hampir habis (sisa=${deadlineMs ? Math.round((deadlineMs - Date.now()) / 1000) : '?'}s, model berikutnya=${model}).`);
       break;
     }
@@ -993,6 +1000,7 @@ async function runChainCompletionPass(
         systemInstruction: systemPrompt,
         generationConfig: {
           max_output_tokens: 32768,
+          temperature: CHAT_TEMPERATURE,
           // Paksa panggilan tool dengan bentuk terdokumentasi "any"
           // (pembatasan tool lewat array tools di bawah — bentuk
           // { allowed_tools: {...} } top-level bisa ditolak/diabaikan API):
@@ -1421,7 +1429,7 @@ ${describeDependencyGraph()}`;
       : caseStructureHits >= 4 && caseVerbPresent;
     // Jatah jaring pengaman: hanya untuk permintaan soal kasus — obrolan
     // biasa tidak butuh pass paksa/penyambung.
-    const safetyNetReserveMs = caseLikeRequest ? 60_000 : 0;
+    const safetyNetReserveMs = caseLikeRequest ? 15_000 : 0;
 
     // Interactions API uses lowercase JSON Schema types for function tools.
     const normalizeSchema = (value: unknown): unknown => {
@@ -1451,7 +1459,8 @@ ${describeDependencyGraph()}`;
     const modelChain = LLM_MODELS;
     const llmStartedAt = Date.now();
     // Anggaran waktu total: semua model × semua percobaan dihentikan bila tercapai.
-    const llmDeadlineMs = llmStartedAt + LLM_TOTAL_BUDGET_MS;
+    // Deadline dihitung juga dari awal permintaan (ekstraksi PDF/DB ikut makan waktu).
+    const llmDeadlineMs = Math.min(llmStartedAt + LLM_TOTAL_BUDGET_MS, hoistedStartedAt + 55_000);
     const triedModels: string[] = [];
     let result: Record<string, unknown> | undefined;
     let resultInteractionId: string | null = null;
@@ -1485,12 +1494,12 @@ ${describeDependencyGraph()}`;
         // Cadangan per model yang belum dicoba dibatasi total 100s — dengan
         // 5+ model di rantai, cadangan penuh 50s×N menghabiskan anggaran dan
         // membuat percobaan pertama langsung ditolak (< 25s).
-        const reserveMs = Math.min(modelsLeftAfter * 50_000, 100_000);
+        const reserveMs = Math.min(modelsLeftAfter * 15_000, 30_000);
         const attemptTimeoutMs = Math.min(
           LLM_REQUEST_TIMEOUT_MS,
-          llmDeadlineMs - Date.now() - reserveMs - safetyNetReserveMs - 8_000,
+          llmDeadlineMs - Date.now() - reserveMs - safetyNetReserveMs - 4_000,
         );
-        if (attemptTimeoutMs < 25_000) {
+        if (attemptTimeoutMs < 10_000) {
           lastError = lastError ?? new Error(`Anggaran waktu permintaan AI (${LLM_TOTAL_BUDGET_MS / 1000} detik) tercapai.`);
           console.warn(`[AI chat] Anggaran waktu LLM habis (budgetMs=${LLM_TOTAL_BUDGET_MS}, sisa=${llmDeadlineMs - Date.now()}ms); percobaan dihentikan.`);
           break;
@@ -1505,6 +1514,7 @@ ${describeDependencyGraph()}`;
             systemInstruction: effectiveSystemPrompt,
             generationConfig: {
               max_output_tokens: 32768,
+              temperature: CHAT_TEMPERATURE,
               // Kasus Intercept: paksa function call dengan bentuk
               // terdokumentasi "any"; pembatasan ke satu tool lewat array
               // tools di bawah (bentuk { allowed_tools: {...} } top-level
@@ -1670,7 +1680,7 @@ ${describeDependencyGraph()}`;
           (SERVER_EXECUTABLE_TOOL_NAMES as readonly string[]).includes(fc.name));
         if (serverCalls.length === 0) break;
         const remainingMs = llmDeadlineMs - Date.now();
-        if (remainingMs < 45_000) {
+        if (remainingMs < 12_000) {
           console.warn('[AI chat] Putaran tool server dihentikan: anggaran waktu menipis.');
           break;
         }
@@ -1717,6 +1727,7 @@ ${describeDependencyGraph()}`;
           systemInstruction: effectiveSystemPrompt,
           generationConfig: {
             max_output_tokens: 32768,
+            temperature: CHAT_TEMPERATURE,
           },
           tools: tools.map((tool) => ({
             type: 'function',
@@ -1726,7 +1737,7 @@ ${describeDependencyGraph()}`;
           })),
           previousInteractionId: resultInteractionId ?? undefined,
           store: true,
-          timeoutMs: Math.min(LLM_REQUEST_TIMEOUT_MS, remainingMs - 8_000),
+          timeoutMs: Math.min(LLM_REQUEST_TIMEOUT_MS, remainingMs - 4_000),
         });
         if (!contResult.ok) {
           console.warn(`[AI chat] Lanjutan function_result gagal (HTTP ${contResult.status}); pakai hasil yang sudah terkumpul.`);

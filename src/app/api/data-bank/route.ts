@@ -65,7 +65,7 @@ async function llmExtract(prompt: string): Promise<string> {
       systemInstruction: ANALYSIS_SYSTEM_PROMPT,
       generationConfig: { temperature: 0.1, max_output_tokens: 8192 },
       responseFormat: { type: 'json' },
-      timeoutMs: 55_000,
+      timeoutMs: 50_000,
     });
     if (callResult.ok) {
       if (callResult.text.trim()) return callResult.text;

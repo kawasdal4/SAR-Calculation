@@ -17,7 +17,9 @@ import { getSession, unauthorized } from '@/lib/auth';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-const REQUEST_TIMEOUT_MS = 50_000;
+const REQUEST_TIMEOUT_MS = 45_000;
+/** Seluruh percobaan harus selesai sebelum maxDuration 60s Vercel. */
+const DEADLINE_MS = 54_000;
 /** Percobaan maksimal (percobaan ke-2 membawa umpan balik guardrail). */
 const MAX_ATTEMPTS = 2;
 
@@ -114,6 +116,7 @@ export async function POST(req: NextRequest) {
   if (!isLlmConfigured()) {
     return NextResponse.json({ error: missingLlmConfigMessage(), fallback }, { status: 503 });
   }
+  const startedAt = Date.now();
 
   const styleLine = `Gaya bahasa: ${styleInput === 'otomatis'
     ? STYLE_GUIDE[deterministic.style] ?? STYLE_GUIDE['formal-ujian']
@@ -138,13 +141,15 @@ export async function POST(req: NextRequest) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     let result: InteractionCallResult | null = null;
     for (const model of modelChain) {
+      const attemptTimeoutMs = Math.min(REQUEST_TIMEOUT_MS, startedAt + DEADLINE_MS - Date.now());
+      if (attemptTimeoutMs < 10_000) { lastError = lastError ?? 'Waktu permintaan habis.'; break; }
       try {
         const call = await callLlm({
           model,
           input: [{ type: 'text', text: feedback ? `${basePrompt}\n\n${feedback}` : basePrompt }],
           systemInstruction: SYSTEM_INSTRUCTION,
           generationConfig: { temperature: attempt === 0 ? 0.9 : 0.6, max_output_tokens: 4096 },
-          timeoutMs: REQUEST_TIMEOUT_MS,
+          timeoutMs: attemptTimeoutMs,
         });
         if (call.ok && call.text.trim()) { result = call; break; }
         lastError = call.errorMessage ?? `HTTP ${call.status}`;

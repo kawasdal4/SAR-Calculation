@@ -42,8 +42,10 @@ export const maxDuration = 60; // Hobby/Pro-safe: >60 menuntut plan Enterprise (
 
 /** Retry validasi per model (1 panggilan + 2 koreksi dengan pesan error). */
 const MAX_VALIDATION_RETRIES = 2;
-/** Timeout per percobaan — ekstraksi tanpa tools jauh lebih ringan dari agent loop. */
-const REQUEST_TIMEOUT_MS = 120_000;
+/** Timeout per percobaan. Seluruh percobaan dibatasi DEADLINE_MS agar muat di
+ *  maxDuration 60s Vercel (pesan error jelas, bukan 504). */
+const REQUEST_TIMEOUT_MS = 45_000;
+const DEADLINE_MS = 54_000;
 const MAX_TEXT_CHARS = 40_000;
 const MAX_TOTAL_ATTEMPTS = 9; // pengaman anggaran: 3 model × 3 percobaan
 
@@ -192,6 +194,11 @@ export async function POST(req: NextRequest) {
       let feedback = '';
       attemptLoop: for (let attempt = 0; attempt <= MAX_VALIDATION_RETRIES; attempt += 1) {
         if (totalAttempts >= MAX_TOTAL_ATTEMPTS) break;
+        const attemptTimeoutMs = Math.min(REQUEST_TIMEOUT_MS, startedAt + DEADLINE_MS - Date.now());
+        if (attemptTimeoutMs < 8_000) {
+          lastError = totalAttempts === 0 ? 'Waktu permintaan habis sebelum AI dipanggil.' : lastError;
+          break modelChainLoop;
+        }
         totalAttempts += 1;
         const result = await callLlm({
           model,
@@ -203,13 +210,12 @@ export async function POST(req: NextRequest) {
             temperature: 0.1,
             max_output_tokens: 32768,
           },
-          store: false,
-          timeoutMs: REQUEST_TIMEOUT_MS,
+          timeoutMs: attemptTimeoutMs,
         });
         if (!result.ok) {
           // Timeout/error API: model ini bermasalah → coba model berikutnya.
           if (result.errorName === 'TimeoutError' || result.errorName === 'AbortError') {
-            lastError = `9router (${model}) tidak merespons dalam ${Math.round(REQUEST_TIMEOUT_MS / 1000)} detik.`;
+            lastError = `9router (${model}) tidak merespons dalam ${Math.round(attemptTimeoutMs / 1000)} detik.`;
           } else {
             lastError = result.errorMessage || `9router mengembalikan HTTP ${result.status}`;
           }
