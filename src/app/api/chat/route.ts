@@ -1495,10 +1495,20 @@ ${describeDependencyGraph()}`;
         // 5+ model di rantai, cadangan penuh 50s×N menghabiskan anggaran dan
         // membuat percobaan pertama langsung ditolak (< 25s).
         const reserveMs = Math.min(modelsLeftAfter * 15_000, 30_000);
-        const attemptTimeoutMs = Math.min(
-          LLM_REQUEST_TIMEOUT_MS,
-          llmDeadlineMs - Date.now() - reserveMs - safetyNetReserveMs - 4_000,
-        );
+        // Percobaan PERTAMA model utama = jawaban yang wajib ada; jaring
+        // pengaman (pass paksa/penyambung) hanya berguna bila panggilan ini
+        // berhasil dan sudah menjaga sisa waktunya sendiri. Dulu cadangan 15s
+        // jaring pengaman ikut dipotong di sini → soal berlampiran hanya dapat
+        // 33s dan selalu timeout. Kini percobaan pertama memakai seluruh sisa
+        // anggaran (tanpa batas LLM_REQUEST_TIMEOUT_MS), percobaan ulang tetap
+        // menyisakan jatah jaring pengaman.
+        const isFirstPrimaryAttempt = modelIdx === 0 && attempt === 0;
+        const attemptTimeoutMs = isFirstPrimaryAttempt
+          ? llmDeadlineMs - Date.now() - reserveMs - 4_000
+          : Math.min(
+            LLM_REQUEST_TIMEOUT_MS,
+            llmDeadlineMs - Date.now() - reserveMs - safetyNetReserveMs - 4_000,
+          );
         if (attemptTimeoutMs < 10_000) {
           lastError = lastError ?? new Error(`Anggaran waktu permintaan AI (${LLM_TOTAL_BUDGET_MS / 1000} detik) tercapai.`);
           console.warn(`[AI chat] Anggaran waktu LLM habis (budgetMs=${LLM_TOTAL_BUDGET_MS}, sisa=${llmDeadlineMs - Date.now()}ms); percobaan dihentikan.`);
