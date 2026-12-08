@@ -24,7 +24,7 @@ import { clearIamsarWorkspaceData } from '@/lib/sar/iamsarFormState';
  *   - hero: Ken Burns zoom halus + fade-in;
  *   - panel kanan: aurora gradient bergerak + partikel mengambang;
  *   - kartu: entrance stagger (logo → judul → form → footer);
- *   - input: fokus mengangkat kartu kecil + ring oranye menyala;
+ *   - input: fokus mengangkat kartu kecil + ring emerald menyala;
  *   - tombol: hover/tap skala, shimmer saat memproses, shake saat error.
  * Layout compact tetap: satu viewport tanpa scroll di desktop.
  */
@@ -114,7 +114,7 @@ export default function LoginPage() {
         {/* Aurora gradient premium: 3 blob warna bergerak lambat */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-gradient-to-br from-[#dcebfa] via-[#f2f7fd] to-[#cbe0f5]">
           <motion.div
-            className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-orange-300/30 blur-3xl"
+            className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-sar-primary-light/25 blur-3xl"
             animate={{ x: [0, 60, -30, 0], y: [0, 40, 80, 0] }}
             transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
           />
@@ -140,24 +140,24 @@ export default function LoginPage() {
           ))}
         </div>
 
-        {/* Pita oranye sudut kanan-atas — slide masuk + denyut lembut */}
+        {/* Pita emerald sudut kanan-atas — slide masuk + denyut lembut */}
         <motion.div
           initial={{ x: 80, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ duration: 0.7, delay: 0.2, ease: 'easeOut' }}
-          className="pointer-events-none absolute -right-10 -top-16 z-10 h-44 w-28 rotate-[38deg] bg-gradient-to-b from-orange-500 to-orange-400 shadow-lg"
+          className="pointer-events-none absolute -right-10 -top-16 z-10 h-44 w-28 rotate-[38deg] bg-gradient-to-b from-sar-primary to-sar-primary-hover shadow-lg"
         />
         <motion.div
           initial={{ x: -60, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ duration: 0.7, delay: 0.35, ease: 'easeOut' }}
-          className="pointer-events-none absolute -left-14 bottom-6 h-40 w-24 -rotate-[38deg] bg-slate-800 opacity-90"
+          className="pointer-events-none absolute -left-14 bottom-6 h-40 w-24 -rotate-[38deg] bg-cmd opacity-90"
         />
         <motion.div
           initial={{ x: -40, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ duration: 0.7, delay: 0.45, ease: 'easeOut' }}
-          className="pointer-events-none absolute -left-6 bottom-16 h-44 w-16 -rotate-[38deg] bg-gradient-to-b from-orange-500 to-orange-400 shadow-lg"
+          className="pointer-events-none absolute -left-6 bottom-16 h-44 w-16 -rotate-[38deg] bg-gradient-to-b from-sar-primary to-sar-primary-hover shadow-lg"
         />
 
         <div className="relative z-20 my-auto flex w-full flex-col items-center">
@@ -204,7 +204,7 @@ export default function LoginPage() {
               className="mt-3.5 space-y-2.5 sm:mt-4 sm:space-y-3"
             >
               <motion.div variants={item} className="group relative">
-                <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-orange-500 sm:h-5 sm:w-5" />
+                <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-sar-primary-hover sm:h-5 sm:w-5" />
                 <input
                   type="text"
                   value={identifier}
@@ -215,12 +215,12 @@ export default function LoginPage() {
                   // spellcheck/data-ms-editor sebelum hydrate — aman diabaikan.
                   suppressHydrationWarning
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-orange-400 focus:shadow-[0_0_0_4px_rgba(251,146,60,0.12)] focus:ring-2 focus:ring-orange-200 sm:py-3"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:shadow-[0_0_0_4px_rgba(0,133,93,0.12)] focus:ring-2 focus:ring-sar-primary-light/50 sm:py-3"
                 />
               </motion.div>
 
               <motion.div variants={item} className="group relative">
-                <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-orange-500 sm:h-5 sm:w-5" />
+                <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-sar-primary-hover sm:h-5 sm:w-5" />
                 <input
                   type={showPass ? 'text' : 'password'}
                   value={password}
@@ -230,7 +230,7 @@ export default function LoginPage() {
                   // Sama seperti input di atas: atribut ekstensi browser.
                   suppressHydrationWarning
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-11 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-orange-400 focus:shadow-[0_0_0_4px_rgba(251,146,60,0.12)] focus:ring-2 focus:ring-orange-200 sm:py-3"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-11 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:shadow-[0_0_0_4px_rgba(0,133,93,0.12)] focus:ring-2 focus:ring-sar-primary-light/50 sm:py-3"
                 />
                 <motion.button
                   type="button"
@@ -251,7 +251,7 @@ export default function LoginPage() {
               <motion.div variants={item} className="flex justify-end">
                 <Link
                   href="/lupa-password"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 transition hover:text-orange-700 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-sar-primary transition hover:text-[#00573C] hover:underline"
                 >
                   <KeyRound className="h-3.5 w-3.5" /> Lupa password?
                 </Link>
@@ -279,7 +279,7 @@ export default function LoginPage() {
                 whileTap={{ scale: 0.97 }}
                 type="submit"
                 disabled={loading}
-                className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-orange-500 to-orange-600 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/30 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70 sm:py-3 sm:text-base"
+                className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-2.5 text-sm font-bold text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70 sm:py-3 sm:text-base"
               >
                 {/* Shimmer berjalan saat memproses */}
                 {loading && (
@@ -303,11 +303,11 @@ export default function LoginPage() {
               animate="show"
               className="mt-3.5 flex items-center gap-2.5 sm:mt-4 sm:gap-3"
             >
-              <span className="h-1 w-8 rounded-full bg-gradient-to-r from-transparent to-orange-500 sm:w-12" />
+              <span className="h-1 w-8 rounded-full bg-gradient-to-r from-transparent to-sar-primary-hover sm:w-12" />
               <span className="whitespace-nowrap text-sm font-bold text-slate-800 sm:text-base">
                 Diklat SAR Planning
               </span>
-              <span className="h-1 flex-1 rounded-full bg-gradient-to-l from-transparent to-orange-500" />
+              <span className="h-1 flex-1 rounded-full bg-gradient-to-l from-transparent to-sar-primary-hover" />
             </motion.div>
 
             {/* Footer kartu */}
