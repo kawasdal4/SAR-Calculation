@@ -258,7 +258,7 @@ export default function IamsarOriginalFormSheet({
         const fieldById = new Map(form.fields.map((f) => [f.id, f] as const));
         return (
           <div key={p} id={`hlm-${label}`} className="scroll-mt-32">
-            <div className="mb-1.5 flex items-center justify-between px-0.5">
+            <div className="mb-1.5 flex items-center justify-between px-0.5 print:hidden">
               <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
                 Halaman asli {label} · PDF hlm {p}
               </span>

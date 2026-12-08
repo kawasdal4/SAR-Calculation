@@ -1381,12 +1381,12 @@ export default function IamsarDecisionCenter() {
       <button
         type="button"
         onClick={openDialog}
-        className="relative inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow transition hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200"
+        className="relative inline-flex items-center gap-1.5 rounded-md border border-cmd-outline bg-cmd-surface px-3 py-1.5 text-xs font-semibold text-cmd-fg shadow-sm transition-colors hover:border-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
         aria-label={`Buka keputusan IAMSAR, ${pendingCount} belum dipilih`}
         title="Kumpulkan keputusan worksheet dan peta IAMSAR"
       >
-        <Bell className="h-3.5 w-3.5" aria-hidden="true" /> Keputusan IAMSAR
-        {pendingCount > 0 && <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] leading-none">{pendingCount}</span>}
+        <Bell className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" /> Keputusan IAMSAR
+        {pendingCount > 0 && <span className="rounded-full bg-amber-500 px-1.5 py-0.5 font-mono text-[10px] leading-none text-slate-950">{pendingCount}</span>}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>

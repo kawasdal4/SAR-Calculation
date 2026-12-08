@@ -78,7 +78,7 @@ export default function IamsarWorksheetLayout({
   return (
     <div className="relative">
       {/* (a) BILAH STICKY — status + zoom/navigasi */}
-      <div className="sticky top-0 z-30 -mx-2 bg-white/95 px-2 pb-2 pt-2 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+      <div className="sticky top-0 z-30 -mx-2 bg-white/95 px-2 pb-2 pt-2 backdrop-blur supports-[backdrop-filter]:bg-white/80 print:hidden">
         <div className="rounded-xl border border-slate-300 bg-white shadow-sm">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2">
             {statusBar}

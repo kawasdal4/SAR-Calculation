@@ -337,7 +337,7 @@ export default function PrintMapA3({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 overflow-y-auto">
       {/* Print-specific style for A3 Landscape */}
       <style jsx global>{`
         @media print {

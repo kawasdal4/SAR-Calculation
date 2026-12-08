@@ -208,7 +208,7 @@ export default function IamsarEstOriginalSheet({
   return (
     <div className="space-y-2">
       {/* Bilah zoom (idiom IamsarWorksheetLayout) + legenda overlay */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 print:hidden">
         <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[9px] font-bold text-white">
           Halaman asli · {sheetLabel} (Formula_IAMSAR)
         </span>

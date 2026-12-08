@@ -22,6 +22,7 @@ import {
   HelpCircle,
   ClipboardList,
   History,
+  Sparkles,
 } from 'lucide-react';
 import { formatDMS } from '@/lib/sar/coordFormat';
 import { toBasarnasTimeFormat } from '@/lib/sar/aswTime';
@@ -465,7 +466,7 @@ function DatumTimeClarifyCard({
               type="button"
               disabled={!manual.trim()}
               onClick={() => manual.trim() && onAnswer({ value: manual.trim() })}
-              className="shrink-0 text-[11px] bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold px-2.5 py-1.5 rounded-md flex items-center gap-1 transition-colors"
+              className="shrink-0 text-[11px] bg-sar-primary hover:bg-sar-primary-hover disabled:bg-slate-300 text-white font-bold px-2.5 py-1.5 rounded-md flex items-center gap-1 transition-colors"
             >
               <Send className="h-3 w-3" /> Kirim
             </button>
@@ -2115,7 +2116,7 @@ export default function AIChatPanel({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center transition-all hover:scale-110 print:hidden"
+          className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-sar-primary hover:bg-sar-primary-hover text-white shadow-lg flex items-center justify-center transition-all hover:scale-110 print:hidden"
           title="SAR AI Assistant"
         >
           <MessageCircle className="h-6 w-6" />
@@ -2128,14 +2129,14 @@ export default function AIChatPanel({
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`fixed bottom-4 right-4 z-50 w-[440px] max-w-[calc(100vw-2rem)] h-[620px] max-h-[calc(100vh-2rem)] bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col print:hidden ${
+          className={`fixed bottom-4 right-4 z-50 w-[440px] max-w-[calc(100vw-2rem)] h-[620px] max-h-[calc(100vh-2rem)] bg-white rounded-xl shadow-2xl border border-sar-outline-variant flex flex-col overflow-hidden print:hidden ${
             isDragging ? 'ring-2 ring-emerald-500 bg-emerald-50/20' : ''
           } ${className}`}
         >
           {/* Header */}
-          <div className="bg-emerald-600 text-white rounded-t-xl px-4 py-3 flex items-center justify-between shrink-0">
+          <div className="bg-cmd text-cmd-fg rounded-t-xl border-b border-cmd-surface px-4 py-3 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
-              <Bot className="h-5 w-5" />
+              <Sparkles className="h-5 w-5 text-sar-primary-light" />
               <div>
                 <h3 className="font-bold text-sm flex items-center gap-1.5">
                   SAR AI Assistant
@@ -2143,8 +2144,8 @@ export default function AIChatPanel({
                   <span
                     className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ring-1 ${
                       profileId === 'iamsar'
-                        ? 'bg-blue-500/90 text-white ring-blue-200/60'
-                        : 'bg-emerald-700/80 text-emerald-50 ring-white/40'
+                        ? 'bg-sar-info text-white ring-sky-300/40'
+                        : 'bg-sar-primary text-white ring-emerald-300/40'
                     }`}
                     title={profileId === 'iamsar'
                       ? 'Asisten profil IAMSAR — rujukan IAMSAR 2022 (App. K/L/M/N); worksheet AusSAR tidak berlaku'
@@ -2153,7 +2154,7 @@ export default function AIChatPanel({
                     {profileId === 'iamsar' ? 'IAMSAR' : 'AusSAR'}
                   </span>
                 </h3>
-                <p className="text-[10px] text-emerald-100">
+                <p className="text-[10px] text-cmd-surface-fg/80">
                   {profileId === 'iamsar'
                     ? 'Profil IAMSAR: analisis metode IAMSAR — form App. K/L/M diisi manual'
                     : 'Multimodal: PDF • Office • Gambar • AI 9router'}
@@ -2164,7 +2165,7 @@ export default function AIChatPanel({
               <button
                 type="button"
                 onClick={() => setShowSettings(!showSettings)}
-                className="p-1.5 hover:bg-emerald-500 rounded-lg transition-colors"
+                className="p-1.5 text-cmd-surface-fg hover:bg-cmd-surface hover:text-cmd-fg rounded-md transition-colors"
                 title="Info Koneksi AI"
               >
                 <Settings className="h-4 w-4" />
@@ -2173,7 +2174,7 @@ export default function AIChatPanel({
                 type="button"
                 onClick={loadSavedHistory}
                 disabled={!hasSavedHistory}
-                className="p-1.5 hover:bg-emerald-500 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1.5 text-cmd-surface-fg hover:bg-cmd-surface hover:text-cmd-fg rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 title="Muat Riwayat — hanya riwayat milik akun ini"
               >
                 <History className="h-4 w-4" />
@@ -2181,7 +2182,7 @@ export default function AIChatPanel({
               <button
                 type="button"
                 onClick={clearHistory}
-                className="p-1.5 hover:bg-emerald-500 rounded-lg transition-colors"
+                className="p-1.5 text-cmd-surface-fg hover:bg-cmd-surface hover:text-cmd-fg rounded-md transition-colors"
                 title="Hapus Riwayat"
               >
                 <Trash2 className="h-4 w-4" />
@@ -2189,7 +2190,7 @@ export default function AIChatPanel({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 hover:bg-emerald-500 rounded-lg transition-colors"
+                className="p-1.5 text-cmd-surface-fg hover:bg-cmd-surface hover:text-cmd-fg rounded-md transition-colors"
                 title="Tutup"
               >
                 <X className="h-4 w-4" />
@@ -2214,7 +2215,7 @@ export default function AIChatPanel({
 
           {/* Drag Overlay Notice */}
           {isDragging && (
-            <div className="absolute inset-0 z-20 bg-emerald-600/90 rounded-xl flex flex-col items-center justify-center text-white space-y-2 backdrop-blur-xs">
+            <div className="absolute inset-0 z-20 bg-sar-primary/90 rounded-xl flex flex-col items-center justify-center text-white space-y-2 backdrop-blur-xs">
               <UploadCloud className="h-12 w-12 animate-bounce" />
               <p className="font-bold text-sm">Lepaskan file di sini</p>
               <p className="text-xs text-emerald-100">
@@ -2266,7 +2267,7 @@ export default function AIChatPanel({
                           setSnapshotSaving(true);
                           try { await onSaveWorkspaceSnapshot?.(); } finally { setSnapshotSaving(false); }
                         }}
-                        className="ml-auto text-[10px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 rounded px-2 py-1 transition-colors"
+                        className="ml-auto text-[10px] font-bold text-white bg-sar-primary hover:bg-sar-primary-hover disabled:bg-slate-300 rounded px-2 py-1 transition-colors"
                       >
                         {snapshotSaving ? 'Menyimpan…' : 'Simpan snapshot konteks'}
                       </button>
@@ -2308,7 +2309,7 @@ export default function AIChatPanel({
                   type="button"
                   onClick={() => sendParseCase()}
                   disabled={isLoading || (attachedFiles.length === 0 && !input.trim())}
-                  className="w-full mx-1 text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 rounded-lg py-2 flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full mx-1 text-[11px] font-bold text-white bg-sar-primary hover:bg-sar-primary-hover disabled:bg-slate-300 rounded-lg py-2 flex items-center justify-center gap-1.5 transition-colors"
                   title="Lampirkan soal (PDF/gambar) lalu tekan: ekstraksi satu panggilan + pratinjau per-field"
                 >
                   <ClipboardList className="h-4 w-4" /> Ekstrak Soal Kasus ke Worksheet
@@ -2342,7 +2343,7 @@ export default function AIChatPanel({
                 <div
                   className={`max-w-[85%] rounded-xl px-3 py-2 text-xs leading-relaxed space-y-1.5 ${
                     msg.role === 'user'
-                      ? 'bg-emerald-600 text-white rounded-br-sm'
+                      ? 'bg-sar-primary text-white rounded-br-sm'
                       : 'bg-slate-100 text-slate-800 rounded-bl-sm'
                   }`}
                 >
@@ -2601,7 +2602,7 @@ export default function AIChatPanel({
                                   <button
                                     type="button"
                                     onClick={() => handleApply(msg, idx)}
-                                    className="flex-1 text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 rounded-md flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                                    className="flex-1 text-[11px] bg-sar-primary hover:bg-sar-primary-hover text-white font-bold py-1.5 rounded-md flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                                   >
                                     <Check className="h-3.5 w-3.5" /> Konfirmasi &amp; Terapkan
                                   </button>
@@ -2618,7 +2619,7 @@ export default function AIChatPanel({
                               <button
                                 type="button"
                                 onClick={() => handleApply(msg, idx)}
-                                className="mt-2 w-full text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 rounded-md flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                                className="mt-2 w-full text-[11px] bg-sar-primary hover:bg-sar-primary-hover text-white font-bold py-1.5 rounded-md flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                               >
                                 <Zap className="h-3.5 w-3.5" /> Terapkan ke Worksheet
                               </button>
@@ -2687,7 +2688,7 @@ export default function AIChatPanel({
                 type="button"
                 onClick={() => sendParseCase()}
                 disabled={isLoading}
-                className="w-full text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 rounded-lg py-1.5 flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full text-[11px] font-bold text-white bg-sar-primary hover:bg-sar-primary-hover disabled:bg-slate-300 rounded-lg py-1.5 flex items-center justify-center gap-1.5 transition-colors"
                 title="Ekstrak data kasus dari lampiran: satu panggilan + pratinjau per-field + apply plan"
               >
                 <ClipboardList className="h-3.5 w-3.5" /> Ekstrak Soal Kasus ke Worksheet
@@ -2760,14 +2761,14 @@ export default function AIChatPanel({
                     : 'Tanya SAR atau lampirkan PDF/Office/gambar...'
                 }
                 rows={1}
-                className="flex-1 text-xs border border-slate-300 rounded-lg px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent max-h-24"
+                className="flex-1 text-xs border border-slate-300 rounded-lg px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-sar-primary-hover focus:border-transparent max-h-24"
                 disabled={isLoading}
               />
               <button
                 type="button"
                 onClick={() => sendMessage(input)}
                 disabled={isLoading || (!input.trim() && attachedFiles.length === 0)}
-                className="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white flex items-center justify-center transition-colors shrink-0 shadow-xs"
+                className="w-9 h-9 rounded-lg bg-sar-primary hover:bg-sar-primary-hover disabled:bg-slate-300 text-white flex items-center justify-center transition-colors shrink-0 shadow-xs"
                 title="Kirim"
               >
                 <Send className="h-4 w-4" />

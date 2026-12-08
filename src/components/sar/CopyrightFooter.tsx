@@ -9,6 +9,8 @@ interface CopyrightFooterProps {
   text?: string
   year?: string | number
   align?: 'left' | 'center' | 'right'
+  /** 'glow' = tombol beranimasi (login); 'compact' = chip sederhana header (SAR Command). */
+  variant?: 'glow' | 'compact'
 }
 
 /**
@@ -20,6 +22,7 @@ export default function CopyrightFooter({
   text = 'FOE',
   year = '2026',
   align = 'center',
+  variant = 'glow',
 }: CopyrightFooterProps) {
   const [showPopup, setShowPopup] = useState(false)
 
@@ -27,6 +30,22 @@ export default function CopyrightFooter({
     align === 'left' ? 'justify-start' :
     align === 'right' ? 'justify-end' :
     'justify-center'
+
+  if (variant === 'compact') {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setShowPopup(true)}
+          title="Hak cipta & profil developer"
+          className={`inline-flex items-center rounded-md border border-cmd-outline bg-cmd-surface px-3 py-1 font-mono text-xs text-cmd-surface-fg transition-colors hover:text-cmd-fg ${className}`}
+        >
+          © {text} - {year}
+        </button>
+        <CopyrightPopup show={showPopup} onClose={() => setShowPopup(false)} />
+      </>
+    )
+  }
 
   return (
     <>
