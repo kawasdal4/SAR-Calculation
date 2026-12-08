@@ -83,7 +83,7 @@ export default function PortalHeroPanel() {
             />
           </div>
           <div className="flex flex-col">
-            <span className="text-xl font-extrabold tracking-tight text-cmd-fg lg:text-4xl">BASARNAS</span>
+            <span className="text-xl font-bold tracking-[-0.25px] text-cmd-fg lg:text-[28px] lg:leading-[34px]">BASARNAS</span>
             <span className="text-[11px] text-cmd-surface-fg/80 lg:text-sm">
               Badan Nasional Pencarian dan Pertolongan
             </span>
@@ -91,17 +91,17 @@ export default function PortalHeroPanel() {
         </div>
         <div className="flex items-center gap-2 rounded-full border border-cmd-outline bg-cmd-surface/90 px-3 py-1">
           <span className="h-2 w-2 rounded-full bg-sar-primary-light" />
-          <span className="text-[11px] font-semibold text-cmd-fg lg:text-sm">Diklat SAR Planning</span>
+          <span className="text-[11px] font-medium text-cmd-fg lg:text-[13px] lg:leading-[18px] lg:tracking-[0.1px]">Diklat SAR Planning</span>
         </div>
       </header>
 
       {/* Tagline + strip info (desktop) */}
       <div className="sar-fade-up relative z-10 hidden max-w-xl flex-col gap-4 [animation-delay:80ms] lg:flex">
         <div className="flex flex-col gap-2">
-          <span className="font-mono text-xs uppercase tracking-widest text-sar-primary-light">
+          <span className="font-mono text-xs leading-4 uppercase tracking-widest text-sar-primary-light">
             IAMSAR 2022 · AusSAR · Monte Carlo
           </span>
-          <h1 className="text-4xl font-extrabold leading-tight text-balance text-cmd-fg xl:text-5xl">
+          <h1 className="text-[36px] leading-[42px] font-bold tracking-[-0.5px] text-balance text-cmd-fg">
             Presisi Kalkulasi Area Pencarian Maritim &amp; Udara
           </h1>
           <p className="max-w-lg text-sm text-pretty text-cmd-surface-fg/80">
@@ -112,8 +112,8 @@ export default function PortalHeroPanel() {
         <div className="grid grid-cols-3 gap-3 border-t border-white/15 pt-4">
           {INFO.map((it) => (
             <div key={it.label} className="flex flex-col">
-              <span className="text-[10px] font-semibold tracking-wider text-cmd-surface-fg/70">{it.label}</span>
-              <span className={`font-mono text-sm ${it.accent ? 'text-sar-primary-light' : 'text-cmd-fg'}`}>
+              <span className="text-[11px] leading-[14px] font-semibold tracking-[0.4px] text-cmd-surface-fg/70">{it.label}</span>
+              <span className={`font-mono text-[13px] leading-[18px] font-medium ${it.accent ? 'text-sar-primary-light' : 'text-cmd-fg'}`}>
                 {it.value}
               </span>
             </div>

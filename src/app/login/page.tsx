@@ -119,34 +119,45 @@ export default function LoginPage() {
               onSubmit={handleSubmit}
               className="mt-3.5 space-y-2.5 sm:mt-4 sm:space-y-3"
             >
-              <motion.div variants={item} className="group relative">
+              <motion.div variants={item}>
+                <label htmlFor="login-identifier" className="mb-1 block text-[13px] font-medium leading-[18px] tracking-[0.1px] text-slate-800">
+                  Username / Email
+                </label>
+                <div className="group relative">
                 <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-sar-primary-hover sm:h-5 sm:w-5" />
                 <input
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
+                  id="login-identifier"
                   placeholder="Username / Email"
                   autoComplete="username"
                   // Ekstensi browser (mis. Microsoft Editor) menyuntikkan
                   // spellcheck/data-ms-editor sebelum hydrate — aman diabaikan.
                   suppressHydrationWarning
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:shadow-[0_0_0_4px_rgba(0,133,93,0.12)] focus:ring-2 focus:ring-sar-primary-light/50 sm:py-3"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:shadow-[0_0_0_4px_rgba(0,133,93,0.12)] focus:ring-2 focus:ring-sar-primary-light/50 "
                 />
+                </div>
               </motion.div>
 
-              <motion.div variants={item} className="group relative">
+              <motion.div variants={item}>
+                <label htmlFor="login-password" className="mb-1 block text-[13px] font-medium leading-[18px] tracking-[0.1px] text-slate-800">
+                  Password
+                </label>
+                <div className="group relative">
                 <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-sar-primary-hover sm:h-5 sm:w-5" />
                 <input
                   type={showPass ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  id="login-password"
                   placeholder="Password"
                   autoComplete="current-password"
                   // Sama seperti input di atas: atribut ekstensi browser.
                   suppressHydrationWarning
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-11 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:shadow-[0_0_0_4px_rgba(0,133,93,0.12)] focus:ring-2 focus:ring-sar-primary-light/50 sm:py-3"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-11 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:shadow-[0_0_0_4px_rgba(0,133,93,0.12)] focus:ring-2 focus:ring-sar-primary-light/50"
                 />
                 <motion.button
                   type="button"
@@ -161,13 +172,14 @@ export default function LoginPage() {
                     <EyeOff className="h-4 w-4 sm:h-5 sm:w-5" />
                   )}
                 </motion.button>
+                </div>
               </motion.div>
 
               {/* Tautan lupa password */}
               <motion.div variants={item} className="flex justify-end">
                 <Link
                   href="/lupa-password"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-sar-primary transition hover:text-[#00573C] hover:underline"
+                  className="inline-flex items-center gap-1 text-[13px] font-medium leading-[18px] text-sar-primary transition hover:text-[#00573C] hover:underline"
                 >
                   <KeyRound className="h-3.5 w-3.5" /> Lupa password?
                 </Link>
@@ -195,7 +207,7 @@ export default function LoginPage() {
                 whileTap={{ scale: 0.97 }}
                 type="submit"
                 disabled={loading}
-                className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-2.5 text-sm font-bold text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70 sm:py-3 sm:text-base"
+                className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-3 text-[13px] font-medium leading-[18px] tracking-[0.1px] text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {/* Shimmer berjalan saat memproses */}
                 {loading && (
@@ -207,7 +219,7 @@ export default function LoginPage() {
                     transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
                   />
                 )}
-                <LogIn className="relative h-4 w-4 sm:h-5 sm:w-5" />
+                <LogIn className="relative h-4 w-4" />
                 <span className="relative">{loading ? 'Memproses...' : 'Masuk'}</span>
               </motion.button>
             </motion.form>
@@ -220,7 +232,7 @@ export default function LoginPage() {
               className="mt-3.5 flex items-center gap-2.5 sm:mt-4 sm:gap-3"
             >
               <span className="h-1 w-8 rounded-full bg-gradient-to-r from-transparent to-sar-primary-hover sm:w-12" />
-              <span className="whitespace-nowrap text-sm font-bold text-slate-800 sm:text-base">
+              <span className="whitespace-nowrap text-[15px] font-semibold leading-5 text-slate-800">
                 Diklat SAR Planning
               </span>
               <span className="h-1 flex-1 rounded-full bg-gradient-to-l from-transparent to-sar-primary-hover" />
@@ -234,7 +246,7 @@ export default function LoginPage() {
               className="mt-3.5 flex items-center justify-center gap-2.5 border-t border-slate-200 pt-2.5 text-left sm:mt-4 sm:gap-3 sm:pt-3"
             >
               <GraduationCap className="h-5 w-5 shrink-0 text-slate-700 sm:h-6 sm:w-6" strokeWidth={1.75} />
-              <p className="text-[11px] font-medium leading-snug text-slate-600 sm:text-xs">
+              <p className="text-xs leading-4 text-slate-600">
                 Media Pembelajaran &amp; Alat Bantu Penghitungan
                 <br />
                 SAR Planning
