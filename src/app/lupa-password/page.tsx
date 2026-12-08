@@ -16,6 +16,7 @@ import {
   Info,
   ShieldCheck,
 } from 'lucide-react';
+import PortalHeroPanel from '@/components/auth/PortalHeroPanel';
 
 /**
  * Lupa password — dua langkah:
@@ -99,27 +100,31 @@ export default function LupaPasswordPage() {
   }
 
   const inputCls =
-    'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-orange-400 focus:ring-2 focus:ring-orange-200 sm:py-3';
+    'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50 sm:py-3';
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-[#dcebfa] via-[#f2f7fd] to-[#cbe0f5] px-4 py-8">
+    <div className="flex min-h-dvh flex-col bg-sar-surface-low lg:h-dvh lg:flex-row lg:overflow-hidden">
+      {/* Panel hero kiri — sama dengan halaman login (desain Stitch). */}
+      <PortalHeroPanel />
+
+      <div className="flex flex-1 items-center justify-center overflow-y-auto px-4 py-8">
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.55, ease: 'easeOut' }}
-        className="w-full max-w-md rounded-3xl bg-white/95 px-6 py-6 shadow-2xl ring-1 ring-slate-900/5 backdrop-blur sm:px-10"
+        className="w-full max-w-md rounded-2xl border-t-4 border-sar-primary bg-white px-6 py-6 shadow-xl ring-1 ring-sar-outline-variant/60 sm:px-10"
       >
         <div className="flex justify-center">
           <motion.div
             initial={{ scale: 0.8, rotate: -8 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-500/30"
+            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-sar-primary-hover to-sar-primary text-white shadow-lg shadow-sar-primary/30"
           >
             <KeyRound className="h-7 w-7" />
           </motion.div>
         </div>
-        <h1 className="mt-3 text-center text-lg font-bold text-slate-800">
+        <h1 className="mt-3 text-center text-[18px] leading-6 font-semibold text-slate-800">
           Lupa Password?
         </h1>
         <p className="mt-1 text-center text-xs text-slate-500">
@@ -173,7 +178,7 @@ export default function LupaPasswordPage() {
                 whileTap={{ scale: 0.97 }}
                 type="submit"
                 disabled={busy}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-orange-500 to-orange-600 py-3 text-sm font-bold text-white shadow-md shadow-orange-500/30 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-3 text-[13px] font-medium leading-[18px] tracking-[0.1px] text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
                 {busy ? 'Memproses...' : 'Buat Kode Reset'}
@@ -229,7 +234,7 @@ export default function LupaPasswordPage() {
                 placeholder="Ulangi password baru"
                 autoComplete="new-password"
                 required
-                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-4 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-orange-400 focus:ring-2 focus:ring-orange-200 sm:py-3"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-4 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50 sm:py-3"
               />
               {error && (
                 <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600 ring-1 ring-red-200">
@@ -240,7 +245,7 @@ export default function LupaPasswordPage() {
                 whileTap={{ scale: 0.97 }}
                 type="submit"
                 disabled={busy}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-orange-500 to-orange-600 py-3 text-sm font-bold text-white shadow-md shadow-orange-500/30 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-3 text-[13px] font-medium leading-[18px] tracking-[0.1px] text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                 {busy ? 'Menyimpan...' : 'Simpan Password Baru'}
@@ -267,7 +272,7 @@ export default function LupaPasswordPage() {
               </p>
               <Link
                 href="/login"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-orange-500 to-orange-600 py-3 text-sm font-bold text-white shadow-md shadow-orange-500/30 transition hover:from-orange-600 hover:to-orange-700"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-3 text-[13px] font-medium leading-[18px] tracking-[0.1px] text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C]"
               >
                 <ArrowLeft className="h-4 w-4" /> Kembali ke Login
               </Link>
@@ -278,12 +283,13 @@ export default function LupaPasswordPage() {
         <div className="mt-5 border-t border-slate-200 pt-4 text-center">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-orange-600"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium leading-[18px] text-slate-500 transition hover:text-sar-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke halaman login
           </Link>
         </div>
       </motion.div>
+      </div>
     </div>
   );
 }

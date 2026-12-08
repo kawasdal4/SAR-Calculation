@@ -233,7 +233,7 @@ export default function CaseManager({
           <button
             type="button"
             title={`Save Case — profil ${profileLabel}`}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-white/10 text-slate-100 hover:bg-white/20 transition-colors border border-white/15"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold border border-cmd-outline bg-cmd-surface text-cmd-surface-fg hover:border-slate-400 hover:text-cmd-fg transition-colors sar-motion"
           >
             <Save className="h-3.5 w-3.5" /> Save Case
           </button>
@@ -326,7 +326,7 @@ export default function CaseManager({
           <button
             type="button"
             title={`Open Case — profil ${profileLabel}`}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-white/10 text-slate-100 hover:bg-white/20 transition-colors border border-white/15"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold border border-cmd-outline bg-cmd-surface text-cmd-surface-fg hover:border-slate-400 hover:text-cmd-fg transition-colors sar-motion"
           >
             <FolderOpen className="h-3.5 w-3.5" /> Open Case
           </button>

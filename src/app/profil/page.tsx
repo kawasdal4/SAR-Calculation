@@ -39,7 +39,7 @@ interface ProfileData {
 }
 
 const inputCls =
-  'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none transition duration-300 focus:border-orange-400 focus:ring-2 focus:ring-orange-200';
+  'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none transition duration-300 focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50';
 
 export default function ProfilPage() {
   const [checked, setChecked] = useState(false);
@@ -258,7 +258,7 @@ export default function ProfilPage() {
             <div className="relative shrink-0">
               <motion.div
                 whileHover={{ scale: 1.04 }}
-                className="relative h-24 w-24 overflow-hidden rounded-full bg-slate-100 shadow-md ring-2 ring-orange-200"
+                className="relative h-24 w-24 overflow-hidden rounded-full bg-slate-100 shadow-md ring-2 ring-sar-primary-light/50"
               >
                 {profile.avatarUrl ? (
                   <img
@@ -281,7 +281,7 @@ export default function ProfilPage() {
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 title="Ganti avatar"
-                className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-md ring-2 ring-white transition hover:from-orange-600 hover:to-orange-700"
+                className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-sar-primary-hover to-sar-primary text-white shadow-md ring-2 ring-white transition hover:from-sar-primary hover:to-[#00573C]"
               >
                 <Camera className="h-4 w-4" />
               </button>
@@ -376,7 +376,7 @@ export default function ProfilPage() {
               whileTap={{ scale: 0.97 }}
               type="submit"
               disabled={savingIdentity}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-orange-500 to-orange-600 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/30 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto sm:px-8"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-2.5 text-sm font-bold text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto sm:px-8"
             >
               {savingIdentity ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -398,7 +398,7 @@ export default function ProfilPage() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold text-slate-800">
-                <Mail className="h-5 w-5 text-orange-500" /> Email Akun
+                <Mail className="h-5 w-5 text-sar-primary-hover" /> Email Akun
               </h2>
               <p className="mt-1 text-xs text-slate-500">
                 Penggantian email wajib verifikasi: kode dikirim ke email baru,
@@ -484,13 +484,13 @@ export default function ProfilPage() {
                         onChange={(e) => setVerifyCode(e.target.value)}
                         placeholder="Kode verifikasi (6 digit)"
                         required
-                        className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-4 pr-4 text-center font-mono text-lg tracking-[0.3em] text-slate-800 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200"
+                        className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-4 pr-4 text-center font-mono text-lg tracking-[0.3em] text-slate-800 outline-none transition focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50"
                       />
                       <motion.button
                         whileTap={{ scale: 0.97 }}
                         type="submit"
                         disabled={emailBusy}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-orange-500 to-orange-600 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/30 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-2.5 text-sm font-bold text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70"
                       >
                         {emailBusy ? (
                           <Loader2 className="h-4 w-4 animate-spin" />

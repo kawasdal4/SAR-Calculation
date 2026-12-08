@@ -222,7 +222,7 @@ export default function KelolaAkunPage() {
           className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-900/5"
         >
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-800">
-            <UserPlus className="h-5 w-5 text-orange-500" /> Tambah Akun Baru
+            <UserPlus className="h-5 w-5 text-sar-primary-hover" /> Tambah Akun Baru
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="relative sm:col-span-2">
@@ -233,7 +233,7 @@ export default function KelolaAkunPage() {
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="Email atau NIP (mis. 198703152010121001)"
                 required
-                className="w-full rounded-xl border border-slate-300 py-3 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200"
+                className="w-full rounded-xl border border-slate-300 py-3 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50"
               />
             </div>
             <div className="relative">
@@ -243,13 +243,13 @@ export default function KelolaAkunPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Nama lengkap (opsional)"
-                className="w-full rounded-xl border border-slate-300 py-3 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200"
+                className="w-full rounded-xl border border-slate-300 py-3 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50"
               />
             </div>
             <select
               value={newRole}
               onChange={(e) => setNewRole(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-10 text-sm text-slate-800 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200"
+              className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-10 text-sm text-slate-800 outline-none transition focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50"
             >
               <option value="planner">Role: Planner</option>
               <option value="developer">Role: Developer</option>
@@ -276,7 +276,7 @@ export default function KelolaAkunPage() {
           <button
             type="submit"
             disabled={busy}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-orange-500 to-orange-600 py-3 text-sm font-bold text-white shadow-md shadow-orange-500/30 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto sm:px-8"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-sar-primary-hover to-sar-primary py-3 text-sm font-bold text-white shadow-md shadow-sar-primary/30 transition hover:from-sar-primary hover:to-[#00573C] disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto sm:px-8"
           >
             {busy ? (
               <Loader2 className="h-4.5 w-4.5 animate-spin" />

@@ -36,6 +36,7 @@ import {
   Minimize2,
   RefreshCw,
   Flag,
+  Dices,
 } from 'lucide-react';
 import {
   getActiveProfile,
@@ -246,7 +247,11 @@ const PROFILE_DEFAULT_TAB: Record<ProfileId, string> = {
  *  identitas kategori lewat badge heading berwarna. Chip memakai lebar
  *  konten (tinggi dinormalkan CSS #worksheet-tabs-host [data-tab-value]). */
 const NAV_TAB_BASE =
-  'text-xs px-2.5 py-1.5 font-semibold rounded-md bg-white/95 border border-slate-300/90 text-slate-700 shadow-sm hover:bg-slate-100 hover:text-slate-900 hover:border-slate-400 transition-colors data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:border-slate-900';
+  'text-xs px-3 py-1.5 font-medium rounded-md bg-sar-surface-low border border-transparent text-sar-on-surface-variant hover:bg-sar-surface hover:text-sar-on-surface transition-colors sar-motion data-[state=active]:bg-sar-primary data-[state=active]:text-white data-[state=active]:border-sar-primary data-[state=active]:shadow-sm';
+
+// SAR Command (Google Stitch tahap 1) — kelas tombol header komando.
+const HDR_BTN = 'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors sar-motion';
+const HDR_BTN_NEUTRAL = `${HDR_BTN} border border-cmd-outline bg-cmd-surface text-cmd-surface-fg hover:border-slate-400 hover:text-cmd-fg`;
 
 const WORKSHEET_DATA_FLOWS: WorksheetDataFlow[] = [
   // Rantai udara: AWA → ADW (angin glide)
@@ -4204,9 +4209,9 @@ export default function Home() {
       <SourceNavContext.Provider value={handleNavigateSource}>
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900" data-sar-profile={activeProfile.id} data-profile-version={profileVersion}>
       {/* Top Header */}
-      <header className="bg-slate-900 text-white shadow-md border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 py-3">
-          <div className="flex flex-col gap-2.5">
+      <header className="bg-cmd text-cmd-fg shadow-md border-b border-cmd-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+          <div className="flex flex-col gap-3">
             {/* Baris 1: logo + judul (kiri) SEJAJAR dengan kesatuan akun (kanan atas) */}
             <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
@@ -4219,10 +4224,10 @@ export default function Home() {
                 className="w-18 h-18 object-contain logo-glow-pulse"
               />
               <div>
-                <h1 className="text-base sm:text-lg font-bold tracking-tight">
+                <h1 className="text-base sm:text-lg font-semibold tracking-tight text-cmd-fg">
                   Sistem Kalkulasi Search Area - SAR Planning
                 </h1>
-                <p className="text-xs text-slate-300">
+                <p className="font-mono text-xs text-cmd-surface-fg/90">
                   {activeProfile.id === 'aussar'
                     ? 'Alur: AWA → ADW (LKP) → ASW → WS 1 (Ao) → WS 2 & 8 → Alokasi Aset SRU & Pola Pencarian'
                     : `Profil ${activeProfile.label} — ${activeProfile.edition}`}
@@ -4231,13 +4236,7 @@ export default function Home() {
             </div>
             {/* Kesatuan akun pojok kanan atas — avatar + nama + role + tombol
                 Keluar dalam SATU container terpadu (kedua profil: AusSAR/IAMSAR) */}
-            <div
-              className={`flex items-center gap-1.5 rounded-lg border px-1.5 py-1 shadow ${
-                userRole === 'developer'
-                  ? 'bg-emerald-500/10 border-emerald-400/30'
-                  : 'bg-sky-500/10 border-sky-400/30'
-              }`}
-            >
+            <div className="flex items-center gap-1.5 rounded-lg border border-cmd-outline bg-cmd-surface px-1.5 py-1 shadow-sm">
               <a
                 href="/profil"
                 title={`Masuk sebagai ${userName ?? 'Profil'} · ${userRole === 'developer' ? 'Developer' : 'Planner'}`}
@@ -4278,14 +4277,17 @@ export default function Home() {
                   window.location.href = '/login';
                 }}
                 title="Keluar dari portal"
-                className="flex items-center gap-1.5 text-xs bg-slate-700/60 hover:bg-red-600 text-slate-200 hover:text-white font-bold px-2.5 py-1.5 rounded-md shadow transition-all border border-slate-500/40"
+                className="flex items-center gap-1.5 rounded-md border border-cmd-outline bg-cmd px-2.5 py-1.5 text-xs font-semibold text-cmd-surface-fg transition-colors sar-motion hover:border-sar-danger hover:bg-sar-danger hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" /> Keluar
               </button>
             </div>
             </div>
-            {/* Baris 2: toggle profil + tombol aksi */}
-            <div className="flex items-center gap-2 flex-wrap">
+            {/* Baris 2 (SAR Command): kiri = toggle profil + alat komando;
+                kanan = aksi kalkulasi & pembersihan. Handler & syarat
+                role/profil tidak berubah — hanya pengelompokan & gaya. */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cmd-surface pt-3">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Toggle profil metode (TAHAP 4): AusSAR penuh / IAMSAR kerangka.
                   Pilihan dipersist di localStorage `sar.activeProfile`; profil
                   kerangka merender halaman kerangka per tab (lihat konten Tabs). */}
@@ -4293,7 +4295,7 @@ export default function Home() {
                 role="group"
                 aria-label="Pilih profil metode SAR"
                 title={`Profil aktif: ${activeProfile.label} · ${activeProfile.edition}`}
-                className="inline-flex items-center rounded-lg border border-slate-600/60 bg-slate-800/70 p-0.5"
+                className="inline-flex items-center rounded-md border border-cmd-outline bg-cmd-surface p-0.5"
               >
                 {listProfiles().map((profile) => (
                   <button
@@ -4301,10 +4303,10 @@ export default function Home() {
                     type="button"
                     onClick={() => handleProfileSwitch(profile.id)}
                     aria-pressed={activeProfile.id === profile.id}
-                    className={`px-2.5 py-1 text-xs font-bold rounded-md transition ${
+                    className={`px-3 py-1 text-xs font-semibold rounded transition-colors sar-motion ${
                       activeProfile.id === profile.id
-                        ? 'bg-emerald-600 text-white shadow'
-                        : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+                        ? 'bg-sar-primary text-white shadow-sm'
+                        : 'text-cmd-surface-fg hover:text-cmd-fg'
                     }`}
                   >
                     {profile.label}
@@ -4318,16 +4320,16 @@ export default function Home() {
                 type="button"
                 onClick={() => setMcOpen(true)}
                 title="Profil Monte Carlo — simulasi drift partikel (layar penuh)"
-                className="px-2.5 py-1 text-xs font-bold rounded-md transition bg-violet-600 text-white shadow hover:bg-violet-500 border border-violet-300"
+                className={`${HDR_BTN} bg-sar-monte text-white hover:opacity-90`}
               >
-                Monte Carlo
+                <Dices className="h-3.5 w-3.5" /> Monte Carlo
               </button>
               {/* Tombol Kelola Akun (khusus role developer) */}
               {userRole === 'developer' && (
                 <a
                   href="/akun"
                   title="Tambah / kelola akun portal"
-                  className="flex items-center gap-1.5 text-xs bg-orange-500/15 text-orange-300 hover:bg-orange-500/30 hover:text-orange-200 font-bold px-3 py-1.5 rounded-lg shadow transition-all border border-orange-400/30"
+                  className={HDR_BTN_NEUTRAL}
                 >
                   <Users className="h-3.5 w-3.5" /> Kelola Akun
                 </a>
@@ -4336,9 +4338,9 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => setIsAiChatOpen((prev) => !prev)}
-                className="flex items-center gap-1.5 text-xs bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-all border border-emerald-400/30"
+                className={`${HDR_BTN} border border-sar-primary bg-cmd-surface text-sar-primary-light hover:bg-sar-primary hover:text-white`}
               >
-                <Sparkles className="h-3.5 w-3.5 text-emerald-200" /> AI Assistant
+                <Sparkles className="h-3.5 w-3.5" /> AI Assistant
               </button>
               {/* Tombol Manual referensi (per profil): AusSAR → Manual SAR AUS
                   (Combined + Appendix I/J/K); IAMSAR → Referensi IAMSAR Vol I–III (R2). */}
@@ -4358,7 +4360,7 @@ export default function Home() {
                     type="button"
                     onClick={() => setIsIamsarManualOpen(true)}
                     title="Buka referensi IAMSAR Manual 2022 (Vol I Organisasi, Vol II Mission Coordination + App. N/L, Vol III Mobile Facilities + App. D/E/F)"
-                    className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-blue-400/40"
+                    className={`${HDR_BTN} bg-sar-info text-white hover:opacity-90`}
                   >
                     <BookOpen className="h-3.5 w-3.5" /> Manual IAMSAR
                   </button>
@@ -4368,16 +4370,18 @@ export default function Home() {
                   type="button"
                   onClick={() => setIsAusSarManualOpen(true)}
                   title="Buka Australian SAR Manual (Combined + Appendix I Tables & Graphs, Appendix J Errors of Position, Appendix K Worksheets) — referensi nilai tabel untuk worksheet"
-                  className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-blue-400/40"
+                  className={`${HDR_BTN} bg-sar-info text-white hover:opacity-90`}
                 >
                   <BookOpen className="h-3.5 w-3.5" /> Manual SAR AUS
                 </button>
               )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               {/* Tombol Cetak Peta A3 */}
               <button
                 type="button"
                 onClick={() => setIsPrintA3Open(true)}
-                className="flex items-center gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors"
+                className={HDR_BTN_NEUTRAL}
               >
                 <Printer className="h-3.5 w-3.5" /> Cetak Peta A3
               </button>
@@ -4389,37 +4393,43 @@ export default function Home() {
                 type="button"
                 onClick={handleRecalculateAll}
                 title="Hitung ulang seluruh worksheet dari nilai input terbaru (perubahan manual di satu worksheet otomatis diteruskan ke worksheet terkait)"
-                className="flex items-center gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-indigo-400/40"
+                className={`${HDR_BTN} bg-sar-primary text-white hover:bg-sar-primary-hover`}
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Recalculate
+              </button>
+              <button
+                type="button"
+                onClick={handleClearActiveTab}
+                className={`${HDR_BTN} bg-sar-warning text-white hover:opacity-90`}
+                title="Bersihkan input pada tab yang sedang dibuka"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Bersihkan Tab Ini
               </button>
               {/* Tombol Bersihkan Semua / Clear All */}
               <button
                 type="button"
                 onClick={() => setIsClearConfirmOpen(true)}
-                className="flex items-center gap-1.5 text-xs bg-rose-700 hover:bg-rose-600 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-rose-500/40"
+                className={`${HDR_BTN} bg-sar-danger text-white hover:opacity-90`}
                 title="Bersihkan semua data di seluruh tab untuk memulai kasus soal baru"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Bersihkan Semua
               </button>
-              <button
-                type="button"
-                onClick={handleClearActiveTab}
-                className="flex items-center gap-1.5 text-xs bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-1.5 rounded-lg shadow transition-colors border border-amber-400/40"
-                title="Bersihkan input pada tab yang sedang dibuka"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Bersihkan Tab Ini
-              </button>
-              <CaseManager
-                buildState={buildCaseState}
-                applyState={handleApplyCaseState}
-                onActiveCaseChange={setActiveSarCase}
-                activeCaseId={activeSarCase?.id ?? null}
-                profileId={activeProfile.id}
-              />
-              <ExportButtons data={searchActionPlanData} caseTitle="SAR_Search_Action_Plan" />
-              {/* Copyright pojok kanan bawah header (klik → modal hak cipta) */}
-              <CopyrightFooter align="right" className="py-0" />
+            </div>
+            </div>
+            {/* Baris 3: penyimpanan kasus & ekspor (kiri), hak cipta (kanan) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cmd-surface/80 pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <CaseManager
+                  buildState={buildCaseState}
+                  applyState={handleApplyCaseState}
+                  onActiveCaseChange={setActiveSarCase}
+                  activeCaseId={activeSarCase?.id ?? null}
+                  profileId={activeProfile.id}
+                />
+                <ExportButtons data={searchActionPlanData} caseTitle="SAR_Search_Action_Plan" />
+              </div>
+              {/* Copyright (klik → modal hak cipta) */}
+              <CopyrightFooter variant="compact" />
             </div>
           </div>
         </div>
@@ -4459,7 +4469,7 @@ export default function Home() {
               {activeProfile.id === 'aussar' ? (
                 <AusSarTabsList aiBadgeDot={aiBadgeDot} />
               ) : (
-              <TabsList className="w-full min-w-0 flex flex-col h-auto items-stretch gap-0 rounded-xl border border-slate-300/80 bg-gradient-to-b from-slate-100/90 to-slate-200/70 p-2 pl-8 shadow-inner">
+              <TabsList className="w-full min-w-0 flex flex-col h-auto items-stretch gap-0 rounded-lg border border-sar-outline-variant bg-white p-3 pl-8 shadow-sm">
                 {/* Baris komando lintas domain: ringkasan + alat lintas domain */}
                 <div data-mm-group="umum" className="px-1 py-1.5">
                   {/* Section heading kategori — badge berwarna + garis halus,
@@ -4467,12 +4477,12 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <span
                       data-mm-badge="umum"
-                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-slate-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded bg-cmd px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm print:hidden"
                       title="Tab komando lintas domain: ringkasan, pola & rute, briefing & de-briefing, generator soal, UPS plotting, hitung dasar (semua grup di bar ini lintas domain udara/laut/darat)"
                     >
                       <Flag className="h-3 w-3" /> Komando
                     </span>
-                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-slate-400/60 to-transparent" />
+                    <span aria-hidden className="h-px flex-1 bg-sar-outline-variant/70" />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger
@@ -4535,12 +4545,12 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <span
                       data-mm-badge="udara"
-                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-sky-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded bg-sar-info px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm print:hidden"
                       title="Domain udara: worksheet aeronautical IAMSAR — AWA (K-10), Aeronautical Drift (K-6/K-7), Intercept & Escort (Sec. 19), Alokasi Aset (copy AusSAR, tanpa EST)"
                     >
                       <Plane className="h-3 w-3" /> Udara
                     </span>
-                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-sky-400/60 to-transparent" />
+                    <span aria-hidden className="h-px flex-1 bg-sar-outline-variant/70" />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger value="awa" className={NAV_TAB_BASE} data-tab-value="awa">
@@ -4575,12 +4585,12 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <span
                       data-mm-badge="laut"
-                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-blue-800 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded bg-sar-secondary px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm print:hidden"
                       title="Domain laut: worksheet marine IAMSAR — ASW (K-19), Sweep Width (N-4/N-7), Datum K-13/K-14 + rantai current (TWC K-22, WC K-26, LW K-28), Alokasi Aset (copy AusSAR, tanpa EST)"
                     >
                       <Ship className="h-3 w-3" /> Laut
                     </span>
-                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-blue-400/60 to-transparent" />
+                    <span aria-hidden className="h-px flex-1 bg-sar-outline-variant/70" />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger value="asw" className={NAV_TAB_BASE} data-tab-value="asw">
@@ -4615,12 +4625,12 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <span
                       data-mm-badge="darat"
-                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded bg-sar-warning px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm print:hidden"
                       title="Domain darat: pencarian darat IAMSAR — sweep width Tabel N-9 + koreksi vegetasi/terrain N-10, lanjut App. L"
                     >
                       <Mountain className="h-3 w-3" /> Darat
                     </span>
-                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-amber-400/60 to-transparent" />
+                    <span aria-hidden className="h-px flex-1 bg-sar-outline-variant/70" />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger value="land" className={NAV_TAB_BASE} data-tab-value="land">
@@ -4639,12 +4649,12 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <span
                       data-mm-badge="applan"
-                      className="relative z-30 inline-flex select-none items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm print:hidden"
+                      className="relative z-30 inline-flex select-none items-center gap-1 rounded bg-sar-monte px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm print:hidden"
                       title="Perencanaan App. L/M — lintas domain: Zta, Datums Diverging, Effort Allocation, EA Generalized, Action Plan, Evaluation, Initial Probability Maps"
                     >
                       <Layers className="h-3 w-3" /> App. L/M
                     </span>
-                    <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-emerald-400/60 to-transparent" />
+                    <span aria-hidden className="h-px flex-1 bg-sar-outline-variant/70" />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <TabsTrigger value="zta" className={NAV_TAB_BASE} data-tab-value="zta">

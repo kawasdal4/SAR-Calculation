@@ -433,7 +433,7 @@ export default function ExportButtons({ data, caseTitle }: ExportButtonsProps) {
         size="sm"
         onClick={handlePdf}
         disabled={!data || busy !== null}
-        className="h-8 bg-white/10 text-slate-100 border-white/15 hover:bg-white/20 hover:text-white"
+        className="h-8 rounded-md text-xs font-semibold border-cmd-outline bg-cmd-surface text-cmd-surface-fg hover:border-slate-400 hover:bg-cmd-surface hover:text-cmd-fg disabled:opacity-50"
       >
         {busy === 'pdf' ? (
           <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
@@ -448,7 +448,7 @@ export default function ExportButtons({ data, caseTitle }: ExportButtonsProps) {
         size="sm"
         onClick={handleXlsx}
         disabled={!data || busy !== null}
-        className="h-8 bg-white/10 text-slate-100 border-white/15 hover:bg-white/20 hover:text-white"
+        className="h-8 rounded-md text-xs font-semibold border-cmd-outline bg-cmd-surface text-cmd-surface-fg hover:border-slate-400 hover:bg-cmd-surface hover:text-cmd-fg disabled:opacity-50"
       >
         {busy === 'xlsx' ? (
           <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />

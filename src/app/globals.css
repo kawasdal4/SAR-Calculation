@@ -37,6 +37,29 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  /* Design system "SAR Command" (Google Stitch, tahap 1) — warna semantik
+     operasional. Dipakai lewat kelas Tailwind: bg-cmd, text-cmd-fg,
+     bg-sar-primary, bg-sar-warning, bg-sar-danger, bg-sar-monte, dst. */
+  --color-cmd: #0F172A;
+  --color-cmd-fg: #F8FAFC;
+  --color-cmd-surface: #1E293B;
+  --color-cmd-surface-fg: #E2E8F0;
+  --color-cmd-outline: #475569;
+  --color-sar-primary: #006948;
+  --color-sar-primary-hover: #00855D;
+  --color-sar-primary-light: #68DBA9;
+  --color-sar-secondary: #3B5CA2;
+  --color-sar-info: #0369A1;
+  --color-sar-warning: #B45309;
+  --color-sar-danger: #BE123C;
+  --color-sar-monte: #6D28D9;
+  --color-sar-surface-low: #EFF5EF;
+  --color-sar-surface: #E9EFE9;
+  --color-sar-surface-high: #E4EAE4;
+  --color-sar-on-surface: #171D19;
+  --color-sar-on-surface-variant: #3D4A42;
+  --color-sar-outline: #6D7A72;
+  --color-sar-outline-variant: #BCCAC0;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -44,25 +67,27 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  /* SAR Command: radius dasar 8 px (sm 4 · md 6 · lg 8 · xl 12). */
+  --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* Primary = Emerald SAR Command (#006948). */
+  --primary: #006948;
+  --primary-foreground: #FFFFFF;
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: #BE123C;
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: #00855D;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -118,6 +143,60 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* SAR Command: angka/koordinat mono selalu tabular agar kolom sejajar. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Fokus keyboard jelas (emerald) untuk tombol & tab tanpa gaya fokus sendiri. */
+  button:focus-visible,
+  a:focus-visible,
+  [role='tab']:focus-visible {
+    outline: 2px solid var(--color-sar-primary-hover);
+    outline-offset: 2px;
+  }
+}
+
+/* Panel hero portal (login / lupa password) — radar Stitch. */
+@keyframes sar-radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes sar-orbit-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes sar-pulse-ring {
+  0% { transform: scale(0.96); opacity: 0.85; }
+  70%, 100% { transform: scale(1.32); opacity: 0; }
+}
+@keyframes sar-fade-up {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.sar-radar-sweep {
+  transform-box: view-box;
+  transform-origin: 250px 250px;
+  animation: sar-radar-sweep 10s linear infinite;
+}
+.sar-orbit { animation: sar-orbit-reverse 16s linear infinite; }
+.sar-pulse-ring { animation: sar-pulse-ring 2.4s cubic-bezier(0.2, 0, 0, 1) infinite; }
+.sar-fade-up { animation: sar-fade-up 520ms cubic-bezier(0.2, 0, 0, 1) both; }
+@keyframes sar-hero-drift {
+  0%, 100% { transform: scale(1.02) translate3d(0, 0, 0); }
+  50% { transform: scale(1.07) translate3d(-8px, -5px, 0); }
+}
+.sar-hero-drift { animation: sar-hero-drift 16s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sar-motion,
+  .sar-radar-sweep,
+  .sar-orbit,
+  .sar-pulse-ring,
+  .sar-fade-up,
+  .sar-hero-drift {
+    transition: none !important;
+    animation: none !important;
   }
 }
 
@@ -620,7 +699,9 @@
 }
 
 @media print {
-  /* Sembunyikan semua elemen layout web app luar */
+  /* Sembunyikan semua elemen layout web app luar, termasuk kontrol
+     interaktif peta (zoom, panel Map Layers, readout koordinat kursor).
+     Skala, atribusi & badge disclaimer peta tetap dicetak. */
   header,
   footer,
   aside,
@@ -631,7 +712,10 @@
   button:not(.force-print),
   nav,
   [role="tablist"],
-  .pick-mode-banner {
+  .pick-mode-banner,
+  .leaflet-control-zoom,
+  .sar-layer-controls,
+  .sar-coord-readout {
     display: none !important;
   }
 

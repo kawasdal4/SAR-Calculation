@@ -135,7 +135,7 @@ export default function AussarOriginalFormPanel({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 print:hidden">
         <FileText className="h-4 w-4 text-slate-500" />
         <span className="text-xs font-bold text-slate-900">Form asli — {form.title}</span>
         <span className="text-[10px] text-slate-500">

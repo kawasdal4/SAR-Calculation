@@ -9,6 +9,8 @@ interface CopyrightFooterProps {
   text?: string
   year?: string | number
   align?: 'left' | 'center' | 'right'
+  /** 'glow' = tombol beranimasi (login); 'compact' = chip sederhana header (SAR Command). */
+  variant?: 'glow' | 'compact'
 }
 
 /**
@@ -20,6 +22,7 @@ export default function CopyrightFooter({
   text = 'FOE',
   year = '2026',
   align = 'center',
+  variant = 'glow',
 }: CopyrightFooterProps) {
   const [showPopup, setShowPopup] = useState(false)
 
@@ -27,6 +30,22 @@ export default function CopyrightFooter({
     align === 'left' ? 'justify-start' :
     align === 'right' ? 'justify-end' :
     'justify-center'
+
+  if (variant === 'compact') {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setShowPopup(true)}
+          title="Hak cipta & profil developer"
+          className={`inline-flex items-center rounded-md border border-cmd-outline bg-cmd-surface px-3 py-1 font-mono text-xs text-cmd-surface-fg transition-colors hover:text-cmd-fg ${className}`}
+        >
+          © {text} - {year}
+        </button>
+        <CopyrightPopup show={showPopup} onClose={() => setShowPopup(false)} />
+      </>
+    )
+  }
 
   return (
     <>
@@ -40,18 +59,18 @@ export default function CopyrightFooter({
         >
           {/* Animated Glow Effect */}
           <motion.div
-            className="absolute inset-0 bg-gradient-to-r from-orange-500 to-yellow-400 rounded-lg blur-md opacity-50"
+            className="absolute inset-0 bg-gradient-to-r from-sar-primary-hover to-sar-primary-light rounded-lg blur-md opacity-50"
             animate={{ opacity: [0.35, 0.65, 0.35] }}
             transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
           />
 
           {/* Container Card */}
-          <div className="relative px-6 py-2.5 bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 rounded-lg border border-orange-500/30 overflow-hidden hover:border-orange-500/60 transition-colors shadow-lg shadow-black/40">
+          <div className="relative px-6 py-2.5 bg-gradient-to-r from-cmd via-cmd-surface to-cmd rounded-lg border border-sar-primary-light/30 overflow-hidden hover:border-sar-primary-light/60 transition-colors shadow-lg shadow-black/40">
             {/* Animated Shimmer Light Sweep */}
             <motion.div
               className="absolute inset-0 pointer-events-none"
               style={{
-                background: 'linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.18) 50%, transparent 100%)',
+                background: 'linear-gradient(90deg, transparent 0%, rgba(104,219,169,0.18) 50%, transparent 100%)',
                 backgroundSize: '200% 100%',
               }}
               animate={{ backgroundPosition: ['200% 0', '-200% 0'] }}
@@ -61,7 +80,7 @@ export default function CopyrightFooter({
             {/* Typography */}
             <p className="text-sm font-bold relative z-10 text-center tracking-wide">
               <span className="text-gray-400">© </span>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-yellow-300 to-orange-400">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-sar-primary-light via-emerald-200 to-sar-primary-light">
                 {text} - {year}
               </span>
             </p>
