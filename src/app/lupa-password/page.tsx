@@ -16,6 +16,7 @@ import {
   Info,
   ShieldCheck,
 } from 'lucide-react';
+import PortalHeroPanel from '@/components/auth/PortalHeroPanel';
 
 /**
  * Lupa password — dua langkah:
@@ -102,12 +103,16 @@ export default function LupaPasswordPage() {
     'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition duration-300 focus:border-sar-primary-hover focus:ring-2 focus:ring-sar-primary-light/50 sm:py-3';
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-[#dcebfa] via-[#f2f7fd] to-[#cbe0f5] px-4 py-8">
+    <div className="flex min-h-dvh flex-col bg-sar-surface-low lg:h-dvh lg:flex-row lg:overflow-hidden">
+      {/* Panel hero kiri — sama dengan halaman login (desain Stitch). */}
+      <PortalHeroPanel />
+
+      <div className="flex flex-1 items-center justify-center overflow-y-auto px-4 py-8">
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.55, ease: 'easeOut' }}
-        className="w-full max-w-md rounded-3xl bg-white/95 px-6 py-6 shadow-2xl ring-1 ring-slate-900/5 backdrop-blur sm:px-10"
+        className="w-full max-w-md rounded-2xl border-t-4 border-sar-primary bg-white px-6 py-6 shadow-xl ring-1 ring-sar-outline-variant/60 sm:px-10"
       >
         <div className="flex justify-center">
           <motion.div
@@ -284,6 +289,7 @@ export default function LupaPasswordPage() {
           </Link>
         </div>
       </motion.div>
+      </div>
     </div>
   );
 }

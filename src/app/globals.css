@@ -157,8 +157,38 @@
   }
 }
 
+/* Panel hero portal (login / lupa password) — radar Stitch. */
+@keyframes sar-radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes sar-orbit-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes sar-pulse-ring {
+  0% { transform: scale(0.96); opacity: 0.85; }
+  70%, 100% { transform: scale(1.32); opacity: 0; }
+}
+@keyframes sar-fade-up {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.sar-radar-sweep {
+  transform-box: view-box;
+  transform-origin: 250px 250px;
+  animation: sar-radar-sweep 10s linear infinite;
+}
+.sar-orbit { animation: sar-orbit-reverse 16s linear infinite; }
+.sar-pulse-ring { animation: sar-pulse-ring 2.4s cubic-bezier(0.2, 0, 0, 1) infinite; }
+.sar-fade-up { animation: sar-fade-up 520ms cubic-bezier(0.2, 0, 0, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .sar-motion {
+  .sar-motion,
+  .sar-radar-sweep,
+  .sar-orbit,
+  .sar-pulse-ring,
+  .sar-fade-up {
     transition: none !important;
     animation: none !important;
   }

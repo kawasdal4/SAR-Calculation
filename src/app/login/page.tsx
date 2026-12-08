@@ -15,30 +15,15 @@ import {
   KeyRound,
 } from 'lucide-react';
 import CopyrightFooter from '@/components/sar/CopyrightFooter';
+import PortalHeroPanel from '@/components/auth/PortalHeroPanel';
 import { clearIamsarWorkspaceData } from '@/lib/sar/iamsarFormState';
 
 /**
- * Portal login — meniru desain "Portal Login SAR Basarnas Modern":
- * panel hero kiri (scene SAR Basarnas) + kartu putih kanan.
- * Lapisan animasi premium (framer-motion):
- *   - hero: Ken Burns zoom halus + fade-in;
- *   - panel kanan: aurora gradient bergerak + partikel mengambang;
- *   - kartu: entrance stagger (logo → judul → form → footer);
- *   - input: fokus mengangkat kartu kecil + ring emerald menyala;
- *   - tombol: hover/tap skala, shimmer saat memproses, shake saat error.
- * Layout compact tetap: satu viewport tanpa scroll di desktop.
+ * Portal login — desain Google Stitch "Login Premium Animasi":
+ * panel hero kiri navy + radar animasi (PortalHeroPanel) + kartu putih kanan.
+ * Animasi kartu (framer-motion): entrance stagger, shimmer saat memproses,
+ * shake saat error. Layout compact: satu viewport tanpa scroll di desktop.
  */
-
-// Partikel mengambang dekoratif (posisi/durasi tetap agar SSR stabil).
-const PARTICLES = [
-  { x: '8%', y: '22%', s: 6, d: 9, o: 0.35 },
-  { x: '78%', y: '14%', s: 4, d: 11, o: 0.3 },
-  { x: '88%', y: '46%', s: 7, d: 13, o: 0.25 },
-  { x: '16%', y: '68%', s: 5, d: 10, o: 0.3 },
-  { x: '62%', y: '78%', s: 6, d: 12, o: 0.28 },
-  { x: '38%', y: '10%', s: 4, d: 8.5, o: 0.22 },
-  { x: '30%', y: '84%', s: 5, d: 10.5, o: 0.25 },
-];
 
 const item: Variants = {
   hidden: { opacity: 0, y: 16 },
@@ -83,82 +68,13 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100 lg:h-dvh lg:flex-row lg:overflow-hidden">
-      {/* Panel hero kiri — penuh di desktop, strip ramping di mobile.
-          Animasi: fade-in + Ken Burns zoom halus tanpa putus. */}
-      <motion.div
-        initial={{ opacity: 0, scale: 1.02 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.9, ease: 'easeOut' }}
-        className="relative h-24 w-full shrink-0 overflow-hidden sm:h-32 lg:h-auto lg:w-[46%]"
-      >
-        <Image
-          src="/images/login-hero.jpg"
-          alt="BASARNAS — Diklat SAR Planning"
-          fill
-          priority
-          className="object-cover object-top"
-          sizes="(max-width: 1024px) 100vw, 46vw"
-        />
-        {/* Kilau berjalan tipis di atas hero (sheen premium) */}
-        <motion.div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent"
-          initial={{ x: '-120%' }}
-          animate={{ x: '120%' }}
-          transition={{ duration: 2.2, delay: 0.6, ease: 'easeInOut' }}
-        />
-      </motion.div>
+      {/* Panel hero kiri — desain Stitch: navy + radar animasi + lockup BASARNAS. */}
+      <PortalHeroPanel />
 
       {/* Panel kanan — kartu login + copyright, scroll internal hanya cadangan */}
       <div className="relative flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 py-3 sm:px-8 sm:py-4">
-        {/* Aurora gradient premium: 3 blob warna bergerak lambat */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-gradient-to-br from-[#dcebfa] via-[#f2f7fd] to-[#cbe0f5]">
-          <motion.div
-            className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-sar-primary-light/25 blur-3xl"
-            animate={{ x: [0, 60, -30, 0], y: [0, 40, 80, 0] }}
-            transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          <motion.div
-            className="absolute top-1/3 -right-24 h-[26rem] w-[26rem] rounded-full bg-sky-300/40 blur-3xl"
-            animate={{ x: [0, -50, 30, 0], y: [0, 60, -20, 0] }}
-            transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          <motion.div
-            className="absolute -bottom-28 left-1/4 h-96 w-96 rounded-full bg-teal-200/40 blur-3xl"
-            animate={{ x: [0, 40, -60, 0], y: [0, -40, 20, 0] }}
-            transition={{ duration: 20, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          {/* Partikel mengambang */}
-          {PARTICLES.map((p, i) => (
-            <motion.span
-              key={i}
-              className="absolute rounded-full bg-white shadow"
-              style={{ left: p.x, top: p.y, width: p.s, height: p.s, opacity: p.o }}
-              animate={{ y: [0, -18, 0], opacity: [p.o, p.o * 1.6, p.o] }}
-              transition={{ duration: p.d, repeat: Infinity, ease: 'easeInOut', delay: i * 0.7 }}
-            />
-          ))}
-        </div>
-
-        {/* Pita emerald sudut kanan-atas — slide masuk + denyut lembut */}
-        <motion.div
-          initial={{ x: 80, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: 0.7, delay: 0.2, ease: 'easeOut' }}
-          className="pointer-events-none absolute -right-10 -top-16 z-10 h-44 w-28 rotate-[38deg] bg-gradient-to-b from-sar-primary to-sar-primary-hover shadow-lg"
-        />
-        <motion.div
-          initial={{ x: -60, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: 0.7, delay: 0.35, ease: 'easeOut' }}
-          className="pointer-events-none absolute -left-14 bottom-6 h-40 w-24 -rotate-[38deg] bg-cmd opacity-90"
-        />
-        <motion.div
-          initial={{ x: -40, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: 0.7, delay: 0.45, ease: 'easeOut' }}
-          className="pointer-events-none absolute -left-6 bottom-16 h-44 w-16 -rotate-[38deg] bg-gradient-to-b from-sar-primary to-sar-primary-hover shadow-lg"
-        />
+        {/* Latar terang polos ala Stitch (light surface) */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-sar-surface-low" />
 
         <div className="relative z-20 my-auto flex w-full flex-col items-center">
           {/* Kartu login — entrance naik + judul stagger */}
@@ -166,7 +82,7 @@ export default function LoginPage() {
             initial={{ opacity: 0, y: 28, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.6, delay: 0.15, ease: 'easeOut' }}
-            className="w-full max-w-md rounded-3xl bg-white/95 px-6 py-4 shadow-2xl ring-1 ring-slate-900/5 backdrop-blur sm:px-10 sm:py-6"
+            className="w-full max-w-md rounded-2xl border-t-4 border-sar-primary bg-white px-6 py-4 shadow-xl ring-1 ring-sar-outline-variant/60 sm:px-10 sm:py-6"
           >
             {/* Logo + judul */}
             <motion.div
