@@ -38,17 +38,17 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
             transition={{ type: 'spring', damping: 20, stiffness: 300 }}
           >
             {/* Glow effect */}
-            <div className="absolute inset-0 bg-gradient-to-r from-orange-500/30 via-yellow-400/30 to-orange-500/30 rounded-2xl blur-lg" />
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/30 via-teal-300/30 to-emerald-500/30 rounded-2xl blur-lg" />
 
             {/* Main Card */}
-            <div className="relative bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 rounded-2xl border border-orange-500/30 overflow-hidden shadow-2xl">
+            <div className="relative bg-gradient-to-br from-cmd via-cmd-surface to-cmd rounded-2xl border border-emerald-500/30 overflow-hidden shadow-2xl">
               {/* Animated border */}
               <div className="absolute inset-0 rounded-2xl">
-                <div className="absolute inset-0 rounded-2xl border-2 border-transparent bg-gradient-to-r from-orange-500 via-yellow-400 to-orange-500 opacity-50" style={{ mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', maskComposite: 'exclude', WebkitMaskComposite: 'xor' }} />
+                <div className="absolute inset-0 rounded-2xl border-2 border-transparent bg-gradient-to-r from-emerald-500 via-teal-300 to-emerald-500 opacity-50" style={{ mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', maskComposite: 'exclude', WebkitMaskComposite: 'xor' }} />
               </div>
 
               {/* Header */}
-              <div className="relative bg-gradient-to-r from-orange-600 via-red-600 to-orange-600 p-4 text-center">
+              <div className="relative bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 p-4 text-center">
                 {/* Close button */}
                 <button
                   onClick={onClose}
@@ -69,14 +69,14 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                 <h2 className="text-lg font-bold text-white tracking-wide">
                   HAK CIPTA
                 </h2>
-                <p className="text-orange-100/80 text-xs mt-0.5">Copyright Notice</p>
+                <p className="text-emerald-100/80 text-xs mt-0.5">Copyright Notice</p>
               </div>
 
               {/* Content */}
               <div className="p-4 space-y-3.5">
                 {/* Developer Info */}
                 <motion.div
-                  className="bg-gradient-to-br from-orange-500/10 to-red-500/10 rounded-xl p-3 border border-orange-500/20"
+                  className="bg-gradient-to-br from-emerald-500/10 to-teal-500/10 rounded-xl p-3 border border-emerald-500/20"
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.5 }}
@@ -89,7 +89,7 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                       animate={{ scale: 1, rotate: 0 }}
                       transition={{ delay: 0.6, type: 'spring', stiffness: 200 }}
                     >
-                      <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-orange-500/50 shadow-lg shadow-orange-500/20">
+                      <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-emerald-500/50 shadow-lg shadow-emerald-500/20">
                         <img
                           src="/foe.jpg"
                           alt="Developer"
@@ -108,13 +108,13 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                     </motion.div>
 
                     <div className="flex-1 min-w-0">
-                      <p className="text-orange-300/90 text-[10px] font-semibold uppercase tracking-wider mb-0.5">
+                      <p className="text-emerald-300/90 text-[10px] font-semibold uppercase tracking-wider mb-0.5">
                         Developed & Maintained by:
                       </p>
                       <p className="text-white font-bold text-xs truncate">
                         M. Fuadunnas, S.IKom., M.IKom.
                       </p>
-                      <p className="text-orange-200/70 text-[10px] mt-0.5">
+                      <p className="text-emerald-200/70 text-[10px] mt-0.5">
                         PKPP Ahli Muda – Direktorat Kesiapsiagaan
                       </p>
                     </div>
@@ -129,8 +129,8 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.6 }}
                   >
-                    <div className="w-7 h-7 rounded-lg bg-orange-500/20 flex items-center justify-center">
-                      <Zap className="w-3.5 h-3.5 text-orange-400" />
+                    <div className="w-7 h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                      <Zap className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
                     <div>
                       <p className="text-white text-xs font-medium">SAR Calculator</p>
@@ -144,8 +144,8 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.7 }}
                   >
-                    <div className="w-7 h-7 rounded-lg bg-orange-500/20 flex items-center justify-center">
-                      <Target className="w-3.5 h-3.5 text-orange-400" />
+                    <div className="w-7 h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                      <Target className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
                     <div>
                       <p className="text-white text-xs font-medium">Direktorat Kesiapsiagaan</p>
@@ -161,7 +161,7 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.6 }}
                 >
-                  <div className="flex items-center gap-1.5 text-orange-300/80">
+                  <div className="flex items-center gap-1.5 text-emerald-300/80">
                     <motion.div
                       animate={{ scale: [1, 1.1, 1] }}
                       transition={{ duration: 1.5, repeat: Infinity }}
@@ -171,7 +171,7 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                     <span>(+62) 811 9292 91</span>
                   </div>
                   <span className="text-gray-600">•</span>
-                  <div className="flex items-center gap-1.5 text-orange-300/80">
+                  <div className="flex items-center gap-1.5 text-emerald-300/80">
                     <motion.div
                       animate={{ rotate: 360 }}
                       transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
@@ -207,7 +207,7 @@ export default function CopyrightPopup({ show, onClose }: CopyrightPopupProps) {
                   >
                     <Button
                       onClick={onClose}
-                      className="w-full bg-gradient-to-r from-orange-500 via-orange-600 to-red-600 hover:from-orange-600 hover:via-orange-700 hover:to-red-700 text-white font-semibold py-2 rounded-lg text-sm shadow-lg shadow-orange-500/25 border border-orange-400/30"
+                      className="w-full bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 hover:from-emerald-600 hover:via-emerald-700 hover:to-teal-700 text-white font-semibold py-2 rounded-lg text-sm shadow-lg shadow-emerald-500/25 border border-emerald-400/30"
                     >
                       <motion.span
                         className="flex items-center justify-center gap-1.5"
