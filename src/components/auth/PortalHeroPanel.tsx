@@ -2,7 +2,8 @@ import Image from 'next/image';
 
 /**
  * Panel hero kiri portal (login & lupa password) — desain Google Stitch
- * "Halaman Login Premium Animasi": latar navy command, radar animasi,
+ * "Halaman Login Premium Animasi": foto hero Stitch di bawah scrim navy
+ * command (public/images/portal-hero-stitch.jpg), radar animasi,
  * lockup BASARNAS, chip Diklat, tagline + strip info.
  * Mobile: hanya strip ramping berisi lockup (radar & tagline disembunyikan).
  * Animasi murni CSS (globals.css: .sar-radar-sweep dst.) dan mati saat
@@ -17,6 +18,21 @@ const INFO = [
 export default function PortalHeroPanel() {
   return (
     <section className="relative flex w-full shrink-0 flex-col justify-between overflow-hidden bg-cmd px-5 py-4 sm:px-8 lg:h-auto lg:w-[54%] lg:p-12">
+      {/* Foto hero Stitch (Ken Burns halus) + scrim navy berlapis */}
+      <Image
+        src="/images/portal-hero-stitch.jpg"
+        alt=""
+        aria-hidden
+        fill
+        priority
+        sizes="(max-width: 1024px) 100vw, 54vw"
+        className="sar-hero-drift object-cover opacity-70"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-cmd/95 via-cmd/50 to-cmd/90"
+      />
+
       {/* Kisi halus + radar */}
       <div
         aria-hidden

@@ -182,13 +182,19 @@
 .sar-orbit { animation: sar-orbit-reverse 16s linear infinite; }
 .sar-pulse-ring { animation: sar-pulse-ring 2.4s cubic-bezier(0.2, 0, 0, 1) infinite; }
 .sar-fade-up { animation: sar-fade-up 520ms cubic-bezier(0.2, 0, 0, 1) both; }
+@keyframes sar-hero-drift {
+  0%, 100% { transform: scale(1.02) translate3d(0, 0, 0); }
+  50% { transform: scale(1.07) translate3d(-8px, -5px, 0); }
+}
+.sar-hero-drift { animation: sar-hero-drift 16s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .sar-motion,
   .sar-radar-sweep,
   .sar-orbit,
   .sar-pulse-ring,
-  .sar-fade-up {
+  .sar-fade-up,
+  .sar-hero-drift {
     transition: none !important;
     animation: none !important;
   }
